@@ -211,9 +211,23 @@ describe('a calibração pela central (docs/53 §5d)', () => {
   it('🔴 quem organiza não troca a foto nem a deixa no banco; não grava por outro', async () => {
     await assertSucceeds(setDoc(ref(ATLETA), lado(ATLETA)));
     await assertFails(updateDoc(ref(DONO), { calib: { corners: [] }, calib_ms: 2, by: DONO }));
-    await assertFails(updateDoc(ref(DONO), { snap: FOTO, by: DONO }));
+    await assertFails(updateDoc(ref(DONO), { snap: `${FOTO}B`, by: DONO }));
     await assertFails(updateDoc(ref(DONO), { calib: {}, calib_ms: 2, by: ATLETA, snap: deleteField() }));
     await assertFails(updateDoc(ref(DONO), { uid: DONO, by: DONO, snap: deleteField() }));
+  });
+
+  it('⭐ vídeo ao vivo (§5e): quem organiza pede sem apagar a foto; a câmera responde', async () => {
+    const OFERTA = { id: 'vabc123456', sdp: 'v=0' };
+    await assertSucceeds(setDoc(ref(ATLETA), lado(ATLETA)));
+    await assertSucceeds(updateDoc(ref(DONO), { rtc_o: OFERTA, by: DONO }));
+    await assertSucceeds(updateDoc(ref(NOMEADO), { rtc_o: { ...OFERTA, id: 'vdef123456' }, by: NOMEADO }));
+    await assertSucceeds(setDoc(ref(ATLETA), { rtc_a: OFERTA }, { merge: true }));
+    // A oferta não leva outra coisa junto sem apagar a foto, nem é de outro, nem é a resposta.
+    await assertFails(updateDoc(ref(DONO), { rtc_o: OFERTA, calib: {}, calib_ms: 3, by: DONO }));
+    await assertFails(updateDoc(ref(DONO), { rtc_o: { ...OFERTA, id: 'vxyz123456' }, by: ATLETA }));
+    // Valor DIFERENTE do gravado: update idêntico não muda nada e passaria à toa.
+    await assertFails(updateDoc(ref(DONO), { rtc_a: { ...OFERTA, id: 'vfalsa1234' }, by: DONO }));
+    await assertFails(updateDoc(ref(ESTRANHO), { rtc_o: OFERTA, by: ESTRANHO }));
   });
 
   it('🔴 a foto: só da própria câmera, só JPEG, abaixo do teto; ninguém de fora lê', async () => {

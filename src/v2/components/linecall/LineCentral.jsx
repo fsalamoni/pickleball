@@ -12,7 +12,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Radio, Trash2, Users, Volume2, VolumeX, Download, Gavel, ChevronDown, BatteryLow, Target, CheckCircle2, AlertTriangle, Bell, BellOff, Crosshair, Play, Pause,
+  Radio, Trash2, Users, Volume2, VolumeX, Download, Gavel, ChevronDown, BatteryLow, Target, CheckCircle2, AlertTriangle, Bell, BellOff, Crosshair, Play, Pause, Video,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { V2Surface, V2Button, V2Badge, V2ErrorState, V2Skeleton } from '@/v2/ui/primitives';
@@ -29,6 +29,7 @@ import CourtDiagram from './CourtDiagram';
 import CourtMark from './CourtMark';
 import CameraInvite from './CameraInvite';
 import RemoteCalibration from './RemoteCalibration';
+import LiveView from './LiveView';
 import { setCameraRun } from '@/modules/linecall/services/lineCalibService';
 import { camDocId } from '@/modules/linecall/services/lineCallSync';
 import CallFlash from './CallFlash';
@@ -132,6 +133,8 @@ export default function LineCentral({ gameDay, live, podeLimpar = false, linkBas
   const [aberto, setAberto] = useState(null);
   // A posição sendo calibrada PELA CENTRAL (docs/53 §5d), uma câmera por vez.
   const [calibrando, setCalibrando] = useState(null);
+  // A posição vista AO VIVO pela central, com os ajustes de imagem (docs/53 §5e).
+  const [vendo, setVendo] = useState(null);
   const comecarPausar = (c, run) => setCameraRun(gameDay.id, camDocId(c.uid, c.position), user?.uid, run)
     .catch(() => toast.error(t('Não deu para falar com esta câmera. Ela está com a página aberta?')));
   // O lance grande é a MANCHETE (a mesma do telão): o mais grave dos últimos
@@ -249,6 +252,9 @@ export default function LineCentral({ gameDay, live, podeLimpar = false, linkBas
                         {c.name && <span className="text-xs text-gray-500">{c.name}</span>}
                         {podeLimpar && (
                           <span className="flex flex-wrap gap-1.5">
+                            <V2Button type="button" size="sm" variant="secondary" aria-pressed={vendo === p} onClick={() => setVendo(vendo === p ? null : p)}>
+                              <Video className="mr-1.5 h-4 w-4" /> {t('Ver ao vivo')}
+                            </V2Button>
                             <V2Button type="button" size="sm" variant={c.calibrated ? 'ghost' : 'secondary'} aria-pressed={calibrando === p} onClick={() => setCalibrando(calibrando === p ? null : p)}>
                               <Crosshair className="mr-1.5 h-4 w-4" /> {t('Calibrar daqui')}
                             </V2Button>
@@ -275,6 +281,15 @@ export default function LineCentral({ gameDay, live, podeLimpar = false, linkBas
           </div>
         </div>
       </V2Surface>
+
+      {podeLimpar && vendo && (
+        <LiveView
+          host={gameDay.id}
+          cam={occ[vendo] || null}
+          positionLabel={t(CAMERA_POSITIONS[vendo]?.label || vendo)}
+          onClose={() => setVendo(null)}
+        />
+      )}
 
       {podeLimpar && calibrando && (
         <RemoteCalibration

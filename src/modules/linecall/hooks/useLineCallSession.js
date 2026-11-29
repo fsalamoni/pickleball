@@ -37,6 +37,7 @@ import { createPoseDetector } from '../services/poseService.js';
 import { upsertLineCam, removeLineCam, postLineCall, HEARTBEAT_MS } from '../services/lineCallSync.js';
 import { cameraCalibSync, grabSnap } from '../services/lineCalibService.js';
 import { useCalibration } from './useCalibration.js';
+import { useLiveViewCamera } from './useLiveViewCamera.js';
 
 /** Largura da imagem reduzida em que a bola é procurada (px). */
 const SCAN_W = 480;
@@ -443,6 +444,9 @@ export function useLineCallSession(gameDayId, position, { layout = null, share =
     }
     if (todo.run !== null) { seen.current.runMs = remote.run_ms; setPendingRun(todo.run); }
   }, [remote, calibSync]);
+  // O vídeo ao vivo na central e os ajustes de imagem feitos de lá (docs/53 §5e).
+  const liveView = useLiveViewCamera({ calibSync, remote, stream, cameras, start, deviceId: () => sourceRef.current, fps });
+
   // Começar só com a calibração pronta e a câmera acima do mínimo (a mesma trava do botão).
   useEffect(() => {
     if (pendingRun === null) return;
@@ -644,6 +648,6 @@ export function useLineCallSession(gameDayId, position, { layout = null, share =
     ...cal, position: pos,
     videoRef, cameras, start, stream, settings, cameraError, cameraChecks, remote: remoteOn, remoteApplied, restoredFromCourt,
     running, setRunning, poseState, events, clearEvents, fps, frameMs, ball, shareError, battery, health,
-    restored, dismissRestored, drop,
+    restored, dismissRestored, drop, liveViewer: liveView.watching,
   };
 }

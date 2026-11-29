@@ -389,7 +389,10 @@ PELA CENTRAL (docs/53 §5d): com `fields`, grava em
 `{quadra}/line_calib/guest_…_{posição}` a foto da quadra (só JPEG em data URL,
 abaixo de 900 mil caracteres), o tamanho do vídeo, a calibração que a câmera
 tem e a última aplicada; sempre devolve o que quem organiza mandou
-(calibração, pedido de foto, começar/pausar), sem a foto. `leave` apaga também
+(calibração, pedido de foto, começar/pausar), sem a foto. Para o vídeo ao vivo
+na central (docs/53 §5e), devolve também o pedido `rtc_o` e aceita em `fields`
+a resposta `rtc_a` (`{ id, sdp }`, id de 8–40 letras/números, texto até 20 mil
+caracteres; o resto é recusado). `leave` apaga também
 a `line_calib` da câmera. Testes: `functions/lineGuest.test.js`.
 
 ### 7.3 Avatar criado por IA (`avatarAi`, `functions/avatarAi.js`, flag `avatar_creator`)

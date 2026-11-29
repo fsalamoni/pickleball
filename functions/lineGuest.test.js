@@ -140,6 +140,18 @@ describe('a calibração pela central (sem conta)', () => {
     expect(db.store.docs.has(CAL)).toBe(false);
   });
 
+  it('⭐ vídeo ao vivo: devolve o pedido da central e grava a resposta da câmera', async () => {
+    const db = cenario();
+    await chamar(db, { action: 'calib', fields: { vw: 1280 } });
+    const OFERTA = { id: 'vabc123456', sdp: 'v=0\r\n' };
+    db.store.docs.set(CAL, { ...db.store.docs.get(CAL), rtc_o: OFERTA, by: 'org' });
+    expect((await chamar(db, { action: 'calib' })).rtc_o).toEqual(OFERTA);
+    await chamar(db, { action: 'calib', fields: { rtc_a: { id: 'vabc123456', sdp: 'v=0\r\na=x\r\n', extra: 1 } } });
+    expect(db.store.docs.get(CAL).rtc_a).toEqual({ id: 'vabc123456', sdp: 'v=0\r\na=x\r\n' });
+    await expect(chamar(db, { action: 'calib', fields: { rtc_a: { id: '<b>', sdp: 'v=0' } } })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(chamar(db, { action: 'calib', fields: { rtc_a: { id: 'vabc123456', sdp: 'a'.repeat(20001) } } })).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
   it('🔴 sem convite válido, nada da calibração passa', async () => {
     const db = cenario({ line: false });
     await expect(chamar(db, { action: 'calib', fields: { snap: FOTO } })).rejects.toMatchObject({ message: g.NEUTRO });

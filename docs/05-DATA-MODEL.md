@@ -851,7 +851,11 @@ Dia de jogo criado por um atleta (primo do dia de jogo dos clubes, sem clube don
     data URL < 900 mil caracteres) + `snap_ms` e `applied_ms`; quem organiza
     grava `calib` + `calib_ms` (pontos em pixels do vídeo), `snap_req_ms`,
     `run` + `run_ms` e `by`, e toda escrita dele apaga `snap` (regras `lcCal`
-    e `lcCalOrg`). Ler/apagar: só a própria câmera e quem organiza. A câmera
+    e `lcCalOrg`). O VÍDEO AO VIVO na central (docs/53 §5e) usa o mesmo
+    documento só para o aperto de mão do WebRTC: quem organiza grava
+    `rtc_o: { id, sdp }` (sem apagar a foto, só com `by`) e a câmera
+    `rtc_a: { id, sdp }`; o vídeo vai direto entre os aparelhos, nunca ao
+    banco. Ler/apagar: só a própria câmera e quem organiza. A câmera
     apaga ao sair; a exclusão de conta acha pelo grupo `line_calib.uid`
     (índice de grupo em `fieldOverrides`)
 - coleção `tournament_line_courts/{torneio}_{quadra}` (flag `line_control`) —

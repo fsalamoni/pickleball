@@ -4,7 +4,7 @@
  * a câmera IP chega pela ponte e não aceita esses ajustes.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Aperture, Lock, Maximize } from 'lucide-react';
 
 import { V2Button, V2Badge } from '@/v2/ui/primitives';
@@ -18,9 +18,38 @@ const lerStats = (track) => {
   return st && Number.isFinite(st.deliveredFrames) ? { deliveredFrames: st.deliveredFrames, at: performance.now() } : null;
 };
 
-/** @param {{ stream: MediaStream, announcedFps?: number }} props */
-export default function WebcamTuning({ stream, announcedFps }) {
-  const track = stream?.getVideoTracks?.()[0];
+/** Uma faixa de ajuste que a câmera aceita (zoom, brilho): `{ min, max, step }`, ou null. */
+const faixa = (r) => (r && Number.isFinite(r.min) && Number.isFinite(r.max) && r.max > r.min
+  ? { min: r.min, max: r.max, step: Number.isFinite(r.step) && r.step > 0 ? r.step : (r.max - r.min) / 100 }
+  : null);
+
+/** Um controle deslizante que só manda o ajuste quando a pessoa para de arrastar. */
+function Deslizante({ label, r, value, onApply }) {
+  const [v, setV] = useState(value ?? r.min);
+  const timer = useRef(null);
+  useEffect(() => { if (Number.isFinite(value)) setV(value); }, [value]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const mudar = (n) => {
+    setV(n);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => onApply(n), 250);
+  };
+  return (
+    <label className="flex items-center gap-3 text-sm text-ink">
+      <span className="w-20 shrink-0 font-medium">{label}</span>
+      <input type="range" className="min-w-0 flex-1" min={r.min} max={r.max} step={r.step} value={v} onChange={(e) => mudar(Number(e.target.value))} />
+      <span className="w-12 shrink-0 text-right text-gray-500">{Math.round(v * 10) / 10}</span>
+    </label>
+  );
+}
+
+/**
+ * @param {{ stream?: MediaStream, track?: object, announcedFps?: number }} props
+ *   `track`: a câmera de OUTRO aparelho, vista pela central (`createRemoteTrack`):
+ *   os ajustes vão até ela e voltam com o resultado (docs/53 §5e)
+ */
+export default function WebcamTuning({ stream, track: remoteTrack = null, announcedFps }) {
+  const track = remoteTrack || stream?.getVideoTracks?.()[0];
   const [caps, setCaps] = useState(null);
   const [atual, setAtual] = useState(null); // id do tempo escolhido; null = automático
   const [erro, setErro] = useState(false);
@@ -39,7 +68,8 @@ export default function WebcamTuning({ stream, announcedFps }) {
   useEffect(() => {
     if (!track) return undefined;
     let antes = lerStats(track);
-    if (!antes) return undefined;
+    // A câmera de outro aparelho só diz os quadros depois da segunda notícia: espera.
+    if (!antes && !track.remote) return undefined;
     const id = setInterval(() => {
       const agora = lerStats(track);
       const n = deliveredFps(antes, agora);
@@ -84,7 +114,11 @@ export default function WebcamTuning({ stream, announcedFps }) {
     if (ok < partes.length) setErro(ok ? 'parcial' : true);
   };
   const angular = (on) => mudar({ advanced: [{ zoom: on ? grande : 1 }] }, () => setLargo(on));
-  if (!opcoes.length && entregue === null && !podeTravar && grande === null) return null;
+  const zoom = faixa(caps?.zoom);
+  const brilho = faixa(caps?.exposureCompensation);
+  const agora = (() => { try { return track?.getSettings?.() || {}; } catch { return {}; } })();
+  const deslizar = (k) => (n) => mudar({ advanced: [{ [k]: n }] }, () => {});
+  if (!opcoes.length && entregue === null && !podeTravar && grande === null && !zoom && !brilho) return null;
 
   return (
     <div className="space-y-2 rounded-2xl bg-paper p-3" data-dica="linhas-webcam-ajuste">
@@ -133,7 +167,14 @@ export default function WebcamTuning({ stream, announcedFps }) {
           </p>
         </div>
       )}
-      {erro === 'parcial' && <p className="text-sm text-amber-700" role="status">{t('A câmera travou só uma parte (o foco ou a cor); a outra ela segue ajustando sozinha. A imagem continua normal.')}</p>}
+      {(zoom || brilho) && (
+        <div className="space-y-2">
+          {zoom && <Deslizante label={t('Zoom')} r={zoom} value={agora.zoom} onApply={deslizar('zoom')} />}
+          {brilho && <Deslizante label={t('Brilho')} r={brilho} value={agora.exposureCompensation} onApply={deslizar('exposureCompensation')} />}
+          <p className="text-sm text-gray-500">{t('O zoom aproxima sem mexer na câmera; o brilho clareia ou escurece com o obturador no automático.')}</p>
+        </div>
+      )}
+      {erro === 'parcial' &&<p className="text-sm text-amber-700" role="status">{t('A câmera travou só uma parte (o foco ou a cor); a outra ela segue ajustando sozinha. A imagem continua normal.')}</p>}
       {erro === true && <p className="text-sm text-red-700" role="alert">{t('A câmera não aceitou esse ajuste. A imagem continua normal; ajuste pelo programa da câmera (OBSBOT Center, Logi Tune) se precisar.')}</p>}
     </div>
   );

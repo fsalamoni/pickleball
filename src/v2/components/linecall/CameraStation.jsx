@@ -381,6 +381,11 @@ export default function CameraStation({ gameDayId, position, layout, layoutPosit
                 {t('Câmera em lugar difícil de alcançar? Deixe-a aberta assim: quem organiza calibra e começa a análise pela central, sem tocar neste aparelho.')}
               </p>
             )}
+            {s.liveViewer && (
+              <p className="rounded-2xl bg-green-50 p-3 text-sm font-medium text-green-800" role="status">
+                {t('A central está vendo esta câmera ao vivo e pode ajustar a imagem daqui. Deixe a página aberta, com a tela ligada.')}
+              </p>
+            )}
             {remotoAgora && (
               <p className="rounded-2xl bg-green-50 p-3 text-sm font-medium text-green-800" role="status">
                 {t('A central calibrou esta câmera às {h}.', { h: fmtData(s.remoteApplied, { timeStyle: 'short' }) })}
