@@ -604,6 +604,53 @@ calibração chega, ele avisa "A central calibrou esta câmera às …".
   `calib`): grava a foto (só JPEG, abaixo do teto) e devolve o que quem
   organiza mandou; o aparelho pergunta a cada 4 s. `leave` apaga a foto.
 
+## 5e. Ver a câmera ao vivo e ajustar a imagem pela central (`useLiveView`, `LiveView`, `domain/liveView.js`)
+
+Celular preso a mais de 3 m de altura é **só uma câmera**: ninguém mexe na tela
+dele. Em cada câmera no ar, **"Ver ao vivo"** (só para quem organiza) abre na
+central o vídeo do aparelho e, ao lado, os ajustes de imagem — tudo aplicado
+NO aparelho, como se a câmera estivesse plugada no PC:
+
+- **Lente do aparelho**: as câmeras que o celular tem (traseira, 0,5×,
+  teleobjetiva); trocar recomeça os ajustes e desfaz a calibração (a tela diz).
+- **O mesmo `WebcamTuning` da câmera**: obturador (1/250 a 1/1000), travar foco
+  e cor, grande-angular pelo zoom, e agora **zoom** e **brilho**
+  (`exposureCompensation`) em controle deslizante — só o que AQUELA câmera
+  aceita (`getCapabilities`). "Chegando N quadros/s" mede o que o aparelho
+  entrega de verdade.
+- **Os pontos da calibração** que a câmera tem agora (`cur`), desenhados sobre
+  o vídeo: dá para ver na hora se ainda batem com a quadra. Tela cheia para
+  enquadrar.
+- No aparelho, um aviso: "A central está vendo esta câmera ao vivo".
+
+**Como funciona.** WebRTC **direto** entre o aparelho e a central: o vídeo não
+passa pelo servidor e não é gravado. O banco leva só o aperto de mão, no mesmo
+`line_calib/{camId}` da §5d: quem organiza grava a oferta `rtc_o: { id, sdp }`
+(a regra deixa gravar SEM apagar a foto, mas só a oferta e `by`); a câmera
+grava a resposta `rtc_a` — a convidada pela ação `calib` do `lineGuest`, que
+devolve `rtc_o` e aceita `rtc_a` (id e texto conferidos, até 20 mil
+caracteres). Sem "trickle": cada lado espera os próprios endereços e manda
+tudo de uma vez. A câmera só atende oferta que chegou depois que ela abriu
+(`offerToAnswer`). Os ajustes vão por um canal de dados da própria conexão:
+`set` (restrições — só as de imagem passam, `safeConstraints`), `cam` (trocar a
+lente, só uma das que o aparelho listou) e `hello`; a câmera responde `ack`
+a cada ajuste e manda `state` (capacidades, configuração, lentes, quadros
+entregues) a cada segundo. A central entrega ao `WebcamTuning` uma **trilha
+remota** (`createRemoteTrack`) com a cara de uma `MediaStreamTrack`.
+
+**O vídeo para a central é para olhar**: 15 quadros/s e até 2,5 Mbit/s, com a
+resolução mantida (`LIVE_ENCODING`). Quem julga é o próprio aparelho, sobre o
+vídeo cheio dele. Trocar de lente ou a câmera que caiu e voltou sozinha segue
+pela MESMA conexão (`replaceTrack`).
+
+**Rede.** Funciona melhor com o celular e o PC no mesmo Wi-Fi. Há um servidor
+STUN público para achar o caminho entre redes diferentes, mas não há TURN:
+celular no 4G e PC em outra rede pode não fechar — a tela diz "a câmera não
+respondeu"/"o vídeo caiu" e a calibração pela foto (§5d) segue valendo.
+Testado de ponta a ponta no Chromium com câmera simulada (vídeo 1280×720
+chegando inteiro, ajuste com resposta, troca de lente); falta o teste em
+campo com celulares de verdade.
+
 ## 5a. Montagens — "Como você vai montar?" (`domain/setupKits.js`, `SetupGuide`)
 
 A entrada do controle de linhas mostra quatro kits, com passo a passo, prós e

@@ -122,6 +122,12 @@ const SNAP_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/]/;
 const ZONE_RE = /^[a-z_]{1,20}$/;
 const pt = (p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: num(p.x), y: num(p.y) } : null);
 
+/** O aperto de mão do vídeo ao vivo (o mesmo `validRtc` de `domain/liveView.js`). */
+const RTC_ID_RE = /^[A-Za-z0-9_-]{8,40}$/;
+const SDP_MAX = 20000;
+const rtcValido = (x) => Boolean(x && typeof x === 'object' && typeof x.id === 'string' && RTC_ID_RE.test(x.id)
+  && typeof x.sdp === 'string' && x.sdp.length > 0 && x.sdp.length <= SDP_MAX);
+
 /** A calibração que a câmera diz ter (`cur`): só números e uma área com cara de id. */
 function limparCalib(c) {
   if (!c || typeof c !== 'object') return null;
@@ -159,6 +165,11 @@ async function calib(ctx, data) {
     if (Number.isFinite(f.applied_ms)) out.applied_ms = Math.round(f.applied_ms);
     const cur = limparCalib(f.cur);
     if (cur) out.cur = cur;
+    // A resposta ao vídeo ao vivo da central (docs/53 §5e): só o texto do WebRTC.
+    if (f.rtc_a !== undefined) {
+      if (!rtcValido(f.rtc_a)) throw new LineGuestError('invalid-argument', 'Resposta de vídeo inválida.');
+      out.rtc_a = { id: f.rtc_a.id, sdp: f.rtc_a.sdp };
+    }
     await ref.set(out, { merge: true });
   }
   const s = await ref.get();
@@ -172,6 +183,8 @@ async function calib(ctx, data) {
     run: typeof d.run === 'boolean' ? d.run : null,
     run_ms: d.run_ms || 0,
     vw: d.vw || null,
+    // O pedido de vídeo ao vivo da central (a câmera atende só o que for novo).
+    rtc_o: rtcValido(d.rtc_o) ? { id: d.rtc_o.id, sdp: d.rtc_o.sdp } : null,
   };
 }
 
