@@ -129,7 +129,8 @@ async function adminsSet(ctx, actor, data) {
   return { ok: true, admins: await Promise.all(novos.map((u) => pessoa(ctx, u))), game_days: dias };
 }
 
-const ACOES = { role, admins_set: adminsSet };
+// A operação do evento (presença, avisos, lembretes, tarefas, duplicar) mora em `eventOps.js`.
+const ACOES = { role, admins_set: adminsSet, ...require('./eventOps.js').ACOES };
 
 async function manage(ctx, actor, data = {}) {
   const fn = Object.hasOwn(ACOES, data.action) ? ACOES[data.action] : undefined;

@@ -17,13 +17,15 @@ já existe.
 | Vagas, acompanhantes e prazo | `event_invite_links` | `domain/seats.js` (`allocateSeats` e a régua; cópia de `functions/eventSeatsPolicy.js`), hooks `useEventSeats`/`useSaveEventSeats`/`useAttendEvent`; quadros `v2/components/events/EventSeatsSettings.jsx` (quem organiza) e `EventAttendanceCard.jsx` (quem responde, na aba Participantes e na página do convite); servidor `functions/eventSeats.js` + gatilho `eventInviteSeats` |
 | Financeiro | `event_finance` | `domain/finance.js` (situação, totais, resumo, sugestão pelos acompanhantes, Pix, planilha; cópia de `functions/eventFinancePolicy.js`), `services/eventFinanceService.js` (callable `eventFinance`, envio do comprovante, exportação), `hooks/useEventFinance.js`; telas em `v2/components/events/finance/` (`EventFinancePanel`, `MyEventDue`, `EventDuesBoard`, `EventFinanceSettings`, `DueSelection`, `EventAccountsPanel`; a aba Lançamentos é a `FedLedgerTab` das contas da federação), montadas na aba Financeiro de `V2EventDetail` (`?aba=financeiro`) e no `GameDayFinanceCard` do `GameDayModule` |
 | Gerir evento e administradores | `event_admins` (a área existe sem flag) | `domain/manage.js` (abas, limite), `services/eventManageService.js` (callable `eventManage`), `hooks/useEventManage.js` (`useEventRole`, `useSetEventAdmins`); página `v2/pages/V2EventManage.jsx` (`/clubes/:clubId/eventos/:eventId/gerir`) e `v2/components/events/EventAdminsPanel.jsx`; os painéis do evento ganham o modo de gestão (`V2EventDatesPanel gerir`, `V2EventParticipantsPanel gestao`, `EventFinancePanel view`) |
+| Operação do dia (presença, avisos, lembretes, tarefas, duplicar) | `event_operations` | `domain/ops.js` (limites e grupos, paridade com `functions/eventOps.js`), hooks `useEventOps`/`useEventNoticePreview`/`useEventOpsAction` em `hooks/useEventManage.js`; telas em `v2/components/events/ops/` (abas Presença, Avisos e Tarefas de `V2EventManage` e "Duplicar" na aba Geral) |
 | Convite por link | `event_invite_links` | `domain/invite.js` (validades, respostas, token; cópia de `functions/eventInvitePolicy.js`), `services/eventInviteService.js` (callable `eventInvite`), `hooks/useEventInvite.js`; quadro `v2/components/events/EventInviteLinkPanel.jsx` (na aba Participantes do evento e no `GameDayInviteLinkCard` do `GameDayModule`) e a página `v2/pages/V2EventInvite.jsx` (`/convite/evento/:token`) |
 
 O servidor é dono dos dados novos: `functions/eventTargets.js` (quem vê,
 participa e organiza cada evento ou dia de jogo — a mesma conta para todas as
 ferramentas do evento), `functions/eventWall.js`, `functions/eventInvite.js` e
 `functions/eventFinance.js` (com as contas do evento) e `functions/eventManage.js`
-(administradores). A operação entra na próxima etapa da frente.
+(administradores) com as ações de `functions/eventOps.js` (operação) e a varredura
+`eventReminders` (lembretes).
 
 ## Regras que não podem regredir
 
@@ -36,6 +38,11 @@ ferramentas do evento), `functions/eventWall.js`, `functions/eventInvite.js` e
   administrador extra só vale enquanto for membro do clube; só o dono (quem
   criou, admin do clube, admin da plataforma) muda a lista. `event_admins` não
   tem regra.
+- **Lembrete nunca repete**: o id do aviso é determinístico (`evr_…`); a janela é
+  larga para a varredura seguinte alcançar a que falhou. O aviso por grupo não
+  sai para zero, conta antes e leva `sent_by` (é texto de pessoa, não do servidor).
+- **Duplicar copia AJUSTES, nunca pessoas nem dinheiro**: datas, respostas,
+  pagamentos, lançamentos, rateio, fechamento e prazos ficam no evento antigo.
 - Os dias de jogo do evento seguem a lista por `event_admin_uids`: nunca troque
   `admin_uids` inteiro a partir da lista do evento (apagaria quem o dia nomeou).
 

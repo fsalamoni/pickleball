@@ -749,6 +749,8 @@ A gestão do evento de clube (docs/59 §8) mora em `functions/eventManage.js`
 |---|---|---|---|
 | `eventManage` | callable | a ÚNICA leitura e escrita de `event_admins`. `role` (sem flag): o papel de quem chama — `organizer`, `owner`, `treasurer` e, para quem organiza, `admins` com nome e foto; `admins_set` (flag `event_admins`, só o dono): até 10 membros do clube, convite no evento privado, aviso a quem entrou, auditoria `event_admins_set`, e os dias de jogo do evento recebem a lista (`admin_uids` + `event_admin_uids`) | página do evento ("Gerir evento"), `V2EventManage` |
 | `eventAdminsGameDay` | `onDocumentCreated` `game_days/{gameDayId}` | dia de jogo NOVO de um evento de clube nasce com os administradores do evento | — |
+| `eventManage` (operação, `functions/eventOps.js`) | callable | flag `event_operations`, só quem organiza, a ÚNICA escrita de `event_ops`: `ops` (presença, tarefas, avisos enviados, lembretes), `checkin` (só quem confirmou), `notice_preview` + `notify` (aviso a um grupo, até 500 caracteres, 10 min entre avisos, `sent_by`, auditoria `event_notice_sent`), `task_add`/`task_toggle`/`task_remove` (transação), `reminders_set`, `copy_from` (duplicar: vagas, financeiro, administradores, lembretes e tarefas; auditoria `event_duplicated`) | `V2EventManage` |
+| `eventReminders` | `onSchedule` `20 * * * *` (Brasília) | nos eventos com `reminders_on`: "Amanhã" (data entre 20 h e 28 h), "Responda" (48 h antes do prazo de resposta), "Pagamento" (72 h antes do prazo de pagamento), id determinístico `evr_…`; um evento que falha não segura os outros | — |
 
 O financeiro do evento (docs/59 §6) mora em `functions/eventFinance.js`
 (régua em `eventFinancePolicy.js`, paridade em `eventFinance.test.js`):
@@ -760,7 +762,7 @@ O financeiro do evento (docs/59 §6) mora em `functions/eventFinance.js`
 Os gatilhos `eventWallCleanupClubEvent` e `eventWallCleanupGameDay` também
 apagam os links do evento ou do dia (`cleanupLinks`), o financeiro
 (`cleanupFinance`) e, no evento de clube, os ajustes de vagas
-(`cleanupSettings`) e os administradores (`cleanupAdmins`). A exclusão de conta apaga
+(`cleanupSettings`), os administradores (`cleanupAdmins`) e a operação (`cleanupOps`). A exclusão de conta apaga
 os links que a pessoa gerou (`DELETE_BY_QUERY`, `created_by`).
 
 ## 9. Motores duplicados e testes de paridade

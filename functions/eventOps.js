@@ -1,0 +1,380 @@
+/**
+ * OPERAÇÃO DO EVENTO DE CLUBE (flag `event_operations`, docs/59 §9): presença
+ * no dia, aviso para um grupo, lembretes automáticos, tarefas da organização e
+ * duplicar o evento para a próxima edição.
+ *
+ * `event_ops/club_event_{id}` NÃO tem regra: só este servidor grava (o
+ * `firestore.rules` está no teto). As ações entram pela callable `eventManage`
+ * (mesmo papel: quem ORGANIZA, decidido por `eventTargets.js`); os lembretes
+ * saem da varredura `eventReminders`, com id determinístico (nunca repetem).
+ */
+const { resolveTarget } = require('./eventTargets.js');
+const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
+const { FederationError } = require('./federations.js');
+const FP = require('./eventFinancePolicy.js');
+const SP = require('./eventSeatsPolicy.js');
+
+const COL = 'event_ops';
+/** Limites — cópia em `src/modules/events/domain/ops.js` (paridade em `eventOps.test.js`). */
+const LIMITS = Object.freeze({ TASKS_MAX: 60, TASK_TEXT_MAX: 120, WHO_MAX: 40, NOTICE_MAX: 500, NOTICE_GAP_MS: 10 * 60 * 1000, NOTICES_KEPT: 20 });
+/** Para quem vai o aviso. Gravado no histórico: nunca renomeie. */
+const SEGMENTS = Object.freeze(['all', 'going', 'invited', 'maybe', 'waitlist', 'unpaid']);
+const HORA = 60 * 60 * 1000;
+
+const falha = (code, msg) => { throw new FederationError(code, msg); };
+const texto = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
+
+async function flagLigada(ctx) {
+  const s = await ctx.db.collection('platform_settings').doc('global').get();
+  return Boolean(s.exists && (s.data().feature_flags || {}).event_operations === true);
+}
+
+async function organiza(ctx, actor, data) {
+  if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
+  if (!(await flagLigada(ctx))) falha('failed-precondition', 'A operação de eventos não está disponível.');
+  const alvo = await resolveTarget(ctx, actor, { kind: 'club_event', id: data.id });
+  if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento faz isso.');
+  return alvo;
+}
+
+async function lerOps(ctx, key) {
+  const s = await ctx.db.collection(COL).doc(key).get();
+  const d = s.exists ? s.data() : {};
+  return {
+    checkins: d.checkins && typeof d.checkins === 'object' ? d.checkins : {},
+    tasks: Array.isArray(d.tasks) ? d.tasks : [],
+    notices: Array.isArray(d.notices) ? d.notices : [],
+    reminders_on: d.reminders_on === true,
+    last_notice_ms: Number(d.last_notice_ms) || 0,
+  };
+}
+
+function base(alvo, ctx) {
+  return { kind: 'club_event', event_id: alvo.id, club_id: alvo.clubId, updated_ms: ctx.now };
+}
+
+function auditoria(ctx, batch, actor, action, alvo, details) {
+  batch.set(ctx.db.collection('audit_logs').doc(), {
+    log_number: Number(`${ctx.now}${Math.floor(Math.random() * 900 + 100)}`),
+    action, entity_type: 'club_event', entity_id: alvo.id, actor_uid: actor.uid, details, created_at: ctx.Timestamp.fromMillis(ctx.now),
+  });
+}
+
+function paraTela(ops) {
+  return {
+    checkins: Object.fromEntries(Object.entries(ops.checkins).map(([u, c]) => [u, { ms: c.ms || 0 }])),
+    tasks: ops.tasks.map((x) => ({ id: x.id, text: x.text, who: x.who || '', done: x.done === true })),
+    notices: ops.notices.map((n) => ({ ms: n.ms, segment: n.segment, count: n.count })),
+    reminders_on: ops.reminders_on,
+    next_notice_ms: ops.last_notice_ms ? ops.last_notice_ms + LIMITS.NOTICE_GAP_MS : 0,
+  };
+}
+
+async function ops(ctx, actor, data) {
+  const alvo = await organiza(ctx, actor, data);
+  return { ok: true, ...paraTela(await lerOps(ctx, alvo.key)) };
+}
+
+/** Quem é de cada grupo: as respostas do evento e, para "não pagou", o financeiro ligado. */
+async function destinatarios(ctx, alvo) {
+  const [inv, fin, dues] = await Promise.all([
+    ctx.db.collection('event_invites').where('event_id', '==', alvo.id).get(),
+    ctx.db.collection('event_finance').doc(alvo.key).get(),
+    ctx.db.collection('event_dues').where('target_key', '==', alvo.key).get(),
+  ]);
+  const por = { all: new Set(), going: new Set(), invited: new Set(), maybe: new Set(), waitlist: new Set(), unpaid: new Set() };
+  inv.docs.forEach((d) => {
+    const x = d.data();
+    if (!x.user_id || x.status === 'not_going') return;
+    por.all.add(x.user_id);
+    if (por[x.status]) por[x.status].add(x.user_id);
+  });
+  if (fin.exists && fin.data().enabled === true) {
+    dues.docs.forEach((d) => { const x = d.data(); if (x.payer_uid && FP.dueBalance(x) > 0) por.unpaid.add(x.payer_uid); });
+  }
+  return por;
+}
+
+async function noticePreview(ctx, actor, data) {
+  const alvo = await organiza(ctx, actor, data);
+  const por = await destinatarios(ctx, alvo);
+  return { ok: true, counts: Object.fromEntries(SEGMENTS.map((s) => [s, por[s].size])) };
+}
+
+async function notify(ctx, actor, data) {
+  const alvo = await organiza(ctx, actor, data);
+  if (!SEGMENTS.includes(data.segment)) falha('invalid-argument', 'Escolha para quem vai o aviso.');
+  const msg = String(data.message == null ? '' : data.message).trim().slice(0, LIMITS.NOTICE_MAX);
+  if (msg.length < 3) falha('invalid-argument', 'Escreva o aviso.');
+  const atual = await lerOps(ctx, alvo.key);
+  if (atual.last_notice_ms && ctx.now - atual.last_notice_ms < LIMITS.NOTICE_GAP_MS) {
+    falha('resource-exhausted', 'Espere alguns minutos entre um aviso e outro.');
+  }
+  const por = await destinatarios(ctx, alvo);
+  const uids = [...por[data.segment]].filter((u) => u !== actor.uid);
+  if (!uids.length) falha('failed-precondition', 'Ninguém neste grupo para avisar.');
+  const title = tx('Aviso do evento "{evento}"', { evento: alvo.title });
+  // O texto é da organização: vai como está; só o título é traduzido.
+  const i18n = i18nDoAviso({ title });
+  for (let i = 0; i < uids.length; i += 400) {
+    const w = ctx.db.batch();
+    uids.slice(i, i + 400).forEach((u) => w.set(ctx.db.collection('notifications').doc(), {
+      user_id: u, title: textoDoAviso(title), message: msg, ...(i18n ? { i18n } : {}),
+      type: 'generic', link: alvo.link, read: false, archived: false, sent_by: actor.uid, // texto de quem organiza: vale como aviso de pessoa, não do servidor
+      created_at: ctx.Timestamp.fromMillis(ctx.now),
+    }));
+    await w.commit();
+  }
+  const w = ctx.db.batch();
+  const notices = [{ ms: ctx.now, segment: data.segment, count: uids.length }, ...atual.notices].slice(0, LIMITS.NOTICES_KEPT);
+  w.set(ctx.db.collection(COL).doc(alvo.key), { ...base(alvo, ctx), notices, last_notice_ms: ctx.now }, { merge: true });
+  auditoria(ctx, w, actor, 'event_notice_sent', alvo, { segment: data.segment, count: uids.length });
+  await w.commit();
+  return { ok: true, count: uids.length };
+}
+
+async function checkin(ctx, actor, data) {
+  const alvo = await organiza(ctx, actor, data);
+  const uid = String(data.uid || '').slice(0, 128);
+  if (!uid) falha('invalid-argument', 'Escolha quem chegou.');
+  const present = data.present !== false;
+  const inv = await ctx.db.collection('event_invites').doc(`${alvo.id}_${uid}`).get();
+  if (present && (!inv.exists || inv.data().status !== 'going')) falha('failed-precondition', 'Só quem confirmou presença entra na lista do dia.');
+  const ref = ctx.db.collection(COL).doc(alvo.key);
+  const res = await ctx.db.runTransaction(async (t) => {
+    const s = await t.get(ref);
+    const d = s.exists ? s.data() : {};
+    const checkins = { ...(d.checkins || {}) };
+    // Sem quem marcou: a marca não guarda outra pessoa (a exclusão de conta não precisa caçá-la).
+    if (present) checkins[uid] = { ms: ctx.now };
+    else delete checkins[uid];
+    t.set(ref, { ...base(alvo, ctx), checkins, checkin_uids: Object.keys(checkins) }, { merge: true });
+    return checkins;
+  });
+  return { ok: true, checkins: Object.fromEntries(Object.entries(res).map(([u, c]) => [u, { ms: c.ms }])) };
+}
+
+/** As tarefas mudam uma de cada vez, numa transação: duas pessoas da organização não se atropelam. */
+async function mudarTarefas(ctx, actor, data, fn) {
+  const alvo = await organiza(ctx, actor, data);
+  const ref = ctx.db.collection(COL).doc(alvo.key);
+  const tasks = await ctx.db.runTransaction(async (t) => {
+    const s = await t.get(ref);
+    const atuais = s.exists && Array.isArray(s.data().tasks) ? s.data().tasks : [];
+    const novas = fn(atuais);
+    t.set(ref, { ...base(alvo, ctx), tasks: novas }, { merge: true });
+    return novas;
+  });
+  return { ok: true, tasks: tasks.map((x) => ({ id: x.id, text: x.text, who: x.who || '', done: x.done === true })) };
+}
+
+const taskAdd = (ctx, actor, data) => mudarTarefas(ctx, actor, data, (atuais) => {
+  const text = texto(data.text, LIMITS.TASK_TEXT_MAX);
+  if (!text) falha('invalid-argument', 'Escreva a tarefa.');
+  if (atuais.length >= LIMITS.TASKS_MAX) falha('resource-exhausted', 'Tarefas demais (até 60). Apague as feitas.');
+  return [...atuais, { id: `t${ctx.now.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, text, who: texto(data.who, LIMITS.WHO_MAX), done: false }];
+});
+
+const taskToggle = (ctx, actor, data) => mudarTarefas(ctx, actor, data, (atuais) => {
+  if (!atuais.some((x) => x.id === data.task_id)) falha('not-found', 'Tarefa não encontrada.');
+  return atuais.map((x) => (x.id === data.task_id ? { ...x, done: x.done !== true, done_ms: x.done !== true ? ctx.now : null } : x));
+});
+
+const taskRemove = (ctx, actor, data) => mudarTarefas(ctx, actor, data, (atuais) => atuais.filter((x) => x.id !== data.task_id));
+
+async function remindersSet(ctx, actor, data) {
+  const alvo = await organiza(ctx, actor, data);
+  const on = data.on === true;
+  const w = ctx.db.batch();
+  w.set(ctx.db.collection(COL).doc(alvo.key), { ...base(alvo, ctx), reminders_on: on }, { merge: true });
+  auditoria(ctx, w, actor, 'event_reminders_set', alvo, { on });
+  await w.commit();
+  return { ok: true, reminders_on: on };
+}
+
+/**
+ * DUPLICAR: o evento novo já foi criado pela tela (`createClubEvent`, como
+ * qualquer evento); aqui ele recebe os AJUSTES do anterior — vagas e
+ * acompanhantes, o financeiro (categorias, extras, Pix, tesoureiros), os
+ * administradores, os lembretes e as tarefas (desmarcadas). Nada de quem
+ * participou, pagou ou lançou vai junto, nem prazos (são de outra data).
+ */
+async function copyFrom(ctx, actor, data) {
+  const novo = await organiza(ctx, actor, data);
+  if (!novo.owner) falha('permission-denied', 'Só quem criou o evento novo copia os ajustes.');
+  const velho = await resolveTarget(ctx, actor, { kind: 'club_event', id: data.from });
+  if (!velho.canModerate) falha('permission-denied', 'Você não organiza o evento de origem.');
+  if (velho.clubId !== novo.clubId || velho.id === novo.id) falha('invalid-argument', 'Copie de um evento do mesmo clube.');
+  const [seats, fin, adm, op] = await Promise.all([
+    ctx.db.collection('event_settings').doc(velho.key).get(),
+    ctx.db.collection('event_finance').doc(velho.key).get(),
+    ctx.db.collection('event_admins').doc(velho.key).get(),
+    lerOps(ctx, velho.key),
+  ]);
+  const w = ctx.db.batch();
+  const copiado = [];
+  if (seats.exists) {
+    const s = SP.normalizeSettings(seats.data());
+    w.set(ctx.db.collection('event_settings').doc(novo.key), {
+      capacity: s.capacity, companions_max: s.companions_max, respond_by_ms: null, updated_ms: ctx.now, updated_by: actor.uid,
+    });
+    copiado.push('seats');
+  }
+  if (fin.exists) {
+    const r = FP.normalizeFinance({ ...fin.data(), enabled: false });
+    if (r.settings) {
+      const enabled = fin.data().enabled === true && r.settings.categories.length > 0;
+      w.set(ctx.db.collection('event_finance').doc(novo.key), {
+        ...r.settings, enabled, pay_by_ms: null, target_kind: 'club_event', target_id: novo.id, updated_ms: ctx.now, updated_by: actor.uid,
+      });
+      // O sinal público do financeiro no documento do evento (como `eventFinance` grava).
+      w.set(ctx.db.collection('club_events').doc(novo.id), { finance_on: enabled }, { merge: true });
+      copiado.push('finance');
+    }
+  }
+  const admins = adm.exists && Array.isArray(adm.data().uids) ? adm.data().uids.filter((u) => u !== novo.doc.created_by) : [];
+  if (admins.length) {
+    const membros = await Promise.all(admins.map((u) => ctx.db.collection('club_members').doc(`${novo.clubId}_${u}`).get()));
+    const ficam = admins.filter((u, i) => membros[i].exists);
+    if (ficam.length) {
+      w.set(ctx.db.collection('event_admins').doc(novo.key), {
+        kind: 'club_event', event_id: novo.id, club_id: novo.clubId, uids: ficam, updated_ms: ctx.now, updated_by: actor.uid,
+      });
+      copiado.push('admins');
+    }
+  }
+  if (op.reminders_on || op.tasks.length) {
+    w.set(ctx.db.collection(COL).doc(novo.key), {
+      ...base(novo, ctx), reminders_on: op.reminders_on,
+      tasks: op.tasks.map((x) => ({ id: x.id, text: x.text, who: x.who || '', done: false })),
+    }, { merge: true });
+    copiado.push('ops');
+  }
+  auditoria(ctx, w, actor, 'event_duplicated', novo, { from: velho.id, copied: copiado });
+  await w.commit();
+  return { ok: true, copied: copiado };
+}
+
+/** "2026-12-05T19:00" (hora de Brasília, como a tela grava) → ms. */
+function msDaData(v) {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(String(v || ''));
+  if (!m) return null;
+  const ms = Date.parse(`${m[1]}T${m[2]}:00-03:00`);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * Os lembretes de UM evento: o que a varredura manda agora. Janelas largas
+ * (a varredura roda de hora em hora e uma falha alcança na seguinte); o id
+ * determinístico não deixa repetir.
+ *   - "é amanhã": a data começa entre 20 h e 28 h daqui, para quem vai;
+ *   - "responda": o prazo de resposta vence nas próximas 48 h, para quem não respondeu;
+ *   - "pague": o prazo de pagamento vence nas próximas 72 h, para quem deve.
+ */
+function lembretesDoEvento({ alvo, now, dates, invites, settings, finance, dues }) {
+  const fila = [];
+  const link = alvo.link;
+  const vai = invites.filter((i) => i.status === 'going' && i.user_id);
+  dates.forEach((dt) => {
+    const ms = msDaData(dt.date_time);
+    if (!ms || ms <= now + 20 * HORA || ms > now + 28 * HORA) return;
+    const naoVai = new Set(dt.recusas || []);
+    vai.filter((i) => !naoVai.has(i.user_id)).forEach((i) => fila.push({
+      id: `evr_${alvo.id}_${dt.id}_${i.user_id}_amanha`, uid: i.user_id,
+      title: tx('Amanhã: {evento}', { evento: alvo.title }),
+      message: tx('O evento é amanhã. Confira o horário e o local na página do evento.'), link,
+    }));
+  });
+  const s = SP.normalizeSettings(settings || {});
+  if (s.respond_by_ms && s.respond_by_ms > now && s.respond_by_ms <= now + 48 * HORA) {
+    invites.filter((i) => i.status === 'invited' && i.user_id).forEach((i) => fila.push({
+      id: `evr_${alvo.id}_${i.user_id}_responder_${s.respond_by_ms}`, uid: i.user_id,
+      title: tx('Responda ao convite: {evento}', { evento: alvo.title }),
+      message: tx('O prazo para dizer se vai termina em breve.'), link,
+    }));
+  }
+  const prazo = finance && finance.enabled === true ? Number(finance.pay_by_ms) : 0;
+  if (prazo && prazo > now && prazo <= now + 72 * HORA) {
+    dues.filter((d) => d.payer_uid && FP.dueBalance(d) > 0 && !d.declared_ms).forEach((d) => fila.push({
+      id: `evr_${alvo.id}_${d.payer_uid}_pagar_${prazo}`, uid: d.payer_uid,
+      title: tx('Pagamento do evento {evento}', { evento: alvo.title }),
+      message: tx('O prazo de pagamento termina em breve. O Pix está na página do evento.'), link: `${link}?aba=financeiro`,
+    }));
+  }
+  return fila;
+}
+
+/** Varredura (de hora em hora): os eventos com lembretes ligados. */
+async function reminders(ctx) {
+  if (!(await flagLigada(ctx))) return { avisos: 0, desligada: true };
+  const { db } = ctx;
+  const ligados = await db.collection(COL).where('reminders_on', '==', true).get();
+  let avisos = 0;
+  for (const doc of ligados.docs) {
+    const eventId = doc.data().event_id;
+    try {
+      const ev = await db.collection('club_events').doc(String(eventId)).get();
+      if (!ev.exists) continue;
+      const e = ev.data();
+      const alvo = { id: String(eventId), title: String(e.title || 'Evento').slice(0, 80), link: `/clubes/${e.club_id}/eventos/${eventId}` };
+      const [dSnap, iSnap, set, fin, dues] = await Promise.all([
+        db.collection('club_events').doc(alvo.id).collection('dates').get(),
+        db.collection('event_invites').where('event_id', '==', alvo.id).get(),
+        db.collection('event_settings').doc(doc.id).get(),
+        db.collection('event_finance').doc(doc.id).get(),
+        db.collection('event_dues').where('target_key', '==', doc.id).get(),
+      ]);
+      const proximas = dSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        .filter((d) => { const ms = msDaData(d.date_time); return ms && ms > ctx.now + 20 * HORA && ms <= ctx.now + 28 * HORA; });
+      // Quem disse "não vou" para AQUELA data não recebe o "é amanhã".
+      for (const d of proximas) {
+        const r = await db.collection('club_events').doc(alvo.id).collection('date_rsvps').where('date_id', '==', d.id).get();
+        d.recusas = r.docs.map((x) => x.data()).filter((x) => x.status === 'not_going').map((x) => x.user_id);
+      }
+      const fila = lembretesDoEvento({
+        alvo, now: ctx.now, dates: proximas, invites: iSnap.docs.map((d) => d.data()),
+        settings: set.exists ? set.data() : null, finance: fin.exists ? fin.data() : null, dues: dues.docs.map((d) => d.data()),
+      }).filter((a) => a.id.length <= 300 && !a.id.includes('/'));
+      for (let i = 0; i < fila.length; i += 200) {
+        const lote = fila.slice(i, i + 200);
+        const existe = await Promise.allSettled(lote.map((a) => db.collection('notifications').doc(a.id).get()));
+        const batch = db.batch();
+        let n = 0;
+        lote.forEach((a, j) => {
+          if (existe[j].status !== 'fulfilled' || existe[j].value.exists) return;
+          const i18n = i18nDoAviso({ title: a.title, message: a.message });
+          batch.set(db.collection('notifications').doc(a.id), {
+            user_id: a.uid, title: textoDoAviso(a.title), message: textoDoAviso(a.message), ...(i18n ? { i18n } : {}),
+            type: 'generic', link: a.link, read: false, archived: false, origin: 'server', created_at: ctx.Timestamp.fromMillis(ctx.now),
+          });
+          n += 1;
+        });
+        if (n) await batch.commit();
+        avisos += n;
+      }
+    } catch (err) {
+      // Um evento que falha não segura os outros; a próxima varredura tenta de novo.
+      if (ctx.logger) ctx.logger.error('eventReminders: evento', { eventId, err: String(err && err.message) });
+    }
+  }
+  return { avisos, eventos: ligados.size };
+}
+
+/** O evento foi APAGADO: a operação sai junto. */
+async function cleanupOps(ctx, eventId) {
+  await ctx.db.collection(COL).doc(`club_event_${eventId}`).delete();
+}
+
+const ACOES = {
+  ops,
+  notice_preview: noticePreview,
+  notify,
+  checkin,
+  task_add: taskAdd,
+  task_toggle: taskToggle,
+  task_remove: taskRemove,
+  reminders_set: remindersSet,
+  copy_from: copyFrom,
+};
+
+module.exports = { ACOES, reminders, cleanupOps, lembretesDoEvento, msDaData, COL, LIMITS, SEGMENTS };

@@ -403,6 +403,7 @@ participa.
 | Conversa e mural | **Participantes** (`?aba=participantes`): o mesmo `V2EventParticipantsPanel` com `gestao` — visibilidade, vagas e prazo, convite por link e tirar alguém da lista |
 | Financeiro só depois que a organização liga (`finance_on`): a minha participação e o resumo (`EventFinancePanel view="participant"`) | **Administradores** (`?aba=administradores`, flag `event_admins`) |
 | "Gerir evento" no topo, só para quem organiza ou é tesoureiro | **Financeiro** (`?aba=financeiro`, flag `event_finance`): caixa, lançamentos, prestação de contas e configuração (`view="staff"`, sem a minha participação) |
+| | **Presença**, **Avisos** e **Tarefas** (`?aba=presenca`, `avisos`, `tarefas`, flag `event_operations`, §9) e "Duplicar" na aba Geral |
 
 Quem entra é decidido pelo **servidor** (`useEventRole` → callable
 `eventManage`, ação `role`): o documento do evento é gravável por quem
@@ -443,8 +444,56 @@ outros administradores veem a lista e não a mudam.
 - Desligar a flag impede nomear; quem já foi nomeado continua. Apagar o evento
   apaga a lista; a exclusão de conta tira a pessoa da lista.
 
-## 9. Próximas partes
+## 9. Operação do dia (flag `event_operations`, default OFF)
 
-A operação do evento (check-in, lembretes, duplicar o evento, pendências na
-Minha área, ajuda e dicas) entra na próxima etapa e será descrita aqui quando
-estiver no código.
+Ferramentas da organização para o dia a dia do evento de clube, em três abas
+novas de **Gerir evento** e num botão na aba Geral. Tudo mora em
+`event_ops/club_event_{id}` (**sem regra**) e passa pela callable
+`eventManage` (as ações vêm de `functions/eventOps.js`), só para quem
+**organiza** (o papel de `eventTargets.js`, administradores do evento
+inclusive) e só com a flag.
+
+- **Presença** (`?aba=presenca`, `EventCheckinPanel`): a lista de quem
+  confirmou ("vou"), com "Marcar chegada", a hora e o total de lugares contando
+  os acompanhantes (`checkinSummary`). Só quem confirmou entra (o servidor
+  recusa o resto). Com o financeiro ligado, "Receber um pagamento na hora" leva
+  ao Financeiro, onde o pagamento em dinheiro é lançado. A marca guarda só a
+  hora (`checkins.{uid}.ms`) e a lista `checkin_uids` (a exclusão de conta
+  tira a pessoa).
+- **Avisos** (`?aba=avisos`, `EventNoticesPanel`):
+  - **Lembretes automáticos**, ligados por evento (`reminders_on`). A varredura
+    `eventReminders` (de hora em hora, aos 20 min) manda, com id determinístico
+    `evr_…` (nunca repete): "Amanhã: {evento}" a quem confirmou, quando uma
+    data começa entre 20 h e 28 h dali (menos quem disse "não vou" para aquela
+    data); "Responda ao convite" a quem não respondeu, nas 48 h antes do prazo
+    de resposta (docs/59 §5); e "Pagamento do evento" a quem deve e não
+    informou "Já paguei", nas 72 h antes do prazo de pagamento (§6). A data
+    gravada pela tela (`date_time`, `2026-12-05T19:00`) é hora de Brasília.
+  - **Mandar um aviso** para UM grupo (`notice_preview` conta antes, `notify`
+    envia): todos que responderam ou foram convidados, quem confirmou, quem não
+    respondeu, quem disse talvez, lista de espera e, com o financeiro ligado,
+    quem ainda não pagou. Não envia para zero nem para quem manda; até 500
+    caracteres; 10 minutos entre um aviso e outro. O aviso leva `sent_by` (texto
+    de quem organiza, não do servidor), vai ao sino com o título traduzido e
+    entra no histórico (os 20 últimos, só grupo, quantidade e hora), com
+    auditoria `event_notice_sent`.
+- **Tarefas** (`?aba=tarefas`, `EventTasksPanel`): "quem leva o quê", até 60,
+  com responsável em texto livre e feito/não feito. Cada mudança é uma
+  transação (`task_add`, `task_toggle`, `task_remove`): duas pessoas da
+  organização não se atropelam. Só a organização vê.
+- **Duplicar** (aba Geral, `EventDuplicateDialog`): o evento novo nasce como
+  qualquer evento (`createClubEvent`, quem duplica é quem cria) e o servidor
+  copia os ajustes (`copy_from`, só do mesmo clube, de um evento que a pessoa
+  organiza): vagas e acompanhantes, o financeiro (categorias, extras, Pix,
+  tesoureiros, transparência), os administradores que ainda são membros, os
+  lembretes e as tarefas desmarcadas. **Não** vão datas, respostas, pagamentos,
+  lançamentos, rateio, fechamento nem prazos. A tela leva às Datas do evento
+  novo; se a cópia falhar, o evento novo fica e a tela avisa.
+
+Desligar a flag tira as abas e o botão e para os lembretes; nada é apagado.
+Apagar o evento apaga `event_ops`.
+
+## 10. Próximas partes
+
+As pendências do evento na Minha área e a ajuda (artigo, guia e dicas) entram
+na próxima etapa e serão descritas aqui quando estiverem no código.

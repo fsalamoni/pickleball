@@ -31,6 +31,10 @@ vi.mock('@/v2/components/clubs/V2EventParticipantsPanel', () => ({ default: ({ g
 vi.mock('@/v2/components/clubs/V2EventChat', () => ({ default: () => null }));
 vi.mock('@/v2/components/events/EventAdminsPanel', () => ({ default: () => <div>painel de administradores</div> }));
 vi.mock('@/v2/components/events/finance/EventFinancePanel', () => ({ default: ({ view }) => <div>financeiro view={view}</div> }));
+vi.mock('@/v2/components/events/ops/EventCheckinPanel', () => ({ default: () => <div>painel de presença</div> }));
+vi.mock('@/v2/components/events/ops/EventNoticesPanel', () => ({ default: () => <div>painel de avisos</div> }));
+vi.mock('@/v2/components/events/ops/EventTasksPanel', () => ({ default: () => <div>painel de tarefas</div> }));
+vi.mock('@/v2/components/events/ops/EventDuplicateDialog', () => ({ default: () => <div>diálogo de duplicar</div> }));
 
 const { default: V2EventManage } = await import('./V2EventManage');
 const { default: V2EventDetail } = await import('./V2EventDetail');
@@ -79,6 +83,24 @@ describe('Gerir evento', () => {
     expect(botao('Administradores')).toBeFalsy();
     expect(botao('Financeiro')).toBeFalsy();
     expect(botao('Dados do evento')).toBeTruthy();
+  });
+
+  it('operação ligada: presença, avisos, tarefas e duplicar', async () => {
+    estado.flags = { event_operations: true };
+    await montar('/clubes/c1/eventos/ev1/gerir?aba=presenca');
+    await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });
+    expect(container.textContent).toContain('painel de presença');
+    ['Avisos', 'Tarefas'].forEach((a) => expect(botao(a), a).toBeTruthy());
+    await act(async () => { botao('Dados do evento').click(); });
+    await act(async () => { botao('Duplicar').click(); });
+    await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });
+    expect(container.textContent).toContain('diálogo de duplicar');
+  });
+
+  it('operação desligada: sem as abas nem o duplicar', async () => {
+    await montar('/clubes/c1/eventos/ev1/gerir?aba=presenca');
+    expect(botao('Presença')).toBeFalsy();
+    expect(botao('Duplicar')).toBeFalsy();
   });
 
   it('tesoureiro: só o financeiro', async () => {

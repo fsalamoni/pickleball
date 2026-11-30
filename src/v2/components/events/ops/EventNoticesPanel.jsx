@@ -1,0 +1,110 @@
+/**
+ * AVISOS do evento de clube (flag `event_operations`, docs/59 §9): os
+ * lembretes automáticos (ligados por evento) e o aviso que a organização manda
+ * para UM grupo — quem confirmou, quem não respondeu, quem não pagou. A tela
+ * mostra quantas pessoas recebem ANTES de enviar e não envia para zero.
+ */
+import React, { useId, useState } from 'react';
+import { toast } from 'sonner';
+import { Send } from 'lucide-react';
+import { useEventNoticePreview, useEventOps, useEventOpsAction } from '@/modules/events/hooks/useEventManage';
+import { EVENT_NOTICE_SEGMENTS, EVENT_NOTICE_SEGMENT_LABELS, EVENT_OPS_LIMITS } from '@/modules/events/domain/ops';
+import { V2Button, V2ErrorState, V2Field, V2Select, V2Skeleton, V2Surface, V2Textarea, V2Toggle } from '@/v2/ui/primitives';
+import { t, fmtData } from '@/core/i18n';
+
+export default function EventNoticesPanel({ event, financeOn = false }) {
+  const id = useId();
+  const ops = useEventOps(event.id);
+  const previa = useEventNoticePreview(event.id);
+  const acao = useEventOpsAction(event.id);
+  const [segment, setSegment] = useState('going');
+  const [message, setMessage] = useState('');
+
+  if (ops.isLoading) return <V2Skeleton className="h-48 rounded-3xl" />;
+  if (ops.isError) {
+    return <V2ErrorState inline title={t('Não foi possível carregar os avisos')} onRetry={() => ops.refetch()} />;
+  }
+  const d = ops.data || {};
+  const grupos = EVENT_NOTICE_SEGMENTS.filter((s) => s !== 'unpaid' || financeOn);
+  const conta = previa.data?.counts?.[segment];
+  const esperar = d.next_notice_ms && d.next_notice_ms > Date.now();
+
+  const lembretes = async (on) => {
+    try {
+      await acao.mutateAsync({ action: 'reminders_set', on });
+      toast.success(on ? t('Lembretes ligados') : t('Lembretes desligados'));
+    } catch (err) {
+      toast.error(err.message || t('Não foi possível concluir. Tente de novo.'));
+    }
+  };
+  const enviar = async (e) => {
+    e.preventDefault();
+    try {
+      const r = await acao.mutateAsync({ action: 'notify', segment, message });
+      toast.success(t('Aviso enviado para {n} pessoa(s)', { n: r.count }));
+      setMessage('');
+    } catch (err) {
+      toast.error(err.message || t('Não foi possível concluir. Tente de novo.'));
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <V2Surface data-dica="evento-lembretes">
+        <V2Toggle
+          id={`${id}-lembretes`}
+          checked={d.reminders_on === true}
+          disabled={acao.isPending}
+          onChange={lembretes}
+          label={t('Lembretes automáticos')}
+          hint={t('Na véspera de cada data, quem confirmou recebe "é amanhã". Perto do prazo, quem não respondeu é lembrado de responder e quem deve, de pagar.')}
+        />
+      </V2Surface>
+
+      <V2Surface>
+        <form className="space-y-4" onSubmit={enviar} data-dica="evento-aviso">
+          <h2 className="text-base font-black text-ink">{t('Mandar um aviso')}</h2>
+          <V2Field label={t('Para quem')} htmlFor={`${id}-seg`}>
+            <V2Select id={`${id}-seg`} value={segment} onChange={(e) => setSegment(e.target.value)}>
+              {grupos.map((s) => (
+                <option key={s} value={s}>
+                  {t(EVENT_NOTICE_SEGMENT_LABELS[s])}
+                  {previa.data ? ` (${previa.data.counts[s] || 0})` : ''}
+                </option>
+              ))}
+            </V2Select>
+          </V2Field>
+          <V2Field
+            label={t('Aviso')}
+            htmlFor={`${id}-msg`}
+            hint={t('{n} de {max} caracteres. Chega no sino e leva à página do evento.', { n: message.length, max: EVENT_OPS_LIMITS.NOTICE_MAX })}
+          >
+            <V2Textarea id={`${id}-msg`} value={message} maxLength={EVENT_OPS_LIMITS.NOTICE_MAX} onChange={(e) => setMessage(e.target.value)} rows={3} required />
+          </V2Field>
+          {previa.isError && <p className="text-sm text-gray-600">{t('Não deu para contar quem recebe agora. O envio confere de novo.')}</p>}
+          {esperar && <p className="text-sm text-gray-600">{t('Espere alguns minutos entre um aviso e outro.')}</p>}
+          <V2Button type="submit" disabled={acao.isPending || esperar || conta === 0 || message.trim().length < 3}>
+            <Send className="h-4 w-4" aria-hidden="true" />
+            {conta != null ? t('Enviar para {n} pessoa(s)', { n: conta }) : t('Enviar')}
+          </V2Button>
+        </form>
+      </V2Surface>
+
+      {Array.isArray(d.notices) && d.notices.length > 0 && (
+        <V2Surface>
+          <h2 className="text-base font-black text-ink">{t('Avisos enviados')}</h2>
+          <ul className="mt-2 divide-y divide-gray-100">
+            {d.notices.map((n) => (
+              <li key={n.ms} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                <span className="font-semibold text-ink">{t(EVENT_NOTICE_SEGMENT_LABELS[n.segment] || 'Aviso')}</span>
+                <span className="text-gray-500">
+                  {t('{n} pessoa(s)', { n: n.count })} · {fmtData(new Date(n.ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </V2Surface>
+      )}
+    </div>
+  );
+}
