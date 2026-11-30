@@ -175,6 +175,7 @@ export const INVITE_STATUS_LABELS = Object.freeze({
 export const INVITE_SOURCE = Object.freeze({
   CLUB: 'club', // atleta do clube
   PLATFORM: 'platform', // outro atleta da plataforma (convidado em evento privado)
+  LINK: 'link', // chegou pelo link de convite (docs/59 §4; gravado só pelo servidor)
 });
 
 /** Origem de um participante do dia de jogo. */

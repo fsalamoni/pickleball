@@ -723,6 +723,21 @@ A exclusão de conta (`coletarMural` em `accountDeletion.js`) apaga as
 publicações e os comentários da pessoa e tira a curtida e a denúncia dela das
 publicações dos outros. Comentário de outra pessoa nunca é apagado por ela.
 
+## 8e. Convite por link do evento (flag `event_invite_links`)
+
+Lógica em `functions/eventInvite.js`, régua em `functions/eventInvitePolicy.js`
+(testes e paridade com `src/modules/events/domain/invite.js` em
+`eventInvite.test.js`). Quem organiza e quem vê sai de `resolveTarget`
+(`functions/eventTargets.js`), como no mural. Doc: [`59-EVENTOS.md`](./59-EVENTOS.md) §4.
+
+| Função | Tipo / gatilho | O que faz | Quem chama |
+|---|---|---|---|
+| `eventInvite` | callable (só `peek` aceita quem não entrou) | a ÚNICA leitura e escrita de `event_invite_links`: `link_get`, `link_create` (apaga o anterior), `link_revoke` (quem organiza; dia de arena, do jogo aberto e arquivado recusam); `peek` (o mínimo para a página, mesma resposta para todo link inválido); `respond` (evento: cria ou troca `event_invites` com `source: 'link'` numa transação, a 1ª resposta "vou"/"talvez" avisa quem organiza; dia de jogo: só "vou", põe a pessoa no dia e avisa quem criou); `date_join` (presença numa data e, com "vou", o dia de jogo dela — também para o convidado de fora do clube na página do evento). Entrar no dia (`entrarNoDia`, transação) acrescenta `member_uids` + `invited_uids` e cria o participante. Auditoria em `audit_logs` | `/convite/evento/:token`, aba Participantes do evento, cartão Convite por link do dia de jogo, datas do evento |
+
+Os gatilhos `eventWallCleanupClubEvent` e `eventWallCleanupGameDay` também
+apagam os links do evento ou do dia (`cleanupLinks`). A exclusão de conta apaga
+os links que a pessoa gerou (`DELETE_BY_QUERY`, `created_by`).
+
 ## 9. Motores duplicados e testes de paridade
 
 O pacote de Functions não importa `src/`, então estas regras existem **duas

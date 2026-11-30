@@ -262,6 +262,21 @@ nomeado, gestor da arena e admin do clube (dia de jogo).
 | Fixar, devolver ao mural, ajustes | ✖ | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`pin`, `restore`, `settings`) |
 | Ver publicação oculta por denúncias | ✖ | ✖ | ✔ a própria | ✔ | ✔ | **Cloud Function** (`list`) |
 
+### 4.5b Convite por link do evento (flag `event_invite_links`) — detalhe em [`59`](./59-EVENTOS.md) §4
+
+`event_invite_links` não tem regra: toda leitura e escrita é a callable
+`eventInvite`. "Org" tem o sentido da tabela do mural. O que o link concede é
+um convite comum (`event_invites`, `source: 'link'`): dali em diante valem as
+regras do evento (`isEventInvitee`).
+
+| Ação | Visitante sem conta | Conta com o link | Org | Plat | Onde |
+|---|---|---|---|---|---|
+| Gerar, trocar, desligar o link | ✖ | ✖ | ✔ (não no dia de arena, do jogo aberto ou arquivado) | ✔ | **Cloud Function** (`link_*`) |
+| Ver título, quem convidou, local e próximas datas | ✔ | ✔ | ✔ | ✔ | **Cloud Function** (`peek`) |
+| Responder vou / talvez / não vou (vira convidado do evento) | ✖ | ✔ | — | — | **Cloud Function** (`respond`) |
+| Entrar no dia de jogo do evento ou do atleta | ✖ | ✔ (só "vou"; sair é o "Sair" de sempre) | — | — | **Cloud Function** (`respond`, `date_join`) |
+| Convidado de fora do clube dizer "vou" numa data com dia de jogo | — | ✔ convidado do evento | — | — | **Cloud Function** (`date_join`) |
+
 ### 4.6 Arena
 
 | Ação | Atl | GesA (`manager`) | Dono (`owner`) | Plat | Onde |

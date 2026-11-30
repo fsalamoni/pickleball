@@ -17,6 +17,8 @@ export const GAME_DAY_SECTION = Object.freeze({
   LINE_CONTROL: 'gameday:line-control',
   /* Mural do dia de jogo (flag `event_wall`, docs/59 §3), também do `GameDayModule`. */
   WALL: 'gameday:wall',
+  /* Convite por link do dia de jogo do atleta (flag `event_invite_links`, docs/59 §4). */
+  INVITE_LINK: 'gameday:invite-link',
 
   /* Dia de jogo do atleta — grade (Americano, Mexicano, Rei da Quadra) */
   PARTICIPANTS: 'gameday:participants',

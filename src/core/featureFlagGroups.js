@@ -47,7 +47,7 @@ export const FLAG_GROUPS = Object.freeze([
     // convite por link e financeiro — docs/59.
     id: 'events',
     label: tk('Eventos'),
-    keys: [FEATURE_FLAG.EVENT_RICH_TEXT, FEATURE_FLAG.EVENT_WALL],
+    keys: [FEATURE_FLAG.EVENT_RICH_TEXT, FEATURE_FLAG.EVENT_WALL, FEATURE_FLAG.EVENT_INVITE_LINKS],
   },
   {
     id: 'career',

@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Trash2, UserPlus, Users, Globe, Lock } from 'lucide-react';
+import { Trash2, UserPlus, Users, Globe, Lock, Link2 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -19,10 +19,14 @@ import {
   useRemoveEventInvite,
   useUpdateEvent,
   useClubMembers,
+  useMyMembership,
 } from '@/modules/clubs/hooks/useClubs';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
 import { useAthletes } from '@/modules/athletes/hooks/useAthletes';
 import {
   INVITE_STATUS,
+  INVITE_STATUS_LABELS,
   INVITE_SOURCE,
   EVENT_VISIBILITY,
   isPrivateEvent,
@@ -30,8 +34,15 @@ import {
 import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
 import { t } from '@/core/i18n';
 
+const EventInviteLinkPanel = lazy(() => import('@/v2/components/events/EventInviteLinkPanel'));
+
+/** A cor da resposta: vou (verde), talvez (âmbar), não vou (vermelho), sem resposta (neutro). */
+const TOM_DA_RESPOSTA = { [INVITE_STATUS.GOING]: 'green', [INVITE_STATUS.MAYBE]: 'amber', [INVITE_STATUS.NOT_GOING]: 'red' };
+
 export default function V2EventParticipantsPanel({ event, clubId }) {
-  const { user } = useAuth();
+  const { user, isPlatformAdmin = false } = useAuth();
+  const linkLigado = useFeatureFlag(FEATURE_FLAG.EVENT_INVITE_LINKS);
+  const { data: membership = null } = useMyMembership(clubId);
   const { data: invites = [], isLoading, isError, refetch } = useEventInvites(event.id);
   // Sem a lista de convites não se sabe quem já participa: "Participar" e
   // "Convidar" poderiam repetir o que já foi feito, e "sem participantes"
@@ -46,6 +57,8 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
 
   const isPrivate = isPrivateEvent(event);
   const isManager = user?.uid === event.created_by;
+  // Quem organiza (o mesmo que o servidor confere para o link): criador, admin do clube, admin da plataforma.
+  const organiza = isManager || membership?.role === 'admin' || isPlatformAdmin === true;
   const myInvite = invites.find((i) => i.user_id === user?.uid);
   const myStatus = myInvite?.status;
 
@@ -87,9 +100,12 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
     }
   };
 
+  const contar = (st) => invites.filter((i) => i.status === st).length;
   const counts = {
-    participants: invites.filter((i) => i.status !== INVITE_STATUS.INVITED).length,
-    invited: invites.filter((i) => i.status === INVITE_STATUS.INVITED).length,
+    going: contar(INVITE_STATUS.GOING),
+    maybe: contar(INVITE_STATUS.MAYBE),
+    notGoing: contar(INVITE_STATUS.NOT_GOING),
+    invited: contar(INVITE_STATUS.INVITED),
   };
 
   return (
@@ -134,6 +150,19 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
         </div>
       </V2Surface>
 
+      {/* Convite por link (flag `event_invite_links`): só para quem organiza. */}
+      {linkLigado && organiza && (
+        <V2Surface className="p-4 sm:p-5" data-dica="evento-convite-link">
+          <div className="mb-3 flex items-center gap-2">
+            <Link2 className="h-5 w-5 text-ink" aria-hidden="true" />
+            <h3 className="font-display text-base font-bold text-ink">{t('Convite por link')}</h3>
+          </div>
+          <Suspense fallback={<V2Skeleton className="h-20 rounded-3xl" />}>
+            <EventInviteLinkPanel alvo={{ kind: 'club_event', id: event.id }} title={event.title} />
+          </Suspense>
+        </V2Surface>
+      )}
+
       {/* Participantes */}
       <V2Surface className="p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
@@ -148,8 +177,10 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
 
         {!convitesFalharam && (
           <div className="mt-3 flex flex-wrap gap-2">
-            <V2Badge tone="green">{counts.participants} participante(s)</V2Badge>
-            <V2Badge tone="neutral">{counts.invited} convite(s) pendente(s)</V2Badge>
+            <V2Badge tone="green">{t('{n} vão', { n: counts.going })}</V2Badge>
+            {counts.maybe > 0 && <V2Badge tone="amber">{t('{n} talvez', { n: counts.maybe })}</V2Badge>}
+            {counts.notGoing > 0 && <V2Badge tone="red">{t('{n} não vão', { n: counts.notGoing })}</V2Badge>}
+            <V2Badge tone="neutral">{t('{n} sem resposta', { n: counts.invited })}</V2Badge>
           </div>
         )}
 
@@ -179,11 +210,12 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
                           {inv.user_id === event.created_by && <span className="ml-1 text-xs text-ink">{t('(organizador)')}</span>}
                         </div>
                         {inv.source === INVITE_SOURCE.PLATFORM && <div className="text-2xs text-gray-500">{t('Convidado da plataforma')}</div>}
+                        {inv.source === INVITE_SOURCE.LINK && <div className="text-2xs text-gray-500">{t('Chegou pelo link de convite')}</div>}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <V2Badge tone={inv.status === INVITE_STATUS.INVITED ? 'neutral' : 'green'}>
-                        {inv.status === INVITE_STATUS.INVITED ? t('Convidado') : t('Participante')}
+                      <V2Badge tone={TOM_DA_RESPOSTA[inv.status] || 'neutral'}>
+                        {t(INVITE_STATUS_LABELS[inv.status] || INVITE_STATUS_LABELS[INVITE_STATUS.INVITED])}
                       </V2Badge>
                       {canRemove && inv.user_id !== event.created_by && (
                         <button onClick={() => handleRemove(inv.user_id)} className="text-gray-400 transition-colors hover:text-red-600" title={t('Remover')}>
