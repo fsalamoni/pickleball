@@ -1,7 +1,7 @@
 /**
  * CONVITE POR LINK DO EVENTO — a régua (lado do SERVIDOR). Cópia de
  * `src/modules/events/domain/invite.js`, com paridade em
- * `eventInvite.parity.test.js`: mudar num lado só reprova.
+ * `eventInvite.test.js`: mudar num lado só reprova.
  */
 /** Por quanto tempo o link vale (dias). O primeiro é o padrão da tela. */
 const INVITE_LINK_DAYS = Object.freeze([30, 7, 90]);

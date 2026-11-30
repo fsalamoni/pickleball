@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Trash2, UserPlus, Users, Globe, Lock, Link2 } from 'lucide-react';
+import { Trash2, UserPlus, Users, Globe, Lock, Link2, Ticket } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -24,6 +24,8 @@ import {
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { useAthletes } from '@/modules/athletes/hooks/useAthletes';
+import { useAttendEvent, useEventSeats } from '@/modules/events/hooks/useEventInvite';
+import { COMPANION_KIND_LABELS, partyCounts } from '@/modules/events/domain/seats';
 import {
   INVITE_STATUS,
   INVITE_STATUS_LABELS,
@@ -35,9 +37,11 @@ import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Skeleton, V2Surface } 
 import { t } from '@/core/i18n';
 
 const EventInviteLinkPanel = lazy(() => import('@/v2/components/events/EventInviteLinkPanel'));
+const EventSeatsSettings = lazy(() => import('@/v2/components/events/EventSeatsSettings'));
+const EventAttendanceCard = lazy(() => import('@/v2/components/events/EventAttendanceCard'));
 
 /** A cor da resposta: vou (verde), talvez (âmbar), não vou (vermelho), sem resposta (neutro). */
-const TOM_DA_RESPOSTA = { [INVITE_STATUS.GOING]: 'green', [INVITE_STATUS.MAYBE]: 'amber', [INVITE_STATUS.NOT_GOING]: 'red' };
+const TOM_DA_RESPOSTA = { [INVITE_STATUS.GOING]: 'green', [INVITE_STATUS.MAYBE]: 'amber', [INVITE_STATUS.NOT_GOING]: 'red', [INVITE_STATUS.WAITLIST]: 'amber' };
 
 export default function V2EventParticipantsPanel({ event, clubId }) {
   const { user, isPlatformAdmin = false } = useAuth();
@@ -51,6 +55,10 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
   // Enquanto carrega também não se sabe: o botão só aparece com a lista na mão.
   const semSaberQuemParticipa = convitesFalharam || isLoading;
   const setResponse = useSetEventResponse(event);
+  // Com o convite por link ligado, a resposta passa pelo servidor: vagas,
+  // lista de espera, acompanhantes e prazo (docs/59 §5).
+  const seats = useEventSeats(event.id, { enabled: linkLigado });
+  const attend = useAttendEvent(event.id);
   const removeInvite = useRemoveEventInvite(event.id);
   const updateEvent = useUpdateEvent(event.id);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -71,6 +79,15 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
       toast.success(t('Você agora participa deste evento.'));
     } catch (err) {
       toast.error(err.message || t('Não foi possível participar.'));
+    }
+  };
+
+  const handleAnswer = async (answer, party) => {
+    try {
+      const r = await attend.mutateAsync({ answer, party });
+      toast.success(r?.status === INVITE_STATUS.WAITLIST ? t('Evento lotado: você entrou na lista de espera.') : t('Resposta registrada.'));
+    } catch (err) {
+      toast.error(t(err?.message || 'Não foi possível concluir. Tente de novo.'));
     }
   };
 
@@ -106,6 +123,8 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
     maybe: contar(INVITE_STATUS.MAYBE),
     notGoing: contar(INVITE_STATUS.NOT_GOING),
     invited: contar(INVITE_STATUS.INVITED),
+    waitlist: contar(INVITE_STATUS.WAITLIST),
+    companions: invites.filter((i) => i.status === INVITE_STATUS.GOING).reduce((n, i) => n + partyCounts(i.party).total, 0),
   };
 
   return (
@@ -134,6 +153,21 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
       </V2Surface>
 
       {/* Minha participação */}
+      {linkLigado ? (
+        <V2Surface className="p-4 sm:p-5">
+          <h3 className="mb-3 font-display text-sm font-bold text-ink">{t('Sua participação')}</h3>
+          {seats.isLoading || isLoading ? (
+            <V2Skeleton className="h-20 rounded-3xl" />
+          ) : seats.isError || convitesFalharam ? (
+            <V2ErrorState inline title={t('Não foi possível carregar a sua resposta')} onRetry={() => { seats.refetch(); refetch(); }} />
+          ) : (
+            <Suspense fallback={<V2Skeleton className="h-20 rounded-3xl" />}>
+              <EventAttendanceCard seats={seats.data} myStatus={myStatus} myParty={myInvite?.party} pending={attend.isPending} onAnswer={handleAnswer} />
+            </Suspense>
+          )}
+          <p className="mt-3 text-xs text-gray-500">{t('Confirme sua presença em cada dia de jogo na aba “Detalhes e dias de jogo”.')}</p>
+        </V2Surface>
+      ) : (
       <V2Surface className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -149,6 +183,20 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
           )}
         </div>
       </V2Surface>
+      )}
+
+      {/* Vagas, acompanhantes e prazo: só para quem organiza. */}
+      {linkLigado && organiza && (
+        <V2Surface className="p-4 sm:p-5" data-dica="evento-vagas">
+          <div className="mb-3 flex items-center gap-2">
+            <Ticket className="h-5 w-5 text-ink" aria-hidden="true" />
+            <h3 className="font-display text-base font-bold text-ink">{t('Vagas, acompanhantes e prazo')}</h3>
+          </div>
+          <Suspense fallback={<V2Skeleton className="h-24 rounded-3xl" />}>
+            <EventSeatsSettings eventId={event.id} />
+          </Suspense>
+        </V2Surface>
+      )}
 
       {/* Convite por link (flag `event_invite_links`): só para quem organiza. */}
       {linkLigado && organiza && (
@@ -178,6 +226,8 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
         {!convitesFalharam && (
           <div className="mt-3 flex flex-wrap gap-2">
             <V2Badge tone="green">{t('{n} vão', { n: counts.going })}</V2Badge>
+            {counts.companions > 0 && <V2Badge tone="green">{t('+{n} acompanhantes', { n: counts.companions })}</V2Badge>}
+            {counts.waitlist > 0 && <V2Badge tone="amber">{t('{n} na lista de espera', { n: counts.waitlist })}</V2Badge>}
             {counts.maybe > 0 && <V2Badge tone="amber">{t('{n} talvez', { n: counts.maybe })}</V2Badge>}
             {counts.notGoing > 0 && <V2Badge tone="red">{t('{n} não vão', { n: counts.notGoing })}</V2Badge>}
             <V2Badge tone="neutral">{t('{n} sem resposta', { n: counts.invited })}</V2Badge>
@@ -211,6 +261,11 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
                         </div>
                         {inv.source === INVITE_SOURCE.PLATFORM && <div className="text-2xs text-gray-500">{t('Convidado da plataforma')}</div>}
                         {inv.source === INVITE_SOURCE.LINK && <div className="text-2xs text-gray-500">{t('Chegou pelo link de convite')}</div>}
+                        {partyCounts(inv.party).total > 0 && (
+                          <div className="text-2xs text-gray-500">
+                            {t('Com: {nomes}', { nomes: inv.party.map((p) => `${p.name || t('sem nome')} (${t(COMPANION_KIND_LABELS[p.kind] || '')})`).join(', ') })}
+                          </div>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">

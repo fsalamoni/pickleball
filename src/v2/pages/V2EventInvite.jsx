@@ -20,7 +20,8 @@ import { toast } from 'sonner';
 import { CalendarDays, CalendarPlus, MapPin, PartyPopper, Swords } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useInviteAnswer, useInvitePeek } from '@/modules/events/hooks/useEventInvite';
-import { INVITE_ANSWER_LABELS, INVITE_LINK_ANSWERS, eventDateParts } from '@/modules/events/domain/invite';
+import { eventDateParts } from '@/modules/events/domain/invite';
+import EventAttendanceCard from '@/v2/components/events/EventAttendanceCard';
 import { useLeaveGameDay } from '@/modules/games/hooks/useGameDays';
 import { buildICS, brtDateTime, icsFilename } from '@/modules/tournament/domain/ics';
 import { V2Badge, V2Button, V2ErrorState, V2Page, V2PageIntro, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
@@ -191,12 +192,13 @@ function ComConta({ token }) {
   const peek = useInvitePeek(token, user?.uid);
   const responder = useInviteAnswer(token);
 
-  async function responderEvento(answer) {
+  async function responderEvento(answer, party) {
     try {
-      await responder.mutateAsync({ action: 'respond', answer });
-      toast.success(answer === 'not_going' ? t('Resposta registrada. Obrigado por avisar.') : t('Resposta registrada.'));
+      const r = await responder.mutateAsync({ action: 'respond', answer, party });
+      toast.success(r?.status === 'waitlist' ? t('Evento lotado: você entrou na lista de espera.')
+        : answer === 'not_going' ? t('Resposta registrada. Obrigado por avisar.') : t('Resposta registrada.'));
     } catch (err) {
-      toast.error(err?.message || t('Não foi possível concluir. Tente de novo.'));
+      toast.error(t(err?.message || 'Não foi possível concluir. Tente de novo.'));
     }
   }
 
@@ -250,14 +252,8 @@ function ComConta({ token }) {
           <Cabecalho p={p} />
         </div>
         <section className="space-y-2" aria-labelledby="convite-pergunta">
-          <h3 id="convite-pergunta" className="text-center font-display text-base font-bold text-ink">{t('Você vai?')}</h3>
-          <div className="flex flex-wrap justify-center gap-2">
-            {INVITE_LINK_ANSWERS.map((a) => (
-              <V2Button key={a} type="button" variant={status === a ? 'primary' : 'ghost'} aria-pressed={status === a} disabled={responder.isPending} onClick={() => responderEvento(a)}>
-                {t(INVITE_ANSWER_LABELS[a])}
-              </V2Button>
-            ))}
-          </div>
+          <h3 id="convite-pergunta" className="font-display text-base font-bold text-ink">{t('Você vai?')}</h3>
+          <EventAttendanceCard seats={p.seats} myStatus={status} myParty={p.my?.party} pending={responder.isPending} onAnswer={responderEvento} />
         </section>
         {vai && p.dates.length > 0 && (
           <section aria-labelledby="convite-datas">

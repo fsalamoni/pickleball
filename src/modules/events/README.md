@@ -14,6 +14,7 @@ já existe.
 |---|---|---|
 | Descrição formatada | `event_rich_text` | `core/domain/richText.js` (puro), `components/ui/markdown-editor.jsx`, `components/ui/markdown-content.jsx`; usados em `clubs/components/EventFormDialog.jsx`, `v2/pages/V2EventDetail.jsx` e `v2/components/clubs/V2ClubEvents.jsx` |
 | Mural | `event_wall` | `domain/wall.js` (limites, cópia de `functions/eventWallPolicy.js`), `services/eventWallService.js` (callable `eventWall` e a exportação), `hooks/useEventWall.js`; tela `v2/components/events/EventWall.jsx`, montada na aba Mural de `V2EventDetail` (`?aba=mural`) e no `GameDayWallCard` do `GameDayModule` |
+| Vagas, acompanhantes e prazo | `event_invite_links` | `domain/seats.js` (`allocateSeats` e a régua; cópia de `functions/eventSeatsPolicy.js`), hooks `useEventSeats`/`useSaveEventSeats`/`useAttendEvent`; quadros `v2/components/events/EventSeatsSettings.jsx` (quem organiza) e `EventAttendanceCard.jsx` (quem responde, na aba Participantes e na página do convite); servidor `functions/eventSeats.js` + gatilho `eventInviteSeats` |
 | Convite por link | `event_invite_links` | `domain/invite.js` (validades, respostas, token; cópia de `functions/eventInvitePolicy.js`), `services/eventInviteService.js` (callable `eventInvite`), `hooks/useEventInvite.js`; quadro `v2/components/events/EventInviteLinkPanel.jsx` (na aba Participantes do evento e no `GameDayInviteLinkCard` do `GameDayModule`) e a página `v2/pages/V2EventInvite.jsx` (`/convite/evento/:token`) |
 
 O servidor é dono dos dados novos: `functions/eventTargets.js` (quem vê,
@@ -55,3 +56,11 @@ O financeiro entra nas próximas etapas da frente.
   arena). O token nunca vai para outra URL (`helpLinkFor` o troca por `link`).
 - A régua do convite (`domain/invite.js`) tem paridade em
   `functions/eventInvite.test.js`.
+- **Quem fica com a vaga é UMA conta** (`allocateSeats`, paridade em
+  `functions/eventSeats.test.js`): quem já está confirmado mantém o lugar e a
+  fila ocupa o que sobra. `waitlist` só o servidor grava. Como o navegador
+  ainda grava o convite direto, o gatilho `eventInviteSeats` refaz a conta a
+  cada escrita. Ela precisa continuar determinística, senão o gatilho entra
+  em laço.
+- `event_settings` não tem regra e o acompanhante não guarda nada além de
+  adulto/criança e o primeiro nome.

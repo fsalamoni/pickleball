@@ -24,6 +24,7 @@
  */
 const crypto = require('crypto');
 const P = require('./eventInvitePolicy.js');
+const Seats = require('./eventSeats.js');
 const { resolveTarget, organizerUids } = require('./eventTargets.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
@@ -214,8 +215,10 @@ async function peek(ctx, actor, data) {
     ]);
     const porData = new Map(respostas.docs.map((r) => [r.data().date_id, r.data().status]));
     const jogos = await Promise.all(datas.map((dt) => (dt.game_day_id ? participanteDe(ctx, dt.game_day_id, uid) : null)));
+    const c = convite.exists ? convite.data() : null;
     my = {
-      status: convite.exists ? (convite.data().status || 'invited') : null,
+      status: c ? (c.status || 'invited') : null,
+      party: c && Array.isArray(c.party) ? c.party : [],
       organizer: alvo.canModerate,
       dates: Object.fromEntries(datas.map((dt, i) => [dt.id, { rsvp: porData.get(dt.id) || null, joined: Boolean(jogos[i]) }])),
     };
@@ -229,8 +232,52 @@ async function peek(ctx, actor, data) {
     location: texto(d.location, 160),
     visibility: d.visibility === 'private' ? 'private' : 'public',
     dates: datas.map((dt) => ({ id: dt.id, date_time: texto(dt.date_time, 30), location: texto(dt.location, 160), game_day: Boolean(dt.game_day_id), game_day_id: dt.game_day_id || null })),
+    seats: await Seats.seatsView(ctx, alvo.id, uid),
     my,
   };
+}
+
+/** Evento de clube que a pessoa vê (para as ações sem token). */
+async function eventoVisivel(ctx, actor, data) {
+  const alvo = await resolveTarget(ctx, actor, { kind: 'club_event', id: data.id });
+  if (alvo.kind !== 'club_event') falha('invalid-argument', 'Evento inválido.');
+  if (!alvo.canSee) falha('permission-denied', 'Você não tem acesso a este evento.');
+  return alvo;
+}
+
+/** As vagas, os acompanhantes e o prazo do evento (quem vê o evento lê). */
+async function seatsGet(ctx, actor, data) {
+  const alvo = await eventoVisivel(ctx, actor, data);
+  return Seats.seatsView(ctx, alvo.id, actor.uid);
+}
+
+/** Quem organiza muda as vagas, os acompanhantes e o prazo; a fila anda na hora. */
+async function seatsSave(ctx, actor, data) {
+  await exigeFlag(ctx);
+  const alvo = await eventoVisivel(ctx, actor, data);
+  if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento muda as vagas.');
+  return Seats.saveSettings(ctx, actor, alvo.id, data);
+}
+
+/**
+ * A resposta de quem já vê o evento (membro do clube, convidado), pelo
+ * servidor: com vagas, acompanhantes ou prazo, a conta é a mesma do link.
+ */
+async function attend(ctx, actor, data) {
+  await exigeFlag(ctx);
+  const alvo = await eventoVisivel(ctx, actor, data);
+  if (!P.INVITE_LINK_ANSWERS.includes(data.answer)) falha('invalid-argument', 'Resposta inválida.');
+  const u = await perfil(ctx, actor.uid);
+  const r = await Seats.answerEvent(ctx, {
+    eventId: alvo.id,
+    clubId: alvo.doc.club_id,
+    uid: actor.uid,
+    answer: data.answer,
+    party: data.party,
+    perfil: { name: nomeDe(u), photo: fotoDe(u) },
+    extra: { source: 'club' },
+  });
+  return { status: r.status, party: r.party };
 }
 
 /**
@@ -305,32 +352,20 @@ async function respond(ctx, actor, data) {
   }
 
   if (!P.INVITE_LINK_ANSWERS.includes(data.answer)) falha('invalid-argument', 'Resposta inválida.');
-  const conviteRef = ctx.db.collection('event_invites').doc(`${alvo.id}_${actor.uid}`);
-  const novo = await ctx.db.runTransaction(async (tr) => {
-    const atual = await tr.get(conviteRef);
-    if (atual.exists) {
-      tr.update(conviteRef, { status: data.answer, updated_at: ctx.Timestamp.fromMillis(ctx.now), updated_at_ms: ctx.now });
-      return false;
-    }
-    tr.set(conviteRef, {
-      id: conviteRef.id,
-      event_id: alvo.id,
-      club_id: alvo.doc.club_id || '',
-      user_id: actor.uid,
-      user_name: nome,
-      user_photo: fotoDe(u),
-      status: data.answer,
-      source: 'link',
-      invited_by: link.created_by,
-      created_at: ctx.Timestamp.fromMillis(ctx.now),
-      created_at_ms: ctx.now,
-      updated_at: ctx.Timestamp.fromMillis(ctx.now),
-    });
-    tr.update(ref, { uses: ctx.FieldValue.increment(1) });
-    return true;
+  // Prazo, acompanhantes e vagas: a mesma conta da resposta de quem é do clube (docs/59 §5).
+  const r = await Seats.answerEvent(ctx, {
+    eventId: alvo.id,
+    clubId: alvo.doc.club_id,
+    uid: actor.uid,
+    answer: data.answer,
+    party: data.party,
+    perfil: { name: nome, photo: fotoDe(u) },
+    extra: { source: 'link', invited_by: link.created_by },
   });
-  // Quem organiza fica sabendo de quem chegou pelo link (uma vez por pessoa, e não do "não vou").
-  if (novo && data.answer !== 'not_going') {
+  const novo = r.novo;
+  if (novo) await ref.update({ uses: ctx.FieldValue.increment(1) });
+  // Quem organiza fica sabendo de quem chegou pelo link (uma vez por pessoa, e não do "não vou" nem da fila).
+  if (novo && (r.status === 'going' || r.status === 'maybe')) {
     const b = ctx.db.batch();
     const orgs = (await organizerUids(ctx, alvo)).filter((x) => x !== actor.uid);
     orgs.forEach((o) => aviso(ctx, b, o, {
@@ -343,7 +378,7 @@ async function respond(ctx, actor, data) {
     auditoria(ctx, b, actor, 'event_invite_link_answered', { target: alvo.key, answer: data.answer });
     await b.commit();
   }
-  return { kind: 'club_event', status: data.answer, event_id: alvo.id, club_id: alvo.doc.club_id || null };
+  return { kind: 'club_event', status: r.status, party: r.party, event_id: alvo.id, club_id: alvo.doc.club_id || null };
 }
 
 /**
@@ -370,6 +405,13 @@ async function dateJoin(ctx, actor, data) {
   if (!dataSnap.exists) falha('not-found', 'Esta data não existe mais.');
   const dt = dataSnap.data();
   const vai = data.join !== false;
+  if (vai) {
+    // Quem está na lista de espera ainda não tem lugar no evento (docs/59 §5).
+    const meu = await ctx.db.collection('event_invites').doc(`${alvo.id}_${actor.uid}`).get();
+    if (meu.exists && meu.data().status === 'waitlist') {
+      falha('failed-precondition', 'Você está na lista de espera. Quando abrir um lugar, avisamos.');
+    }
+  }
   const u = await perfil(ctx, actor.uid);
   const rsvpRef = ctx.db.collection('club_events').doc(alvo.id).collection('date_rsvps').doc(`${dateId}_${actor.uid}`);
   await rsvpRef.set({
@@ -386,6 +428,7 @@ async function dateJoin(ctx, actor, data) {
 
 const ACOES = {
   link_get: linkGet, link_create: linkCreate, link_revoke: linkRevoke, respond, date_join: dateJoin,
+  seats_get: seatsGet, seats_save: seatsSave, attend,
 };
 
 /** `peek` aceita quem não entrou (`actor` nulo); o resto exige conta. */

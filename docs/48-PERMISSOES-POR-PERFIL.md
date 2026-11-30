@@ -275,7 +275,14 @@ regras do evento (`isEventInvitee`).
 | Ver título, quem convidou, local e próximas datas | ✔ | ✔ | ✔ | ✔ | **Cloud Function** (`peek`) |
 | Responder vou / talvez / não vou (vira convidado do evento) | ✖ | ✔ | — | — | **Cloud Function** (`respond`) |
 | Entrar no dia de jogo do evento ou do atleta | ✖ | ✔ (só "vou"; sair é o "Sair" de sempre) | — | — | **Cloud Function** (`respond`, `date_join`) |
-| Convidado de fora do clube dizer "vou" numa data com dia de jogo | — | ✔ convidado do evento | — | — | **Cloud Function** (`date_join`) |
+| Convidado de fora do clube dizer "vou" numa data com dia de jogo | — | ✔ convidado do evento (não na lista de espera) | — | — | **Cloud Function** (`date_join`) |
+| Mudar vagas, acompanhantes e prazo do evento de clube | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`seats_save`) |
+| Ver vagas livres e o tamanho da fila | ✔ (pelo link, sem nomes) | ✔ quem vê o evento | ✔ | ✔ | **Cloud Function** (`peek`, `seats_get`) |
+| Responder com acompanhantes, respeitando vagas e prazo | ✖ | ✔ quem vê o evento | — | — | **Cloud Function** (`attend`, `respond`) |
+
+As regras do `event_invites` ainda deixam o navegador gravar a resposta. Com
+limite de vagas, o gatilho `eventInviteSeats` refaz a conta depois de cada
+escrita: quem gravou "vou" direto num evento lotado vai para a lista de espera.
 
 ### 4.6 Arena
 

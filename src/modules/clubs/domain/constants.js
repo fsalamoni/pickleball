@@ -162,6 +162,8 @@ export const INVITE_STATUS = Object.freeze({
   GOING: RSVP_STATUS.GOING,
   MAYBE: RSVP_STATUS.MAYBE,
   NOT_GOING: RSVP_STATUS.NOT_GOING,
+  // Quis ir e o evento lotou: só o servidor grava (docs/59 §5).
+  WAITLIST: 'waitlist',
 });
 
 export const INVITE_STATUS_LABELS = Object.freeze({
@@ -169,6 +171,7 @@ export const INVITE_STATUS_LABELS = Object.freeze({
   [INVITE_STATUS.GOING]: tk('Vou'),
   [INVITE_STATUS.MAYBE]: tk('Talvez'),
   [INVITE_STATUS.NOT_GOING]: tk('Não vou'),
+  [INVITE_STATUS.WAITLIST]: tk('Lista de espera'),
 });
 
 /** Origem do participante do evento. */
