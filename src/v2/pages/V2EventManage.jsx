@@ -4,7 +4,8 @@
  * participa usa (detalhes, a própria resposta, conversa, mural, o próprio
  * pagamento); aqui, o que a organização faz: dados do evento, datas,
  * participantes (visibilidade, vagas, convite por link, tirar da lista),
- * administradores e o financeiro inteiro.
+ * administradores, o financeiro inteiro e, com `event_operations`, a operação
+ * do dia (presença, avisos e lembretes, tarefas, duplicar — docs/59 §9).
  *
  * Quem entra é decidido pelo SERVIDOR (`useEventRole`): o documento do evento
  * é gravável por quem participa e não diz quem organiza. Tesoureiro vê só o
@@ -12,7 +13,7 @@
  */
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { CalendarDays, ExternalLink, Info, Lock, Pencil, ShieldCheck, Users, Wallet } from 'lucide-react';
+import { Bell, CalendarDays, Copy, ExternalLink, Info, ListChecks, Lock, Pencil, ShieldCheck, UserCheck, Users, Wallet } from 'lucide-react';
 import { useClubEvent } from '@/modules/clubs/hooks/useClubs';
 import { useEventRole } from '@/modules/events/hooks/useEventManage';
 import { eventManageTabs } from '@/modules/events/domain/manage';
@@ -29,11 +30,18 @@ import { t, fmtData } from '@/core/i18n';
 
 const EventAdminsPanel = lazy(() => import('@/v2/components/events/EventAdminsPanel'));
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
+const EventCheckinPanel = lazy(() => import('@/v2/components/events/ops/EventCheckinPanel'));
+const EventNoticesPanel = lazy(() => import('@/v2/components/events/ops/EventNoticesPanel'));
+const EventTasksPanel = lazy(() => import('@/v2/components/events/ops/EventTasksPanel'));
+const EventDuplicateDialog = lazy(() => import('@/v2/components/events/ops/EventDuplicateDialog'));
 
 const ROTULOS = {
   geral: { label: 'Dados do evento', icon: Info },
   datas: { label: 'Datas', icon: CalendarDays },
   participantes: { label: 'Participantes', icon: Users },
+  presenca: { label: 'Presença', icon: UserCheck },
+  avisos: { label: 'Avisos', icon: Bell },
+  tarefas: { label: 'Tarefas', icon: ListChecks },
   administradores: { label: 'Administradores', icon: ShieldCheck },
   financeiro: { label: 'Financeiro', icon: Wallet },
 };
@@ -50,7 +58,9 @@ export default function V2EventManage() {
   const papel = useEventRole(eventId);
   const adminsOn = useFeatureFlag(FEATURE_FLAG.EVENT_ADMINS);
   const financeOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
+  const opsOn = useFeatureFlag(FEATURE_FLAG.EVENT_OPERATIONS);
   const [editOpen, setEditOpen] = useState(false);
+  const [dupOpen, setDupOpen] = useState(false);
   const [params, setParams] = useSearchParams();
   const publica = `/clubes/${clubId}/eventos/${eventId}`;
 
@@ -74,7 +84,7 @@ export default function V2EventManage() {
     );
   }
   const event = evento.data;
-  const abas = event ? eventManageTabs(papel.data, { adminsOn, financeOn }) : [];
+  const abas = event ? eventManageTabs(papel.data, { adminsOn, financeOn, opsOn }) : [];
   if (!event || abas.length === 0) {
     return (
       <V2Page>
@@ -127,9 +137,16 @@ export default function V2EventManage() {
                 {when && <p className="text-sm text-gray-600">{when}</p>}
                 {event.location && <p className="text-sm text-gray-600">{event.location}</p>}
               </div>
-              <V2Button type="button" size="sm" onClick={() => setEditOpen(true)}>
-                <Pencil className="h-4 w-4" /> {t('Editar evento')}
-              </V2Button>
+              <div className="flex flex-wrap gap-2">
+                <V2Button type="button" size="sm" onClick={() => setEditOpen(true)}>
+                  <Pencil className="h-4 w-4" /> {t('Editar evento')}
+                </V2Button>
+                {opsOn && (
+                  <V2Button type="button" size="sm" variant="ghost" onClick={() => setDupOpen(true)} data-dica="evento-duplicar">
+                    <Copy className="h-4 w-4" aria-hidden="true" /> {t('Duplicar')}
+                  </V2Button>
+                )}
+              </div>
             </div>
             {event.description && <p className="text-sm leading-6 text-gray-600">{plainTextExcerpt(event.description, 280)}</p>}
             <Link to={publica} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-ink hover:underline">
@@ -139,6 +156,15 @@ export default function V2EventManage() {
         )}
         {aba === 'datas' && <V2EventDatesPanel event={event} clubId={clubId} showGames={showGames} gerir />}
         {aba === 'participantes' && <V2EventParticipantsPanel event={event} clubId={clubId} gestao />}
+        {['presenca', 'avisos', 'tarefas'].includes(aba) && (
+          <V2Surface>
+            <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}>
+              {aba === 'presenca' && <EventCheckinPanel event={event} financeOn={financeOn && event.finance_on === true} />}
+              {aba === 'avisos' && <EventNoticesPanel event={event} financeOn={financeOn && event.finance_on === true} />}
+              {aba === 'tarefas' && <EventTasksPanel event={event} />}
+            </Suspense>
+          </V2Surface>
+        )}
         {aba === 'administradores' && (
           <V2Surface>
             <Suspense fallback={<V2Skeleton className="h-24 rounded-3xl" />}>
@@ -154,6 +180,11 @@ export default function V2EventManage() {
       </div>
 
       <EventFormDialog clubId={clubId} event={event} open={editOpen} onClose={() => setEditOpen(false)} />
+      {dupOpen && (
+        <Suspense fallback={null}>
+          <EventDuplicateDialog event={event} clubId={clubId} open={dupOpen} onClose={() => setDupOpen(false)} />
+        </Suspense>
+      )}
     </V2Page>
   );
 }

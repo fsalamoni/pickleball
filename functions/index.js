@@ -2298,6 +2298,11 @@ const limparMural = (prefixo, param) => async (event) => {
     } catch (err) {
       logger.error('limpeza dos administradores do evento falhou', { id, err });
     }
+    try {
+      await require('./eventOps').cleanupOps(fedCtx(), id);
+    } catch (err) {
+      logger.error('limpeza da operação do evento falhou', { id, err });
+    }
   }
 };
 
@@ -2313,6 +2318,19 @@ exports.eventAdminsGameDay = onDocumentCreated(
       await eventManageLib.onGameDayCreated(fedCtx(), event.params.gameDayId, event.data && event.data.data());
     } catch (err) {
       logger.error('eventAdminsGameDay falhou', { gameDayId: event.params.gameDayId, err });
+    }
+  },
+);
+// Lembretes automáticos do evento de clube (flag `event_operations`, docs/59 §9):
+// só nos eventos em que a organização ligou; id determinístico, nunca repete.
+exports.eventReminders = onSchedule(
+  { schedule: '20 * * * *', timeZone: 'America/Sao_Paulo', region: REGION },
+  async () => {
+    try {
+      const r = await require('./eventOps').reminders(fedCtx());
+      logger.info('eventReminders', r);
+    } catch (err) {
+      logger.error('eventReminders: erro.', err);
     }
   },
 );

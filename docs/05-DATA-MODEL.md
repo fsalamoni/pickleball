@@ -413,6 +413,16 @@ exclusão de conta ficam sem o nome de quem lançou, estornou ou confirmou.
 Storage: `evento-contas/{uid}/` (o envio, só o dono lê; o servidor copia para
 `evento-contas-oficial/`, sem regra).
 
+### `event_ops/club_event_{id}` (2026-11-30, flag `event_operations`)
+**Sem regra**: só a função `eventManage` (ações de `functions/eventOps.js`) grava
+(docs/59 §9). A operação do dia do evento de clube: `kind`, `event_id`,
+`club_id`, `checkins` (`{ uid: { ms } }`, só quem confirmou), `checkin_uids`,
+`tasks[]` (`id`, `text` ≤ 120, `who` ≤ 40, `done`, `done_ms`; até 60),
+`notices[]` (os 20 últimos: `ms`, `segment`, `count` — sem quem mandou nem o
+texto), `last_notice_ms`, `reminders_on`, `updated_ms`. Apagado com o evento; a
+exclusão de conta tira a pessoa de `checkins`/`checkin_uids`. Os lembretes
+usam ids determinísticos em `notifications` (`evr_{evento}_…`).
+
 ### `event_admins/club_event_{id}` (2026-11-30, flag `event_admins`)
 **Sem regra**: só a função `eventManage` grava (docs/59 §8). Os administradores
 extras do evento de clube: `kind`, `event_id`, `club_id`, `uids` (até 10,

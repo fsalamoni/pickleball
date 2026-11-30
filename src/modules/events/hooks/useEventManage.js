@@ -29,3 +29,32 @@ export function useSetEventAdmins(eventId) {
     },
   });
 }
+
+const chaveOps = (eventId) => ['eventManage', 'ops', eventId];
+
+/** A operação do evento (presença, tarefas, avisos enviados, lembretes) — só quem organiza, com a flag. */
+export function useEventOps(eventId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: chaveOps(eventId),
+    queryFn: () => manageAction('ops', { id: eventId }),
+    enabled: enabled && Boolean(eventId),
+  });
+}
+
+/** Quantas pessoas cada grupo de aviso alcança, antes de enviar. */
+export function useEventNoticePreview(eventId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['eventManage', 'notice-preview', eventId],
+    queryFn: () => manageAction('notice_preview', { id: eventId }),
+    enabled: enabled && Boolean(eventId),
+  });
+}
+
+/** Uma ação da operação (`checkin`, `task_add`, `notify`, …); atualiza a operação ao terminar. */
+export function useEventOpsAction(eventId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ action, ...data }) => manageAction(action, { id: eventId, ...data }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: chaveOps(eventId) }),
+  });
+}

@@ -309,6 +309,13 @@ mudaram: a área "Gerir evento" é de tela, e o papel vem do servidor.
 | Organizar mural, convite por link, vagas, financeiro e contas | ✖ | financeiro | ✔ | ✔ | ✔ | **Cloud Function** (`resolveTarget`) |
 | Configurar os dias de jogo do evento | ✖ | ✖ | ✔ (`game_days.admin_uids`, gravado pelo servidor) | ✔ | ✔ | rules (`isGameDayAdminOf`) |
 
+Operação do dia (flag `event_operations`, docs/59 §9), `event_ops` sem regra:
+
+| Ação | Participante | Tesoureiro | Adm | Dono | Plat | Onde |
+|---|---|---|---|---|---|---|
+| Marcar chegada, mandar aviso a um grupo, ligar lembretes, tarefas | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`eventManage`: `checkin`, `notify`, `reminders_set`, `task_*`) |
+| Duplicar o evento (copiar os ajustes para o evento novo) | ✖ | ✖ | ✔ (de um evento que organiza; vira dono do novo) | ✔ | ✔ | **Cloud Function** (`copy_from`) |
+
 ### 4.6 Arena
 
 | Ação | Atl | GesA (`manager`) | Dono (`owner`) | Plat | Onde |

@@ -235,6 +235,14 @@ export const FEATURE_FLAG = Object.freeze({
    * `eventManage`. Desligada, ninguém novo é nomeado e nada é apagado.
    */
   EVENT_ADMINS: 'event_admins',
+  /**
+   * Operação do evento de clube (docs/59 §9), na área "Gerir evento":
+   * presença no dia, aviso para um grupo, lembretes automáticos, tarefas da
+   * organização e duplicar o evento. `event_ops` (sem regra), pela função
+   * `eventManage` e a varredura `eventReminders`. Desligada, as abas somem,
+   * os lembretes param e nada é apagado.
+   */
+  EVENT_OPERATIONS: 'event_operations',
 
 });
 /**
@@ -702,6 +710,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.EVENT_ADMINS]: {
     label: tk('Eventos — administradores'),
     description: tk('Quem cria um evento de clube (ou administra o clube) escolhe até 10 membros do clube para organizar junto, na área "Gerir evento": participantes, datas, vagas, convite, mural, financeiro e os dias de jogo do evento. Desligada, ninguém novo é nomeado e quem já foi continua.'),
+  },
+  [FEATURE_FLAG.EVENT_OPERATIONS]: {
+    label: tk('Eventos — operação do dia'),
+    description: tk('Na área "Gerir evento" de um evento de clube: marcar quem chegou, mandar um aviso só para um grupo (quem confirmou, quem não respondeu, quem não pagou), lembretes automáticos (o evento é amanhã, o prazo de resposta e de pagamento), tarefas da organização e duplicar o evento para a próxima edição. Desligada, isso some, os lembretes param e nada é apagado.'),
   },
   [FEATURE_FLAG.DUPR_OFFICIAL_SYNC]: {
     label: tk('DUPR oficial (conexão da conta e rating)'),
