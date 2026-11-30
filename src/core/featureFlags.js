@@ -227,6 +227,14 @@ export const FEATURE_FLAG = Object.freeze({
    * e o servidor recusa — nada é apagado.
    */
   EVENT_FINANCE: 'event_finance',
+  /**
+   * Administradores do evento de clube (docs/59 §8): quem criou o evento (ou
+   * administra o clube) nomeia até 10 membros do clube para organizar junto —
+   * participantes, datas, vagas, convite, mural e financeiro, e os dias de
+   * jogo do evento. Lista em `event_admins` (sem regra), pela função
+   * `eventManage`. Desligada, ninguém novo é nomeado e nada é apagado.
+   */
+  EVENT_ADMINS: 'event_admins',
 
 });
 /**
@@ -690,6 +698,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.EVENT_FINANCE]: {
     label: tk('Eventos — financeiro'),
     description: tk('Quem organiza um evento de clube ou um dia de jogo pode ligar o financeiro dele: categorias com preço (adulto que joga, que não joga, criança), itens extras como camiseta, Pix com o valor certo, "Já paguei" com comprovante, pagamentos em dinheiro, cartão ou em parte, tesoureiros e o resumo do que entrou e do que falta. Desligada, a aba some e nada é apagado.'),
+  },
+  [FEATURE_FLAG.EVENT_ADMINS]: {
+    label: tk('Eventos — administradores'),
+    description: tk('Quem cria um evento de clube (ou administra o clube) escolhe até 10 membros do clube para organizar junto, na área "Gerir evento": participantes, datas, vagas, convite, mural, financeiro e os dias de jogo do evento. Desligada, ninguém novo é nomeado e quem já foi continua.'),
   },
   [FEATURE_FLAG.DUPR_OFFICIAL_SYNC]: {
     label: tk('DUPR oficial (conexão da conta e rating)'),

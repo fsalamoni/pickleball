@@ -1,15 +1,15 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { CalendarDays, Globe, Images, Info, Lock, MapPin, MessageSquare, Pencil, Repeat, Users, Wallet } from 'lucide-react';
+import { CalendarDays, Globe, Images, Info, Lock, MapPin, MessageSquare, Repeat, Settings, Users, Wallet } from 'lucide-react';
 import { useMyMembership, useClubEvent, useEventInvites } from '@/modules/clubs/hooks/useClubs';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { CLUB_EVENT_TYPE, eventTypeLabel, isGameDayEvent, isPrivateEvent } from '@/modules/clubs/domain/constants';
-import { EventFormDialog } from '@/modules/clubs/components/EventFormDialog';
+import { useEventRole } from '@/modules/events/hooks/useEventManage';
 import V2EventDatesPanel from '@/v2/components/clubs/V2EventDatesPanel';
 import { V2SubTabs } from '@/v2/ui/V2SectionNav';
 import V2EventParticipantsPanel from '@/v2/components/clubs/V2EventParticipantsPanel';
 import V2EventChat from '@/v2/components/clubs/V2EventChat';
-import { V2Badge, V2Button, V2EmptyState, V2Skeleton, V2Surface, V2BackLink, V2Page, HERO_TITLE } from '@/v2/ui/primitives';
+import { V2Badge, V2EmptyState, V2Skeleton, V2Surface, V2BackLink, V2Page, HERO_TITLE } from '@/v2/ui/primitives';
 import { MarkdownContent } from '@/components/ui/markdown-content';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -27,7 +27,7 @@ const ABAS = ['detalhes', 'participantes', 'conversa', 'mural', 'financeiro'];
 function ClubEventFinance({ event, uid }) {
   const { data: invites = [] } = useEventInvites(event.id);
   const party = invites.find((i) => i.user_id === uid)?.party || [];
-  return <EventFinancePanel alvo={{ kind: 'club_event', id: event.id }} title={event.title} party={party} />;
+  return <EventFinancePanel alvo={{ kind: 'club_event', id: event.id }} title={event.title} party={party} view="participant" />;
 }
 
 function formatDateTime(value) {
@@ -41,7 +41,8 @@ export default function V2EventDetail() {
   const { clubId, eventId } = useParams();
   const { data: membership } = useMyMembership(clubId);
   const { data: event, isLoading, isError } = useClubEvent(eventId);
-  const [editOpen, setEditOpen] = useState(false);
+  // Quem organiza decide o SERVIDOR (inclui os administradores do evento, docs/59 §8).
+  const papel = useEventRole(eventId);
   // A aba mora na URL (`?aba=mural`): é o link do aviso de comentário.
   const [params, setParams] = useSearchParams();
   const pedida = params.get('aba');
@@ -97,10 +98,13 @@ export default function V2EventDetail() {
     { value: 'conversa', label: t('Conversa'), icon: MessageSquare },
     ...(muralOn ? [{ value: 'mural', label: t('Mural'), icon: Images }] : []),
   ];
-  // A aba aparece a quem participa só depois que a organização liga o
-  // financeiro (`finance_on`, gravado pelo servidor); quem organiza a vê para configurar.
-  const organiza = user?.uid === event.created_by || membership?.role === 'admin' || isPlatformAdmin === true;
-  const financeiroVisivel = financeiroOn && (event.finance_on === true || organiza);
+  // A aba aparece só depois que a organização liga o financeiro (`finance_on`,
+  // gravado pelo servidor); configurar e o caixa ficam em "Gerir evento".
+  const financeiroVisivel = financeiroOn && event.finance_on === true;
+  // "Gerir evento" (docs/59 §8): a administração fica FORA desta página. Sem a
+  // resposta do servidor, quem criou e quem administra o clube ainda chegam lá.
+  const organizaAqui = user?.uid === event.created_by || membership?.role === 'admin' || isPlatformAdmin === true;
+  const gere = papel.data ? papel.data.organizer === true || papel.data.treasurer === true : organizaAqui;
   if (financeiroVisivel) tabs.push({ value: 'financeiro', label: t('Financeiro'), icon: Wallet, dica: 'evento-financeiro-aba' });
   const abaAtiva = (tab === 'mural' && !muralOn) || (tab === 'financeiro' && !financeiroVisivel) ? 'detalhes' : tab;
 
@@ -153,9 +157,15 @@ export default function V2EventDetail() {
               </div>
             )}
           </div>
-          <V2Button variant="ghost" size="sm" onClick={() => setEditOpen(true)} className="border-white/20 bg-white/10 text-white hover:border-white/40">
-            <Pencil className="h-4 w-4" /> {t('Editar evento')}
-          </V2Button>
+          {gere && (
+            <Link
+              to={`/clubes/${clubId}/eventos/${event.id}/gerir`}
+              data-dica="evento-gerir"
+              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 self-start rounded-full border border-white/20 bg-white/10 px-4 text-sm font-bold text-white hover:border-white/40 coarse:min-h-11"
+            >
+              <Settings className="h-4 w-4" aria-hidden="true" /> {t('Gerir evento')}
+            </Link>
+          )}
         </div>
         {event.description && (richText
           ? <p className="relative z-10 mt-4 max-w-2xl text-sm leading-7 text-gray-300">{plainTextExcerpt(event.description, 220)}</p>
@@ -178,7 +188,7 @@ export default function V2EventDetail() {
                   : <p className="mt-1 whitespace-pre-wrap text-sm leading-7 text-gray-600">{event.description}</p>}
               </V2Surface>
             )}
-            <V2EventDatesPanel event={event} clubId={clubId} showGames={showGames} />
+            <V2EventDatesPanel event={event} clubId={clubId} showGames={showGames} gerir={false} />
           </>
         )}
         {abaAtiva === 'participantes' && <V2EventParticipantsPanel event={event} clubId={clubId} />}
@@ -195,7 +205,6 @@ export default function V2EventDetail() {
         )}
       </div>
 
-      <EventFormDialog clubId={clubId} event={event} open={editOpen} onClose={() => setEditOpen(false)} />
     </V2Page>
   );
 }

@@ -413,6 +413,13 @@ exclusão de conta ficam sem o nome de quem lançou, estornou ou confirmou.
 Storage: `evento-contas/{uid}/` (o envio, só o dono lê; o servidor copia para
 `evento-contas-oficial/`, sem regra).
 
+### `event_admins/club_event_{id}` (2026-11-30, flag `event_admins`)
+**Sem regra**: só a função `eventManage` grava (docs/59 §8). Os administradores
+extras do evento de clube: `kind`, `event_id`, `club_id`, `uids` (até 10,
+membros do clube), `updated_ms`, `updated_by`. Apagado com o evento; a exclusão
+de conta tira a pessoa de `uids`. Os dias de jogo do evento guardam a cópia em
+`game_days.event_admin_uids` (abaixo).
+
 ### `club_events/{id}/dates/{dateId}` · `club_events/{id}/date_rsvps/{docId}` (subcoleções)
 **Game-day**: datas de jogo e confirmações (`user_id`, uma por pessoa);
 sorteio em `clubs/domain/gameDayDraw.js`. Lê/escreve quem é membro do clube do
@@ -954,6 +961,9 @@ Dia de jogo criado por um atleta (primo do dia de jogo dos clubes, sem clube don
   indisponível, vincular dupla, incluir/excluir participante). **Ausente, nulo ou
   desconhecido ⇒ `owner_only`**, então todo dia de jogo já existente continua
   exatamente como estava.
+- `event_admin_uids[]` (**opcional, aditivo**, só o servidor) — no dia de jogo de
+  um evento de clube, quais de `admin_uids` vieram dos administradores do
+  evento (docs/59 §8): trocar a lista tira só esses.
 - `admin_uids[]` (**opcional, aditivo**) — uids que o criador nomeou como admin
   do dia de jogo. Quem entra aqui também entra em `member_uids` (para enxergar o
   dia de jogo se ele for privado). Sair de admin **não** remove de `member_uids`.

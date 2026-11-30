@@ -87,6 +87,7 @@ const V2ArenaCheckin = lazy(() => import('@/v2/pages/V2ArenaCheckin'));
 const V2ArenaAttendance = lazy(() => import('@/v2/pages/V2ArenaAttendance'));
 const V2ArenaAdvanced = lazy(() => import('@/v2/pages/V2ArenaAdvanced'));
 const V2EventDetail = lazy(() => import('@/v2/pages/V2EventDetail'));
+const V2EventManage = lazy(() => import('@/v2/pages/V2EventManage'));
 const V2NotFound = lazy(() => import('@/v2/pages/V2NotFound'));
 const V2DoublesRanking = lazy(() => import('@/v2/pages/V2DoublesRanking'));
 const V2Help = lazy(() => import('@/v2/pages/V2Help'));
@@ -258,6 +259,7 @@ export default function V2App() {
           <Route path="clubes/:clubId" element={<V2ClubDetail />} />
           <Route path="clubes/:clubId/gerir" element={<Isolada nome="central-do-clube"><V2ClubManage /></Isolada>} />
           <Route path="clubes/:clubId/eventos/:eventId" element={<Isolada nome="evento-de-clube"><V2EventDetail /></Isolada>} />
+          <Route path="clubes/:clubId/eventos/:eventId/gerir" element={<Isolada nome="gerir-evento"><V2EventManage /></Isolada>} />
           <Route path="novidades" element={<V2Community />} />
           <Route path="chat" element={<V2Chat />} />
 

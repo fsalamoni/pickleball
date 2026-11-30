@@ -2721,4 +2721,5 @@ export default {
   "RAQUETES DE MARCA — na aba Raquete podem aparecer raquetes de marcas parceiras, sempre com o selo \"Patrocinado\". Usar é escolha sua, e tocar nela de novo devolve a sua raquete.": "PALETAS DE MARCA — en la pestaña Paleta pueden aparecer paletas de marcas asociadas, siempre con el sello \"Patrocinado\". Usarla es tu elección, y tocarla de nuevo devuelve tu paleta.",
   "Abrir o meu avatar": "Abrir mi avatar",
   "o seu avatar": "tu avatar",
+  "a gestão deste evento": "la gestión de este evento",
 };

@@ -23,7 +23,13 @@ import EventAccountsPanel, { EventClosingSummary } from './EventAccountsPanel';
 /** Quem é da organização ou tesouraria prepara as contas (a mesma chave que a aba da federação pergunta). */
 const PERMS_DA_EQUIPE = ['finance'];
 
-export default function EventFinancePanel({ alvo, title, party }) {
+/**
+ * `view`: `participant` (a página pública do evento de clube: a minha
+ * participação e o resumo, mesmo para quem organiza), `staff` ("Gerir evento",
+ * docs/59 §8: caixa, contas e configuração, sem a minha participação) ou, sem
+ * ele, a decisão pelo papel (o cartão do dia de jogo do atleta).
+ */
+export default function EventFinancePanel({ alvo, title, party, view }) {
   const q = useEventFinance(alvo);
   const [aba, setAba] = useState('caixa');
   const { role = {}, settings = {}, my, summary, dues, treasurers, ledger, closing } = q.data || {};
@@ -33,11 +39,11 @@ export default function EventFinancePanel({ alvo, title, party }) {
   if (q.isError) return <V2ErrorState inline title={t('Não deu para abrir o financeiro.')} onRetry={q.refetch} />;
   const ligado = settings.enabled === true;
 
-  const minha = ligado && role.participates
+  const minha = ligado && role.participates && view !== 'staff'
     ? <MyEventDue alvo={alvo} settings={settings} my={my} party={party} title={title} contasFechadas={Boolean(closing)} />
     : null;
 
-  if (!role.staff) {
+  if (!role.staff || view === 'participant') {
     if (!ligado) return <p className="text-sm text-gray-500">{t('Este evento não usa o financeiro.')}</p>;
     return (
       <div className="space-y-4">

@@ -1656,6 +1656,8 @@ const PSEUDO_SPECS = Object.freeze([
     label: 'Lançamentos nas contas de eventos (ficam, sem o nome)', col: 'event_ledger', wheres: [['created_by', '=='], ['voided_by', '=='], ['settled_by', '==']],
     patch: (d, uid) => patchFlatFields(d, uid, [{ idField: 'created_by', name: ['created_by_name'] }, { idField: 'voided_by', name: ['voided_by_name'] }, { idField: 'settled_by', name: ['settled_by_name'] }], REMOVED_USER),
   },
+  // Administradores de evento (docs/59 §8): a pessoa sai da lista; o evento fica.
+  { label: 'Administração de eventos de clube', col: 'event_admins', wheres: [['uids', 'array-contains']], patch: (d, uid) => (Array.isArray(d.uids) && d.uids.includes(uid) ? { uids: d.uids.filter((u) => u !== uid) } : null) },
   // o que é social (fica, com "Usuário removido")
   { label: 'Conversas e mensagens', collect: coletarConversas },
   { label: 'Fórum de clube', collect: coletarForum, deleteLabel: 'Votos em enquete de fórum' },

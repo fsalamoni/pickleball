@@ -164,7 +164,7 @@ as legadas seguem no `GameDayOrganizer`).
   `domain/gameDayDraw.js`, `domain/gameDayFormats.js`, `domain/rankingPublishing.js`,
   `hooks/useClubs.js`.
 - **Telas**: `/clubes`, `/clubes/criar`, `/clubes/:clubId`,
-  `/clubes/:clubId/eventos/:eventId`; pública `/c/:clubId` em `src/App.jsx`.
+  `/clubes/:clubId/eventos/:eventId` e a administração dele em `/clubes/:clubId/eventos/:eventId/gerir` (docs/59 §8); pública `/c/:clubId` em `src/App.jsx`.
 - **Coleções**: `clubs`, `club_members`, `club_events` (+ datas),
   `club_event_games`, `club_event_rsvps`, `club_posts`, `club_forum_threads`,
   `club_invite_codes`, `club_join_requests`, `club_member_invites`,
