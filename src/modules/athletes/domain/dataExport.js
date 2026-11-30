@@ -167,7 +167,7 @@ function careerBlock(c = {}) {
  * @returns {object}
  */
 export function buildDataExport({
-  uid, profile, registrations = [], bookings = [], lessons = [], goals, training, market, federations, clubAssociations, messages, career, leagues, gamification, eventWall, incomplete = [],
+  uid, profile, registrations = [], bookings = [], lessons = [], goals, training, market, federations, clubAssociations, messages, career, leagues, gamification, eventWall, eventFinance, incomplete = [],
 } = {}) {
   const out = {
     schema: 'picklerush.data-export.v1',
@@ -209,6 +209,8 @@ export function buildDataExport({
   if (leagues !== undefined) out.leagues = limpo(lista(leagues));
   // Murais de evento (`collectEventWallExport`, docs/59): o que a pessoa publicou e comentou.
   if (eventWall !== undefined) out.event_wall = limpo(eventWall || {});
+  // Pagamentos de evento (`collectEventFinanceExport`, docs/59 §6): as participações que a pessoa paga.
+  if (eventFinance !== undefined) out.event_finance = limpo(lista(eventFinance));
   return out;
 }
 

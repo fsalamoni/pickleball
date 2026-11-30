@@ -742,9 +742,17 @@ Vagas, acompanhantes e prazo (docs/59 §5) moram em `functions/eventSeats.js`
 | `eventInvite` (ações `seats_get`, `seats_save`, `attend`) | callable | `seats_get`: ajustes, vagas ocupadas, fila e a posição de quem pergunta (quem vê o evento); `seats_save`: quem organiza grava `event_settings` (audita) e a fila anda na hora; `attend`: a resposta de quem já vê o evento, com prazo, acompanhantes e vaga conferidos (a mesma conta do `respond` do link). `date_join` recusa quem está na lista de espera | aba Participantes do evento, página do convite |
 | `eventInviteSeats` | `onDocumentWritten` `event_invites/{inviteId}` | quando a escrita mexe nas vagas (entrou, saiu, mudou o grupo) e o evento tem limite, refaz `allocateSeats` e grava só o que mudou; avisa quem saiu da fila ou voltou para ela. Determinística: a própria escrita não a faz mudar de novo | — |
 
+O financeiro do evento (docs/59 §6) mora em `functions/eventFinance.js`
+(régua em `eventFinancePolicy.js`, paridade em `eventFinance.test.js`):
+
+| Função | Tipo / gatilho | O que faz | Quem chama |
+|---|---|---|---|
+| `eventFinance` | callable | a ÚNICA leitura e escrita de `event_finance` e `event_dues` (flag `event_finance`, exceto `mine`). `get` (o que quem chama pode ver: a própria participação; a organização e os tesoureiros, a lista e o resumo); `save` (quem organiza: configuração + sinal `finance_on` no evento/dia, audita); `choose` (quem participa monta a própria participação com o preço do momento); `declare` ("Já paguei", comprovante só da pasta `uploads/{uid}/private/evento/`, avisa a organização); `proof` (o arquivo em base64 para o dono e a organização; a organização audita); `staff_set` (montar ou corrigir a de alguém, com ou sem conta, ajuste com motivo); `pay` (pagamento inteiro ou em parte, avisa quem pagou); `revert` (estorno com motivo, nunca apaga); `waive`, `cancel`, `reopen` (com motivo, auditados); `mine` (exportação de dados) | aba Financeiro do evento, cartão Financeiro do dia de jogo, Configurações (exportar dados) |
+
 Os gatilhos `eventWallCleanupClubEvent` e `eventWallCleanupGameDay` também
-apagam os links do evento ou do dia (`cleanupLinks`) e, no evento de clube, os
-ajustes de vagas (`cleanupSettings`). A exclusão de conta apaga
+apagam os links do evento ou do dia (`cleanupLinks`), o financeiro
+(`cleanupFinance`) e, no evento de clube, os ajustes de vagas
+(`cleanupSettings`). A exclusão de conta apaga
 os links que a pessoa gerou (`DELETE_BY_QUERY`, `created_by`).
 
 ## 9. Motores duplicados e testes de paridade

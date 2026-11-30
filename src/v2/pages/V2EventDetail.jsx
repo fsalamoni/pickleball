@@ -1,7 +1,8 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { CalendarDays, Globe, Images, Info, Lock, MapPin, MessageSquare, Pencil, Repeat, Users } from 'lucide-react';
-import { useMyMembership, useClubEvent } from '@/modules/clubs/hooks/useClubs';
+import { CalendarDays, Globe, Images, Info, Lock, MapPin, MessageSquare, Pencil, Repeat, Users, Wallet } from 'lucide-react';
+import { useMyMembership, useClubEvent, useEventInvites } from '@/modules/clubs/hooks/useClubs';
+import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { CLUB_EVENT_TYPE, eventTypeLabel, isGameDayEvent, isPrivateEvent } from '@/modules/clubs/domain/constants';
 import { EventFormDialog } from '@/modules/clubs/components/EventFormDialog';
 import V2EventDatesPanel from '@/v2/components/clubs/V2EventDatesPanel';
@@ -18,7 +19,16 @@ import AddToCalendarButton from '@/modules/tournament/components/AddToCalendarBu
 
 // O mural só baixa quando a aba abre (flag `event_wall`, docs/59 §3).
 const EventWall = lazy(() => import('@/v2/components/events/EventWall'));
-const ABAS = ['detalhes', 'participantes', 'conversa', 'mural'];
+// O financeiro também (flag `event_finance`, docs/59 §6).
+const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
+const ABAS = ['detalhes', 'participantes', 'conversa', 'mural', 'financeiro'];
+
+/** O financeiro do evento com os acompanhantes que a pessoa já disse (sugerem as categorias). */
+function ClubEventFinance({ event, uid }) {
+  const { data: invites = [] } = useEventInvites(event.id);
+  const party = invites.find((i) => i.user_id === uid)?.party || [];
+  return <EventFinancePanel alvo={{ kind: 'club_event', id: event.id }} title={event.title} party={party} />;
+}
 
 function formatDateTime(value) {
   if (!value) return null;
@@ -47,6 +57,8 @@ export default function V2EventDetail() {
   const richText = useFeatureFlag(FEATURE_FLAG.EVENT_RICH_TEXT);
   const muralOn = useFeatureFlag(FEATURE_FLAG.EVENT_WALL);
   const convitesOn = useFeatureFlag(FEATURE_FLAG.EVENT_INVITE_LINKS);
+  const financeiroOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
+  const { user, isPlatformAdmin = false } = useAuth();
 
   if (isLoading) {
     return (
@@ -85,7 +97,12 @@ export default function V2EventDetail() {
     { value: 'conversa', label: t('Conversa'), icon: MessageSquare },
     ...(muralOn ? [{ value: 'mural', label: t('Mural'), icon: Images }] : []),
   ];
-  const abaAtiva = tab === 'mural' && !muralOn ? 'detalhes' : tab;
+  // A aba aparece a quem participa só depois que a organização liga o
+  // financeiro (`finance_on`, gravado pelo servidor); quem organiza a vê para configurar.
+  const organiza = user?.uid === event.created_by || membership?.role === 'admin' || isPlatformAdmin === true;
+  const financeiroVisivel = financeiroOn && (event.finance_on === true || organiza);
+  if (financeiroVisivel) tabs.push({ value: 'financeiro', label: t('Financeiro'), icon: Wallet, dica: 'evento-financeiro-aba' });
+  const abaAtiva = (tab === 'mural' && !muralOn) || (tab === 'financeiro' && !financeiroVisivel) ? 'detalhes' : tab;
 
   return (
     <V2Page>
@@ -169,6 +186,11 @@ export default function V2EventDetail() {
         {abaAtiva === 'mural' && (
           <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
             <EventWall alvo={{ kind: 'club_event', id: eventId }} />
+          </Suspense>
+        )}
+        {abaAtiva === 'financeiro' && (
+          <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
+            <ClubEventFinance event={event} uid={user?.uid} />
           </Suspense>
         )}
       </div>

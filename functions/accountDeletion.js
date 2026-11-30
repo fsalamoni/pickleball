@@ -1649,6 +1649,8 @@ const PSEUDO_SPECS = Object.freeze([
   { label: 'Circuitos que criou', col: 'circuits', wheres: [['created_by', '==']], patch: campos('created_by', ['created_by_name']) },
   { label: 'Vagas de jogo aberto que criou', col: 'arena_open_slots', wheres: [['created_by', '==']], patch: campos('created_by', ['created_by_name']) },
   { label: 'Clínicas que oferece', col: 'coach_clinics', wheres: [['coach_id', '==']], patch: campos('coach_id', ['coach_name']) },
+  // Financeiro de evento (docs/59 §6): o que pagou fica nas contas do evento, sem o nome, a observação nem o comprovante.
+  { label: 'Participações pagas em eventos (ficam nas contas, sem o nome)', col: 'event_dues', wheres: [['payer_uid', '==']], patch: campos('payer_uid', ['payer_name'], ['declared_proof', 'declared_note'], REMOVED_USER) },
   // o que é social (fica, com "Usuário removido")
   { label: 'Conversas e mensagens', collect: coletarConversas },
   { label: 'Fórum de clube', collect: coletarForum, deleteLabel: 'Votos em enquete de fórum' },

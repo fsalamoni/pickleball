@@ -141,11 +141,12 @@ function createFakeDb(seed = {}) {
       const ops = [];
       return {
         update: (ref, data) => ops.push(['update', ref, data]),
-        set: (ref, data) => ops.push(['set', ref, data]),
+        set: (ref, data, opts) => ops.push(['set', ref, data, opts]),
         delete: (ref) => ops.push(['delete', ref]),
         async commit() {
-          ops.forEach(([tipo, ref, data]) => {
+          ops.forEach(([tipo, ref, data, opts]) => {
             if (tipo === 'update') { aplicarUpdate(store, ref, data); return; }
+            if (tipo === 'set' && opts && opts.merge) { aplicarSet(store, ref, data, opts); return; }
             store.log.push([tipo, ref.path]);
             if (tipo === 'delete') { store.docs.delete(ref.path); return; }
             store.docs.set(ref.path, data);

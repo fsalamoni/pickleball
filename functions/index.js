@@ -2263,6 +2263,10 @@ function comBucket(ctx) {
   return { ...ctx, bucket };
 }
 exports.eventWall = federationCallable('eventWall', (ctx, actor, data) => eventWallLib.wall(comBucket(ctx), actor, data));
+// FINANCEIRO DO EVENTO (flag `event_finance`, docs/59 §6): `event_finance` e
+// `event_dues` não têm regra — só esta função lê e grava.
+const eventFinanceLib = require('./eventFinance');
+exports.eventFinance = federationCallable('eventFinance', (ctx, actor, data) => eventFinanceLib.finance(comBucket(ctx), actor, data));
 const limparMural = (prefixo, param) => async (event) => {
   const id = event.params[param];
   try {
@@ -2275,6 +2279,12 @@ const limparMural = (prefixo, param) => async (event) => {
     await eventInviteLib.cleanupLinks(fedCtx(), `${prefixo}_${id}`);
   } catch (err) {
     logger.error('limpeza do link de convite falhou', { prefixo, id, err });
+  }
+  // E o financeiro do evento ou do dia (docs/59 §6).
+  try {
+    await eventFinanceLib.cleanupFinance(fedCtx(), `${prefixo}_${id}`);
+  } catch (err) {
+    logger.error('limpeza do financeiro do evento falhou', { prefixo, id, err });
   }
   // As vagas do evento de clube também (docs/59 §5).
   if (prefixo === 'club_event') {
