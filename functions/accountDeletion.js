@@ -184,6 +184,7 @@ const DELETE_BY_QUERY = Object.freeze([
   { col: 'club_member_invites', field: 'user_id', label: 'Convites de clube' },
   { col: 'club_code_joins', field: 'user_id', label: 'Entradas em clube pelo código' },
   { col: 'event_invites', field: 'user_id', label: 'Convites de evento' },
+  { col: 'event_invite_links', field: 'created_by', label: 'Links de convite de evento' },
   { col: 'club_event_rsvps', field: 'user_id', label: 'Presenças em evento de clube' },
   { col: 'tournament_admins', field: 'user_id', label: 'Administração de torneio' },
   { col: 'arena_managers', field: 'user_id', label: 'Gestão de arena' },

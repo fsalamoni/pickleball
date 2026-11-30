@@ -123,6 +123,8 @@ const V2Career = lazy(() => import('@/v2/pages/V2Career'));
 const V2AvatarStudio = lazy(() => import('@/v2/pages/V2AvatarStudio'));
 // O link de convite da dupla sem conta (PR 6); sem login, o App.jsx mostra a explicação.
 const V2CareerInvite = lazy(() => import('@/v2/pages/V2CareerInvite'));
+// O link de convite do evento (docs/59 §4); sem login, o App.jsx mostra o evento e leva ao login.
+const V2EventInvite = lazy(() => import('@/v2/pages/V2EventInvite'));
 const V2TrainingItem = lazy(() => import('@/v2/pages/V2TrainingItem'));
 const V2TrainingEditor = lazy(() => import('@/v2/pages/V2TrainingEditor'));
 const V2TrainingPlan = lazy(() => import('@/v2/pages/V2TrainingPlan'));
@@ -312,6 +314,7 @@ export default function V2App() {
           <Route path="carreira" element={<Isolada nome="carreira"><V2Career /></Isolada>} />
           <Route path="avatar" element={<Isolada nome="avatar"><V2AvatarStudio /></Isolada>} />
           <Route path="carreira/convite/:token" element={<Isolada nome="carreira"><V2CareerInvite /></Isolada>} />
+          <Route path="convite/evento/:token" element={<Isolada nome="convite-evento"><V2EventInvite /></Isolada>} />
           <Route path="treino" element={<Isolada nome="treino"><V2Training /></Isolada>} />
           <Route path="treino/golpes" element={<Isolada nome="treino"><V2TrainingTechniques /></Isolada>} />
           <Route path="treino/novo" element={<Isolada nome="treino"><V2TrainingEditor /></Isolada>} />

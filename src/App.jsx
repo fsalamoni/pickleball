@@ -17,6 +17,7 @@ const Landing = lazy(() => import('@/v2/pages/V2Landing'));
 const Login = lazy(() => import('@/v2/pages/V2Login'));
 const ReferralLanding = lazy(() => import('@/v2/pages/V2ReferralLanding'));
 const CareerInvite = lazy(() => import('@/v2/pages/V2CareerInvite'));
+const EventInvite = lazy(() => import('@/v2/pages/V2EventInvite'));
 const LineGuestCamera = lazy(() => import('@/v2/pages/V2LineGuestCamera'));
 const PublicTournament = lazy(() => import('@/pages/PublicTournament'));
 const PrintTournament = lazy(() => import('@/pages/PrintTournament'));
@@ -100,6 +101,8 @@ function MainEntry() {
     if (location.pathname === '/') return <Landing />;
     // O convite da dupla sem conta (Carreira): explica e leva ao login voltando ao link.
     if (location.pathname.startsWith('/carreira/convite/')) return <CareerInvite />;
+    // O convite do evento (docs/59 §4): mostra o evento e leva ao login voltando ao link.
+    if (location.pathname.startsWith('/convite/evento/')) return <EventInvite />;
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
   return <V2App />;

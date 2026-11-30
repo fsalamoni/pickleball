@@ -108,7 +108,87 @@ cópia no cliente (`src/modules/events/domain/wall.js`) com paridade
 - Com a flag desligada o mural some da tela e a função recusa tudo, menos a
   exportação. Nada é apagado.
 
-## 4. Próximas partes
+## 4. Convite por link (flag `event_invite_links`, default OFF)
 
-Convite por link e financeiro entram nas próximas etapas e serão descritos aqui
-quando estiverem no código.
+Quem organiza gera um link para mandar pelo WhatsApp (ou onde quiser). Quem abre
+entra (ou cria a conta), diz se vai e, nas datas com dia de jogo, se vai jogar —
+**mesmo sem ser do clube**.
+
+**Onde se gera.**
+- Evento de clube: aba **Participantes** (`V2EventParticipantsPanel`), quadro
+  "Convite por link", para quem criou o evento, o admin do clube e o admin da
+  plataforma.
+- Dia de jogo do atleta: cartão **Convite por link**, recolhido, no
+  `GameDayModule` (`GameDayInviteLinkCard`), só para quem organiza.
+- Dia de jogo de **arena** (inclusive o do jogo aberto) **não tem link**: ele
+  tem vagas, inscrição por quadra e página própria. O dia de jogo de um evento
+  de clube usa o link do evento. Dia arquivado não aceita link.
+
+O quadro (`EventInviteLinkPanel`) deixa escolher a validade (7, 30 ou 90 dias;
+padrão 30), copiar, mandar no WhatsApp (`wa.me/?text=`, sem número),
+compartilhar, **trocar** (o anterior para de valer) e **desligar**. Mostra até
+quando vale e quantas pessoas responderam por ele. Há **um link vivo por
+evento**: gerar outro apaga o anterior.
+
+**A página do convite** (`/convite/evento/:token`, `V2EventInvite`):
+- Sem conta: o `MainEntry` do `App.jsx` mostra o nome do evento, quem convidou,
+  o local e as próximas datas, e leva a `/login?next=` — a pessoa volta direto
+  ao convite.
+- Com conta, evento de clube: **Vou / Talvez / Não vou**; depois, data a data,
+  "Vou jogar" / "Não vou jogar" (ou "Vou" / "Não vou" na data sem dia de jogo),
+  "Pôr na agenda" (.ics, `buildICS`) e os atalhos para o evento e o dia de jogo.
+- Com conta, dia de jogo: **Vou jogar** (entra no dia) e "Pôr na agenda". Sair
+  é o "Sair" de sempre, dentro do dia de jogo.
+- Quem organiza vê que o link é dele e não responde por ele.
+- Link inexistente, vencido, trocado, desligado, de dia arquivado ou com a flag
+  desligada: a mesma mensagem neutra ("Este link não está disponível agora").
+
+**O que o servidor grava** (callable `eventInvite`, `functions/eventInvite.js`;
+só `peek` aceita quem não entrou):
+
+| Ação | Quem | Efeito |
+|---|---|---|
+| `link_get` / `link_create` / `link_revoke` | quem organiza (`canModerate`) | lê, cria ou apaga o link do evento em `event_invite_links` |
+| `peek` | qualquer um com o token | o mínimo para a página: título, quem convidou, local, próximas datas (até 8) e, com conta, as respostas da pessoa |
+| `respond` (evento de clube) | conta logada com o token | cria `event_invites/{evento}_{uid}` com `source: 'link'` e `invited_by`, ou troca o `status`. A pessoa vira convidada e passa a ler o evento pelas regras de sempre (`isEventInvitee`) |
+| `respond` (dia de jogo) | idem, só `going` | põe a pessoa no dia (abaixo) |
+| `date_join` | convidado do evento (pelo token ou pelo `id`) | grava `date_rsvps/{data}_{uid}`; com "vou" numa data com dia de jogo, põe a pessoa no dia |
+
+**Entrar no dia de jogo** (`entrarNoDia`, numa transação) acrescenta o uid a
+`member_uids` e `invited_uids` e cria o participante no formato de
+`buildGameDayParticipant` (`source: 'joined'`, `via_link: true`). É o servidor
+quem faz porque a regra do `game_days` não deixa quem é de fora do clube entrar
+no dia do clube. Estar em `invited_uids` mantém a pessoa lendo o dia depois e
+deixa o "Sair" de sempre (`leaveGameDay`) funcionar. O mesmo caminho serve ao
+convidado de fora do clube na página do evento: com a flag ligada, o "Vou" da
+data com dia de jogo (`V2EventDatesPanel`) passa por `date_join`.
+
+**Avisos.** A primeira resposta "vou" ou "talvez" de cada pessoa avisa quem
+organiza o evento (link para `?aba=participantes`); quem entra num dia de jogo
+pelo link avisa quem criou o dia. "Não vou" não avisa. Cada caso grava em
+`audit_logs` (`event_invite_link_answered`, `event_invite_link_joined`).
+
+**Participantes.** A aba mostra a resposta de cada convidado (Vai, Talvez, Não
+vai, Convidado), as contagens por resposta e o selo "Chegou pelo link de
+convite".
+
+**Privacidade e ciclo de vida.**
+- `event_invite_links/{sha256(token)}` **não tem regra**: só o servidor lê e
+  escreve. O token tem 32 caracteres aleatórios (`INVITE_TOKEN_PATTERN`).
+- O token não sai da página do convite: o link de ajuda troca o segmento por
+  `link` (`helpLinkFor`) e o relatório de erros já corta segmentos longos.
+- Apagar o evento ou o dia de jogo apaga os links (os mesmos gatilhos do mural).
+- A exclusão de conta apaga os links que a pessoa gerou; o convite
+  (`event_invites`) e as presenças seguem as regras de sempre da exclusão.
+- Com a flag desligada a página mostra a mensagem neutra, o quadro some e a
+  função recusa tudo. Nada é apagado; quem já respondeu segue no evento.
+
+A régua (validades, respostas, formato do token) tem cópia no cliente
+(`src/modules/events/domain/invite.js`) com paridade em
+`functions/eventInvite.test.js`.
+
+## 5. Próximas partes
+
+Acompanhantes, limite de vagas com lista de espera, prazo para responder e o
+financeiro entram nas próximas etapas e serão descritos aqui quando estiverem
+no código.

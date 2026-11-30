@@ -479,6 +479,12 @@ describe('helpLinkFor', () => {
     expect(helpForRoute(de)).toBeTruthy();
   });
 
+  it('🔴 o token do convite do evento também não vai para a URL da ajuda', () => {
+    const link = helpLinkFor('/convite/evento/AbCdEfGhIjKlMnOpQrStUvWxYz012345');
+    expect(link).not.toContain('AbCdEf');
+    expect(link).toContain(encodeURIComponent('/convite/evento/link'));
+  });
+
   it('em /carreira a ajuda oferece planejar logo depois de registrar; sem a flag, nada', () => {
     const ids = helpCatalog({ athlete_career: true }).forRoute('/carreira').articles.map((a) => a.id);
     expect(ids.slice(0, 2)).toEqual(['carreira-registrar', 'carreira-planejar']);

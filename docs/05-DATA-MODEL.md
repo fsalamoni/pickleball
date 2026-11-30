@@ -297,6 +297,17 @@ Ajustes do mural: `post_mode` (`all`|`organizers`), `comments` (bool),
 Apagar o evento ou o dia de jogo apaga as três (gatilhos
 `eventWallCleanup*`), com as fotos.
 
+## Convite por link do evento (2026-11-30, flag `event_invite_links`)
+
+### `event_invite_links/{sha256(token)}`
+**Sem regra**: só a função `eventInvite` lê e escreve. `token` (32 caracteres
+aleatórios), `target` (`club_event_{id}` ou `game_day_{id}`), `kind`,
+`target_id`, `title`, `created_by`, `created_by_name`, `created_ms`,
+`expires_ms`, `days` (7, 30 ou 90), `uses` (quantas pessoas responderam por
+ele). Um link vivo por evento: gerar outro apaga o anterior. Apagar o evento ou
+o dia de jogo apaga os links; a exclusão de conta apaga os que a pessoa gerou.
+Zero índice (a consulta é só `target ==`). Ver `docs/59-EVENTOS.md` §4.
+
 ## Clubes e comunidade
 
 ### `clubs/{id}`
@@ -350,7 +361,10 @@ local, status (rascunho/publicado). Publicar evento público notifica membros
 (`club_event_published`).
 
 ### `club_event_rsvps/{id}` · `event_invites/{id}`
-Presença/convites de eventos.
+Presença/convites de eventos. `event_invites/{evento}_{uid}`: `status`
+(`invited`|`going`|`maybe`|`not_going`), `source` (`club`|`platform`|`link`),
+`invited_by`. O convite com `source: 'link'` (e o `invited_by` de quem gerou o
+link) só o servidor grava (`eventInvite`, docs/59 §4).
 
 ### `club_events/{id}/dates/{dateId}` · `club_events/{id}/date_rsvps/{docId}` (subcoleções)
 **Game-day**: datas de jogo e confirmações (`user_id`, uma por pessoa);
@@ -993,7 +1007,8 @@ quem não é o criador só passa se mexer em `member_uids`, `invited_uids` e
 
 Subcoleções:
 - `game_days/{id}/participants/{pid}` — `user_id?`, `name`, `photo_url?`,
-  `source: 'owner'|'invited'|'joined'|'guest'`; `play_level?`/`play_gender?`
+  `source: 'owner'|'invited'|'joined'|'guest'`; `via_link?: true` (entrou pelo
+  convite por link do evento, gravado só pelo servidor — docs/59 §4); `play_level?`/`play_gender?`
   (nível e sexo do convidado avulso, usados pelo Play); `play_group_id?`
   (grupo do Play, **opcional** — id que não existe mais vale "sem grupo");
   `skip_remaining` (pausa por N partidas) e `skip_until_back?` (pausa "até

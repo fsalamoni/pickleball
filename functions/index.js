@@ -2256,6 +2256,7 @@ exports.avatarAi = onCall({ region: REGION, timeoutSeconds: 300, memory: '512MiB
 // só esta função lê e grava. O mural some junto com o evento/dia apagado.
 // =====================================================================
 const eventWallLib = require('./eventWall');
+const eventInviteLib = require('./eventInvite');
 function comBucket(ctx) {
   let bucket = null;
   try { bucket = getStorage().bucket(); } catch (err) { logger.warn('eventWall: Storage indisponível.', err); }
@@ -2269,7 +2270,32 @@ const limparMural = (prefixo, param) => async (event) => {
   } catch (err) {
     logger.error('limpeza do mural falhou', { prefixo, id, err });
   }
+  // O link de convite do evento sai junto (docs/59 §4).
+  try {
+    await eventInviteLib.cleanupLinks(fedCtx(), `${prefixo}_${id}`);
+  } catch (err) {
+    logger.error('limpeza do link de convite falhou', { prefixo, id, err });
+  }
 };
+
+// CONVITE POR LINK DO EVENTO (flag `event_invite_links`, docs/59 §4). A ação
+// `peek` atende também quem ainda não entrou (o link chega pelo WhatsApp);
+// as demais exigem conta.
+exports.eventInvite = onCall({ region: REGION, timeoutSeconds: 60 }, async (req) => {
+  const ctx = fedCtx();
+  const data = req.data || {};
+  const actor = req.auth
+    ? { uid: req.auth.uid, name: (req.auth.token || {}).name || '', isPlatformAdmin: await isPlatformAdminUser(req, ctx.db) }
+    : null;
+  try {
+    return await eventInviteLib.invite(ctx, actor, data);
+  } catch (err) {
+    if (err instanceof federations.FederationError) throw new HttpsError(err.code, err.message);
+    if (err instanceof HttpsError) throw err;
+    logger.error('eventInvite falhou', err);
+    throw new HttpsError('internal', 'Falha inesperada. Tente de novo.');
+  }
+});
 exports.eventWallCleanupClubEvent = onDocumentDeleted(
   { document: 'club_events/{eventId}', database: DATABASE_ID, region: REGION },
   limparMural('club_event', 'eventId'),

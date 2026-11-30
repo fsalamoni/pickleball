@@ -14,11 +14,12 @@ já existe.
 |---|---|---|
 | Descrição formatada | `event_rich_text` | `core/domain/richText.js` (puro), `components/ui/markdown-editor.jsx`, `components/ui/markdown-content.jsx`; usados em `clubs/components/EventFormDialog.jsx`, `v2/pages/V2EventDetail.jsx` e `v2/components/clubs/V2ClubEvents.jsx` |
 | Mural | `event_wall` | `domain/wall.js` (limites, cópia de `functions/eventWallPolicy.js`), `services/eventWallService.js` (callable `eventWall` e a exportação), `hooks/useEventWall.js`; tela `v2/components/events/EventWall.jsx`, montada na aba Mural de `V2EventDetail` (`?aba=mural`) e no `GameDayWallCard` do `GameDayModule` |
+| Convite por link | `event_invite_links` | `domain/invite.js` (validades, respostas, token; cópia de `functions/eventInvitePolicy.js`), `services/eventInviteService.js` (callable `eventInvite`), `hooks/useEventInvite.js`; quadro `v2/components/events/EventInviteLinkPanel.jsx` (na aba Participantes do evento e no `GameDayInviteLinkCard` do `GameDayModule`) e a página `v2/pages/V2EventInvite.jsx` (`/convite/evento/:token`) |
 
 O servidor é dono dos dados novos: `functions/eventTargets.js` (quem vê,
 participa e organiza cada evento ou dia de jogo — a mesma conta para todas as
-ferramentas do evento) e `functions/eventWall.js`. Convite por link e financeiro
-entram nas próximas etapas da frente.
+ferramentas do evento), `functions/eventWall.js` e `functions/eventInvite.js`.
+O financeiro entra nas próximas etapas da frente.
 
 ## Regras que não podem regredir
 
@@ -42,3 +43,15 @@ entram nas próximas etapas da frente.
   guarda não enxerga coleção sem regra) e na exportação (ação `mine`).
 - A régua (`domain/wall.js`) tem cópia no servidor com paridade: mexer num lado
   só quebra `functions/eventWall.parity.test.js`.
+- **O link de convite é só do servidor**: `event_invite_links` não tem regra, o
+  id é o SHA-256 do token e só `peek` aceita quem não entrou. Link inválido,
+  vencido, trocado ou com a flag desligada responde igual (a resposta não é
+  sonda).
+- **Entrar no dia de jogo pelo convite é do servidor** (`entrarNoDia`): põe o uid
+  em `member_uids` **e** `invited_uids` e cria o participante no formato de
+  `buildGameDayParticipant`. Sem `invited_uids`, o "Sair" de sempre tiraria a
+  pessoa da leitura do dia; sem o formato, o sorteio leria campos faltando.
+- Dia de jogo de arena e do jogo aberto não aceita link (vagas e quadra são da
+  arena). O token nunca vai para outra URL (`helpLinkFor` o troca por `link`).
+- A régua do convite (`domain/invite.js`) tem paridade em
+  `functions/eventInvite.test.js`.

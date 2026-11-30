@@ -210,6 +210,14 @@ export const FEATURE_FLAG = Object.freeze({
    * a aba e o cartão somem e o servidor recusa — nada é apagado.
    */
   EVENT_WALL: 'event_wall',
+  /**
+   * Convite por link do evento (docs/59 §4): quem organiza gera um link para o
+   * WhatsApp; quem abre entra ou cria a conta, responde "vou / talvez / não
+   * vou" e diz se vai jogar nas datas com dia de jogo. Tudo pela função
+   * `eventInvite` (a coleção dos links não tem regra). Desligada, o cartão e a
+   * página somem e o servidor recusa — nada é apagado.
+   */
+  EVENT_INVITE_LINKS: 'event_invite_links',
 
 });
 /**
@@ -665,6 +673,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.EVENT_WALL]: {
     label: tk('Eventos — mural'),
     description: tk('Cada evento de clube e cada dia de jogo ganha um mural com fotos, textos, curtidas e comentários. Quem organiza fixa, apaga, escolhe quem publica e fecha os comentários; três denúncias tiram a publicação do ar até alguém decidir. Desligada, o mural some da tela e nada é apagado.'),
+  },
+  [FEATURE_FLAG.EVENT_INVITE_LINKS]: {
+    label: tk('Eventos — convite por link'),
+    description: tk('Quem organiza um evento de clube ou um dia de jogo gera um link para mandar pelo WhatsApp. Quem abre entra ou cria a conta, responde "vou", "talvez" ou "não vou" e, nas datas com dia de jogo, diz se vai jogar — mesmo sem ser do clube. Desligada, o link para de abrir e nada é apagado.'),
   },
   [FEATURE_FLAG.DUPR_OFFICIAL_SYNC]: {
     label: tk('DUPR oficial (conexão da conta e rating)'),
