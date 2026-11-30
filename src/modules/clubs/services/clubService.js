@@ -12,6 +12,7 @@
  */
 
 import { isAllowedImageUrl } from '@/core/domain/storageUrl.js';
+import { RICH_TEXT_MAX } from '@/core/domain/richText.js';
 import {
   collection,
   doc,
@@ -673,7 +674,7 @@ export async function createClubEvent(clubId, data, user) {
     id,
     club_id: clubId,
     title: trimmed(data.title),
-    description: trimmed(data.description),
+    description: trimmed(data.description).slice(0, RICH_TEXT_MAX),
     type: data.type || CLUB_EVENT_TYPE.SOCIAL,
     location: trimmed(data.location),
     starts_at: data.starts_at || null,
@@ -741,6 +742,7 @@ export async function updateClubEvent(eventId, updates, actor) {
     else if (key === 'type') sanitized[key] = updates[key];
     else if (key === 'recurring') sanitized[key] = !!updates[key];
     else if (key === 'visibility') sanitized[key] = updates[key] === EVENT_VISIBILITY.PRIVATE ? EVENT_VISIBILITY.PRIVATE : EVENT_VISIBILITY.PUBLIC;
+    else if (key === 'description') sanitized[key] = trimmed(updates[key]).slice(0, RICH_TEXT_MAX);
     else sanitized[key] = trimmed(updates[key]);
   });
   await updateDoc(doc(db, COL.events, eventId), { ...sanitized, updated_at: serverTimestamp() });

@@ -194,6 +194,16 @@ export const FEATURE_FLAG = Object.freeze({
   LEAGUES_COACHES: 'leagues_coaches',
   LEAGUES_FEDERATIONS: 'leagues_federations',
 
+  /**
+   * EVENTOS — descrição formatada (docs/59): o formulário do evento de clube
+   * ganha o editor com barra (títulos, negrito, listas, citação, linha,
+   * tabela, link) e a página desenha o texto formatado, com segurança
+   * (Markdown sem HTML). O texto antigo continua igual (as quebras de linha
+   * são preservadas). Zero coleção, zero regra. Desligada, volta a caixa de
+   * texto simples e o texto aparece como antes.
+   */
+  EVENT_RICH_TEXT: 'event_rich_text',
+
 });
 /**
  * Funcionalidades INCORPORADAS (2026-10-10): eram flags, estavam ligadas em
@@ -640,6 +650,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.LEAGUES_FEDERATIONS]: {
     label: tk('Ligas — federações criam'),
     description: tk('A equipe de competições de uma federação pode criar ligas em nome da federação. Desligada, a opção some; as ligas já criadas seguem funcionando.'),
+  },
+  [FEATURE_FLAG.EVENT_RICH_TEXT]: {
+    label: tk('Eventos — descrição formatada'),
+    description: tk('O formulário do evento do clube ganha um editor com barra de formatação (títulos, negrito, itálico, listas, citação, linha divisória, tabela e link) e a página do evento mostra o texto formatado. O texto que já existe continua igual. Desligada, volta a caixa de texto simples.'),
   },
   [FEATURE_FLAG.DUPR_OFFICIAL_SYNC]: {
     label: tk('DUPR oficial (conexão da conta e rating)'),

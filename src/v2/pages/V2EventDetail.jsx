@@ -9,6 +9,10 @@ import V2EventParticipantsPanel from '@/v2/components/clubs/V2EventParticipantsP
 import V2EventChat from '@/v2/components/clubs/V2EventChat';
 import { V2Badge, V2Button, V2EmptyState, V2Skeleton, V2Surface, V2BackLink, V2Page, HERO_TITLE } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
+import { MarkdownContent } from '@/components/ui/markdown-content';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { plainTextExcerpt } from '@/core/domain/richText';
 import { t, fmtData } from '@/core/i18n';
 
 function formatDateTime(value) {
@@ -24,6 +28,9 @@ export default function V2EventDetail() {
   const { data: event, isLoading, isError } = useClubEvent(eventId);
   const [editOpen, setEditOpen] = useState(false);
   const [tab, setTab] = useState('detalhes');
+  // Descrição formatada (flag `event_rich_text`, docs/59): na capa vai só um
+  // resumo sem marcação; o texto formatado fica em "Sobre o evento".
+  const richText = useFeatureFlag(FEATURE_FLAG.EVENT_RICH_TEXT);
 
   if (isLoading) {
     return (
@@ -87,7 +94,9 @@ export default function V2EventDetail() {
             <Pencil className="h-4 w-4" /> {t('Editar evento')}
           </V2Button>
         </div>
-        {event.description && <p className="relative z-10 mt-4 max-w-2xl whitespace-pre-wrap text-sm leading-7 text-gray-300">{event.description}</p>}
+        {event.description && (richText
+          ? <p className="relative z-10 mt-4 max-w-2xl text-sm leading-7 text-gray-300">{plainTextExcerpt(event.description, 220)}</p>
+          : <p className="relative z-10 mt-4 max-w-2xl whitespace-pre-wrap text-sm leading-7 text-gray-300">{event.description}</p>)}
       </div>
 
       {/* Tabs */}
@@ -109,7 +118,9 @@ export default function V2EventDetail() {
             {event.description && (
               <V2Surface className="mb-4">
                 <h3 className="font-display text-base font-bold text-ink">{t('Sobre o evento')}</h3>
-                <p className="mt-1 whitespace-pre-wrap text-sm leading-7 text-gray-600">{event.description}</p>
+                {richText
+                  ? <MarkdownContent preserveBreaks className="mt-2">{event.description}</MarkdownContent>
+                  : <p className="mt-1 whitespace-pre-wrap text-sm leading-7 text-gray-600">{event.description}</p>}
               </V2Surface>
             )}
             <V2EventDatesPanel event={event} clubId={clubId} showGames={showGames} />
