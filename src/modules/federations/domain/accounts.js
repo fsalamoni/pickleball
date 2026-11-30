@@ -72,7 +72,36 @@ export const EXPENSE_CATEGORIES = Object.freeze([
   { id: 'equipment', label: tk('Material e equipamento') },
   { id: 'other_expense', label: tk('Outras despesas') },
 ]);
-export const categoriesOf = (kind) => (kind === ENTRY_KIND.EXPENSE ? EXPENSE_CATEGORIES : INCOME_CATEGORIES);
+/**
+ * As categorias do EVENTO (terceiro escopo das contas, docs/59 §7). As
+ * participações pagas entram sozinhas: `participations` só tem rótulo, não se
+ * lança à mão. Cópia de `EVENT_INCOME`/`EVENT_EXPENSE` do servidor (paridade).
+ */
+export const EVENT_INCOME_CATEGORIES = Object.freeze([
+  { id: 'sponsorship', label: tk('Patrocínio') },
+  { id: 'donations', label: tk('Doações') },
+  { id: 'sales', label: tk('Vendas no evento') },
+  { id: 'other_income', label: tk('Outras receitas') },
+]);
+export const EVENT_EXPENSE_CATEGORIES = Object.freeze([
+  { id: 'court', label: tk('Quadra e espaço') },
+  { id: 'balls', label: tk('Bolas e material') },
+  { id: 'food', label: tk('Comida e bebida') },
+  { id: 'trophies', label: tk('Troféus e brindes') },
+  { id: 'shirts', label: tk('Camisetas e uniformes') },
+  { id: 'referees', label: tk('Arbitragem') },
+  { id: 'transport', label: tk('Transporte') },
+  { id: 'lodging', label: tk('Hospedagem') },
+  { id: 'decoration', label: tk('Decoração') },
+  { id: 'fees', label: tk('Taxas e serviços') },
+  { id: 'refunds', label: tk('Reembolsos') },
+  { id: 'other_expense', label: tk('Outras despesas') },
+]);
+const PARTICIPATIONS_CATEGORY = Object.freeze({ id: 'participations', label: tk('Participações') });
+/** As categorias do lançamento à mão; `scope: 'event'` usa as do evento. */
+export const categoriesOf = (kind, scope) => (scope === 'event'
+  ? (kind === ENTRY_KIND.EXPENSE ? EVENT_EXPENSE_CATEGORIES : EVENT_INCOME_CATEGORIES)
+  : (kind === ENTRY_KIND.EXPENSE ? EXPENSE_CATEGORIES : INCOME_CATEGORIES));
 /** Chave das linhas do orçamento: `income.events` e `expense.events` são categorias diferentes. */
 export const lineKey = (kind, cat) => `${kind}.${cat}`;
 export const BUDGET_LINE_KEYS = Object.freeze([
@@ -112,8 +141,8 @@ export const STATEMENT_KINDS = Object.freeze([
 const BR_OFFSET_MS = 3 * 3600000;
 const PERIOD_RE = /^(\d{4})(?:-Q([1-4]))?$/;
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
-const UPLOAD_RE = /^(?:federacao|clube)-contas\/[A-Za-z0-9]+\/[A-Za-z0-9_-]+\.[a-z0-9]{2,4}$/;
-const OFFICIAL_RE = /^(?:federacao|clube)-contas-oficial\/[A-Za-z0-9_-]+\/[A-Za-z0-9_/-]+\.[a-z0-9]{2,4}$/;
+const UPLOAD_RE = /^(?:federacao|clube|evento)-contas\/[A-Za-z0-9]+\/[A-Za-z0-9_-]+\.[a-z0-9]{2,4}$/;
+const OFFICIAL_RE = /^(?:federacao|clube|evento)-contas-oficial\/[A-Za-z0-9_-]+\/[A-Za-z0-9_/-]+\.[a-z0-9]{2,4}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 
 const line = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -185,11 +214,11 @@ function validateFile(f, { kinds } = {}) {
  * @param {object} input { kind, category, date, amount_cents, description, counterparty, document }
  * @param {{ hoje: string }} opts
  */
-export function validateEntryInput(input = {}, { hoje } = {}) {
+export function validateEntryInput(input = {}, { hoje, scope } = {}) {
   const errors = {};
   const kind = Object.values(ENTRY_KIND).includes(input.kind) ? input.kind : '';
   if (!kind) errors.kind = t('Receita ou despesa?');
-  const category = kind && categoriesOf(kind).some((c) => c.id === input.category) ? input.category : '';
+  const category = kind && categoriesOf(kind, scope).some((c) => c.id === input.category) ? input.category : '';
   if (!category) errors.category = t('Escolha a categoria.');
   const date = line(input.date, 10);
   if (!isRealDate(date)) errors.date = t('Data inválida.');
@@ -485,12 +514,13 @@ export function accountsPendingItems(reports, perms, { hoje } = {}) {
 
 /* -------------------------------------------------------------- rótulos -- */
 
+/** O rótulo da categoria: as da federação/clube e, na falta, as do evento (os ids que coincidem têm o mesmo sentido). */
 export function categoryLabel(kind, id) {
-  const c = categoriesOf(kind).find((x) => x.id === id);
+  const c = [...categoriesOf(kind), ...categoriesOf(kind, 'event'), PARTICIPATIONS_CATEGORY].find((x) => x.id === id);
   return c ? t(c.label) : String(id || '');
 }
 
-export const AUTO_LABELS = Object.freeze({ charge: tk('Cobrança paga'), referees: tk('Diária de arbitragem'), sponsor: tk('Parcela de patrocínio'), incentive: tk('Aporte da Lei de Incentivo'), dues: tk('Anuidade da confederação'), derived: tk('Automático') });
+export const AUTO_LABELS = Object.freeze({ event_due: tk('Participação paga'), charge: tk('Cobrança paga'), referees: tk('Diária de arbitragem'), sponsor: tk('Parcela de patrocínio'), incentive: tk('Aporte da Lei de Incentivo'), dues: tk('Anuidade da confederação'), derived: tk('Automático') });
 
 /** A planilha dos lançamentos (manuais, estornados marcados, e os automáticos). */
 export function ledgerCsv(rows = []) {

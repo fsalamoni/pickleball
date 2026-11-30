@@ -284,6 +284,10 @@ regras do evento (`isEventInvitee`).
 | Registrar, estornar, dispensar, cancelar pagamento e montar a participação de alguém | ✖ | ✔ só o tesoureiro nomeado | ✔ | ✔ | **Cloud Function** (`pay`, `revert`, `waive`, `cancel`, `reopen`, `staff_set`) |
 | Ver a lista de quem pagou e os comprovantes | ✖ | ✔ só o tesoureiro (e cada um o próprio) | ✔ | ✔ | **Cloud Function** (`get`, `proof`; a organização abrindo um comprovante fica na auditoria) |
 | Ver o resumo (totais) do financeiro | ✖ | ✔ quem participa, só se a organização escolheu | ✔ | ✔ | **Cloud Function** (`get`) |
+| Lançar, estornar e confirmar receitas e despesas do evento (com anexo e previsão) | ✖ | ✔ só o tesoureiro nomeado | ✔ | ✔ | **Cloud Function** (`entry_add`, `entry_void`, `entry_settle`, `file`; anexo só de `evento-contas/{uid}/`) |
+| Dividir as despesas entre as participações (rateio) | ✖ | ✔ só o tesoureiro nomeado | ✔ | ✔ | **Cloud Function** (`split_apply`, `split_clear`) |
+| Fechar e reabrir as contas do evento | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`close`, `reopen_accounts` com motivo) |
+| Ver a prestação de contas fechada (só totais e categorias) | ✖ | ✔ quem participa, só se a organização escolheu | ✔ | ✔ | **Cloud Function** (`get`) |
 
 As regras do `event_invites` ainda deixam o navegador gravar a resposta. Com
 limite de vagas, o gatilho `eventInviteSeats` refaz a conta depois de cada

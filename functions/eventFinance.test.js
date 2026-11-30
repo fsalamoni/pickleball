@@ -29,7 +29,11 @@ function cenario(flag = true) {
   });
 }
 const ARQ = { 'uploads/ana/private/evento/abc.pdf': { bytes: Buffer.from('PDF'), meta: { size: 3, contentType: 'application/pdf' } } };
-const bucket = { file: (p) => ({ getMetadata: async () => (ARQ[p] ? [ARQ[p].meta] : Promise.reject(new Error('404'))), download: async () => [ARQ[p].bytes] }) };
+const apagados = [];
+const bucket = {
+  file: (p) => ({ getMetadata: async () => (ARQ[p] ? [ARQ[p].meta] : Promise.reject(new Error('404'))), download: async () => [ARQ[p].bytes] }),
+  deleteFiles: async ({ prefix }) => { apagados.push(prefix); },
+};
 const ctx = (db, now = NOW) => ({ db, now, bucket, FieldValue: FakeFieldValue, Timestamp: { fromMillis: (ms) => ({ ms }) }, logger: { info() {}, warn() {} } });
 const chamar = (db, actor, data, now = NOW) => F.finance(ctx(db, now), actor, { kind: 'club_event', id: 'ev1', ...data });
 const avisos = (db, uid) => [...db.store.docs.entries()].filter(([p, d]) => p.startsWith('notifications/') && d.user_id === uid).map(([, d]) => d);
@@ -76,6 +80,40 @@ describe('régua do financeiro', () => {
     });
     expect(S.financeSummary(dues, cfg, NOW)).toEqual(C.financeSummary(dues, cfg, NOW));
     expect(S.sortDues(dues.map((d, i) => ({ ...d, payer_name: `p${i}` })))).toEqual(C.sortDues(dues.map((d, i) => ({ ...d, payer_name: `p${i}` }))));
+  });
+
+  it('cliente e servidor têm a mesma conta das contas, do rateio e do fechamento', () => {
+    ['CLOSE_DESTINATIONS', 'SPLIT_WEIGHT_MAX', 'CLOSE_NOTE_MAX'].forEach((k) => expect(S[k], k).toEqual(C[k]));
+    const cfg = S.normalizeFinance(AJUSTES).settings;
+    const ledger = [
+      { kind: 'expense', category: 'court', amount_cents: 30000, status: 'posted' },
+      { kind: 'expense', category: 'food', amount_cents: 5000, status: 'posted', planned: true },
+      { kind: 'income', category: 'sponsorship', amount_cents: 7000, status: 'posted' },
+      { kind: 'income', category: 'sales', amount_cents: 1000, status: 'posted', planned: true },
+      { kind: 'expense', category: 'court', amount_cents: 99999, status: 'void' },
+    ];
+    const dues = [
+      { id: 'a', lines: [{ cat: 'joga', qty: 2, price_cents: 0 }, { cat: 'crianca', qty: 1, price_cents: 0 }], split_cents: 300, payments: [{ amount_cents: 300 }] },
+      { id: 'b', lines: [{ cat: 'joga', qty: 1, price_cents: 6000 }] },
+      { id: 'c', lines: [{ cat: 'naojoga', qty: 1, price_cents: 0 }], waived: true },
+      { id: 'd', lines: [{ cat: 'joga', qty: 1, price_cents: 0 }], cancelled: true },
+    ];
+    expect(S.ledgerTotals(ledger)).toEqual(C.ledgerTotals(ledger));
+    expect(S.accountsSummary(dues, ledger, cfg, NOW)).toEqual(C.accountsSummary(dues, ledger, cfg, NOW));
+    [false, true].forEach((p) => expect(S.splitBase(ledger, p)).toEqual(C.splitBase(ledger, p)));
+    [{}, { crianca: 50, joga: '70' }, { joga: 101, naojoga: -1, crianca: 1.5 }].forEach((w) => expect(S.normalizeWeights(cfg.categories, w)).toEqual(C.normalizeWeights(cfg.categories, w)));
+    [[0, {}], [10001, { joga: 100, crianca: 50 }], [7, { joga: 0, crianca: 0 }], [12345, { joga: 30, crianca: 70 }]].forEach(([b, w]) => {
+      const r = S.splitShares(dues, b, w);
+      expect(r).toEqual(C.splitShares(dues, b, w));
+      if (r.units) expect(Object.values(r.shares).reduce((x, y) => x + y, 0)).toBe(b);
+      expect(r.shares.c).toBe(0);
+      expect(r.shares.d).toBe(0);
+    });
+    const sm = S.accountsSummary(dues, ledger, cfg, NOW);
+    [{}, { destination: 'kept' }, { destination: 'other', note: 'x' }, { destination: 'none' }, { destination: 'returned', note: '  devolvido  ' }]
+      .forEach((x) => [sm, { ...sm, balance_cents: -5 }].forEach((s) => expect(S.normalizeClosing(x, s)).toEqual(C.normalizeClosing(x, s))));
+    expect(S.dueAmount(dues[0])).toBe(300);
+    expect(S.dueStatus(dues[0])).toBe('paid');
   });
 
   it('contas: parcial, gratuito, desconto que não fica negativo, estorno não conta', () => {
@@ -198,7 +236,89 @@ describe('financeiro do evento no servidor', () => {
     await chamar(db, { uid: 'ana' }, { action: 'choose', lines: [{ cat: 'joga', qty: 1 }] });
     const m = await F.finance(ctx(db), { uid: 'ana' }, { action: 'mine' });
     expect(m.dues).toHaveLength(1);
+    await chamar(db, ORG, { action: 'entry_add', entry: { kind: 'expense', category: 'court', date: '2026-11-29', amount_cents: 100, description: 'Quadra' } });
     await F.cleanupFinance(ctx(db), 'club_event_ev1');
-    expect([...db.store.docs.keys()].filter((k) => k.startsWith('event_dues/') || k.startsWith('event_finance/'))).toEqual([]);
+    expect([...db.store.docs.keys()].filter((k) => k.startsWith('event_dues/') || k.startsWith('event_finance/') || k.startsWith('event_ledger/'))).toEqual([]);
+    expect(apagados).toContain('evento-contas-oficial/club_event_ev1/');
+  });
+});
+
+describe('contas do evento no servidor', () => {
+  const lancar = (db, actor, entry) => chamar(db, actor, { action: 'entry_add', entry });
+  const ver = (db, actor = ORG) => chamar(db, actor, { action: 'get' });
+
+  it('receitas e despesas com as categorias do evento; o previsto pode ser futuro e vira realizado; estorno com motivo', async () => {
+    const db = cenario();
+    await ligar(db);
+    const quadra = { kind: 'expense', category: 'court', date: '2026-12-05', amount_cents: 30000, description: 'Quadra' };
+    await expect(lancar(db, { uid: 'ana' }, quadra)).rejects.toThrow(/Só a organização/);
+    await expect(lancar(db, ORG, { ...quadra, category: 'travel' })).rejects.toThrow(/categoria/);
+    await expect(lancar(db, ORG, quadra)).rejects.toThrow(/futuro/);
+    const q = await lancar(db, ORG, { ...quadra, planned: true });
+    await lancar(db, { uid: 'tes' }, { kind: 'income', category: 'sponsorship', date: '2026-11-29', amount_cents: 10000, description: 'Patrocínio da loja' });
+    await expect(lancar(db, ORG, { kind: 'expense', category: 'food', date: '2026-11-29', amount_cents: 100, description: 'Gelo', document: { name: 'n.pdf', path: 'evento-contas/bia/x.pdf', size: 3, content_type: 'application/pdf' } }))
+      .rejects.toThrow(/não foi enviado por você/);
+    let g = await ver(db);
+    expect(g.ledger).toHaveLength(2);
+    expect(g.accounts).toMatchObject({ other_income_cents: 10000, expense_cents: 0, planned_expense_cents: 30000, balance_cents: 10000, expected_balance_cents: -20000 });
+    await chamar(db, ORG, { action: 'entry_settle', entryId: q.entryId, date: '2026-11-30', amount_cents: 28000 });
+    g = await ver(db);
+    expect(g.accounts.expense_cents).toBe(28000);
+    expect(g.ledger.find((x) => x.id === q.entryId)).toMatchObject({ planned: false, planned_amount_cents: 30000, date: '2026-11-30' });
+    await expect(chamar(db, ORG, { action: 'entry_void', entryId: q.entryId, reason: 'curto' })).rejects.toThrow(/motivo/);
+    await chamar(db, ORG, { action: 'entry_void', entryId: q.entryId, reason: 'lançado no evento errado' });
+    expect((await ver(db)).accounts.expense_cents).toBe(0);
+    await expect(chamar(db, ORG, { action: 'file', entryId: q.entryId })).rejects.toThrow(/não tem anexo/);
+    expect(auditorias(db)).toEqual(expect.arrayContaining(['event_ledger_add', 'event_ledger_settle', 'event_ledger_void']));
+    expect((await ver(db, { uid: 'ana' })).ledger).toBeUndefined();
+  });
+
+  it('rateio: divide pelo peso, soma exata, avisa quem mudou, recusa conta desatualizada e se desfaz', async () => {
+    const db = cenario();
+    await ligar(db, { categories: AJUSTES.categories.map((c) => ({ ...c, price_cents: 0 })) });
+    await chamar(db, { uid: 'ana' }, { action: 'choose', lines: [{ cat: 'joga', qty: 1 }, { cat: 'crianca', qty: 1 }] });
+    await chamar(db, { uid: 'bia' }, { action: 'choose', lines: [{ cat: 'joga', qty: 1 }] });
+    await chamar(db, ORG, { action: 'staff_set', payer_name: 'Tio Zé', lines: [{ cat: 'naojoga', qty: 1 }] });
+    await expect(chamar(db, ORG, { action: 'split_apply' })).rejects.toThrow(/Não há despesa/);
+    await lancar(db, ORG, { kind: 'expense', category: 'court', date: '2026-11-29', amount_cents: 10000, description: 'Quadra' });
+    await expect(chamar(db, ORG, { action: 'split_apply', weights: { crianca: 50 }, expected_base_cents: 9999 })).rejects.toThrow(/mudaram/);
+    const r = await chamar(db, ORG, { action: 'split_apply', weights: { crianca: 50 }, expected_base_cents: 10000 });
+    expect(r.changed).toBe(3);
+    const g = await ver(db);
+    expect(Object.fromEntries(g.dues.map((d) => [d.payer_name, d.amount_cents]))).toEqual({ ANA: 4286, BIA: 2857, 'Tio Zé': 2857 });
+    expect(g.split).toMatchObject({ base_cents: 10000, units: 350, weights: { joga: 100, naojoga: 100, crianca: 50 } });
+    expect(avisos(db, 'ana').some((a) => /mudou/.test(a.title))).toBe(true);
+    await chamar(db, ORG, { action: 'split_clear' });
+    const z = await ver(db);
+    expect(z.dues.every((d) => d.split_cents === 0)).toBe(true);
+    expect(z.split).toBeNull();
+  });
+
+  it('fechar as contas: destino da sobra, tudo congela, quem participa vê a prestação sem nomes; reabrir com motivo', async () => {
+    const db = cenario();
+    await ligar(db, { transparency: 'participants' });
+    await chamar(db, { uid: 'ana' }, { action: 'choose', lines: [{ cat: 'joga', qty: 1 }] });
+    await chamar(db, ORG, { action: 'pay', dueId: 'club_event_ev1__ana', amount_cents: 6000, method: 'pix' });
+    await lancar(db, ORG, { kind: 'expense', category: 'food', date: '2026-11-29', amount_cents: 2000, description: 'Carvão' });
+    await expect(chamar(db, { uid: 'tes' }, { action: 'close', destination: 'kept' })).rejects.toThrow(/Só quem organiza/);
+    await expect(chamar(db, ORG, { action: 'close' })).rejects.toThrow(/Sobrou dinheiro/);
+    const c = await chamar(db, ORG, { action: 'close', destination: 'kept', note: 'Fica para o próximo churrasco.' });
+    expect(c.closing).toMatchObject({ participations_cents: 6000, expense_cents: 2000, balance_cents: 4000, destination: 'kept' });
+    await expect(lancar(db, ORG, { kind: 'expense', category: 'food', date: '2026-11-29', amount_cents: 100, description: 'Gelo' })).rejects.toThrow(/fechadas/);
+    await expect(chamar(db, ORG, { action: 'pay', dueId: 'club_event_ev1__ana', amount_cents: 1, method: 'pix' })).rejects.toThrow(/fechadas/);
+    await expect(chamar(db, { uid: 'bia' }, { action: 'choose', lines: [{ cat: 'joga', qty: 1 }] })).rejects.toThrow(/fechadas/);
+    const v = await ver(db, { uid: 'bia' });
+    expect(v.closing).toMatchObject({ balance_cents: 4000, destination: 'kept', note: 'Fica para o próximo churrasco.' });
+    expect(JSON.stringify(v.closing)).not.toMatch(/ANA|Organizador/);
+    expect(avisos(db, 'ana').some((a) => /fechadas/.test(a.title))).toBe(true);
+    await expect(chamar(db, ORG, { action: 'reopen_accounts', reason: 'curto' })).rejects.toThrow(/motivo/);
+    await chamar(db, ORG, { action: 'reopen_accounts', reason: 'faltou lançar o gelo' });
+    let g = await ver(db);
+    expect(g.closing).toBeNull();
+    expect(g.closing_history.map((h) => h.kind)).toEqual(['closed', 'reopened']);
+    // Salvar os ajustes não apaga o histórico do fechamento.
+    await ligar(db, { transparency: 'participants' });
+    g = await ver(db);
+    expect(g.closing_history).toHaveLength(2);
   });
 });

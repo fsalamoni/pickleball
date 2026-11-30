@@ -213,6 +213,15 @@ service firebase.storage {
         && request.resource.size <= 9 * 1024 * 1024;
     }
 
+    // CONTAS DO EVENTO (docs/59 §7): mesmo desenho, para a função `eventFinance`
+    // copiar a nota ou o recibo para `evento-contas-oficial/` (fechada) e apagar a origem.
+    match /evento-contas/{uid}/{fileName} {
+      allow get, list, delete: if isAuthed() && request.auth.uid == uid;
+      allow create: if isAuthed() && request.auth.uid == uid && resource == null
+        && request.resource.contentType.matches('application/pdf|image/(webp|jpeg|png)')
+        && request.resource.size <= 9 * 1024 * 1024;
+    }
+
     // Bloqueia qualquer outro caminho por padrão.
     match /{allPaths=**} {
       allow read, write: if false;

@@ -134,10 +134,11 @@ function Montar({ alvo, settings, due, onFim }) {
   );
 }
 
-function Linha({ alvo, settings, due }) {
+function Linha({ alvo, settings, due, contasFechadas }) {
   const acao = useEventFinanceAction(alvo);
   const [modo, setModo] = useState(null);
   const fechada = due.status === DUE_STATUS.WAIVED || due.status === DUE_STATUS.CANCELLED;
+  const muda = !contasFechadas;
   const marcar = async (action, pergunta) => {
     const reason = pergunta ? pedirMotivo(pergunta) : '';
     if (reason === null) return;
@@ -160,6 +161,7 @@ function Linha({ alvo, settings, due }) {
             {due.overdue && <span className="font-bold text-red-600"> · {t('atrasado')}</span>}
           </p>
           {due.adjust_cents !== 0 && <p className="text-xs text-gray-500">{t('Ajuste {valor}: {motivo}', { valor: formatBrlCents(due.adjust_cents), motivo: due.adjust_reason })}</p>}
+          {due.split_cents > 0 && <p className="text-xs text-gray-500">{t('Rateio das despesas: {valor}', { valor: formatBrlCents(due.split_cents) })}</p>}
           {due.declared_ms && <p className="text-xs text-blue-700">{t('Informou em {data}', { data: dataHora(due.declared_ms) })}{due.declared_note ? ` · ${due.declared_note}` : ''}</p>}
           {(due.waived_reason || due.cancelled_reason) && <p className="text-xs text-gray-500">{due.waived_reason || due.cancelled_reason}</p>}
         </div>
@@ -172,18 +174,18 @@ function Linha({ alvo, settings, due }) {
               <span className={p.reverted_ms ? 'line-through' : ''}>{`${formatBrlCents(p.amount_cents)} · ${t(PAY_METHOD_LABELS[p.method] || p.method)} · ${dataHora(p.at_ms)} · ${p.by_name}`}{p.note ? ` · ${p.note}` : ''}</span>
               {p.reverted_ms
                 ? <span>{t('estornado: {motivo}', { motivo: p.reverted_reason })}</span>
-                : <button type="button" className="font-semibold text-red-600 underline" onClick={() => estornar(p)}>{t('Estornar')}</button>}
+                : muda && <button type="button" className="font-semibold text-red-600 underline" onClick={() => estornar(p)}>{t('Estornar')}</button>}
             </li>
           ))}
         </ul>
       )}
       <div className="flex flex-wrap gap-2">
-        {!fechada && due.balance_cents > 0 && <V2Button type="button" size="sm" onClick={() => setModo('pagar')}>{t('Registrar pagamento')}</V2Button>}
+        {muda && !fechada && due.balance_cents > 0 && <V2Button type="button" size="sm" onClick={() => setModo('pagar')}>{t('Registrar pagamento')}</V2Button>}
         {due.has_proof && <V2Button type="button" size="sm" variant="ghost" onClick={() => abrirComprovanteDoEvento(alvo, due).catch((e) => toast.error(e.message))}><Paperclip className="h-4 w-4" />{t('Comprovante')}</V2Button>}
-        {!fechada && <V2Button type="button" size="sm" variant="ghost" onClick={() => setModo('editar')}>{t('Editar')}</V2Button>}
-        {!fechada && due.balance_cents > 0 && <V2Button type="button" size="sm" variant="ghost" onClick={() => marcar('waive', t('Por que dispensar o pagamento de {nome}?', { nome: due.payer_name }))}>{t('Dispensar')}</V2Button>}
-        {!fechada && <V2Button type="button" size="sm" variant="ghost" onClick={() => marcar('cancel', t('Por que cancelar a participação de {nome}?', { nome: due.payer_name }))}>{t('Cancelar participação')}</V2Button>}
-        {fechada && <V2Button type="button" size="sm" variant="ghost" onClick={() => marcar('reopen')}>{t('Reabrir')}</V2Button>}
+        {muda && !fechada && <V2Button type="button" size="sm" variant="ghost" onClick={() => setModo('editar')}>{t('Editar')}</V2Button>}
+        {muda && !fechada && due.balance_cents > 0 && <V2Button type="button" size="sm" variant="ghost" onClick={() => marcar('waive', t('Por que dispensar o pagamento de {nome}?', { nome: due.payer_name }))}>{t('Dispensar')}</V2Button>}
+        {muda && !fechada && <V2Button type="button" size="sm" variant="ghost" onClick={() => marcar('cancel', t('Por que cancelar a participação de {nome}?', { nome: due.payer_name }))}>{t('Cancelar participação')}</V2Button>}
+        {muda && fechada && <V2Button type="button" size="sm" variant="ghost" onClick={() => marcar('reopen')}>{t('Reabrir')}</V2Button>}
       </div>
       {modo === 'pagar' && <Pagar alvo={alvo} due={due} onFim={() => setModo(null)} />}
       {modo === 'editar' && <Montar alvo={alvo} settings={settings} due={due} onFim={() => setModo(null)} />}
@@ -191,7 +193,7 @@ function Linha({ alvo, settings, due }) {
   );
 }
 
-export default function EventDuesBoard({ alvo, settings, dues = [], summary, title }) {
+export default function EventDuesBoard({ alvo, settings, dues = [], summary, title, contasFechadas = false }) {
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState('todos');
   const [novo, setNovo] = useState(false);
@@ -212,11 +214,12 @@ export default function EventDuesBoard({ alvo, settings, dues = [], summary, tit
           <V2SearchInput icon={Search} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={t('Buscar pelo nome')} aria-label={t('Buscar pelo nome')} wrapperClassName="min-w-[12rem] flex-1" />
           <V2Select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label={t('Filtrar')} className="w-auto" options={FILTROS.map((f) => ({ value: f, label: t(FILTRO_LABEL[f]) }))} />
           <V2Button type="button" size="sm" variant="secondary" onClick={baixar} disabled={!dues.length}><Download className="h-4 w-4" />{t('Planilha')}</V2Button>
-          <V2Button type="button" size="sm" onClick={() => setNovo(true)}><Plus className="h-4 w-4" />{t('Participação')}</V2Button>
+          {!contasFechadas && <V2Button type="button" size="sm" onClick={() => setNovo(true)}><Plus className="h-4 w-4" />{t('Participação')}</V2Button>}
         </div>
-        {novo && <Montar alvo={alvo} settings={settings} onFim={() => setNovo(false)} />}
+        {contasFechadas && <p className="text-sm text-gray-600">{t('As contas estão fechadas: nada muda até alguém da organização reabrir.')}</p>}
+        {novo && !contasFechadas && <Montar alvo={alvo} settings={settings} onFim={() => setNovo(false)} />}
         {lista.length
-          ? <ul className="divide-y divide-gray-100">{lista.map((d) => <Linha key={d.id} alvo={alvo} settings={settings} due={d} />)}</ul>
+          ? <ul className="divide-y divide-gray-100">{lista.map((d) => <Linha key={d.id} alvo={alvo} settings={settings} due={d} contasFechadas={contasFechadas} />)}</ul>
           : <p className="text-sm text-gray-500">{dues.length ? t('Ninguém neste filtro.') : t('Ninguém escolheu a participação ainda. Quem participa escolhe na aba Financeiro; você também pode montar aqui.')}</p>}
       </V2Surface>
     </div>

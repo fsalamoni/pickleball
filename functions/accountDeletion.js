@@ -1651,6 +1651,11 @@ const PSEUDO_SPECS = Object.freeze([
   { label: 'Clínicas que oferece', col: 'coach_clinics', wheres: [['coach_id', '==']], patch: campos('coach_id', ['coach_name']) },
   // Financeiro de evento (docs/59 §6): o que pagou fica nas contas do evento, sem o nome, a observação nem o comprovante.
   { label: 'Participações pagas em eventos (ficam nas contas, sem o nome)', col: 'event_dues', wheres: [['payer_uid', '==']], patch: campos('payer_uid', ['payer_name'], ['declared_proof', 'declared_note'], REMOVED_USER) },
+  // Contas do evento (docs/59 §7): o lançamento é do evento e fica; sai o nome de quem lançou, estornou ou deu baixa.
+  {
+    label: 'Lançamentos nas contas de eventos (ficam, sem o nome)', col: 'event_ledger', wheres: [['created_by', '=='], ['voided_by', '=='], ['settled_by', '==']],
+    patch: (d, uid) => patchFlatFields(d, uid, [{ idField: 'created_by', name: ['created_by_name'] }, { idField: 'voided_by', name: ['voided_by_name'] }, { idField: 'settled_by', name: ['settled_by_name'] }], REMOVED_USER),
+  },
   // o que é social (fica, com "Usuário removido")
   { label: 'Conversas e mensagens', collect: coletarConversas },
   { label: 'Fórum de clube', collect: coletarForum, deleteLabel: 'Votos em enquete de fórum' },

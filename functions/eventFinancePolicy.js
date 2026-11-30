@@ -24,6 +24,11 @@ const DUE_STATUS = Object.freeze({
 });
 /** Ordem da lista da organização: o que pede ação primeiro. */
 const STATUS_ORDER = Object.freeze(['declared', 'partial', 'open', 'paid', 'waived', 'cancelled']);
+/** O que acontece com o saldo ao fechar as contas. */
+const CLOSE_DESTINATIONS = Object.freeze(['none', 'returned', 'kept', 'donated', 'other']);
+/** Peso da categoria no rateio, em %: 100 paga a parte inteira, 50 meia, 0 não entra. */
+const SPLIT_WEIGHT_MAX = 100;
+const CLOSE_NOTE_MAX = 500;
 
 const ID_RE = /^[a-z0-9_-]{1,24}$/;
 const texto = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
@@ -119,10 +124,10 @@ function normalizeSelection(settings, sel = {}) {
   return { lines: [...lines.values()], extras: [...extras.values()] };
 }
 
-/** O valor devido: linhas + extras + ajuste (desconto negativo), nunca abaixo de zero. */
+/** O valor devido: linhas + extras + parte do rateio + ajuste (desconto negativo), nunca abaixo de zero. */
 function dueAmount(due = {}) {
   const soma = (arr) => (Array.isArray(arr) ? arr : []).reduce((t, l) => t + (inteiro(l.qty) || 0) * (inteiro(l.price_cents) || 0), 0);
-  return Math.max(0, soma(due.lines) + soma(due.extras) + (inteiro(due.adjust_cents) || 0));
+  return Math.max(0, soma(due.lines) + soma(due.extras) + Math.max(0, inteiro(due.split_cents) || 0) + (inteiro(due.adjust_cents) || 0));
 }
 
 /** O que já entrou (pagamentos não estornados). */
@@ -187,8 +192,113 @@ function sortDues(dues = []) {
   return [...dues].sort((a, b) => peso(a) - peso(b) || String(a.payer_name || '').localeCompare(String(b.payer_name || ''), 'pt-BR'));
 }
 
+/* --------------------------------------- contas do evento (docs/59 §7) -- */
+
+/**
+ * Os lançamentos que valem (o estornado fica fora), separados em realizados
+ * e PREVISTOS (`planned`: ainda vai pagar ou receber), com os realizados por categoria.
+ */
+function ledgerTotals(ledger = []) {
+  const out = { income_cents: 0, expense_cents: 0, planned_income_cents: 0, planned_expense_cents: 0, income: {}, expense: {} };
+  (Array.isArray(ledger) ? ledger : []).forEach((e) => {
+    if (!e || e.status === 'void') return;
+    const v = Math.max(0, inteiro(e.amount_cents) || 0);
+    const desp = e.kind === 'expense';
+    if (e.planned) { out[desp ? 'planned_expense_cents' : 'planned_income_cents'] += v; return; }
+    out[desp ? 'expense_cents' : 'income_cents'] += v;
+    const m = desp ? out.expense : out.income;
+    const cat = String(e.category || (desp ? 'other_expense' : 'other_income'));
+    m[cat] = (m[cat] || 0) + v;
+  });
+  return out;
+}
+
+/**
+ * As contas do evento: participações recebidas e a receber, outras receitas,
+ * despesas (realizadas e previstas), o saldo de hoje e o saldo previsto.
+ */
+function accountsSummary(dues = [], ledger = [], settings = {}, now = 0) {
+  const f = financeSummary(dues, settings, now);
+  const l = ledgerTotals(ledger);
+  const balance = f.received_cents + l.income_cents - l.expense_cents;
+  return {
+    people: f.people,
+    participations_cents: f.received_cents,
+    to_receive_cents: f.to_receive_cents,
+    other_income_cents: l.income_cents,
+    expense_cents: l.expense_cents,
+    planned_income_cents: l.planned_income_cents,
+    planned_expense_cents: l.planned_expense_cents,
+    balance_cents: balance,
+    expected_balance_cents: balance + f.to_receive_cents + l.planned_income_cents - l.planned_expense_cents,
+    income_by_category: l.income,
+    expense_by_category: l.expense,
+  };
+}
+
+/** Os pesos do rateio por categoria (inteiro de 0 a 100; o que faltar ou vier errado vale 100). */
+function normalizeWeights(categories = [], weights = {}) {
+  const out = {};
+  (Array.isArray(categories) ? categories : []).forEach((c) => {
+    const w = inteiro(weights && weights[c.id]);
+    out[c.id] = Number.isInteger(w) && w >= 0 && w <= SPLIT_WEIGHT_MAX ? w : SPLIT_WEIGHT_MAX;
+  });
+  return out;
+}
+
+/** O que o rateio divide: as despesas menos as outras receitas (com as previstas, se escolhido), nunca negativo. */
+function splitBase(ledger = [], includePlanned = false) {
+  const l = ledgerTotals(ledger);
+  const desp = l.expense_cents + (includePlanned ? l.planned_expense_cents : 0);
+  const rec = l.income_cents + (includePlanned ? l.planned_income_cents : 0);
+  return Math.max(0, desp - rec);
+}
+
+/**
+ * O RATEIO: a base dividida entre as participações que valem (dispensada e
+ * cancelada ficam fora) pelo peso de cada categoria × quantidade. Em centavos
+ * inteiros: cada um recebe a parte arredondada para baixo e o que sobra vai,
+ * um centavo por vez, aos maiores restos (empate pelo id) — a soma é
+ * exatamente a base. → `{ shares: { [id]: centavos }, units, base_cents }`.
+ */
+function splitShares(dues = [], base = 0, weights = {}) {
+  const b = Math.max(0, inteiro(base) || 0);
+  const pesos = (Array.isArray(dues) ? dues : []).map((d) => {
+    const fora = d.cancelled || d.waived;
+    const w = fora ? 0 : (Array.isArray(d.lines) ? d.lines : []).reduce((t, l) => {
+      const p = inteiro(weights[l.cat]);
+      return t + (inteiro(l.qty) || 0) * (Number.isInteger(p) ? p : SPLIT_WEIGHT_MAX);
+    }, 0);
+    return { id: String(d.id || ''), w: Math.max(0, w) };
+  });
+  const units = pesos.reduce((t, p) => t + p.w, 0);
+  const shares = {};
+  if (!units) { pesos.forEach((p) => { shares[p.id] = 0; }); return { shares, units, base_cents: b }; }
+  let sobra = b;
+  const restos = pesos.map((p) => {
+    const exato = b * p.w;
+    shares[p.id] = Math.floor(exato / units);
+    sobra -= shares[p.id];
+    return { id: p.id, r: exato % units };
+  });
+  restos.filter((x) => x.r > 0).sort((x, y) => y.r - x.r || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)).slice(0, sobra)
+    .forEach((x) => { shares[x.id] += 1; });
+  return { shares, units, base_cents: b };
+}
+
+/** O fechamento: o destino do saldo (sobrou dinheiro ⇒ diga o que acontece com ele) e a nota. → `{ value }` ou `{ error }`. */
+function normalizeClosing(input = {}, summary = {}) {
+  const note = String(input.note == null ? '' : input.note).trim().slice(0, CLOSE_NOTE_MAX);
+  const sobra = (inteiro(summary.balance_cents) || 0) > 0;
+  const destination = CLOSE_DESTINATIONS.includes(input.destination) ? input.destination : 'none';
+  if (sobra && destination === 'none') return { error: 'Sobrou dinheiro: diga o que acontece com o saldo.' };
+  if (destination === 'other' && note.length < 3) return { error: 'Explique o destino do saldo na nota.' };
+  return { value: { destination: sobra ? destination : 'none', note } };
+}
+
 module.exports = {
   CATEGORIES_MAX, EXTRAS_MAX, OPTIONS_MAX, TREASURERS_MAX, QTY_MAX, PRICE_MAX_CENTS,
-  CATEGORY_KINDS, PAY_METHODS, TRANSPARENCY, DUE_STATUS, STATUS_ORDER,
+  CATEGORY_KINDS, PAY_METHODS, TRANSPARENCY, DUE_STATUS, STATUS_ORDER, CLOSE_DESTINATIONS, SPLIT_WEIGHT_MAX, CLOSE_NOTE_MAX,
   normalizeFinance, normalizeSelection, dueAmount, paidCents, dueStatus, dueBalance, dueOverdue, financeSummary, sortDues,
+  ledgerTotals, accountsSummary, normalizeWeights, splitBase, splitShares, normalizeClosing,
 };

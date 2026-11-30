@@ -22,6 +22,10 @@ const FILE_TYPES = Object.freeze(['application/pdf', 'image/jpeg', 'image/png', 
 
 const INCOME = Object.freeze(['memberships', 'courses', 'events', 'sponsorship', 'grants', 'donations', 'store', 'other_income']);
 const EXPENSE = Object.freeze(['staff', 'referees', 'events', 'travel', 'admin', 'communication', 'taxes', 'equipment', 'other_expense']);
+/** As categorias do EVENTO (terceiro escopo das contas, docs/59 §7): as participações pagas entram sozinhas (`participations`). */
+const EVENT_INCOME = Object.freeze(['sponsorship', 'donations', 'sales', 'other_income']);
+const EVENT_EXPENSE = Object.freeze(['court', 'balls', 'food', 'trophies', 'shirts', 'referees', 'transport', 'lodging', 'decoration', 'fees', 'refunds', 'other_expense']);
+const catsDe = (kind, scope) => (scope === 'event' ? (kind === 'expense' ? EVENT_EXPENSE : EVENT_INCOME) : (kind === 'expense' ? EXPENSE : INCOME));
 const LINE_KEYS = Object.freeze([...INCOME.map((c) => `income.${c}`), ...EXPENSE.map((c) => `expense.${c}`)]);
 const CHARGE_ORIGIN_CATEGORY = Object.freeze({ membership: 'memberships', renewal: 'memberships', upgrade: 'memberships', course: 'courses', fine: 'other_income', sanction: 'events' });
 const BUDGET_STATUS = Object.freeze({ DRAFT: 'draft', SUBMITTED: 'submitted', APPROVED: 'approved', PUBLISHED: 'published' });
@@ -33,8 +37,8 @@ const STATEMENT_KINDS = Object.freeze(['balance_sheet', 'income_statement', 'cas
 const BR_OFFSET_MS = 3 * 3600000;
 const PERIOD_RE = /^(\d{4})(?:-Q([1-4]))?$/;
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
-const UPLOAD_RE = /^(?:federacao|clube)-contas\/[A-Za-z0-9]+\/[A-Za-z0-9_-]+\.[a-z0-9]{2,4}$/;
-const OFFICIAL_RE = /^(?:federacao|clube)-contas-oficial\/[A-Za-z0-9_-]+\/[A-Za-z0-9_/-]+\.[a-z0-9]{2,4}$/;
+const UPLOAD_RE = /^(?:federacao|clube|evento)-contas\/[A-Za-z0-9]+\/[A-Za-z0-9_-]+\.[a-z0-9]{2,4}$/;
+const OFFICIAL_RE = /^(?:federacao|clube|evento)-contas-oficial\/[A-Za-z0-9_-]+\/[A-Za-z0-9_/-]+\.[a-z0-9]{2,4}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 
 const line = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
@@ -78,11 +82,11 @@ function validateFile(f, kinds) {
   return { ok, value: v };
 }
 
-function validateEntry(input = {}, { hoje } = {}) {
+function validateEntry(input = {}, { hoje, scope } = {}) {
   const errors = {};
   const kind = ['income', 'expense'].includes(input.kind) ? input.kind : '';
   if (!kind) errors.kind = 'Receita ou despesa?';
-  const category = kind && (kind === 'expense' ? EXPENSE : INCOME).includes(input.category) ? input.category : '';
+  const category = kind && catsDe(kind, scope).includes(input.category) ? input.category : '';
   if (!category) errors.category = 'Escolha a categoria.';
   const date = line(input.date, 10);
   if (!isRealDate(date)) errors.date = 'Data inválida.';
@@ -239,7 +243,7 @@ function closedPeriodFor(date, reports = []) {
 
 module.exports = {
   BANK_IMPORT_MAX, BANK_REF_MAX, bankRef, AMOUNT_MAX, DESCRIPTION_MAX, COUNTERPARTY_MAX, NOTES_MAX, REASON_MIN, OPINION_MIN, OPINION_MAX, STATEMENTS_MAX, FILE_MAX, FILE_TYPES,
-  INCOME, EXPENSE, LINE_KEYS, CHARGE_ORIGIN_CATEGORY, BUDGET_STATUS, REPORT_STATUS, VERDICTS, ASSEMBLY_RESULTS, STATEMENT_KINDS,
+  INCOME, EXPENSE, EVENT_INCOME, EVENT_EXPENSE, LINE_KEYS, CHARGE_ORIGIN_CATEGORY, BUDGET_STATUS, REPORT_STATUS, VERDICTS, ASSEMBLY_RESULTS, STATEMENT_KINDS,
   UPLOAD_RE, OFFICIAL_RE, dateBR, isValidPeriod, isAnnualPeriod, periodRange, legalDeadline,
   validateEntry, validateBudget, validateStatements, validateOpinion, validateAssembly,
   chargePaidDate, chargeIncomeItems, extraExpenseItems, extraIncomeItems, ledgerItems, accountItems, itemsInPeriod, totalsByCategory, buildSnapshot, closedPeriodFor,

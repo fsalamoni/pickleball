@@ -21,8 +21,8 @@
 | Cloud Functions exportadas | 138 |
 | Feature flags ligáveis (`FEATURE_FLAG`) | 21 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
-| Caminhos de Storage com regra | 14 |
-| Arquivos de teste (`*.test.js(x)`) | 1039 |
+| Caminhos de Storage com regra | 15 |
+| Arquivos de teste (`*.test.js(x)`) | 1040 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 65 |
 
@@ -479,7 +479,7 @@ Cada coleção raiz tem um bloco `match`; a linha leva à regra exata. Campos e 
 
 ## 9. Storage (`storage.rules`)
 
-`/b/` · `/uploads/` · `/uploads/` · `/uploads/` · `/treino/` · `/carreira/` · `/carreira-publica/` · `/mercado/` · `/federacao/` · `/clube-protecao/` · `/federacao-acervo/` · `/federacao-contas/` · `/clube-acervo/` · `/clube-contas/`
+`/b/` · `/uploads/` · `/uploads/` · `/uploads/` · `/treino/` · `/carreira/` · `/carreira-publica/` · `/mercado/` · `/federacao/` · `/clube-protecao/` · `/federacao-acervo/` · `/federacao-contas/` · `/clube-acervo/` · `/clube-contas/` · `/evento-contas/`
 
 ## 10. Automação e comandos
 

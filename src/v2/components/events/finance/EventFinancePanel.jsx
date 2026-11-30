@@ -5,26 +5,36 @@
  * organização e os tesoureiros o caixa e (só quem organiza) a configuração.
  * Tudo vem do servidor numa chamada; nada daqui é gravado pelo navegador.
  */
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useEventFinance } from '@/modules/events/hooks/useEventFinance';
+import { duesIncomeItems } from '@/modules/events/domain/finance';
+import { dateBR } from '@/modules/federations/domain/accounts';
 import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { V2ErrorState, V2Skeleton } from '@/v2/ui/primitives';
 import { V2SubTabs } from '@/v2/ui/V2SectionNav';
 import { t } from '@/core/i18n';
+import FedLedgerTab from '@/v2/components/federations/manage/accounts/FedLedgerTab';
+import { eventAccountsEntity } from '@/v2/components/federations/manage/accounts/accountsScope';
 import MyEventDue from './MyEventDue';
 import EventDuesBoard from './EventDuesBoard';
 import EventFinanceSettings from './EventFinanceSettings';
+import EventAccountsPanel, { EventClosingSummary } from './EventAccountsPanel';
+
+/** Quem é da organização ou tesouraria prepara as contas (a mesma chave que a aba da federação pergunta). */
+const PERMS_DA_EQUIPE = ['finance'];
 
 export default function EventFinancePanel({ alvo, title, party }) {
   const q = useEventFinance(alvo);
   const [aba, setAba] = useState('caixa');
+  const { role = {}, settings = {}, my, summary, dues, treasurers, ledger, closing } = q.data || {};
+  const entidade = useMemo(() => eventAccountsEntity(alvo, title, Boolean(closing)), [alvo, title, closing]);
+  const automaticos = useMemo(() => duesIncomeItems(dues || []), [dues]);
   if (q.isLoading) return <V2Skeleton className="h-40 w-full rounded-3xl" />;
   if (q.isError) return <V2ErrorState inline title={t('Não deu para abrir o financeiro.')} onRetry={q.refetch} />;
-  const { role = {}, settings = {}, my, summary, dues, treasurers } = q.data || {};
   const ligado = settings.enabled === true;
 
   const minha = ligado && role.participates
-    ? <MyEventDue alvo={alvo} settings={settings} my={my} party={party} title={title} />
+    ? <MyEventDue alvo={alvo} settings={settings} my={my} party={party} title={title} contasFechadas={Boolean(closing)} />
     : null;
 
   if (!role.staff) {
@@ -37,15 +47,29 @@ export default function EventFinancePanel({ alvo, title, party }) {
             {t('{n} participações · esperado {esperado} · recebido {recebido}', { n: summary.people, esperado: formatBrlCents(summary.expected_cents), recebido: formatBrlCents(summary.received_cents) })}
           </p>
         )}
+        <EventClosingSummary closing={closing} />
       </div>
     );
   }
 
   const abas = [
     { value: 'caixa', label: t('Caixa') },
+    { value: 'lancamentos', label: t('Lançamentos') },
+    { value: 'contas', label: t('Prestação de contas') },
     ...(role.organizer ? [{ value: 'configurar', label: t('Configurar') }] : []),
   ];
   const atual = !ligado && role.organizer ? 'configurar' : aba;
+  if (atual === 'lancamentos' || atual === 'contas') {
+    return (
+      <div className="space-y-4">
+        <V2SubTabs tabs={abas} activeValue={atual} onSelect={(x) => setAba(x.value)} ariaLabel={t('Financeiro do evento')} />
+        {closing && <p className="text-sm text-gray-600">{t('As contas estão fechadas: nada muda até alguém da organização reabrir.')}</p>}
+        {atual === 'lancamentos'
+          ? <FedLedgerTab federation={entidade} perms={PERMS_DA_EQUIPE} items={automaticos} ledger={ledger || []} budgets={[]} reports={[]} hoje={dateBR(Date.now())} />
+          : <EventAccountsPanel alvo={alvo} data={q.data} />}
+      </div>
+    );
+  }
   return (
     <div className="space-y-4">
       {!ligado && role.organizer && <p className="text-sm text-gray-600">{t('O financeiro está desligado. Configure as categorias e o Pix e ligue quando quiser: quem participa só vê depois disso.')}</p>}
@@ -55,7 +79,7 @@ export default function EventFinancePanel({ alvo, title, party }) {
         : (
           <>
             {minha}
-            <EventDuesBoard alvo={alvo} settings={settings} dues={dues || []} summary={summary} title={title} />
+            <EventDuesBoard alvo={alvo} settings={settings} dues={dues || []} summary={summary} title={title} contasFechadas={Boolean(closing)} />
           </>
         )}
     </div>

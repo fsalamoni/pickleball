@@ -11,12 +11,17 @@
  * se marca como pago). A régua das contas é `eventFinancePolicy.js`.
  */
 const P = require('./eventFinancePolicy.js');
+const A = require('./federationAccountsPolicy.js');
+const ac = require('./federationAcervo.js');
 const { resolveTarget, organizerUids } = require('./eventTargets.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 
 const SETTINGS = 'event_finance';
 const DUES = 'event_dues';
+/** As contas do evento (docs/59 §7): receitas e despesas além das participações. Sem regra: só este servidor. */
+const LEDGER = 'event_ledger';
+const HISTORY_MAX = 30;
 const PROOF_MAX_BYTES = 5 * 1024 * 1024;
 const MOTIVO_MIN = 3;
 
@@ -55,9 +60,24 @@ const linkDoFinanceiro = (alvo) => (alvo.kind === 'club_event' ? `${alvo.link}?a
 
 async function lerAjustes(ctx, alvo) {
   const s = await ctx.db.collection(SETTINGS).doc(alvo.key).get();
-  if (!s.exists) return { enabled: false, categories: [], extras: [], treasurers: [], transparency: 'staff', pay_by_ms: null, pix_key: '', receiver_name: '', city: '', instructions: '' };
-  const r = P.normalizeFinance({ ...s.data(), enabled: false });
-  return { ...r.settings, enabled: s.data().enabled === true };
+  if (!s.exists) {
+    return {
+      enabled: false, categories: [], extras: [], treasurers: [], transparency: 'staff', pay_by_ms: null, pix_key: '', receiver_name: '', city: '', instructions: '',
+      closing: null, closing_history: [], split: null,
+    };
+  }
+  const raw = s.data();
+  const r = P.normalizeFinance({ ...raw, enabled: false });
+  // O fechamento e o rateio moram no mesmo documento, fora dos ajustes que quem organiza edita.
+  return {
+    ...r.settings, enabled: raw.enabled === true,
+    closing: raw.closing || null, closing_history: Array.isArray(raw.closing_history) ? raw.closing_history : [], split: raw.split || null,
+  };
+}
+
+/** Contas fechadas: o retrato não muda por baixo. Reabrir é de quem organiza, com motivo. */
+function exigeAberto(cfg) {
+  if (cfg.closing) falha('failed-precondition', 'As contas do evento estão fechadas. Reabra para mudar.');
 }
 
 async function contexto(ctx, actor, data) {
@@ -89,6 +109,7 @@ function paraTela(d, cfg, now) {
     extras: d.extras || [],
     adjust_cents: d.adjust_cents || 0,
     adjust_reason: d.adjust_reason || '',
+    split_cents: d.split_cents || 0,
     payments: (d.payments || []).map((p) => ({
       id: p.id, amount_cents: p.amount_cents, method: p.method, note: p.note || '', at_ms: p.at_ms, by_name: p.by_name || '',
       reverted_ms: p.reverted_ms || null, reverted_reason: p.reverted_reason || '',
@@ -134,10 +155,15 @@ async function get(ctx, actor, data, { alvo, cfg, staff }) {
     if (cfg.transparency !== 'participants') return { ...base, settings: publico };
     const todos = await ctx.db.collection(DUES).where('target_key', '==', alvo.key).get();
     const s = P.financeSummary(todos.docs.map((d) => d.data()), cfg, ctx.now);
-    return { ...base, settings: publico, summary: { people: s.people, expected_cents: s.expected_cents, received_cents: s.received_cents } };
+    // A prestação de contas fechada: só totais e categorias, nunca quem pagou o quê.
+    return { ...base, settings: publico, summary: { people: s.people, expected_cents: s.expected_cents, received_cents: s.received_cents }, closing: fechamentoPublico(cfg.closing) };
   }
-  const todos = await ctx.db.collection(DUES).where('target_key', '==', alvo.key).get();
+  const [todos, lanc] = await Promise.all([
+    ctx.db.collection(DUES).where('target_key', '==', alvo.key).get(),
+    ctx.db.collection(LEDGER).where('target_key', '==', alvo.key).get(),
+  ]);
   const dues = P.sortDues(todos.docs.map((d) => ({ id: d.id, ...d.data() })));
+  const ledger = lanc.docs.map((d) => ({ id: d.id, ...d.data() }));
   const tesoureiros = await Promise.all(cfg.treasurers.map(async (uid) => ({ uid, name: await nomeDe(ctx, uid) })));
   return {
     ...base,
@@ -145,7 +171,29 @@ async function get(ctx, actor, data, { alvo, cfg, staff }) {
     treasurers: tesoureiros,
     dues: dues.map((d) => paraTela(d, cfg, ctx.now)),
     summary: P.financeSummary(dues, cfg, ctx.now),
+    ledger: ledger.sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.created_at_ms || 0) - (a.created_at_ms || 0)).map(lancamentoParaTela),
+    accounts: P.accountsSummary(dues, ledger, cfg, ctx.now),
+    split: cfg.split,
+    closing: cfg.closing,
+    closing_history: cfg.closing_history,
   };
+}
+
+/** O lançamento como a tela recebe (o anexo só pelo nome: o arquivo sai pela ação `file`). */
+function lancamentoParaTela(e) {
+  return {
+    id: e.id, kind: e.kind, category: e.category, date: e.date, amount_cents: e.amount_cents, description: e.description || '',
+    counterparty: e.counterparty || '', status: e.status, void_reason: e.void_reason || '', planned: e.planned === true,
+    planned_amount_cents: e.planned_amount_cents || null, settled_ms: e.settled_ms || null,
+    document: e.document ? { name: e.document.name } : null, created_by_name: e.created_by_name || '', created_at_ms: e.created_at_ms || 0,
+  };
+}
+
+/** A prestação de contas que quem participa vê: totais, categorias, destino e nota. */
+function fechamentoPublico(c) {
+  if (!c) return null;
+  const campos = ['people', 'participations_cents', 'other_income_cents', 'expense_cents', 'balance_cents', 'income_by_category', 'expense_by_category', 'destination', 'note', 'closed_ms'];
+  return Object.fromEntries(campos.map((k) => [k, c[k] == null ? null : c[k]]));
 }
 
 async function save(ctx, actor, data, { alvo }) {
@@ -153,9 +201,10 @@ async function save(ctx, actor, data, { alvo }) {
   const r = P.normalizeFinance(data.settings || {});
   if (r.error) falha('invalid-argument', r.error);
   const batch = ctx.db.batch();
+  // `merge`: o fechamento e o rateio, no mesmo documento, não são apagados por salvar os ajustes.
   batch.set(ctx.db.collection(SETTINGS).doc(alvo.key), {
     ...r.settings, target_kind: alvo.kind, target_id: alvo.id, updated_ms: ctx.now, updated_by: actor.uid,
-  });
+  }, { merge: true });
   // O sinal público no documento do evento: a tela mostra a aba sem chamar o servidor.
   const col = alvo.kind === 'club_event' ? 'club_events' : 'game_days';
   batch.set(ctx.db.collection(col).doc(alvo.id), { finance_on: r.settings.enabled }, { merge: true });
@@ -169,6 +218,7 @@ async function save(ctx, actor, data, { alvo }) {
 /** Quem participa escolhe a PRÓPRIA participação (categorias e extras). */
 async function choose(ctx, actor, data, { alvo, cfg }) {
   if (!cfg.enabled) falha('failed-precondition', 'Este evento não usa o financeiro.');
+  exigeAberto(cfg);
   if (!alvo.participates) falha('permission-denied', 'Só quem participa do evento escolhe a participação.');
   const sel = P.normalizeSelection(cfg, data);
   if (sel.error) falha('invalid-argument', sel.error);
@@ -249,6 +299,7 @@ const motivo = (v) => {
 /** A organização monta (ou corrige) a participação de alguém — com conta ou só o nome. */
 async function staffSet(ctx, actor, data, { alvo, cfg, staff }) {
   exigeStaff(staff);
+  exigeAberto(cfg);
   const sel = P.normalizeSelection(cfg, data);
   if (sel.error) falha('invalid-argument', sel.error);
   const ajuste = Math.trunc(Number(data.adjust_cents) || 0);
@@ -286,6 +337,7 @@ async function staffSet(ctx, actor, data, { alvo, cfg, staff }) {
 /** Registra um pagamento recebido (Pix, dinheiro, cartão, transferência; parcial vale). */
 async function pay(ctx, actor, data, { alvo, cfg, staff }) {
   exigeStaff(staff);
+  exigeAberto(cfg);
   const { ref, due } = await lerDue(ctx, alvo, data.dueId);
   if (due.waived || due.cancelled) falha('failed-precondition', 'Reabra a participação antes de registrar um pagamento.');
   const valor = Math.trunc(Number(data.amount_cents));
@@ -312,6 +364,7 @@ async function pay(ctx, actor, data, { alvo, cfg, staff }) {
 /** Estorno: o pagamento lançado por engano fica marcado (nunca apagado), com motivo. */
 async function revert(ctx, actor, data, { alvo, cfg, staff }) {
   exigeStaff(staff);
+  exigeAberto(cfg);
   const razao = motivo(data.reason);
   const { ref, due } = await lerDue(ctx, alvo, data.dueId);
   const pagamentos = (due.payments || []).map((p) => ({ ...p }));
@@ -330,6 +383,7 @@ async function revert(ctx, actor, data, { alvo, cfg, staff }) {
 /** Dispensar (não paga), cancelar (não vai mais) e reabrir — sempre com motivo nas duas primeiras. */
 async function marcar(ctx, actor, data, { alvo, cfg, staff }, acao) {
   exigeStaff(staff);
+  exigeAberto(cfg);
   const { ref, due } = await lerDue(ctx, alvo, data.dueId);
   const { id: _id, ...resto } = due;
   let patch;
@@ -342,6 +396,214 @@ async function marcar(ctx, actor, data, { alvo, cfg, staff }, acao) {
   auditoria(ctx, batch, actor, `event_finance_due_${acao}`, { target: alvo.key, due_id: due.id, reason: patch.waived_reason || patch.cancelled_reason || '' });
   await batch.commit();
   return { ok: true, due: paraTela({ id: ref.id, ...d }, cfg, ctx.now) };
+}
+
+/* ------------------------------------- contas do evento (docs/59 §7) -- */
+/*
+ * Receitas e despesas além das participações, com a régua das contas da
+ * federação e do clube (`federationAccountsPolicy.validateEntry`, escopo
+ * `event`): lançamento não se apaga, ESTORNA com motivo; o PREVISTO (ainda vai
+ * pagar ou receber) entra no saldo previsto e vira realizado em "Pago".
+ */
+
+const reais = (c) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format((Number(c) || 0) / 100);
+const extensao = (ct) => (String(ct).split('/')[1] || 'bin').replace(/[^a-z0-9]/g, '').slice(0, 5) || 'bin';
+
+function motivoLongo(v, oQue) {
+  const m = texto(v, 500);
+  if (m.length < A.REASON_MIN) falha('invalid-argument', `Diga o motivo ${oQue} (mínimo ${A.REASON_MIN} caracteres).`);
+  return m;
+}
+
+async function lerLancamento(ctx, alvo, id) {
+  const ref = ctx.db.collection(LEDGER).doc(String(id || '-'));
+  const s = await ref.get();
+  if (!s.exists || s.data().target_key !== alvo.key) falha('not-found', 'Lançamento não encontrado.');
+  return { ref, e: { id: s.id, ...s.data() } };
+}
+
+async function entryAdd(ctx, actor, data, { alvo, cfg, staff }) {
+  exigeStaff(staff);
+  exigeAberto(cfg);
+  const entrada = data.entry || {};
+  const planned = entrada.planned === true;
+  // Previsto pode ter data futura (o dia em que vai pagar); realizado não.
+  const r = A.validateEntry(entrada, { hoje: planned ? null : A.dateBR(ctx.now), scope: 'event' });
+  if (!r.ok) falha('invalid-argument', Object.values(r.errors)[0]);
+  const v = r.value;
+  if (v.document && !String(v.document.path).startsWith(`evento-contas/${actor.uid}/`)) falha('permission-denied', 'O arquivo não foi enviado por você. Envie de novo.');
+  const ref = ctx.db.collection(LEDGER).doc();
+  const document = v.document ? await ac.oficializar(ctx, v.document, `evento-contas-oficial/${alvo.key}/${ref.id}.${extensao(v.document.content_type)}`, false) : null;
+  const batch = ctx.db.batch();
+  batch.set(ref, {
+    target_key: alvo.key, target_kind: alvo.kind, target_id: alvo.id, ...v, document, planned, status: 'posted',
+    created_by: actor.uid, created_by_name: await nomeDe(ctx, actor.uid), created_at_ms: ctx.now,
+  });
+  auditoria(ctx, batch, actor, 'event_ledger_add', { target: alvo.key, entry_id: ref.id, kind: v.kind, category: v.category, amount_cents: v.amount_cents, planned });
+  await batch.commit();
+  return { ok: true, entryId: ref.id };
+}
+
+async function entryVoid(ctx, actor, data, { alvo, cfg, staff }) {
+  exigeStaff(staff);
+  exigeAberto(cfg);
+  const { ref, e } = await lerLancamento(ctx, alvo, data.entryId);
+  if (e.status === 'void') falha('failed-precondition', 'Este lançamento já foi estornado.');
+  const reason = motivoLongo(data.reason, 'do estorno');
+  const batch = ctx.db.batch();
+  batch.update(ref, { status: 'void', void_reason: reason, voided_by: actor.uid, voided_by_name: await nomeDe(ctx, actor.uid), voided_at_ms: ctx.now });
+  auditoria(ctx, batch, actor, 'event_ledger_void', { target: alvo.key, entry_id: e.id, amount_cents: e.amount_cents, reason });
+  await batch.commit();
+  return { ok: true };
+}
+
+/** O previsto aconteceu: vira realizado na data em que foi pago (ou recebido), com o valor de verdade. */
+async function entrySettle(ctx, actor, data, { alvo, cfg, staff }) {
+  exigeStaff(staff);
+  exigeAberto(cfg);
+  const { ref, e } = await lerLancamento(ctx, alvo, data.entryId);
+  if (e.status === 'void' || !e.planned) falha('failed-precondition', 'Este lançamento não está previsto.');
+  const r = A.validateEntry({ ...e, document: null, date: data.date, amount_cents: data.amount_cents == null ? e.amount_cents : data.amount_cents }, { hoje: A.dateBR(ctx.now), scope: 'event' });
+  if (!r.ok) falha('invalid-argument', r.errors.date || r.errors.amount_cents || Object.values(r.errors)[0]);
+  const batch = ctx.db.batch();
+  batch.update(ref, {
+    planned: false, date: r.value.date, amount_cents: r.value.amount_cents, planned_amount_cents: e.amount_cents,
+    settled_ms: ctx.now, settled_by: actor.uid, settled_by_name: await nomeDe(ctx, actor.uid),
+  });
+  auditoria(ctx, batch, actor, 'event_ledger_settle', { target: alvo.key, entry_id: e.id, planned_cents: e.amount_cents, amount_cents: r.value.amount_cents });
+  await batch.commit();
+  return { ok: true };
+}
+
+/** O anexo do lançamento: a pasta oficial é fechada à regra; sai daqui, para a organização. */
+async function file(ctx, actor, data, { alvo, staff }) {
+  exigeStaff(staff);
+  const { e } = await lerLancamento(ctx, alvo, data.entryId);
+  const path = String((e.document && e.document.path) || '');
+  if (!path.startsWith(`evento-contas-oficial/${alvo.key}/`)) falha('not-found', 'Este lançamento não tem anexo.');
+  if (!ctx.bucket) falha('unavailable', 'Arquivos indisponíveis no momento. Tente de novo.');
+  const alvoArq = ctx.bucket.file(path);
+  const [meta] = await alvoArq.getMetadata().catch(() => [null]);
+  if (!meta) falha('not-found', 'O arquivo não está mais no servidor.');
+  if (Number(meta.size) > A.FILE_MAX) falha('failed-precondition', 'Arquivo grande demais para abrir por aqui.');
+  const [bytes] = await alvoArq.download();
+  return { ok: true, name: e.document.name || 'arquivo', contentType: meta.contentType || 'application/octet-stream', base64: Buffer.from(bytes).toString('base64') };
+}
+
+async function lerTudo(ctx, alvo) {
+  const [ds, ls] = await Promise.all([
+    ctx.db.collection(DUES).where('target_key', '==', alvo.key).get(),
+    ctx.db.collection(LEDGER).where('target_key', '==', alvo.key).get(),
+  ]);
+  return { dues: ds.docs.map((d) => ({ id: d.id, ...d.data() })), ledger: ls.docs.map((d) => ({ id: d.id, ...d.data() })) };
+}
+
+/** Grava a parte de cada um (só onde mudou) e avisa quem tem conta. Em lotes. */
+async function gravarRateio(ctx, actor, alvo, dues, shares) {
+  const mudam = dues.filter((d) => (d.split_cents || 0) !== (shares[d.id] || 0));
+  for (let i = 0; i < mudam.length; i += 150) {
+    const batch = ctx.db.batch();
+    mudam.slice(i, i + 150).forEach((due) => {
+      const { id, ...resto } = due;
+      const d = comDerivados({ ...resto, split_cents: shares[id] || 0, updated_ms: ctx.now });
+      batch.set(ctx.db.collection(DUES).doc(id), d);
+      if (due.payer_uid && due.payer_uid !== actor.uid && !due.cancelled && !due.waived) {
+        aviso(ctx, batch, due.payer_uid, {
+          title: tx('O valor da sua participação mudou: {evento}', { evento: alvo.title }),
+          message: tx('Com o rateio das despesas, a sua participação passou a {valor}.', { valor: reais(d.amount_cents) }),
+          link: linkDoFinanceiro(alvo),
+        });
+      }
+    });
+    await batch.commit(); // eslint-disable-line no-await-in-loop
+  }
+  return mudam.length;
+}
+
+/**
+ * O RATEIO: as despesas (menos as outras receitas) divididas entre quem
+ * participa pelo peso de cada categoria. A tela mostra antes a mesma conta;
+ * se as contas mudaram entretanto (`expected_base_cents`), nada é gravado.
+ */
+async function splitApply(ctx, actor, data, { alvo, cfg, staff }) {
+  exigeStaff(staff);
+  exigeAberto(cfg);
+  if (!cfg.enabled) falha('failed-precondition', 'Este evento não usa o financeiro.');
+  const weights = P.normalizeWeights(cfg.categories, data.weights || {});
+  const include = data.include_planned === true;
+  const { dues, ledger } = await lerTudo(ctx, alvo);
+  const base = P.splitBase(ledger, include);
+  if (data.expected_base_cents != null && Math.trunc(Number(data.expected_base_cents)) !== base) falha('aborted', 'As contas mudaram enquanto você conferia. Confira o rateio de novo.');
+  if (!base) falha('failed-precondition', 'Não há despesa para dividir.');
+  const { shares, units } = P.splitShares(dues, base, weights);
+  if (!units) falha('failed-precondition', 'Não há participações para dividir (confira os pesos).');
+  const changed = await gravarRateio(ctx, actor, alvo, dues, shares);
+  const batch = ctx.db.batch();
+  batch.set(ctx.db.collection(SETTINGS).doc(alvo.key), {
+    split: { weights, include_planned: include, base_cents: base, units, applied_ms: ctx.now, by_name: await nomeDe(ctx, actor.uid) },
+  }, { merge: true });
+  auditoria(ctx, batch, actor, 'event_finance_split', { target: alvo.key, base_cents: base, units, changed, include_planned: include });
+  await batch.commit();
+  return { ok: true, base_cents: base, changed };
+}
+
+/** Desfaz o rateio: a parte de cada um volta a zero. */
+async function splitClear(ctx, actor, data, { alvo, cfg, staff }) {
+  exigeStaff(staff);
+  exigeAberto(cfg);
+  const { dues } = await lerTudo(ctx, alvo);
+  const changed = await gravarRateio(ctx, actor, alvo, dues, {});
+  const batch = ctx.db.batch();
+  batch.set(ctx.db.collection(SETTINGS).doc(alvo.key), { split: null }, { merge: true });
+  auditoria(ctx, batch, actor, 'event_finance_split_cleared', { target: alvo.key, changed });
+  await batch.commit();
+  return { ok: true, changed };
+}
+
+/**
+ * FECHAR AS CONTAS: congela o retrato (quanto entrou, quanto saiu, o saldo e
+ * o destino dele). Depois disso nada muda até quem organiza reabrir, com
+ * motivo. Com a transparência ligada, quem participa vê a prestação e é avisado.
+ */
+async function close(ctx, actor, data, { alvo, cfg }) {
+  if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento fecha as contas.');
+  exigeAberto(cfg);
+  const { dues, ledger } = await lerTudo(ctx, alvo);
+  const summary = P.accountsSummary(dues, ledger, cfg, ctx.now);
+  const c = P.normalizeClosing(data, summary);
+  if (c.error) falha('invalid-argument', c.error);
+  const nome = await nomeDe(ctx, actor.uid);
+  const closing = { ...summary, ...c.value, closed_ms: ctx.now, by_name: nome };
+  const history = [...cfg.closing_history, { kind: 'closed', at_ms: ctx.now, by_name: nome }].slice(-HISTORY_MAX);
+  const batch = ctx.db.batch();
+  batch.set(ctx.db.collection(SETTINGS).doc(alvo.key), { closing, closing_history: history }, { merge: true });
+  auditoria(ctx, batch, actor, 'event_finance_closed', { target: alvo.key, balance_cents: summary.balance_cents, destination: c.value.destination });
+  await batch.commit();
+  if (cfg.transparency === 'participants') {
+    const uids = [...new Set(dues.filter((d) => d.payer_uid && d.payer_uid !== actor.uid && !d.cancelled).map((d) => d.payer_uid))];
+    for (let i = 0; i < uids.length; i += 400) {
+      const b = ctx.db.batch();
+      uids.slice(i, i + 400).forEach((u) => aviso(ctx, b, u, {
+        title: tx('As contas do evento "{evento}" foram fechadas', { evento: alvo.title }),
+        message: tx('Veja quanto entrou, quanto saiu e o saldo no financeiro do evento.'),
+        link: linkDoFinanceiro(alvo),
+      }));
+      await b.commit(); // eslint-disable-line no-await-in-loop
+    }
+  }
+  return { ok: true, closing };
+}
+
+async function reopenAccounts(ctx, actor, data, { alvo, cfg }) {
+  if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento reabre as contas.');
+  if (!cfg.closing) falha('failed-precondition', 'As contas do evento já estão abertas.');
+  const reason = motivoLongo(data.reason, 'para reabrir');
+  const history = [...cfg.closing_history, { kind: 'reopened', at_ms: ctx.now, by_name: await nomeDe(ctx, actor.uid), reason }].slice(-HISTORY_MAX);
+  const batch = ctx.db.batch();
+  batch.set(ctx.db.collection(SETTINGS).doc(alvo.key), { closing: null, closing_history: history }, { merge: true });
+  auditoria(ctx, batch, actor, 'event_finance_reopened', { target: alvo.key, reason });
+  await batch.commit();
+  return { ok: true };
 }
 
 /** Exportação de dados (LGPD): as participações da pessoa. Não pede a flag. */
@@ -368,6 +630,15 @@ const ACOES = {
   waive: (ctx, actor, data, c) => marcar(ctx, actor, data, c, 'waive'),
   cancel: (ctx, actor, data, c) => marcar(ctx, actor, data, c, 'cancel'),
   reopen: (ctx, actor, data, c) => marcar(ctx, actor, data, c, 'reopen'),
+  // As contas do evento (os nomes das ações são os das contas da federação/clube: a mesma aba chama).
+  entry_add: entryAdd,
+  entry_void: entryVoid,
+  entry_settle: entrySettle,
+  file,
+  split_apply: splitApply,
+  split_clear: splitClear,
+  close,
+  reopen_accounts: reopenAccounts,
 };
 
 async function finance(ctx, actor, data = {}) {
@@ -378,16 +649,20 @@ async function finance(ctx, actor, data = {}) {
   return fn(ctx, actor, data, c);
 }
 
-/** O evento ou o dia foi APAGADO: os ajustes e as participações vão junto. */
+/** O evento ou o dia foi APAGADO: os ajustes, as participações, os lançamentos e os anexos vão junto. */
 async function cleanupFinance(ctx, key) {
-  const s = await ctx.db.collection(DUES).where('target_key', '==', key).get();
-  const refs = [...s.docs.map((d) => d.ref), ctx.db.collection(SETTINGS).doc(key)];
+  const [s, l] = await Promise.all([
+    ctx.db.collection(DUES).where('target_key', '==', key).get(),
+    ctx.db.collection(LEDGER).where('target_key', '==', key).get(),
+  ]);
+  const refs = [...s.docs.map((d) => d.ref), ...l.docs.map((d) => d.ref), ctx.db.collection(SETTINGS).doc(key)];
   for (let i = 0; i < refs.length; i += 400) {
     const b = ctx.db.batch();
     refs.slice(i, i + 400).forEach((r) => b.delete(r));
     await b.commit(); // eslint-disable-line no-await-in-loop
   }
-  return { dues: s.size };
+  if (ctx.bucket && l.size) await ctx.bucket.deleteFiles({ prefix: `evento-contas-oficial/${key}/` }).catch(() => {});
+  return { dues: s.size, ledger: l.size };
 }
 
-module.exports = { finance, cleanupFinance, SETTINGS, DUES };
+module.exports = { finance, cleanupFinance, SETTINGS, DUES, LEDGER };
