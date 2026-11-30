@@ -199,4 +199,6 @@ export default {
   "Você não tem acesso a este evento.": "No tienes acceso a este evento.",
   "Evento inválido.": "Evento inválido.",
   "Você está na lista de espera. Quando abrir um lugar, avisamos.": "Estás en la lista de espera. Te avisamos cuando se libere un lugar.",
+  "Adicionar à agenda": "Añadir al calendario",
+  "Como chegar": "Cómo llegar",
 };

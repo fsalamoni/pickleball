@@ -199,4 +199,6 @@ export default {
   "Você não tem acesso a este evento.": "You don't have access to this event.",
   "Evento inválido.": "Invalid event.",
   "Você está na lista de espera. Quando abrir um lugar, avisamos.": "You're on the waitlist. We'll let you know when a spot opens.",
+  "Adicionar à agenda": "Add to calendar",
+  "Como chegar": "Directions",
 };

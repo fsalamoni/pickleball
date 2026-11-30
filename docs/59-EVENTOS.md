@@ -238,6 +238,9 @@ anda e quem entrou é avisado ("Abriu uma vaga: você está confirmado").
 - Quem está na lista de espera não entra nos dias de jogo do evento
   (`date_join` recusa) até ser confirmado.
 - A agenda do início mostra o evento com "Lista de espera".
+- Com a flag, a capa do evento ganha **Adicionar à agenda** (o `.ics` do
+  `AddToCalendarButton`, horário de Brasília) e **Como chegar** (o local no
+  Google Maps). Nada é gravado.
 - Apagar o evento apaga os ajustes. A exclusão de conta apaga o convite da
   pessoa (com os acompanhantes), e a fila anda pelo gatilho.
 
