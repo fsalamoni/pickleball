@@ -273,6 +273,30 @@ Inscrição: `division_id`, `name`, `auto_name`, `players[{uid?, name, dupr?, ge
 Jogo: `division_id`, `phase`, `round`, `side_a`, `side_b`, `games[{a,b}]`, `wo_winner`, `status`, `scheduled_date`, `recorded_by`, `dreambreaker {a,b}` (só nas equipes, só no empate; senão `null`), `lineups[{a:[uid,uid], b:[uid,uid]}|null]` (opcional, só nas equipes: quem jogou cada linha; sem ela a linha não vai ao ranking nem ao DUPR — docs/57 §14). Nas equipes `games` é um game por jogo do confronto, na ordem de `lines` do formato. Na liga flexível o jogo passa por `status: 'reported'|'disputed'` com `report {games, dreambreaker, side, by, played_date, at, at_ms, confirm_uids[]}` e `dispute {by, side, reason, at}`; confirmado, `confirmed_by` (nulo com `auto_confirmed: true` quando valeu pelo prazo de 72 h). No playoff (`phase: 'playoff'`) também `slot`, `third` (disputa do 3º lugar) e, na 1ª fase, `seed_a`/`seed_b`; campeão e quem avança são derivados (`playoffState`). Na escada (`phase: 'ladder'`) também `session`, `group` (quadra) e `team_a[]`/`team_b[]`, com `side_a`/`side_b` nulos; a posição na escada é derivada (`computeLadder`).
 Classificação e datas das rodadas são derivadas, nunca gravadas.
 
+## Mural do evento (2026-11-30, flag `event_wall`)
+
+Três coleções **sem regra**: só a função `eventWall` lê e escreve (o navegador
+não as alcança). Zero índice. Ver `docs/59-EVENTOS.md` §3.
+
+### `wall_posts/{id}`
+`wall` (`club_event_{id}` ou `game_day_{id}`; o dia de jogo de um evento de
+clube usa a chave do evento), `target_kind`, `target_id`, `author_id`,
+`author_name`, `author_photo`, `text` (≤ 2.000), `photos[{path, url}]` (≤ 10,
+só de `uploads/{autor}/mural/`), `likes[]` (uids), `comment_count`, `pinned`,
+`pinned_ms`, `status` (`visible`|`hidden`), `hidden_by` (`reports`),
+`hidden_ms`, `reported_by[]` (uids, 3 ocultam), `created_ms`, `edited_ms`.
+
+### `wall_comments/{id}`
+`wall`, `post_id`, `author_id`, `author_name`, `author_photo`, `text` (≤ 1.000),
+`created_ms`.
+
+### `walls/{chave}`
+Ajustes do mural: `post_mode` (`all`|`organizers`), `comments` (bool),
+`updated_ms`, `updated_by`. Ausente = todos publicam, comentários abertos.
+
+Apagar o evento ou o dia de jogo apaga as três (gatilhos
+`eventWallCleanup*`), com as fotos.
+
 ## Clubes e comunidade
 
 ### `clubs/{id}`

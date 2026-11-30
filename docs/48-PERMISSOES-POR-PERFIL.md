@@ -243,6 +243,25 @@ organizador, `AdmC` do clube, `GesA` da arena ou a equipe `competitions` da fede
 | Dia de jogo do clube (módulo) | — | ✔ lê e entra/sai | ✔ organiza e publica | — | ✔ | rules (`isClubGameDayManagerOf`, `isClubGameDayMemberOf`) |
 | Recalcular o ranking interno do clube | ✖ | ✖ | ✔ via função | — | ✔ (todos os clubes) | **Cloud Function** `recomputeOneClubInternalRanking` / `recomputeAllClubInternalRankings` |
 
+### 4.5a Mural do evento e do dia de jogo (flag `event_wall`) — detalhe em [`59`](./59-EVENTOS.md) §3
+
+`wall_posts`, `wall_comments` e `walls` não têm regra: toda leitura e escrita é a
+callable `eventWall`, que confere a cada pedido (`functions/eventTargets.js`).
+"Vê" = quem lê o evento ou o dia de jogo (as mesmas condições das regras deles);
+"Participa" = convidado/membro no evento, inscrito/administrador/membro do clube
+no dia; "Org" = criador e admin do clube (evento) ou criador, administrador
+nomeado, gestor da arena e admin do clube (dia de jogo).
+
+| Ação | Vê | Participa | Autor | Org | Plat | Onde |
+|---|---|---|---|---|---|---|
+| Ler o mural, curtir, denunciar | ✔ | ✔ | ✔ (não denuncia a própria) | ✔ | ✔ | **Cloud Function** |
+| Publicar (texto e até 10 fotos da própria pasta) | ✖ | ◐ só com "todos publicam" | — | ✔ | ✔ | **Cloud Function** (`post`) |
+| Comentar | ✖ | ◐ com comentários abertos | — | ✔ | ✔ | **Cloud Function** (`comment`) |
+| Editar a publicação | — | — | ✔ | ✖ | ✖ | **Cloud Function** (`edit`) |
+| Apagar publicação ou comentário | — | — | ✔ o próprio | ✔ qualquer um (avisa o autor, audita) | ✔ | **Cloud Function** |
+| Fixar, devolver ao mural, ajustes | ✖ | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`pin`, `restore`, `settings`) |
+| Ver publicação oculta por denúncias | ✖ | ✖ | ✔ a própria | ✔ | ✔ | **Cloud Function** (`list`) |
+
 ### 4.6 Arena
 
 | Ação | Atl | GesA (`manager`) | Dono (`owner`) | Plat | Onde |

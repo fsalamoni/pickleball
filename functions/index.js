@@ -24,7 +24,7 @@
 const { initializeApp, getApps, getApp } = require('firebase-admin/app');
 const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
-const { onDocumentWritten, onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { onDocumentWritten, onDocumentCreated, onDocumentUpdated, onDocumentDeleted } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const logger = require('firebase-functions/logger');
@@ -2249,3 +2249,32 @@ exports.avatarAi = onCall({ region: REGION, timeoutSeconds: 300, memory: '512MiB
     throw new HttpsError('internal', 'Falha inesperada. Tente de novo.');
   }
 });
+
+// =====================================================================
+// EVENTOS (docs/59-EVENTOS.md): o MURAL do evento de clube e do dia de jogo
+// (flag `event_wall`). `wall_posts`/`wall_comments`/`walls` não têm regra:
+// só esta função lê e grava. O mural some junto com o evento/dia apagado.
+// =====================================================================
+const eventWallLib = require('./eventWall');
+function comBucket(ctx) {
+  let bucket = null;
+  try { bucket = getStorage().bucket(); } catch (err) { logger.warn('eventWall: Storage indisponível.', err); }
+  return { ...ctx, bucket };
+}
+exports.eventWall = federationCallable('eventWall', (ctx, actor, data) => eventWallLib.wall(comBucket(ctx), actor, data));
+const limparMural = (prefixo, param) => async (event) => {
+  const id = event.params[param];
+  try {
+    await eventWallLib.cleanupWall(comBucket(fedCtx()), `${prefixo}_${id}`);
+  } catch (err) {
+    logger.error('limpeza do mural falhou', { prefixo, id, err });
+  }
+};
+exports.eventWallCleanupClubEvent = onDocumentDeleted(
+  { document: 'club_events/{eventId}', database: DATABASE_ID, region: REGION },
+  limparMural('club_event', 'eventId'),
+);
+exports.eventWallCleanupGameDay = onDocumentDeleted(
+  { document: 'game_days/{gameDayId}', database: DATABASE_ID, region: REGION },
+  limparMural('game_day', 'gameDayId'),
+);

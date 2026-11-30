@@ -197,6 +197,13 @@ describe('⭐ a cascata com as especificações REAIS', () => {
     'game_days/d9/line_courts/court-1/line_cams/x_topo': { uid: X, name: 'Ana Teste', position: 'topo' },
     'game_days/d9/line_courts/court-1/line_calls/k9': { uid: X, position: 'topo', kind: 'bounce', call: 'out' },
     'tournament_line_courts/t9_c1/line_cams/x_fundo_b': { uid: X, name: 'Ana Teste', position: 'fundo_b' },
+    // mural do evento: o post dela (com o comentário de outra pessoa), o
+    // comentário dela no post de outra pessoa, a curtida e a denúncia
+    'wall_posts/w1': { wall: 'club_event_e1', author_id: X, text: 'meu', likes: ['y'], comment_count: 1 },
+    'wall_comments/wc1': { wall: 'club_event_e1', post_id: 'w1', author_id: 'y', text: 'oi' },
+    'wall_posts/w2': { wall: 'club_event_e1', author_id: 'y', text: 'dela', likes: [X, 'z'], reported_by: [X], comment_count: 2 },
+    'wall_comments/wc2': { wall: 'club_event_e1', post_id: 'w2', author_id: X, text: 'meu comentário' },
+    'wall_comments/wc3': { wall: 'club_event_e1', post_id: 'w2', author_id: 'z', text: 'outro' },
     // conversa
     'conversations/c1': { member_ids: [X, 'y'], members: [{ uid: X, name: 'Ana Teste' }, { uid: 'y', name: 'Bia Real' }] },
     'conversations/c1/messages/m1': { sender_id: X, sender_name: 'Ana Teste', text: 'segredo', attachments: [] },
@@ -247,6 +254,15 @@ describe('⭐ a cascata com as especificações REAIS', () => {
     const jogo = get('game_days/d1/games/j1');
     expect(jogo.side_a[0]).toEqual({ id: 'px', name: REMOVED_ATHLETE, user_id: X });
     expect(jogo.side_b[0].name).toBe('Bia Real');
+  });
+
+  it('⭐ mural do evento: o post dela some (os comentários dos outros ficam); no post dos outros saem o comentário, a curtida e a denúncia', async () => {
+    const { get } = await rodar();
+    expect(get('wall_posts/w1')).toBeUndefined();
+    expect(get('wall_comments/wc1').text).toBe('oi');
+    expect(get('wall_comments/wc2')).toBeUndefined();
+    expect(get('wall_comments/wc3').text).toBe('outro');
+    expect(get('wall_posts/w2')).toMatchObject({ text: 'dela', likes: ['z'], reported_by: [], comment_count: 1 });
   });
 
   it('⭐ controle de linhas: a câmera e as marcações da pessoa saem, em toda quadra; as dos outros ficam', async () => {
@@ -334,6 +350,9 @@ describe('⭐ a cascata com as especificações REAIS', () => {
       'game_days/d9/line_courts/court-1/line_cams/x_topo',
       'tournament_line_courts/t9_c1/line_cams/x_fundo_b',
       'users/x',
+      // O post e o comentário dela no mural do evento.
+      'wall_comments/wc2',
+      'wall_posts/w1',
     ].sort());
   });
 });

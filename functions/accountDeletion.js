@@ -1190,6 +1190,48 @@ async function coletarLinhas(db, uid) {
   return { itens: [], deletes, truncated };
 }
 
+/**
+ * Mural do evento (docs/59): as publicações da pessoa somem com os
+ * comentários delas (as fotos moram em `uploads/{uid}/`, que já vai junto);
+ * os comentários dela em publicações dos outros somem e o contador cai; a
+ * curtida e a denúncia saem das listas.
+ */
+async function coletarMural(db, uid) {
+  const [meus, coms, curtidos, denunciados] = await Promise.all([
+    consultar(db, 'wall_posts', 'author_id', '==', uid),
+    consultar(db, 'wall_comments', 'author_id', '==', uid),
+    consultar(db, 'wall_posts', 'likes', 'array-contains', uid),
+    consultar(db, 'wall_posts', 'reported_by', 'array-contains', uid),
+  ]);
+  const apagar = new Map();
+  const meusIds = new Set(meus.docs.map((d) => d.id));
+  meus.docs.forEach((d) => apagar.set(d.ref.path, d.ref));
+  // Os comentários dos OUTROS no post dela não são apagados aqui (a exclusão
+  // nunca apaga documento de outra pessoa): ficam sem post, fora da tela, e
+  // saem quando o evento é apagado (`cleanupWall`).
+  coms.docs.forEach((c) => apagar.set(c.ref.path, c.ref));
+  // Patches nos posts dos OUTROS: contador, curtida e denúncia, num patch só por post.
+  const patches = new Map();
+  const patchDe = (d) => {
+    if (!patches.has(d.ref.path)) patches.set(d.ref.path, { ref: d.ref, data: d.data(), patch: {} });
+    return patches.get(d.ref.path);
+  };
+  const porPost = new Map();
+  coms.docs.forEach((c) => { const p = c.data().post_id; if (p && !meusIds.has(p)) porPost.set(p, (porPost.get(p) || 0) + 1); });
+  for (const [postId, n] of porPost) {
+    // eslint-disable-next-line no-await-in-loop
+    const s = await db.collection('wall_posts').doc(postId).get();
+    if (s.exists) { const it = patchDe(s); it.patch.comment_count = Math.max(0, (Number(s.data().comment_count) || 0) - n); }
+  }
+  curtidos.docs.filter((d) => !meusIds.has(d.id)).forEach((d) => { patchDe(d).patch.likes = (d.data().likes || []).filter((u) => u !== uid); });
+  denunciados.docs.filter((d) => !meusIds.has(d.id)).forEach((d) => { patchDe(d).patch.reported_by = (d.data().reported_by || []).filter((u) => u !== uid); });
+  return {
+    itens: [...patches.values()].map(({ ref, patch }) => ({ ref, patch })),
+    deletes: [...apagar.values()],
+    truncated: meus.truncated || coms.truncated || curtidos.truncated || denunciados.truncated,
+  };
+}
+
 async function coletarLadders(db, uid) {
   const t = await consultar(db, 'arena_internal_tournaments', 'participants', 'array-contains', uid);
   const arenas = new Set(t.docs.map((d) => d.data().arena_id).filter(Boolean));
@@ -1609,6 +1651,7 @@ const PSEUDO_SPECS = Object.freeze([
   // o que é social (fica, com "Usuário removido")
   { label: 'Conversas e mensagens', collect: coletarConversas },
   { label: 'Fórum de clube', collect: coletarForum, deleteLabel: 'Votos em enquete de fórum' },
+  { label: 'Curtidas e contagem em murais de evento', collect: coletarMural, deleteLabel: 'Publicações e comentários em murais de evento', cols: ['wall_posts', 'wall_comments'] },
   { label: 'Publicações em clube', col: 'club_posts', wheres: [['author_id', '==']], patch: campos('author_id', ['author_name'], ['author_photo'], REMOVED_USER) },
   { label: 'Avaliações de arena', col: 'arena_reviews', wheres: [['user_id', '==']], patch: campos('user_id', ['user_name'], ['user_photo'], REMOVED_USER) },
   { label: 'Fichas de aluno de professores (vínculo encerrado)', col: 'coach_students', wheres: [['student_id', '==']], patch: patchCoachStudentLink },

@@ -705,6 +705,24 @@ copiada em `functions/leaguePolicy.js`. Doc: [`57-LIGAS.md`](./57-LIGAS.md).
 A exclusão de conta (`coletarLigas`) mantém a liga e os jogos e troca o nome por
 "Atleta removido" nas inscrições.
 
+## 8d. Mural do evento (flag `event_wall`)
+
+Lógica em `functions/eventWall.js` (testes em `eventWall.test.js`), régua em
+`functions/eventWallPolicy.js` (paridade `eventWall.parity.test.js` com
+`src/modules/events/domain/wall.js`). Quem pode o quê em cada evento ou dia de
+jogo sai de `functions/eventTargets.js` (`resolveTarget`), a mesma conta que as
+próximas ferramentas do evento vão usar. Doc: [`59-EVENTOS.md`](./59-EVENTOS.md) §3.
+
+| Função | Tipo / gatilho | O que faz | Quem chama |
+|---|---|---|---|
+| `eventWall` | callable | a ÚNICA leitura e escrita de `wall_posts`, `wall_comments` e `walls`: `list` (paginado em memória, fixadas primeiro, sem uid), `post`, `edit`, `remove` (quem organiza: avisa o autor e audita), `like`/`unlike` (transação), `comments`, `comment` (avisa o autor da publicação), `comment_remove`, `pin`, `report` (3 pessoas diferentes ocultam; a 1ª avisa quem organiza), `restore`, `settings` (`post_mode`, `comments`); `mine` (exportação de dados, vale com a flag desligada) | aba Mural do evento, cartão Mural do dia de jogo, Configurações → exportar dados |
+| `eventWallCleanupClubEvent` | `onDocumentDeleted` `club_events/{eventId}` | apaga o mural do evento (publicações, comentários, ajustes e fotos no Storage) | — |
+| `eventWallCleanupGameDay` | `onDocumentDeleted` `game_days/{gameDayId}` | idem para o dia de jogo (o dia de clube usa o mural do evento, então não há o que apagar) | — |
+
+A exclusão de conta (`coletarMural` em `accountDeletion.js`) apaga as
+publicações e os comentários da pessoa e tira a curtida e a denúncia dela das
+publicações dos outros. Comentário de outra pessoa nunca é apagado por ela.
+
 ## 9. Motores duplicados e testes de paridade
 
 O pacote de Functions não importa `src/`, então estas regras existem **duas

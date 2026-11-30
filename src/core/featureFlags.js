@@ -203,6 +203,13 @@ export const FEATURE_FLAG = Object.freeze({
    * texto simples e o texto aparece como antes.
    */
   EVENT_RICH_TEXT: 'event_rich_text',
+  /**
+   * Mural do evento (docs/59 §3): fotos, textos, curtidas e comentários no
+   * evento de clube e no dia de jogo, com a moderação de quem organiza. Tudo
+   * pela função `eventWall` (as coleções do mural não têm regra). Desligada,
+   * a aba e o cartão somem e o servidor recusa — nada é apagado.
+   */
+  EVENT_WALL: 'event_wall',
 
 });
 /**
@@ -654,6 +661,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.EVENT_RICH_TEXT]: {
     label: tk('Eventos — descrição formatada'),
     description: tk('O formulário do evento do clube ganha um editor com barra de formatação (títulos, negrito, itálico, listas, citação, linha divisória, tabela e link) e a página do evento mostra o texto formatado. O texto que já existe continua igual. Desligada, volta a caixa de texto simples.'),
+  },
+  [FEATURE_FLAG.EVENT_WALL]: {
+    label: tk('Eventos — mural'),
+    description: tk('Cada evento de clube e cada dia de jogo ganha um mural com fotos, textos, curtidas e comentários. Quem organiza fixa, apaga, escolhe quem publica e fecha os comentários; três denúncias tiram a publicação do ar até alguém decidir. Desligada, o mural some da tela e nada é apagado.'),
   },
   [FEATURE_FLAG.DUPR_OFFICIAL_SYNC]: {
     label: tk('DUPR oficial (conexão da conta e rating)'),
