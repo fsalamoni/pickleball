@@ -249,7 +249,8 @@ organizador, `AdmC` do clube, `GesA` da arena ou a equipe `competitions` da fede
 callable `eventWall`, que confere a cada pedido (`functions/eventTargets.js`).
 "Vê" = quem lê o evento ou o dia de jogo (as mesmas condições das regras deles);
 "Participa" = convidado/membro no evento, inscrito/administrador/membro do clube
-no dia; "Org" = criador e admin do clube (evento) ou criador, administrador
+no dia; "Org" = criador, admin do clube e administradores do evento (evento,
+docs/59 §8, enquanto forem membros do clube) ou criador, administrador
 nomeado, gestor da arena e admin do clube (dia de jogo).
 
 | Ação | Vê | Participa | Autor | Org | Plat | Onde |
@@ -292,6 +293,21 @@ regras do evento (`isEventInvitee`).
 As regras do `event_invites` ainda deixam o navegador gravar a resposta. Com
 limite de vagas, o gatilho `eventInviteSeats` refaz a conta depois de cada
 escrita: quem gravou "vou" direto num evento lotado vai para a lista de espera.
+
+### 4.5c Gerir evento e administradores do evento (flag `event_admins`) — detalhe em [`59`](./59-EVENTOS.md) §8
+
+`event_admins` não tem regra: toda leitura e escrita é a callable `eventManage`.
+"Dono" = quem criou o evento, admin do clube e `Plat`; "Adm" = administrador do
+evento (membro do clube nomeado pelo dono). As regras do `club_events` não
+mudaram: a área "Gerir evento" é de tela, e o papel vem do servidor.
+
+| Ação | Participante | Tesoureiro | Adm | Dono | Plat | Onde |
+|---|---|---|---|---|---|---|
+| Abrir "Gerir evento" | ✖ | ✔ só o Financeiro | ✔ | ✔ | ✔ | **Cloud Function** (`eventManage` `role`) + tela |
+| Ver a lista de administradores | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`role`) |
+| Nomear e tirar administradores (até 10, só membro do clube) | ✖ | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`admins_set`, com a flag) |
+| Organizar mural, convite por link, vagas, financeiro e contas | ✖ | financeiro | ✔ | ✔ | ✔ | **Cloud Function** (`resolveTarget`) |
+| Configurar os dias de jogo do evento | ✖ | ✖ | ✔ (`game_days.admin_uids`, gravado pelo servidor) | ✔ | ✔ | rules (`isGameDayAdminOf`) |
 
 ### 4.6 Arena
 

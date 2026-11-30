@@ -54,7 +54,7 @@ function formatDateTime(value) {
  * com abas internas: Participação (RSVP + editar/excluir) e — quando o evento
  * comporta jogos — Organização de jogos própria daquele dia.
  */
-export default function EventDatesPanel({ event, clubId, showGames = false }) {
+export default function EventDatesPanel({ event, clubId, showGames = false, gerir = true }) {
   const eventId = event.id;
   const term = showGames ? 'dia de jogo' : 'data';
   const termPlural = showGames ? t('Dias de jogo') : t('Datas');
@@ -131,7 +131,7 @@ export default function EventDatesPanel({ event, clubId, showGames = false }) {
                 : t('Cada data tem local, horário e sua resposta de presença.')}
           </p>
         </div>
-        {!adding && (
+        {gerir && !adding && (
           <V2Button size="sm" onClick={() => setAdding(true)}>
             <Plus className="mr-1.5 h-4 w-4" /> {showGames ? t('Novo dia de jogo') : t('Nova data')}
           </V2Button>
@@ -219,7 +219,7 @@ export default function EventDatesPanel({ event, clubId, showGames = false }) {
         <EmptyState
           icon={CalendarDays}
           title={showGames ? t('Nenhum dia de jogo cadastrado') : t('Nenhuma data cadastrada')}
-          description={showGames ? t('Adicione o primeiro dia de jogo com local e horário.') : t('Adicione a primeira data com local e horário.')}
+          description={!gerir ? t('Quando a organização marcar, as datas aparecem aqui.') : showGames ? t('Adicione o primeiro dia de jogo com local e horário.') : t('Adicione a primeira data com local e horário.')}
         />
       ) : (
         <div className="space-y-3">
@@ -232,6 +232,7 @@ export default function EventDatesPanel({ event, clubId, showGames = false }) {
               rsvps={rsvpsByDate.get(d.id) || []}
               showGames={showGames}
               term={term}
+              gerir={gerir}
             />
           ))}
         </div>
@@ -240,7 +241,7 @@ export default function EventDatesPanel({ event, clubId, showGames = false }) {
   );
 }
 
-function DateCard({ event, clubId, date, rsvps, showGames, term }) {
+function DateCard({ event, clubId, date, rsvps, showGames, term, gerir }) {
   const { user } = useAuth();
   const eventId = event.id;
   const setRsvp = useSetEventDateRsvp(eventId);
@@ -351,6 +352,7 @@ function DateCard({ event, clubId, date, rsvps, showGames, term }) {
               </TabsList>
               <TabsContent value="presenca">
                 <PresenceSection
+                  gerir={gerir}
                   date={date}
                   editing={editing}
                   setEditing={setEditing}
@@ -375,6 +377,7 @@ function DateCard({ event, clubId, date, rsvps, showGames, term }) {
             </Tabs>
           ) : (
             <PresenceSection
+                  gerir={gerir}
               date={date}
               editing={editing}
               setEditing={setEditing}
@@ -406,7 +409,7 @@ function DateCard({ event, clubId, date, rsvps, showGames, term }) {
   );
 }
 
-function PresenceSection({ date, editing, setEditing, form, setForm, onSave, saving, onDeleteRequest, myStatus, grouped, onRsvp, rsvpPending }) {
+function PresenceSection({ gerir, date, editing, setEditing, form, setForm, onSave, saving, onDeleteRequest, myStatus, grouped, onRsvp, rsvpPending }) {
   return (
     <div className="space-y-4">
       {editing ? (
@@ -433,14 +436,14 @@ function PresenceSection({ date, editing, setEditing, form, setForm, onSave, sav
           <div className="text-sm text-gray-500">
             {date.note ? <p>{date.note}</p> : <p className="text-gray-400">{t('Sem observações.')}</p>}
           </div>
-          <div className="flex shrink-0 gap-1">
+          {gerir && <div className="flex shrink-0 gap-1">
             <V2Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setEditing(true)} title={t('Editar')}>
               <Pencil className="h-4 w-4" />
             </V2Button>
             <V2Button variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-600" onClick={onDeleteRequest} title={t('Excluir')}>
               <Trash2 className="h-4 w-4" />
             </V2Button>
-          </div>
+          </div>}
         </div>
       )}
 

@@ -1,0 +1,159 @@
+/**
+ * GERIR EVENTO (docs/59 §8) — a administração do evento de clube, FORA da
+ * página pública (`/clubes/:clubId/eventos/:eventId`). Lá fica o que quem
+ * participa usa (detalhes, a própria resposta, conversa, mural, o próprio
+ * pagamento); aqui, o que a organização faz: dados do evento, datas,
+ * participantes (visibilidade, vagas, convite por link, tirar da lista),
+ * administradores e o financeiro inteiro.
+ *
+ * Quem entra é decidido pelo SERVIDOR (`useEventRole`): o documento do evento
+ * é gravável por quem participa e não diz quem organiza. Tesoureiro vê só o
+ * financeiro. A aba mora na URL (`?aba=`), contrato do aviso ao administrador.
+ */
+import React, { Suspense, lazy, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { CalendarDays, ExternalLink, Info, Lock, Pencil, ShieldCheck, Users, Wallet } from 'lucide-react';
+import { useClubEvent } from '@/modules/clubs/hooks/useClubs';
+import { useEventRole } from '@/modules/events/hooks/useEventManage';
+import { eventManageTabs } from '@/modules/events/domain/manage';
+import { CLUB_EVENT_TYPE, eventTypeLabel, isGameDayEvent, isPrivateEvent } from '@/modules/clubs/domain/constants';
+import { EventFormDialog } from '@/modules/clubs/components/EventFormDialog';
+import V2EventDatesPanel from '@/v2/components/clubs/V2EventDatesPanel';
+import V2EventParticipantsPanel from '@/v2/components/clubs/V2EventParticipantsPanel';
+import { V2SubTabs } from '@/v2/ui/V2SectionNav';
+import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2PageHeader, V2Skeleton, V2Surface, V2Page } from '@/v2/ui/primitives';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { plainTextExcerpt } from '@/core/domain/richText';
+import { t, fmtData } from '@/core/i18n';
+
+const EventAdminsPanel = lazy(() => import('@/v2/components/events/EventAdminsPanel'));
+const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
+
+const ROTULOS = {
+  geral: { label: 'Dados do evento', icon: Info },
+  datas: { label: 'Datas', icon: CalendarDays },
+  participantes: { label: 'Participantes', icon: Users },
+  administradores: { label: 'Administradores', icon: ShieldCheck },
+  financeiro: { label: 'Financeiro', icon: Wallet },
+};
+
+function quando(value) {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : fmtData(d, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+export default function V2EventManage() {
+  const { clubId, eventId } = useParams();
+  const evento = useClubEvent(eventId);
+  const papel = useEventRole(eventId);
+  const adminsOn = useFeatureFlag(FEATURE_FLAG.EVENT_ADMINS);
+  const financeOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
+  const [editOpen, setEditOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const publica = `/clubes/${clubId}/eventos/${eventId}`;
+
+  if (evento.isLoading || papel.isLoading) {
+    return (
+      <V2Page className="space-y-6">
+        <V2Skeleton className="h-24 rounded-4xl" />
+        <V2Skeleton className="h-72 rounded-4xl" />
+      </V2Page>
+    );
+  }
+  if (evento.isError || papel.isError) {
+    return (
+      <V2Page>
+        <V2ErrorState
+          title={t('Não foi possível abrir a gestão do evento')}
+          description={t('A conexão falhou. O evento continua lá.')}
+          onRetry={() => { evento.refetch(); papel.refetch(); }}
+        />
+      </V2Page>
+    );
+  }
+  const event = evento.data;
+  const abas = event ? eventManageTabs(papel.data, { adminsOn, financeOn }) : [];
+  if (!event || abas.length === 0) {
+    return (
+      <V2Page>
+        <V2Surface>
+          <V2EmptyState
+            icon={Lock}
+            title={t('Área da organização do evento')}
+            description={t('Só quem organiza o evento (e, no financeiro, os tesoureiros) abre esta área.')}
+            action={<Link to={publica} className="rounded-full bg-ink px-6 py-3 text-sm font-bold text-white">{t('Ver o evento')}</Link>}
+          />
+        </V2Surface>
+      </V2Page>
+    );
+  }
+
+  const pedida = params.get('aba');
+  const aba = abas.includes(pedida) ? pedida : abas[0];
+  const setAba = (v) => {
+    const p = new URLSearchParams(params);
+    if (v === abas[0]) p.delete('aba'); else p.set('aba', v);
+    setParams(p, { replace: true });
+  };
+  const showGames = isGameDayEvent(event.type) || event.type === CLUB_EVENT_TYPE.TOURNAMENT;
+  const when = quando(event.starts_at);
+
+  return (
+    <V2Page>
+      <V2PageHeader
+        voltarPara={publica}
+        voltarLabel={t('Ver a página do evento')}
+        title={event.title}
+        subtitle={t('Gerir evento: o que a organização faz. Quem participa usa a página do evento.')}
+      />
+
+      <V2SubTabs
+        tabs={abas.map((v) => ({ value: v, label: t(ROTULOS[v].label), icon: ROTULOS[v].icon, dica: `evento-gerir-${v}` }))}
+        activeValue={aba}
+        onSelect={(x) => setAba(x.value)}
+      />
+
+      <div className="mt-6 space-y-4">
+        {aba === 'geral' && (
+          <V2Surface className="space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap gap-2">
+                  <V2Badge tone="acid">{eventTypeLabel(event.type)}</V2Badge>
+                  <V2Badge tone="neutral">{isPrivateEvent(event) ? t('Privado') : t('Público')}</V2Badge>
+                </div>
+                {when && <p className="text-sm text-gray-600">{when}</p>}
+                {event.location && <p className="text-sm text-gray-600">{event.location}</p>}
+              </div>
+              <V2Button type="button" size="sm" onClick={() => setEditOpen(true)}>
+                <Pencil className="h-4 w-4" /> {t('Editar evento')}
+              </V2Button>
+            </div>
+            {event.description && <p className="text-sm leading-6 text-gray-600">{plainTextExcerpt(event.description, 280)}</p>}
+            <Link to={publica} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-ink hover:underline">
+              <ExternalLink className="h-4 w-4" aria-hidden="true" /> {t('Ver como quem participa')}
+            </Link>
+          </V2Surface>
+        )}
+        {aba === 'datas' && <V2EventDatesPanel event={event} clubId={clubId} showGames={showGames} gerir />}
+        {aba === 'participantes' && <V2EventParticipantsPanel event={event} clubId={clubId} gestao />}
+        {aba === 'administradores' && (
+          <V2Surface>
+            <Suspense fallback={<V2Skeleton className="h-24 rounded-3xl" />}>
+              <EventAdminsPanel event={event} role={papel.data} />
+            </Suspense>
+          </V2Surface>
+        )}
+        {aba === 'financeiro' && (
+          <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
+            <EventFinancePanel alvo={{ kind: 'club_event', id: event.id }} title={event.title} view="staff" />
+          </Suspense>
+        )}
+      </div>
+
+      <EventFormDialog clubId={clubId} event={event} open={editOpen} onClose={() => setEditOpen(false)} />
+    </V2Page>
+  );
+}

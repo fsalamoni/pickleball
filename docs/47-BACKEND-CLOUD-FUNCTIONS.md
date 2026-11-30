@@ -742,6 +742,14 @@ Vagas, acompanhantes e prazo (docs/59 §5) moram em `functions/eventSeats.js`
 | `eventInvite` (ações `seats_get`, `seats_save`, `attend`) | callable | `seats_get`: ajustes, vagas ocupadas, fila e a posição de quem pergunta (quem vê o evento); `seats_save`: quem organiza grava `event_settings` (audita) e a fila anda na hora; `attend`: a resposta de quem já vê o evento, com prazo, acompanhantes e vaga conferidos (a mesma conta do `respond` do link). `date_join` recusa quem está na lista de espera | aba Participantes do evento, página do convite |
 | `eventInviteSeats` | `onDocumentWritten` `event_invites/{inviteId}` | quando a escrita mexe nas vagas (entrou, saiu, mudou o grupo) e o evento tem limite, refaz `allocateSeats` e grava só o que mudou; avisa quem saiu da fila ou voltou para ela. Determinística: a própria escrita não a faz mudar de novo | — |
 
+A gestão do evento de clube (docs/59 §8) mora em `functions/eventManage.js`
+(quem organiza continua saindo de `eventTargets.js`, que agora lê a lista):
+
+| Função | Tipo / gatilho | O que faz | Quem chama |
+|---|---|---|---|
+| `eventManage` | callable | a ÚNICA leitura e escrita de `event_admins`. `role` (sem flag): o papel de quem chama — `organizer`, `owner`, `treasurer` e, para quem organiza, `admins` com nome e foto; `admins_set` (flag `event_admins`, só o dono): até 10 membros do clube, convite no evento privado, aviso a quem entrou, auditoria `event_admins_set`, e os dias de jogo do evento recebem a lista (`admin_uids` + `event_admin_uids`) | página do evento ("Gerir evento"), `V2EventManage` |
+| `eventAdminsGameDay` | `onDocumentCreated` `game_days/{gameDayId}` | dia de jogo NOVO de um evento de clube nasce com os administradores do evento | — |
+
 O financeiro do evento (docs/59 §6) mora em `functions/eventFinance.js`
 (régua em `eventFinancePolicy.js`, paridade em `eventFinance.test.js`):
 
@@ -752,7 +760,7 @@ O financeiro do evento (docs/59 §6) mora em `functions/eventFinance.js`
 Os gatilhos `eventWallCleanupClubEvent` e `eventWallCleanupGameDay` também
 apagam os links do evento ou do dia (`cleanupLinks`), o financeiro
 (`cleanupFinance`) e, no evento de clube, os ajustes de vagas
-(`cleanupSettings`). A exclusão de conta apaga
+(`cleanupSettings`) e os administradores (`cleanupAdmins`). A exclusão de conta apaga
 os links que a pessoa gerou (`DELETE_BY_QUERY`, `created_by`).
 
 ## 9. Motores duplicados e testes de paridade

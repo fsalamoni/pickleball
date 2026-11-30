@@ -2286,15 +2286,36 @@ const limparMural = (prefixo, param) => async (event) => {
   } catch (err) {
     logger.error('limpeza do financeiro do evento falhou', { prefixo, id, err });
   }
-  // As vagas do evento de clube também (docs/59 §5).
+  // As vagas e os administradores do evento de clube também (docs/59 §5 e §8).
   if (prefixo === 'club_event') {
     try {
       await require('./eventSeats').cleanupSettings(fedCtx(), id);
     } catch (err) {
       logger.error('limpeza das vagas do evento falhou', { id, err });
     }
+    try {
+      await eventManageLib.cleanupAdmins(fedCtx(), id);
+    } catch (err) {
+      logger.error('limpeza dos administradores do evento falhou', { id, err });
+    }
   }
 };
+
+// GESTÃO DO EVENTO DE CLUBE (docs/59 §8): o papel de quem chama e os
+// administradores extras (`event_admins` sem regra, só esta função grava). O
+// dia de jogo novo de um evento já nasce com os administradores dele.
+const eventManageLib = require('./eventManage');
+exports.eventManage = federationCallable('eventManage', (ctx, actor, data) => eventManageLib.manage(ctx, actor, data));
+exports.eventAdminsGameDay = onDocumentCreated(
+  { document: 'game_days/{gameDayId}', database: DATABASE_ID, region: REGION },
+  async (event) => {
+    try {
+      await eventManageLib.onGameDayCreated(fedCtx(), event.params.gameDayId, event.data && event.data.data());
+    } catch (err) {
+      logger.error('eventAdminsGameDay falhou', { gameDayId: event.params.gameDayId, err });
+    }
+  },
+);
 
 // CONVITE POR LINK DO EVENTO (flag `event_invite_links`, docs/59 §4). A ação
 // `peek` atende também quem ainda não entrou (o link chega pelo WhatsApp);

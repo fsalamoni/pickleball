@@ -8,7 +8,7 @@
 
 | O quê | Onde mora | Organiza |
 |---|---|---|
-| Evento de clube (dia de jogo, confraternização, torneio interno, reunião, outro) | `club_events/{id}` + `dates`, `date_rsvps`, `messages`, `event_invites/{evento}_{uid}` | quem criou e o admin do clube |
+| Evento de clube (dia de jogo, confraternização, torneio interno, reunião, outro) | `club_events/{id}` + `dates`, `date_rsvps`, `messages`, `event_invites/{evento}_{uid}` | quem criou, o admin do clube e os administradores do evento (§8) |
 | A data do evento que é dia de jogo | `game_days/{id}` com `club_id` e `club_event_id` | idem (docs/25) |
 | Dia de jogo do atleta | `game_days/{id}` | quem criou e os administradores nomeados |
 
@@ -389,7 +389,61 @@ ficam em `event_finance`. As contas e a prévia saem de UMA régua
 `event_finance_reopened`. Apagar o evento apaga os lançamentos e os anexos; a
 exclusão de conta tira o nome de quem lançou, estornou ou confirmou.
 
-## 8. Próximas partes
+## 8. Gerir evento e administradores
+
+**Gerir evento** (`/clubes/:clubId/eventos/:eventId/gerir`, `V2EventManage`)
+é a administração do evento de clube, **fora da página pública**. Pedido do dono
+em 2026-11-30: a visão da administração não pode confundir nem atrapalhar quem
+participa.
+
+| Página pública (`/clubes/:clubId/eventos/:eventId`) | Gerir evento (`…/gerir`) |
+|---|---|
+| Detalhes, as datas com a minha presença e os jogos de cada dia | **Dados do evento** (`?aba=geral`): resumo e "Editar evento" |
+| Participantes: a minha resposta, a lista e "Convidar atletas" | **Datas** (`?aba=datas`): o mesmo `V2EventDatesPanel` com `gerir` — criar, editar e excluir datas e dias de jogo |
+| Conversa e mural | **Participantes** (`?aba=participantes`): o mesmo `V2EventParticipantsPanel` com `gestao` — visibilidade, vagas e prazo, convite por link e tirar alguém da lista |
+| Financeiro só depois que a organização liga (`finance_on`): a minha participação e o resumo (`EventFinancePanel view="participant"`) | **Administradores** (`?aba=administradores`, flag `event_admins`) |
+| "Gerir evento" no topo, só para quem organiza ou é tesoureiro | **Financeiro** (`?aba=financeiro`, flag `event_finance`): caixa, lançamentos, prestação de contas e configuração (`view="staff"`, sem a minha participação) |
+
+Quem entra é decidido pelo **servidor** (`useEventRole` → callable
+`eventManage`, ação `role`): o documento do evento é gravável por quem
+participa e não serve para dizer quem organiza. Quem organiza vê as abas
+ligadas (`eventManageTabs`, `domain/manage.js`); o tesoureiro, só o
+Financeiro; quem só participa vê "Área da organização do evento" com o caminho
+de volta. A ação `role` não depende de flag: a área existe sem nenhuma das
+flags de evento. Os valores de `?aba=` são contrato (o aviso ao administrador
+leva a `/gerir`). Na página pública, sem a resposta do servidor, quem criou e
+quem administra o clube ainda veem o "Gerir evento".
+
+Mudou para quem participa: na página pública ninguém mais cria, edita ou exclui
+data, troca a visibilidade nem tira outra pessoa da lista (cada um segue saindo
+pelo "Sair do evento"). As regras do Firestore continuam as mesmas: a mudança é
+de tela.
+
+### 8.1 Administradores do evento (flag `event_admins`, default OFF)
+
+Quem **criou** o evento, quem **administra o clube** e o admin da plataforma (o
+"dono", `owner` em `resolveTarget`) escolhem até **10 membros do clube**
+(`EventAdminsPanel`, com o `PersonPicker` dos membros) para organizar junto. Os
+outros administradores veem a lista e não a mudam.
+
+- A lista mora em `event_admins/club_event_{id}` (`uids`), **sem regra**: só a
+  callable `eventManage` (ação `admins_set`) grava, com auditoria
+  (`event_admins_set`) e aviso a quem entrou (link para `/gerir`).
+- **Quem organiza é UMA conta**: `alvoEvento` (`functions/eventTargets.js`) lê a
+  lista, então o administrador organiza em todas as ferramentas do evento —
+  mural, convite por link, vagas, financeiro e contas — e recebe os avisos da
+  organização (`organizerUids`). Só vale **enquanto for membro do clube**.
+- No evento **privado** o administrador ganha o convite (`event_invites`, status
+  `invited`), senão não leria o evento; resposta que já existe não é tocada.
+- Os **dias de jogo do evento** recebem a lista em `admin_uids`, com a cópia do
+  que veio do evento em `event_admin_uids`: trocar a lista tira só o que o
+  evento tinha posto e mantém quem o dia nomeou por conta própria. O dia de jogo
+  NOVO de um evento já nasce com os administradores (gatilho
+  `eventAdminsGameDay`, `onGameDayCreated`).
+- Desligar a flag impede nomear; quem já foi nomeado continua. Apagar o evento
+  apaga a lista; a exclusão de conta tira a pessoa da lista.
+
+## 9. Próximas partes
 
 A operação do evento (check-in, lembretes, duplicar o evento, pendências na
 Minha área, ajuda e dicas) entra na próxima etapa e será descrita aqui quando

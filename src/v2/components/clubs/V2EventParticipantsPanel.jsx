@@ -19,7 +19,6 @@ import {
   useRemoveEventInvite,
   useUpdateEvent,
   useClubMembers,
-  useMyMembership,
 } from '@/modules/clubs/hooks/useClubs';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -43,10 +42,15 @@ const EventAttendanceCard = lazy(() => import('@/v2/components/events/EventAtten
 /** A cor da resposta: vou (verde), talvez (âmbar), não vou (vermelho), sem resposta (neutro). */
 const TOM_DA_RESPOSTA = { [INVITE_STATUS.GOING]: 'green', [INVITE_STATUS.MAYBE]: 'amber', [INVITE_STATUS.NOT_GOING]: 'red', [INVITE_STATUS.WAITLIST]: 'amber' };
 
-export default function V2EventParticipantsPanel({ event, clubId }) {
-  const { user, isPlatformAdmin = false } = useAuth();
+/**
+ * Os participantes do evento. Na página pública (`gestao` falso) é a visão de
+ * quem participa: a própria resposta, a lista e o convite a amigos. Em "Gerir
+ * evento" (`gestao`, docs/59 §8) é a da organização: visibilidade, vagas,
+ * convite por link e tirar alguém da lista — e nada da própria resposta.
+ */
+export default function V2EventParticipantsPanel({ event, clubId, gestao = false }) {
+  const { user } = useAuth();
   const linkLigado = useFeatureFlag(FEATURE_FLAG.EVENT_INVITE_LINKS);
-  const { data: membership = null } = useMyMembership(clubId);
   const { data: invites = [], isLoading, isError, refetch } = useEventInvites(event.id);
   // Sem a lista de convites não se sabe quem já participa: "Participar" e
   // "Convidar" poderiam repetir o que já foi feito, e "sem participantes"
@@ -65,8 +69,6 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
 
   const isPrivate = isPrivateEvent(event);
   const isManager = user?.uid === event.created_by;
-  // Quem organiza (o mesmo que o servidor confere para o link): criador, admin do clube, admin da plataforma.
-  const organiza = isManager || membership?.role === 'admin' || isPlatformAdmin === true;
   const myInvite = invites.find((i) => i.user_id === user?.uid);
   const myStatus = myInvite?.status;
 
@@ -129,8 +131,8 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
 
   return (
     <div className="space-y-4">
-      {/* Visibilidade */}
-      <V2Surface className="p-4 sm:p-5">
+      {/* Visibilidade: só em "Gerir evento". */}
+      {gestao && <V2Surface className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             {isPrivate ? <Lock className="h-5 w-5 text-amber-600" /> : <Globe className="h-5 w-5 text-ink" />}
@@ -150,10 +152,10 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
             </V2Button>
           </div>
         </div>
-      </V2Surface>
+      </V2Surface>}
 
-      {/* Minha participação */}
-      {linkLigado ? (
+      {/* Minha participação: só na página pública. */}
+      {gestao ? null : linkLigado ? (
         <V2Surface className="p-4 sm:p-5">
           <h3 className="mb-3 font-display text-sm font-bold text-ink">{t('Sua participação')}</h3>
           {seats.isLoading || isLoading ? (
@@ -185,8 +187,8 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
       </V2Surface>
       )}
 
-      {/* Vagas, acompanhantes e prazo: só para quem organiza. */}
-      {linkLigado && organiza && (
+      {/* Vagas, acompanhantes e prazo: só em "Gerir evento". */}
+      {linkLigado && gestao && (
         <V2Surface className="p-4 sm:p-5" data-dica="evento-vagas">
           <div className="mb-3 flex items-center gap-2">
             <Ticket className="h-5 w-5 text-ink" aria-hidden="true" />
@@ -198,8 +200,8 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
         </V2Surface>
       )}
 
-      {/* Convite por link (flag `event_invite_links`): só para quem organiza. */}
-      {linkLigado && organiza && (
+      {/* Convite por link (flag `event_invite_links`): só em "Gerir evento". */}
+      {linkLigado && gestao && (
         <V2Surface className="p-4 sm:p-5" data-dica="evento-convite-link">
           <div className="mb-3 flex items-center gap-2">
             <Link2 className="h-5 w-5 text-ink" aria-hidden="true" />
@@ -249,7 +251,7 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
           ) : (
             <div className="divide-y divide-gray-100">
               {invites.map((inv) => {
-                const canRemove = isManager || inv.user_id === user?.uid;
+                const canRemove = gestao;
                 return (
                   <div key={inv.id} className="flex items-center justify-between gap-3 py-2">
                     <div className="flex min-w-0 items-center gap-2">
@@ -273,7 +275,7 @@ export default function V2EventParticipantsPanel({ event, clubId }) {
                         {t(INVITE_STATUS_LABELS[inv.status] || INVITE_STATUS_LABELS[INVITE_STATUS.INVITED])}
                       </V2Badge>
                       {canRemove && inv.user_id !== event.created_by && (
-                        <button onClick={() => handleRemove(inv.user_id)} className="text-gray-400 transition-colors hover:text-red-600" title={t('Remover')}>
+                        <button type="button" onClick={() => handleRemove(inv.user_id)} className="text-gray-500 transition-colors hover:text-red-600" title={t('Remover')} aria-label={t('Remover {nome} do evento', { nome: inv.user_name || t('Atleta') })}>
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       )}

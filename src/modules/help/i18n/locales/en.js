@@ -2721,4 +2721,5 @@ export default {
   "RAQUETES DE MARCA — na aba Raquete podem aparecer raquetes de marcas parceiras, sempre com o selo \"Patrocinado\". Usar é escolha sua, e tocar nela de novo devolve a sua raquete.": "BRAND PADDLES — the Paddle tab may show paddles from partner brands, always with the \"Sponsored\" badge. Using one is your choice, and tapping it again brings back your own paddle.",
   "Abrir o meu avatar": "Open my avatar",
   "o seu avatar": "your avatar",
+  "a gestão deste evento": "managing this event",
 };

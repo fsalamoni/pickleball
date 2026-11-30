@@ -33,16 +33,25 @@ async function alvoEvento(ctx, actor, id) {
   if (!ev) falha('not-found', 'Evento não encontrado.');
   const uid = actor && actor.uid;
   const papel = await papelNoClube(ctx, ev.club_id, uid);
-  const convidado = uid ? Boolean(await ler(ctx, 'event_invites', `${id}_${uid}`)) : false;
+  const [convite, extras] = await Promise.all([
+    uid ? ler(ctx, 'event_invites', `${id}_${uid}`) : null,
+    ler(ctx, 'event_admins', `club_event_${id}`),
+  ]);
+  const convidado = Boolean(convite);
   const publico = (ev.visibility || 'public') !== 'private';
-  const organiza = Boolean(actor && actor.isPlatformAdmin) || (uid && ev.created_by === uid) || papel === 'admin';
+  // DONO: quem criou, quem administra o clube, o admin da plataforma. Ele
+  // escolhe os administradores extras (`eventManage.js`, docs/59 §8), que
+  // organizam igual enquanto forem membros do clube.
+  const dono = Boolean(actor && actor.isPlatformAdmin) || Boolean(uid && ev.created_by === uid) || papel === 'admin';
+  const adminUids = extras && Array.isArray(extras.uids) ? extras.uids : [];
+  const organiza = dono || Boolean(uid && papel && adminUids.includes(uid));
   const ve = organiza || convidado || (publico && Boolean(papel));
   return {
     kind: 'club_event', id: String(id), key: `club_event_${id}`, doc: ev,
     title: String(ev.title || 'Evento').slice(0, 80),
     clubId: ev.club_id || null,
     link: `/clubes/${ev.club_id}/eventos/${id}`,
-    canSee: ve, participates: ve, canModerate: organiza,
+    canSee: ve, participates: ve, canModerate: organiza, owner: dono, adminUids,
   };
 }
 
@@ -80,11 +89,12 @@ async function resolveTarget(ctx, actor, { kind, id } = {}) {
   return kind === 'club_event' ? alvoEvento(ctx, actor, id) : alvoDia(ctx, actor, id);
 }
 
-/** Quem organiza o alvo (para avisos): criador + admins do clube/dia. */
+/** Quem organiza o alvo (para avisos): criador + admins do clube/dia + administradores do evento. */
 async function organizerUids(ctx, alvo) {
   const d = alvo.doc || {};
   const uids = new Set([d.created_by].filter(Boolean));
   if (alvo.kind === 'game_day') (d.admin_uids || []).forEach((u) => uids.add(u));
+  (alvo.adminUids || []).forEach((u) => uids.add(u));
   if (alvo.clubId) {
     const snap = await ctx.db.collection('club_members').where('club_id', '==', alvo.clubId).where('role', '==', 'admin').get();
     snap.docs.forEach((m) => { const u = m.data().user_id; if (u) uids.add(u); });

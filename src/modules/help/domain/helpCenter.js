@@ -3076,6 +3076,8 @@ export const HELP_ROUTE_HINTS = Object.freeze([
     refs: [[HELP_SECTION.ATHLETE, 'ranking-evolucao'], [HELP_SECTION.ATHLETE, 'achar-jogo']] },
 
   // --- dia de jogo ---------------------------------------------------------
+  { pattern: '/clubes/*/eventos/*/gerir', label: tk('a gestão deste evento'),
+    refs: [[HELP_SECTION.ATHLETE, 'organizar-dia-de-jogo'], [HELP_SECTION.ATHLETE, 'comunidade']] },
   { pattern: '/clubes/*/eventos/*', label: tk('este dia de jogo do clube'),
     refs: [[HELP_SECTION.ATHLETE, 'dia-de-jogo'], [HELP_SECTION.ATHLETE, 'organizar-dia-de-jogo'], [HELP_SECTION.ATHLETE, 'comunidade']] },
   { pattern: '/dia-de-jogo/*/linhas', label: tk('o controle de linhas'),
