@@ -157,6 +157,15 @@ export default function V2Settings() {
       } catch (_) {
         gamificacao = { gamification: undefined, incomplete: [t('Gamificação')] };
       }
+      // Murais de evento (docs/59): o que a pessoa publicou e comentou, lido
+      // pelo servidor. Entra sempre (com a flag desligada, o que escreveu é dela).
+      let mural = { eventWall: undefined, incomplete: [] };
+      try {
+        const { collectEventWallExport } = await import('@/modules/events/services/eventWallService');
+        mural = await collectEventWallExport();
+      } catch (_) {
+        mural = { eventWall: undefined, incomplete: [t('Murais de evento')] };
+      }
       // O que saiu por e-mail, WhatsApp e SMS (registro dos últimos 90 dias).
       let mensagens;
       let mensagensFalhou = false;
@@ -178,6 +187,7 @@ export default function V2Settings() {
         ...carreira.incomplete.map((i) => t(i)),
         ...ligas.incomplete.map((i) => t(i)),
         ...gamificacao.incomplete.map((i) => t(i)),
+        ...mural.incomplete.map((i) => t(i)),
       ];
       const pkg = buildDataExport({
         uid: user?.uid,
@@ -193,6 +203,7 @@ export default function V2Settings() {
         career: carreira.career,
         leagues: ligas.leagues,
         gamification: gamificacao.gamification,
+        eventWall: mural.eventWall,
         incomplete,
       });
       const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' });

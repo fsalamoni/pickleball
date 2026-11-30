@@ -1,19 +1,23 @@
-import React, { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { CalendarDays, Globe, Info, Lock, MapPin, MessageSquare, Pencil, Repeat, Users } from 'lucide-react';
+import React, { Suspense, lazy, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { CalendarDays, Globe, Images, Info, Lock, MapPin, MessageSquare, Pencil, Repeat, Users } from 'lucide-react';
 import { useMyMembership, useClubEvent } from '@/modules/clubs/hooks/useClubs';
 import { CLUB_EVENT_TYPE, eventTypeLabel, isGameDayEvent, isPrivateEvent } from '@/modules/clubs/domain/constants';
 import { EventFormDialog } from '@/modules/clubs/components/EventFormDialog';
 import V2EventDatesPanel from '@/v2/components/clubs/V2EventDatesPanel';
+import { V2SubTabs } from '@/v2/ui/V2SectionNav';
 import V2EventParticipantsPanel from '@/v2/components/clubs/V2EventParticipantsPanel';
 import V2EventChat from '@/v2/components/clubs/V2EventChat';
 import { V2Badge, V2Button, V2EmptyState, V2Skeleton, V2Surface, V2BackLink, V2Page, HERO_TITLE } from '@/v2/ui/primitives';
-import { cn } from '@/core/lib/utils';
 import { MarkdownContent } from '@/components/ui/markdown-content';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { plainTextExcerpt } from '@/core/domain/richText';
 import { t, fmtData } from '@/core/i18n';
+
+// O mural só baixa quando a aba abre (flag `event_wall`, docs/59 §3).
+const EventWall = lazy(() => import('@/v2/components/events/EventWall'));
+const ABAS = ['detalhes', 'participantes', 'conversa', 'mural'];
 
 function formatDateTime(value) {
   if (!value) return null;
@@ -27,10 +31,20 @@ export default function V2EventDetail() {
   const { data: membership } = useMyMembership(clubId);
   const { data: event, isLoading, isError } = useClubEvent(eventId);
   const [editOpen, setEditOpen] = useState(false);
-  const [tab, setTab] = useState('detalhes');
+  // A aba mora na URL (`?aba=mural`): é o link do aviso de comentário.
+  const [params, setParams] = useSearchParams();
+  const pedida = params.get('aba');
+  const [tab, setTabState] = useState(ABAS.includes(pedida) ? pedida : 'detalhes');
+  const setTab = (v) => {
+    setTabState(v);
+    const p = new URLSearchParams(params);
+    if (v === 'detalhes') p.delete('aba'); else p.set('aba', v);
+    setParams(p, { replace: true });
+  };
   // Descrição formatada (flag `event_rich_text`, docs/59): na capa vai só um
   // resumo sem marcação; o texto formatado fica em "Sobre o evento".
   const richText = useFeatureFlag(FEATURE_FLAG.EVENT_RICH_TEXT);
+  const muralOn = useFeatureFlag(FEATURE_FLAG.EVENT_WALL);
 
   if (isLoading) {
     return (
@@ -67,7 +81,9 @@ export default function V2EventDetail() {
     { value: 'detalhes', label: showGames ? t('Detalhes e dias de jogo') : t('Detalhes e datas'), icon: Info },
     { value: 'participantes', label: t('Participantes'), icon: Users },
     { value: 'conversa', label: t('Conversa'), icon: MessageSquare },
+    ...(muralOn ? [{ value: 'mural', label: t('Mural'), icon: Images }] : []),
   ];
+  const abaAtiva = tab === 'mural' && !muralOn ? 'detalhes' : tab;
 
   return (
     <V2Page>
@@ -100,20 +116,12 @@ export default function V2EventDetail() {
       </div>
 
       {/* Tabs */}
-      <div className="mt-6 inline-flex flex-wrap gap-1.5 rounded-full border border-gray-100 bg-paper-pure p-1.5 shadow-sm">
-        {tabs.map((t) => {
-          const Icon = t.icon;
-          return (
-            <button key={t.value} onClick={() => setTab(t.value)}
-              className={cn('inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors', tab === t.value ? 'bg-ink text-white shadow-md' : 'text-gray-500 hover:text-ink')}>
-              <Icon className="h-4 w-4" /> {t.label}
-            </button>
-          );
-        })}
+      <div className="mt-6">
+        <V2SubTabs tabs={tabs} activeValue={abaAtiva} onSelect={(aba) => setTab(aba.value)} />
       </div>
 
       <div className="mt-6">
-        {tab === 'detalhes' && (
+        {abaAtiva === 'detalhes' && (
           <>
             {event.description && (
               <V2Surface className="mb-4">
@@ -126,8 +134,13 @@ export default function V2EventDetail() {
             <V2EventDatesPanel event={event} clubId={clubId} showGames={showGames} />
           </>
         )}
-        {tab === 'participantes' && <V2EventParticipantsPanel event={event} clubId={clubId} />}
-        {tab === 'conversa' && <V2EventChat eventId={eventId} />}
+        {abaAtiva === 'participantes' && <V2EventParticipantsPanel event={event} clubId={clubId} />}
+        {abaAtiva === 'conversa' && <V2EventChat eventId={eventId} />}
+        {abaAtiva === 'mural' && (
+          <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
+            <EventWall alvo={{ kind: 'club_event', id: eventId }} />
+          </Suspense>
+        )}
       </div>
 
       <EventFormDialog clubId={clubId} event={event} open={editOpen} onClose={() => setEditOpen(false)} />

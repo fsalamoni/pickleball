@@ -1,0 +1,95 @@
+/**
+ * EVENTOS — quem pode o quê num ALVO (docs/59-EVENTOS.md).
+ *
+ * O "evento" das ferramentas de evento (mural, e depois o convite por link e o
+ * financeiro) é um destes:
+ *   - `club_event`: `club_events/{id}`;
+ *   - `game_day`:   `game_days/{id}` do atleta ou da arena. O dia de jogo de
+ *     CLUBE (com `club_event_id`) é o evento dele — o alvo vira o evento.
+ *
+ * As permissões são as MESMAS das regras do Firestore para ler o documento
+ * (`isEventParticipant`, a leitura de `game_days`), mais "quem organiza"
+ * (`isEventClubModerator`, `isGameDayAdminOf`). Um lugar só: as ferramentas
+ * novas não têm regra (o `firestore.rules` está no teto) e tudo passa por aqui.
+ */
+const { FederationError } = require('./federations.js');
+
+const falha = (code, msg) => { throw new FederationError(code, msg); };
+const KINDS = ['club_event', 'game_day'];
+
+async function ler(ctx, col, id) {
+  const s = await ctx.db.collection(col).doc(String(id)).get();
+  return s.exists ? s.data() : null;
+}
+
+async function papelNoClube(ctx, clubId, uid) {
+  if (!clubId || !uid) return null;
+  const m = await ler(ctx, 'club_members', `${clubId}_${uid}`);
+  return m ? (m.role || 'member') : null;
+}
+
+async function alvoEvento(ctx, actor, id) {
+  const ev = await ler(ctx, 'club_events', id);
+  if (!ev) falha('not-found', 'Evento não encontrado.');
+  const uid = actor && actor.uid;
+  const papel = await papelNoClube(ctx, ev.club_id, uid);
+  const convidado = uid ? Boolean(await ler(ctx, 'event_invites', `${id}_${uid}`)) : false;
+  const publico = (ev.visibility || 'public') !== 'private';
+  const organiza = Boolean(actor && actor.isPlatformAdmin) || (uid && ev.created_by === uid) || papel === 'admin';
+  const ve = organiza || convidado || (publico && Boolean(papel));
+  return {
+    kind: 'club_event', id: String(id), key: `club_event_${id}`, doc: ev,
+    title: String(ev.title || 'Evento').slice(0, 80),
+    clubId: ev.club_id || null,
+    link: `/clubes/${ev.club_id}/eventos/${id}`,
+    canSee: ve, participates: ve, canModerate: organiza,
+  };
+}
+
+async function alvoDia(ctx, actor, id) {
+  const gd = await ler(ctx, 'game_days', id);
+  if (!gd) falha('not-found', 'Dia de jogo não encontrado.');
+  // O dia de jogo de um evento de clube usa o que é do EVENTO.
+  if (gd.club_event_id) return alvoEvento(ctx, actor, gd.club_event_id);
+  const uid = actor && actor.uid;
+  const admins = Array.isArray(gd.admin_uids) ? gd.admin_uids : [];
+  const membros = Array.isArray(gd.member_uids) ? gd.member_uids : [];
+  const [papel, gereArena] = await Promise.all([
+    gd.club_id ? papelNoClube(ctx, gd.club_id, uid) : null,
+    gd.arena_id && uid ? ler(ctx, 'arena_managers', `${gd.arena_id}_${uid}`).then(Boolean) : false,
+  ]);
+  const organiza = Boolean(actor && actor.isPlatformAdmin) || (uid && (gd.created_by === uid || admins.includes(uid)))
+    || gereArena || papel === 'admin';
+  const participa = organiza || (uid && membros.includes(uid)) || Boolean(papel);
+  const ve = participa || gd.visibility === 'public';
+  return {
+    kind: 'game_day', id: String(id), key: `game_day_${id}`, doc: gd,
+    title: String(gd.title || 'Dia de jogo').slice(0, 80),
+    clubId: gd.club_id || null,
+    link: `/dia-de-jogo/${id}`,
+    canSee: Boolean(uid) && ve, participates: Boolean(participa), canModerate: Boolean(organiza),
+  };
+}
+
+/**
+ * O alvo, com o que QUEM CHAMA pode: `canSee` (ler), `participates` (é do
+ * evento: convidado, inscrito, membro) e `canModerate` (organiza).
+ */
+async function resolveTarget(ctx, actor, { kind, id } = {}) {
+  if (!KINDS.includes(kind) || !id || String(id).includes('/')) falha('invalid-argument', 'Evento inválido.');
+  return kind === 'club_event' ? alvoEvento(ctx, actor, id) : alvoDia(ctx, actor, id);
+}
+
+/** Quem organiza o alvo (para avisos): criador + admins do clube/dia. */
+async function organizerUids(ctx, alvo) {
+  const d = alvo.doc || {};
+  const uids = new Set([d.created_by].filter(Boolean));
+  if (alvo.kind === 'game_day') (d.admin_uids || []).forEach((u) => uids.add(u));
+  if (alvo.clubId) {
+    const snap = await ctx.db.collection('club_members').where('club_id', '==', alvo.clubId).where('role', '==', 'admin').get();
+    snap.docs.forEach((m) => { const u = m.data().user_id; if (u) uids.add(u); });
+  }
+  return [...uids].slice(0, 30);
+}
+
+module.exports = { resolveTarget, organizerUids, KINDS };

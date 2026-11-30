@@ -37,6 +37,7 @@ import { isPlayFormat, isAmericanoLiveFormat } from '@/modules/clubs/domain/game
 import GameDayRulesCard from '@/v2/components/games/GameDayRulesCard';
 import GameDaySettingsCard from '@/v2/components/games/GameDaySettingsCard';
 import GameDayLineControlCard from '@/v2/components/games/GameDayLineControlCard';
+import GameDayWallCard from '@/v2/components/games/GameDayWallCard';
 import { t } from '@/core/i18n';
 
 /**
@@ -128,6 +129,9 @@ export default function GameDayModule({ gameDay, podeGerenciar = false }) {
           quando a flag está desligada. */}
       <GameDayLineControlCard gameDay={gameDay} />
       <Miolo gameDay={gameDay} podeGerenciar={podeGerenciar} />
+      {/* Mural (flag `event_wall`): fotos e recados do dia. O dia de clube
+          usa o mural do evento e não mostra o cartão. */}
+      <GameDayWallCard gameDay={gameDay} />
     </div>
   );
 }

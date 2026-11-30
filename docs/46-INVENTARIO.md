@@ -14,15 +14,15 @@
 |---|---|
 | Módulos de domínio (`src/modules/`) | 36 |
 | Telas V2 (`src/v2/pages/V2*.jsx`) | 122 |
-| Pastas de componentes V2 (`src/v2/components/`) | 37 |
+| Pastas de componentes V2 (`src/v2/components/`) | 38 |
 | Coleções raiz no `firestore.rules` | 248 |
 | Blocos `match` (raiz + subcoleções) | 277 |
 | Índices compostos (`firestore.indexes.json`) | 38 |
-| Cloud Functions exportadas | 132 |
-| Feature flags ligáveis (`FEATURE_FLAG`) | 18 |
+| Cloud Functions exportadas | 135 |
+| Feature flags ligáveis (`FEATURE_FLAG`) | 19 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 14 |
-| Arquivos de teste (`*.test.js(x)`) | 1033 |
+| Arquivos de teste (`*.test.js(x)`) | 1035 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 65 |
 
@@ -48,7 +48,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | `circuits` | 1 | 1 | 1 | · | · | · | sim |
 | `clubs` | 21 | 15 | 14 | 7 | · | 2 | sim |
 | `coaches` | 11 | 9 | 9 | 16 | · | 2 | sim |
-| `events` | · | · | · | · | · | 2 | sim |
+| `events` | 1 | 1 | 1 | · | · | 2 | sim |
 | `federations` | 50 | 17 | 17 | · | · | 2 | sim |
 | `feed` | 0 | 0 | 0 | 0 | · | · | sim |
 | `games` | 21 | 5 | 12 | 1 | · | 2 | sim |
@@ -119,7 +119,7 @@ o módulo: rode os testes desses módulos também. Ciclos de import em `src/`:
 | `training` | 3 | `career`, `coaches`, `marketplace` | `clubs`, `coaches`, `games`, `home`, `progression`, `rating`, `tournament` |
 | `trophies` | 1 | `career` | `athletes`, `leagues`, `tournament` |
 
-Pastas de componentes V2: `admin`, `arenas`, `avatar`, `career`, `chat`, `clubs`, `coach`, `competition`, `dicas`, `federations`, `feed`, `games`, `gamification`, `home`, `i18n`, `idioma`, `leagues`, `legal`, `leveling`, `linecall`, `marketplace`, `notifications`, `onboarding`, `people`, `performance`, `profile`, `promo`, `rating`, `region`, `search`, `settings`, `theme`, `tournament`, `training`, `trophies`, `tutorial`, `userArea`.
+Pastas de componentes V2: `admin`, `arenas`, `avatar`, `career`, `chat`, `clubs`, `coach`, `competition`, `dicas`, `events`, `federations`, `feed`, `games`, `gamification`, `home`, `i18n`, `idioma`, `leagues`, `legal`, `leveling`, `linecall`, `marketplace`, `notifications`, `onboarding`, `people`, `performance`, `profile`, `promo`, `rating`, `region`, `search`, `settings`, `theme`, `tournament`, `training`, `trophies`, `tutorial`, `userArea`.
 
 ## 4. Rotas
 
@@ -463,10 +463,13 @@ Cada coleção raiz tem um bloco `match`; a linha leva à regra exata. Campos e 
 | `careerReminders` | agendada | `0 9 * * *` |
 | `lineGuest` | chamável (callable) |  |
 | `avatarAi` | chamável (callable) |  |
+| `eventWall` | federationCallable |  |
+| `eventWallCleanupClubEvent` | gatilho Firestore | `club_events/{eventId}` |
+| `eventWallCleanupGameDay` | gatilho Firestore | `game_days/{gameDayId}` |
 
 ## 8. Feature flags
 
-**Ligáveis pelo admin (`FEATURE_FLAG`, padrão desligado):** `dupr_official_sync`, `gameday_mexicano`, `gameday_king_of_court`, `marketplace`, `federations`, `club_association`, `multi_language`, `external_messaging`, `line_control`, `athlete_career`, `avatar_creator`, `tournament_personal_view`, `leagues_athletes`, `leagues_clubs`, `leagues_arenas`, `leagues_coaches`, `leagues_federations`, `event_rich_text`.
+**Ligáveis pelo admin (`FEATURE_FLAG`, padrão desligado):** `dupr_official_sync`, `gameday_mexicano`, `gameday_king_of_court`, `marketplace`, `federations`, `club_association`, `multi_language`, `external_messaging`, `line_control`, `athlete_career`, `avatar_creator`, `tournament_personal_view`, `leagues_athletes`, `leagues_clubs`, `leagues_arenas`, `leagues_coaches`, `leagues_federations`, `event_rich_text`, `event_wall`.
 
 **Incorporadas (`PERMANENT_FEATURE`, sempre ligadas, 33):** `dupr_match_export`, `action_home`, `smart_matchmaking`, `post_game_flow`, `push_notifications`, `arena_ops_kpis`, `arena_unified_checkout`, `arena_dynamic_pricing`, `arena_member_crm`, `coach_public_discovery`, `coach_booking_pay`, `coach_student_progress`, `coach_level_rating_seed`, `gamification_v2`, `play_smart_rotation`, `play_groups`, `gameday_americano_live`, `help_center`, `arena_game_day`, `arena_modules`, `personalized_home`, `home_cards`, `platform_marketing`, `coach_marketing`, `dark_mode`, `guided_tips`, `essential_profile`, `my_region`, `notifications_center`, `tournament_americano_etapas`, `user_hub`, `training_center`, `game_debrief`.
 
