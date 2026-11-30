@@ -87,6 +87,16 @@ describe('userAreaPending', () => {
     expect(itens[2]).toMatchObject({ secao: S.CLUBES, label: '1 convite para entrar num clube' });
   });
 
+  it('pagamento de evento: lista desconhecida some; um evento leva ao financeiro dele', () => {
+    expect(userAreaPending({ eventosAPagar: undefined })).toEqual([]);
+    expect(userAreaPending({ eventosAPagar: [] })).toEqual([]);
+    const um = userAreaPending({ eventosAPagar: [{ title: 'Churrasco', link: '/clubes/c1/eventos/ev1?aba=financeiro' }] });
+    expect(um).toEqual([expect.objectContaining({ id: 'eventos:pagar', count: 1, to: '/clubes/c1/eventos/ev1?aba=financeiro', detalhe: 'Churrasco', label: '1 evento esperando o seu pagamento' })]);
+    const dois = userAreaPending({ eventosAPagar: [{ title: 'A', link: '/dia-de-jogo/d1' }, { title: 'B' }] });
+    expect(dois[0]).toMatchObject({ count: 2, to: '/dia-de-jogo/d1', label: '2 eventos esperando o seu pagamento' });
+    expect(dois[0].detalhe).toBeUndefined();
+  });
+
   it('⭐ Mercado: lista desconhecida não vira zero; cada pendência leva à aba que resolve', () => {
     const now = 1_000_000;
     const contas = marketPendingCounts({

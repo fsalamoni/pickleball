@@ -35,15 +35,16 @@ const EventNoticesPanel = lazy(() => import('@/v2/components/events/ops/EventNot
 const EventTasksPanel = lazy(() => import('@/v2/components/events/ops/EventTasksPanel'));
 const EventDuplicateDialog = lazy(() => import('@/v2/components/events/ops/EventDuplicateDialog'));
 
+// A âncora de cada aba é escrita por extenso: as dicas guiadas conferem que ela existe (`dicas.test.js`).
 const ROTULOS = {
-  geral: { label: 'Dados do evento', icon: Info },
-  datas: { label: 'Datas', icon: CalendarDays },
-  participantes: { label: 'Participantes', icon: Users },
-  presenca: { label: 'Presença', icon: UserCheck },
-  avisos: { label: 'Avisos', icon: Bell },
-  tarefas: { label: 'Tarefas', icon: ListChecks },
-  administradores: { label: 'Administradores', icon: ShieldCheck },
-  financeiro: { label: 'Financeiro', icon: Wallet },
+  geral: { label: 'Dados do evento', icon: Info, dica: 'evento-gerir-geral' },
+  datas: { label: 'Datas', icon: CalendarDays, dica: 'evento-gerir-datas' },
+  participantes: { label: 'Participantes', icon: Users, dica: 'evento-gerir-participantes' },
+  presenca: { label: 'Presença', icon: UserCheck, dica: 'evento-gerir-presenca' },
+  avisos: { label: 'Avisos', icon: Bell, dica: 'evento-gerir-avisos' },
+  tarefas: { label: 'Tarefas', icon: ListChecks, dica: 'evento-gerir-tarefas' },
+  administradores: { label: 'Administradores', icon: ShieldCheck, dica: 'evento-gerir-administradores' },
+  financeiro: { label: 'Financeiro', icon: Wallet, dica: 'evento-gerir-financeiro' },
 };
 
 function quando(value) {
@@ -120,7 +121,7 @@ export default function V2EventManage() {
       />
 
       <V2SubTabs
-        tabs={abas.map((v) => ({ value: v, label: t(ROTULOS[v].label), icon: ROTULOS[v].icon, dica: `evento-gerir-${v}` }))}
+        tabs={abas.map((v) => ({ value: v, label: t(ROTULOS[v].label), icon: ROTULOS[v].icon, dica: ROTULOS[v].dica }))}
         activeValue={aba}
         onSelect={(x) => setAba(x.value)}
       />

@@ -178,6 +178,19 @@ export function userAreaPending(fontes = {}) {
     });
   }
 
+  // Financeiro do evento (flag `event_finance`): o que falta pagar e ainda não teve "Já paguei".
+  // `eventosAPagar`: os itens de `useMyEventDues` (o mais urgente primeiro), undefined = não carregou.
+  const aPagar = lista(fontes.eventosAPagar);
+  if (aPagar?.length) {
+    const primeiro = aPagar[0];
+    itens.push({
+      id: 'eventos:pagar', count: aPagar.length,
+      ...(primeiro?.link ? { to: primeiro.link } : { secao: S.CLUBES }),
+      detalhe: aPagar.length === 1 ? primeiro?.title || undefined : undefined,
+      label: tn(aPagar.length, '{n} evento esperando o seu pagamento', '{n} eventos esperando o seu pagamento'),
+    });
+  }
+
   const duvidas = numero(fontes.duvidasEsperando);
   if (duvidas) {
     itens.push({

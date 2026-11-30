@@ -508,4 +508,6 @@ export default {
   "O prazo de pagamento termina em breve. O Pix está na página do evento.": "The payment deadline ends soon. The Pix is on the event page.",
   "Chegou": "Arrived",
   "Duplicando…": "Duplicating…",
+  "{n} eventos esperando o seu pagamento": ["{n} event waiting for your payment","{n} events waiting for your payment"],
+  "os pagamentos de eventos": "event payments",
 };

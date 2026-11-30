@@ -493,7 +493,38 @@ inclusive) e só com a flag.
 Desligar a flag tira as abas e o botão e para os lembretes; nada é apagado.
 Apagar o evento apaga `event_ops`.
 
-## 10. Próximas partes
+## 10. Minha área, ajuda e dicas
 
-As pendências do evento na Minha área e a ajuda (artigo, guia e dicas) entram
-na próxima etapa e serão descritas aqui quando estiverem no código.
+**Precisa de você.** Além do convite sem resposta (que já existia), a faixa da
+Minha área mostra "N eventos esperando o seu pagamento" (`eventos:pagar` em
+`userAreaPending`). A fonte é a ação `pending` da `eventFinance`: as
+participações da pessoa (`payer_uid`) com saldo e sem "Já paguei", só nos
+eventos e dias de jogo com o financeiro ligado. O item leva ao financeiro do
+evento mais urgente (o prazo de pagamento mais perto): `?aba=financeiro` no
+evento de clube, o próprio dia no dia de jogo. Só consulta com a flag
+`event_finance`; falha vai para "ficou de fora", nunca vira zero. Pagar,
+informar o pagamento ou a organização desligar o financeiro tira o item.
+
+**Ajuda.** Artigos na parte Atleta da Central de Ajuda, logo depois de
+"Clubes, mensagens e comunidade":
+
+| Artigo | Flag | Guia |
+|---|---|---|
+| `eventos-clube` — participar e organizar, "Gerir evento" | — | `evento-gerir` |
+| `evento-convite-vagas` — link, vagas, acompanhantes, prazo, espera | `event_invite_links` | `evento-convite` |
+| `evento-pagar` — a participação de quem vai | `event_finance` | `evento-pagar` |
+| `evento-financeiro` — configurar, caixa, contas, rateio, fechar | `event_finance` | `evento-financeiro` |
+| `evento-administradores` | `event_admins` | `evento-administradores` |
+| `evento-operacao` — presença, lembretes, aviso, tarefas, duplicar | `event_operations` | `evento-operacao` |
+| `evento-mural` | `event_wall` | `evento-mural` |
+
+A pista de rota `/clubes/*/eventos/*/gerir` leva aos artigos da organização e
+`/clubes/*/eventos/*`, aos de quem participa. A página do convite
+(`/convite/evento/:token`) não tem pista: o token nunca vai para outra URL.
+
+**Âncoras.** As abas de "Gerir evento" têm âncora escrita por extenso
+(`evento-gerir-geral`, `-datas`, `-participantes`, `-presenca`, `-avisos`,
+`-tarefas`, `-administradores`, `-financeiro`, em `ROTULOS` de
+`V2EventManage`), e a aba Mural da página do evento, `evento-mural-aba`: o
+guarda das dicas só enxerga âncora literal. São contrato dos guias: não
+renomeie.

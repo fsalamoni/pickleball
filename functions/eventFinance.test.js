@@ -230,6 +230,20 @@ describe('financeiro do evento no servidor', () => {
     expect(v.dues).toBeUndefined();
   });
 
+  it('"Precisa de você": só o que falta, sem "Já paguei", com o financeiro ligado', async () => {
+    const db = cenario();
+    const pend = () => F.finance(ctx(db), { uid: 'ana' }, { action: 'pending' });
+    expect((await pend()).items).toEqual([]);
+    await ligar(db);
+    await chamar(db, { uid: 'ana' }, { action: 'choose', lines: [{ cat: 'joga', qty: 1 }] });
+    const r = await pend();
+    expect(r.items).toEqual([expect.objectContaining({ title: 'Churrasco', balance_cents: 6000, link: '/clubes/c1/eventos/ev1?aba=financeiro', pay_by_ms: AJUSTES.pay_by_ms })]);
+    await chamar(db, { uid: 'ana' }, { action: 'declare' });
+    expect((await pend()).items).toEqual([]);
+    await chamar(db, ORG, { action: 'save', settings: { ...AJUSTES, enabled: false } });
+    expect((await F.finance(ctx(db), { uid: 'bia' }, { action: 'pending' })).items).toEqual([]);
+  });
+
   it('exportação e limpeza', async () => {
     const db = cenario();
     await ligar(db);
