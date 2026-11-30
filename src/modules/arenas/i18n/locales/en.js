@@ -343,7 +343,7 @@ export default {
   "Cadastre uma vez no Mercado, venda sempre — e o estoque baixa sozinho na entrega.": "Register once in the Market, sell forever — and stock goes down on its own at delivery.",
   "Cadastro da rede e das unidades que fazem parte.": "Registry of the network and the venues in it.",
   "Café": "Coffee",
-  "Caixa": "Box",
+  "Caixa": "Cash desk",
   "Caixinha (Tetra Pak)": "Carton (Tetra Pak)",
   "Câmera": "Camera",
   "Câmera na quadra com replay do ponto.": "Court camera with point replay.",

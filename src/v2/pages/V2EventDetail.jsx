@@ -96,7 +96,7 @@ export default function V2EventDetail() {
     { value: 'detalhes', label: showGames ? t('Detalhes e dias de jogo') : t('Detalhes e datas'), icon: Info },
     { value: 'participantes', label: t('Participantes'), icon: Users },
     { value: 'conversa', label: t('Conversa'), icon: MessageSquare },
-    ...(muralOn ? [{ value: 'mural', label: t('Mural'), icon: Images }] : []),
+    ...(muralOn ? [{ value: 'mural', label: t('Mural'), icon: Images, dica: 'evento-mural-aba' }] : []),
   ];
   // A aba aparece só depois que a organização liga o financeiro (`finance_on`,
   // gravado pelo servidor); configurar e o caixa ficam em "Gerir evento".

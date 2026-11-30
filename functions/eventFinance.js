@@ -624,6 +624,43 @@ async function mine(ctx, actor) {
   };
 }
 
+/**
+ * "Precisa de você" (Minha área): o que a pessoa ainda deve, só nos eventos com
+ * o financeiro LIGADO e sem "Já paguei" informado. Uma consulta por `payer_uid`
+ * + um documento de ajustes e um de evento por alvo (até 20 alvos).
+ */
+async function pending(ctx, actor) {
+  if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
+  if (!(await flagLigada(ctx))) return { ok: true, items: [] };
+  const s = await ctx.db.collection(DUES).where('payer_uid', '==', actor.uid).get();
+  const porAlvo = new Map();
+  for (const x of s.docs) {
+    const d = x.data();
+    const falta = P.dueBalance(d);
+    if (!falta || d.declared_ms || !d.target_key || !d.target_id) continue;
+    const atual = porAlvo.get(d.target_key) || { key: d.target_key, kind: d.target_kind, id: d.target_id, balance_cents: 0 };
+    atual.balance_cents += falta;
+    porAlvo.set(d.target_key, atual);
+  }
+  const alvos = [...porAlvo.values()].slice(0, 20);
+  const items = await Promise.all(alvos.map(async (a) => {
+    const evento = a.kind === 'club_event';
+    const [cfg, doc] = await Promise.all([
+      ctx.db.collection(SETTINGS).doc(a.key).get(),
+      ctx.db.collection(evento ? 'club_events' : 'game_days').doc(a.id).get(),
+    ]);
+    if (!cfg.exists || cfg.data().enabled !== true || !doc.exists) return null;
+    const e = doc.data();
+    if (evento && !e.club_id) return null;
+    return {
+      key: a.key, kind: a.kind, id: a.id, title: texto(e.title || e.name || '', 120), balance_cents: a.balance_cents,
+      pay_by_ms: cfg.data().pay_by_ms || null,
+      link: evento ? `/clubes/${e.club_id}/eventos/${a.id}?aba=financeiro` : `/dia-de-jogo/${a.id}`,
+    };
+  }));
+  return { ok: true, items: items.filter(Boolean).sort((x, y) => (x.pay_by_ms || Infinity) - (y.pay_by_ms || Infinity)) };
+}
+
 const ACOES = {
   get, save, choose, declare, proof, pay, revert,
   staff_set: staffSet,
@@ -643,6 +680,7 @@ const ACOES = {
 
 async function finance(ctx, actor, data = {}) {
   if (data.action === 'mine') return mine(ctx, actor);
+  if (data.action === 'pending') return pending(ctx, actor);
   const fn = Object.hasOwn(ACOES, data.action) ? ACOES[data.action] : undefined;
   if (!fn) falha('invalid-argument', 'Ação desconhecida.');
   const c = await contexto(ctx, actor, data);

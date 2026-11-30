@@ -15,14 +15,19 @@ garimpar o que não interessa.
 
 | Parte | Público | Artigos |
 |---|---|---|
-| **Começar aqui** | todos | 10 |
-| **Atleta** | quem joga | 51 |
+| **Começar aqui** | todos | 11 |
+| **Atleta** | quem joga | 90 |
 | **Arena** | quem tem quadra | 13 |
 | **Professor** | quem dá aula | 8 |
 | **Conta e privacidade** | todos | 9 |
 
-93 artigos no total (contados no código em 2026-10-26). Só 20 seguem atrás de
-flag (§4): os 4 do Mercado (`marketplace`), "Avisos por e-mail, WhatsApp e
+131 artigos no total (recontados no código em 2026-11-30), 56 atrás de flag
+(§4). Em 2026-11-30 entraram os 7 dos eventos de clube (Atleta, depois de
+"Clubes, mensagens e comunidade"): "Eventos do clube: participar e organizar",
+sem flag, e seis atrás das flags dos eventos (`event_invite_links`,
+`event_finance` ×2, `event_admins`, `event_operations`, `event_wall`), cada um
+com o seu guia — `docs/59-EVENTOS.md` §10. A contagem por flag abaixo é a de
+2026-10-26 e não foi refeita: os 4 do Mercado (`marketplace`), "Avisos por e-mail, WhatsApp e
 SMS" (`external_messaging`), os 13 de federação — de "Filiar-se a uma federação"
 e "Abrir e administrar uma federação" até arbitragem, contas, eleições e
 conformidade (`federations`, `docs/50-FEDERACAO.md` §9) — e os 2 do clube como

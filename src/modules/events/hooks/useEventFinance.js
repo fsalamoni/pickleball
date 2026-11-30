@@ -13,6 +13,16 @@ export function useEventFinance(alvo, { enabled = true } = {}) {
   });
 }
 
+/** "Precisa de você" (Minha área): os eventos em que ainda falta pagar e não houve "Já paguei". */
+export function useMyEventDues({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['eventFinance', 'pending'],
+    queryFn: () => financeAction('pending'),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 /** Qualquer ação do financeiro; ao terminar, o financeiro (e o evento, pelo sinal `finance_on`) recarregam. */
 export function useEventFinanceAction(alvo) {
   const qc = useQueryClient();
@@ -20,6 +30,7 @@ export function useEventFinanceAction(alvo) {
     mutationFn: ({ action, ...payload }) => financeAction(action, { kind: alvo.kind, id: alvo.id, ...payload }),
     onSuccess: (_r, vars) => {
       qc.invalidateQueries({ queryKey: chave(alvo) });
+      qc.invalidateQueries({ queryKey: ['eventFinance', 'pending'] });
       if (vars?.action === 'save') {
         qc.invalidateQueries({ queryKey: ['club-event'] });
         qc.invalidateQueries({ queryKey: ['game-days', 'detail'] });

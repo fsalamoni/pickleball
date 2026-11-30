@@ -22,7 +22,10 @@ Centro de Treino (`docs/40-CENTRO-DE-TREINO.md`) entra por aqui.
    a pessoa gere, pedidos de aula esperando resposta, convites de clube e de
    evento ainda não respondidos, dúvidas de treino esperando por ela e treinos
    recebidos não lidos, os placares da liga flexível que o outro lado lançou e
-   esperam a confirmação (`myLeaguePending`, com alguma flag `leagues_*`), e —
+   esperam a confirmação (`myLeaguePending`, com alguma flag `leagues_*`), os
+   eventos em que ainda falta pagar e não houve "Já paguei" (`eventosAPagar`,
+   ação `pending` da `eventFinance`, com a flag `event_finance` — leva ao
+   financeiro do evento de prazo mais perto, `docs/59-EVENTOS.md` §10), e —
    com a flag `marketplace` — o **Mercado**
    (`marketPendingCounts`): vendas esperando o vendedor (`placed`,
    `payment_review`, `paid`, `ready`, a mesma conta do Resumo de

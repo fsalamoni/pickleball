@@ -30,6 +30,7 @@ import { useMyClubInvites, useMyClubs, useMyEventInvites } from '@/modules/clubs
 import { useMyClubAssociations } from '@/modules/clubs/hooks/useClubAssociation';
 import { myClubPending } from '@/modules/clubs/domain/memberPending';
 import { myLeaguePending } from '@/modules/leagues/domain/leaguePending';
+import { useMyEventDues } from '@/modules/events/hooks/useEventFinance';
 import { useLeaguesVisible, useMyLeagues } from '@/modules/leagues/hooks/useLeagues';
 import { useTrainingInbox } from '@/modules/training/hooks/useTrainingShares';
 import { useCoachTrainingQuestions, useMyTrainingQuestions } from '@/modules/training/hooks/useTrainingQuestions';
@@ -99,6 +100,9 @@ export default function UserArea() {
   const federacoesOn = Boolean(flags?.[FEATURE_FLAG.FEDERATIONS]);
   // Clubes-associação (flag `club_association`): só consulta quem é membro de algum clube (uma chamada ao servidor para todos).
   const clubAssocOn = Boolean(flags?.[FEATURE_FLAG.CLUB_ASSOCIATION]);
+  // Financeiro do evento: o que falta pagar (o servidor responde; sem a flag, nada consulta).
+  const eventFinanceOn = Boolean(flags?.[FEATURE_FLAG.EVENT_FINANCE]);
+  const eventDuesQ = useMyEventDues({ enabled: eventFinanceOn });
   const clubAssocQ = useMyClubAssociations({ enabled: clubAssocOn && clubsQ.isSuccess && (clubsQ.data || []).length > 0 });
   const fedMembersQ = useMyMemberships({ enabled: federacoesOn });
   const fedChargesQ = useMyFederationCharges({ enabled: federacoesOn });
@@ -184,6 +188,7 @@ export default function UserArea() {
     aulasAResponder: lessonsQ.isSuccess ? lessonsAwaitingReply(partitionLessons(lessonsQ.data || []).upcoming).length : undefined,
     convitesClube: clubInvitesQ.isSuccess ? clubInvitesQ.data : undefined,
     convitesEvento: eventInvitesQ.isSuccess ? eventInvitesQ.data : undefined,
+    eventosAPagar: eventFinanceOn && eventDuesQ.isSuccess ? eventDuesQ.data?.items : undefined,
     duvidasEsperando,
     treinosNaoLidos: trainingOn && inboxQ.isSuccess ? unreadCount(inboxQ.data || []) : undefined,
     balancosPendentes: balancos.isSuccess ? balancos.pending.length : undefined,
@@ -213,6 +218,7 @@ export default function UserArea() {
     carreiraOn && duplasQ.isError && t('as confirmações das duplas'),
     carreiraOn && carreiraEvQ.isError && t('os seus torneios planejados'),
     ligasOn && ligasQ.isError && t('as suas ligas'),
+    eventFinanceOn && eventDuesQ.isError && t('os pagamentos de eventos'),
     mercadoOn && mercadoQs.some((q) => q.isError) && t('as suas compras e vendas no Mercado'),
     federacoesOn && fedQs.some((q) => q.isError) && t('as suas federações'),
     // Um clube que não pôde ser lido (`incomplete`) também fica de fora dos números: dizer, não calar.
