@@ -23,6 +23,10 @@ import {
   EVENT_VISIBILITY_LABELS,
   isGameDayEvent,
 } from '@/modules/clubs/domain/constants';
+import { MarkdownEditor } from '@/components/ui/markdown-editor';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { RICH_TEXT_MAX } from '@/core/domain/richText';
 import { t } from '@/core/i18n';
 
 /*
@@ -45,6 +49,8 @@ function toLocalInput(value) {
  */
 export function EventFormDialog({ clubId, event, open, onClose }) {
   const isEdit = !!event;
+  // Descrição formatada (flag `event_rich_text`, docs/59): o editor com barra.
+  const richText = useFeatureFlag(FEATURE_FLAG.EVENT_RICH_TEXT);
   const createEvent = useCreateClubEvent(clubId);
   const updateEvent = useUpdateClubEvent(clubId);
   const buildInitial = () => ({
@@ -91,7 +97,7 @@ export function EventFormDialog({ clubId, event, open, onClose }) {
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={richText ? 'max-h-[90dvh] max-w-2xl overflow-y-auto' : 'max-h-[90dvh] max-w-lg overflow-y-auto'}>
         <DialogHeader>
           <DialogTitle>{isEdit ? t('Editar evento') : t('Novo evento')}</DialogTitle>
           <DialogDescription>
@@ -159,14 +165,26 @@ export function EventFormDialog({ clubId, event, open, onClose }) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="event_description">{t('Descrição')}</Label>
-            <textarea
-              id="event_description"
-              value={form.description}
-              onChange={setField('description')}
-              rows={3}
-              maxLength={1000}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            />
+            {richText ? (
+              <MarkdownEditor
+                id="event_description"
+                value={form.description}
+                onChange={(v) => setForm((prev) => ({ ...prev, description: v }))}
+                rows={6}
+                maxLength={RICH_TEXT_MAX}
+                preserveBreaks
+                placeholder={t('Programação, o que levar, valores, regras… Use a barra para formatar.')}
+              />
+            ) : (
+              <textarea
+                id="event_description"
+                value={form.description}
+                onChange={setField('description')}
+                rows={3}
+                maxLength={1000}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              />
+            )}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>{t('Cancelar')}</Button>

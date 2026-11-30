@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { cn } from '@/core/lib/utils';
 import { ZoomableImage } from '@/components/ui/photo-lightbox';
+import { preserveLineBreaks } from '@/core/domain/richText';
 
 /**
  * Renderizador seguro de Markdown (GitHub Flavored Markdown).
@@ -40,6 +41,7 @@ const COMPONENTS = {
   hr: () => <hr className="my-4 border-gray-100" />,
   strong: ({ _node, ...props }) => <strong className="font-semibold text-ink" {...props} />,
   em: ({ _node, ...props }) => <em className="italic" {...props} />,
+  del: ({ _node, ...props }) => <del className="text-gray-500" {...props} />,
   // react-markdown v9 não fornece mais a prop `inline`; detectamos código de
   // bloco pela presença de quebra de linha no conteúdo.
   code: ({ _node, className, children, ...props }) => {
@@ -81,9 +83,15 @@ const COMPONENTS = {
   ),
 };
 
-export function MarkdownContent({ children, className }) {
-  const content = String(children ?? '');
-  if (!content.trim()) return null;
+/**
+ * `preserveBreaks`: cada quebra de linha simples vira quebra de verdade — para
+ * texto escrito antes da formatação (uma linha por item) não virar um
+ * parágrafo corrido.
+ */
+export function MarkdownContent({ children, className, preserveBreaks = false }) {
+  const bruto = String(children ?? '');
+  if (!bruto.trim()) return null;
+  const content = preserveBreaks ? preserveLineBreaks(bruto) : bruto;
   return (
     <div className={cn('text-sm text-gray-600 break-words', className)}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS} skipHtml>

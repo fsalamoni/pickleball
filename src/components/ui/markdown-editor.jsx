@@ -3,6 +3,9 @@ import {
   Bold,
   Italic,
   Heading2,
+  Heading3,
+  Strikethrough,
+  Minus,
   List,
   ListOrdered,
   Quote,
@@ -50,6 +53,7 @@ export function MarkdownEditor({
   disabled = false,
   className,
   id,
+  preserveBreaks = false,
 }) {
   const textareaRef = useRef(null);
   const [mode, setMode] = useState('write'); // 'write' | 'preview'
@@ -121,8 +125,14 @@ export function MarkdownEditor({
         <ToolbarButton title={t('Itálico')} onClick={() => applyWrap('_', '_', t('itálico'))} disabled={disabled || mode === 'preview'}>
           <Italic className="h-4 w-4" />
         </ToolbarButton>
+        <ToolbarButton title={t('Tachado')} onClick={() => applyWrap('~~', '~~', t('tachado'))} disabled={disabled || mode === 'preview'}>
+          <Strikethrough className="h-4 w-4" />
+        </ToolbarButton>
         <ToolbarButton title={t('Título')} onClick={() => applyLinePrefix('## ')} disabled={disabled || mode === 'preview'}>
           <Heading2 className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton title={t('Subtítulo')} onClick={() => applyLinePrefix('### ')} disabled={disabled || mode === 'preview'}>
+          <Heading3 className="h-4 w-4" />
         </ToolbarButton>
         <span className="mx-0.5 h-5 w-px bg-ink/10" />
         <ToolbarButton title={t('Lista')} onClick={() => applyLinePrefix('- ')} disabled={disabled || mode === 'preview'}>
@@ -143,6 +153,9 @@ export function MarkdownEditor({
         </ToolbarButton>
         <ToolbarButton title={t('Tabela')} onClick={() => insertText(TABLE_SNIPPET)} disabled={disabled || mode === 'preview'}>
           <TableIcon className="h-4 w-4" />
+        </ToolbarButton>
+        <ToolbarButton title={t('Linha divisória')} onClick={() => insertText('\n\n---\n\n')} disabled={disabled || mode === 'preview'}>
+          <Minus className="h-4 w-4" />
         </ToolbarButton>
         <div className="ml-auto">
           <button
@@ -169,7 +182,7 @@ export function MarkdownEditor({
       ) : (
         <div className="min-h-[6rem] px-3 py-2.5">
           {value.trim() ? (
-            <MarkdownContent>{value}</MarkdownContent>
+            <MarkdownContent preserveBreaks={preserveBreaks}>{value}</MarkdownContent>
           ) : (
             <p className="text-sm text-gray-400">{t('Nada para pré-visualizar ainda.')}</p>
           )}

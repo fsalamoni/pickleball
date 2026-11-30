@@ -14,6 +14,9 @@ import {
 } from '@/modules/clubs/domain/constants';
 import { EventFormDialog } from '@/modules/clubs/components/EventFormDialog';
 import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { plainTextExcerpt } from '@/core/domain/richText';
 import { t, tn, fmtData } from '@/core/i18n';
 
 function formatDateTime(value) {
@@ -85,6 +88,8 @@ function EventCard({ event, clubId, isAdmin }) {
   const deleteEvent = useDeleteClubEvent(clubId);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  // Descrição formatada (docs/59): na lista vai o resumo sem a marcação.
+  const richText = useFeatureFlag(FEATURE_FLAG.EVENT_RICH_TEXT);
 
   const canManage = isAdmin || event.created_by === user?.uid;
   const participantCount = invites.filter((r) => r.status !== INVITE_STATUS.INVITED).length;
@@ -136,7 +141,9 @@ function EventCard({ event, clubId, isAdmin }) {
         )}
       </div>
 
-      {event.description && <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-gray-600">{event.description}</p>}
+      {event.description && (richText
+        ? <p className="mt-3 line-clamp-3 text-sm leading-6 text-gray-600">{plainTextExcerpt(event.description, 280)}</p>
+        : <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-gray-600">{event.description}</p>)}
 
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
         <V2Button size="sm" variant="ghost" onClick={() => setEditOpen(true)}><Pencil className="h-3.5 w-3.5" /> {t('Editar')}</V2Button>

@@ -43,6 +43,13 @@ export const FLAG_GROUPS = Object.freeze([
     ],
   },
   {
+    // Os eventos (do clube e o dia de jogo do atleta): descrição, mural,
+    // convite por link e financeiro — docs/59.
+    id: 'events',
+    label: tk('Eventos'),
+    keys: [FEATURE_FLAG.EVENT_RICH_TEXT],
+  },
+  {
     id: 'career',
     label: tk('Carreira do atleta'),
     keys: [FEATURE_FLAG.ATHLETE_CAREER],
