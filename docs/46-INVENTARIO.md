@@ -18,11 +18,11 @@
 | Coleções raiz no `firestore.rules` | 248 |
 | Blocos `match` (raiz + subcoleções) | 277 |
 | Índices compostos (`firestore.indexes.json`) | 38 |
-| Cloud Functions exportadas | 137 |
-| Feature flags ligáveis (`FEATURE_FLAG`) | 20 |
+| Cloud Functions exportadas | 138 |
+| Feature flags ligáveis (`FEATURE_FLAG`) | 21 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 14 |
-| Arquivos de teste (`*.test.js(x)`) | 1038 |
+| Arquivos de teste (`*.test.js(x)`) | 1039 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 65 |
 
@@ -48,7 +48,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | `circuits` | 1 | 1 | 1 | · | · | · | sim |
 | `clubs` | 21 | 15 | 14 | 7 | · | 2 | sim |
 | `coaches` | 11 | 9 | 9 | 16 | · | 2 | sim |
-| `events` | 3 | 2 | 2 | · | · | 2 | sim |
+| `events` | 4 | 3 | 3 | · | · | 2 | sim |
 | `federations` | 50 | 17 | 17 | · | · | 2 | sim |
 | `feed` | 0 | 0 | 0 | 0 | · | · | sim |
 | `games` | 21 | 5 | 12 | 1 | · | 2 | sim |
@@ -93,8 +93,8 @@ o módulo: rode os testes desses módulos também. Ciclos de import em `src/`:
 | `circuits` | 0 | — | — |
 | `clubs` | 6 | `arenas`, `games`, `help`, `home`, `progression`, `training` | `arenas`, `athletes`, `federations`, `games`, `tournament` |
 | `coaches` | 4 | `home`, `progression`, `promo`, `training` | `arenas`, `athletes`, `leveling`, `marketplace`, `promo`, `rating`, `sharing`, `training` |
-| `events` | 0 | — | — |
-| `federations` | 4 | `clubs`, `leagues`, `promo`, `tournament` | `arenas`, `marketplace`, `tournament` |
+| `events` | 0 | — | `federations`, `tournament` |
+| `federations` | 5 | `clubs`, `events`, `leagues`, `promo`, `tournament` | `arenas`, `marketplace`, `tournament` |
 | `feed` | 0 | — | — |
 | `games` | 10 | `arenas`, `athletes`, `career`, `clubs`, `home`, `performance`, `progression`, `rating`, `social`, `training` | `analytics`, `arenas`, `athletes`, `clubs`, `performance`, `rating`, `tournament` |
 | `help` | 0 | — | `clubs`, `progression` |
@@ -115,7 +115,7 @@ o módulo: rode os testes desses módulos também. Ciclos de import em `src/`:
 | `search` | 0 | — | `athletes` |
 | `sharing` | 2 | `arenas`, `coaches` | — |
 | `social` | 0 | — | `games`, `tournament` |
-| `tournament` | 14 | `admin`, `arenas`, `athletes`, `career`, `clubs`, `federations`, `games`, `home`, `linecall`, `performance`, `rating`, `social`, `training`, `trophies` | `admin`, `analytics`, `arenas`, `athletes`, `federations`, `home`, `leveling`, `rating` |
+| `tournament` | 15 | `admin`, `arenas`, `athletes`, `career`, `clubs`, `events`, `federations`, `games`, `home`, `linecall`, `performance`, `rating`, `social`, `training`, `trophies` | `admin`, `analytics`, `arenas`, `athletes`, `federations`, `home`, `leveling`, `rating` |
 | `training` | 3 | `career`, `coaches`, `marketplace` | `clubs`, `coaches`, `games`, `home`, `progression`, `rating`, `tournament` |
 | `trophies` | 1 | `career` | `athletes`, `leagues`, `tournament` |
 
@@ -465,6 +465,7 @@ Cada coleção raiz tem um bloco `match`; a linha leva à regra exata. Campos e 
 | `lineGuest` | chamável (callable) |  |
 | `avatarAi` | chamável (callable) |  |
 | `eventWall` | federationCallable |  |
+| `eventFinance` | federationCallable |  |
 | `eventInvite` | chamável (callable) |  |
 | `eventInviteSeats` | gatilho Firestore | `event_invites/{inviteId}` |
 | `eventWallCleanupClubEvent` | gatilho Firestore | `club_events/{eventId}` |
@@ -472,7 +473,7 @@ Cada coleção raiz tem um bloco `match`; a linha leva à regra exata. Campos e 
 
 ## 8. Feature flags
 
-**Ligáveis pelo admin (`FEATURE_FLAG`, padrão desligado):** `dupr_official_sync`, `gameday_mexicano`, `gameday_king_of_court`, `marketplace`, `federations`, `club_association`, `multi_language`, `external_messaging`, `line_control`, `athlete_career`, `avatar_creator`, `tournament_personal_view`, `leagues_athletes`, `leagues_clubs`, `leagues_arenas`, `leagues_coaches`, `leagues_federations`, `event_rich_text`, `event_wall`, `event_invite_links`.
+**Ligáveis pelo admin (`FEATURE_FLAG`, padrão desligado):** `dupr_official_sync`, `gameday_mexicano`, `gameday_king_of_court`, `marketplace`, `federations`, `club_association`, `multi_language`, `external_messaging`, `line_control`, `athlete_career`, `avatar_creator`, `tournament_personal_view`, `leagues_athletes`, `leagues_clubs`, `leagues_arenas`, `leagues_coaches`, `leagues_federations`, `event_rich_text`, `event_wall`, `event_invite_links`, `event_finance`.
 
 **Incorporadas (`PERMANENT_FEATURE`, sempre ligadas, 33):** `dupr_match_export`, `action_home`, `smart_matchmaking`, `post_game_flow`, `push_notifications`, `arena_ops_kpis`, `arena_unified_checkout`, `arena_dynamic_pricing`, `arena_member_crm`, `coach_public_discovery`, `coach_booking_pay`, `coach_student_progress`, `coach_level_rating_seed`, `gamification_v2`, `play_smart_rotation`, `play_groups`, `gameday_americano_live`, `help_center`, `arena_game_day`, `arena_modules`, `personalized_home`, `home_cards`, `platform_marketing`, `coach_marketing`, `dark_mode`, `guided_tips`, `essential_profile`, `my_region`, `notifications_center`, `tournament_americano_etapas`, `user_hub`, `training_center`, `game_debrief`.
 

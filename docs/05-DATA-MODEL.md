@@ -374,6 +374,26 @@ link) só o servidor grava (`eventInvite`, docs/59 §4). Com vagas (docs/59 §5)
 `null` = sem limite), `companions_max` (0–10), `respond_by_ms` (ou `null`),
 `updated_ms`, `updated_by`. Apagado com o evento. Zero índice.
 
+### `event_finance/{club_event_|game_day_}{id}` · `event_dues/{chave}__{uid|g…}` (2026-11-30, flag `event_finance`)
+**Sem regra**: só a função `eventFinance` lê e grava (docs/59 §6).
+`event_finance`: `enabled`, `pix_key`, `receiver_name`, `city`, `instructions`,
+`categories[]` (`id`, `name`, `price_cents`, `kind` adult|child, `plays`),
+`extras[]` (`id`, `name`, `price_cents`, `options[]`), `pay_by_ms`,
+`treasurers[]` (uids), `transparency` (staff|participants), `target_kind`,
+`target_id`, `updated_ms`, `updated_by`.
+`event_dues`: `target_key`, `payer_uid` (ou `null` para quem não tem conta),
+`payer_name`, `lines[]` (`cat`, `name`, `qty`, `price_cents` do momento),
+`extras[]` (`id`, `name`, `option`, `qty`, `price_cents`), `adjust_cents`,
+`adjust_reason`, `payments[]` (`id`, `amount_cents`, `method`
+pix|cash|card|transfer, `note`, `at_ms`, `by`, `by_name`, `reverted_ms`,
+`reverted_reason`), `declared_ms`, `declared_note`, `declared_proof`
+(`path` em `uploads/{uid}/private/evento/`, `name`), `waived*`, `cancelled*`
+e os derivados `status`, `amount_cents`, `paid_cents`. Consultas de uma
+igualdade (`target_key`, `payer_uid`), zero índice. Apagados com o evento ou o
+dia; na exclusão de conta a participação fica sem o nome, a observação e o
+comprovante. O sinal público `finance_on` (opcional) mora em
+`club_events/{id}` e `game_days/{id}` e só o servidor grava.
+
 ### `club_events/{id}/dates/{dateId}` · `club_events/{id}/date_rsvps/{docId}` (subcoleções)
 **Game-day**: datas de jogo e confirmações (`user_id`, uma por pessoa);
 sorteio em `clubs/domain/gameDayDraw.js`. Lê/escreve quem é membro do clube do

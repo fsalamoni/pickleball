@@ -19,6 +19,8 @@ export const GAME_DAY_SECTION = Object.freeze({
   WALL: 'gameday:wall',
   /* Convite por link do dia de jogo do atleta (flag `event_invite_links`, docs/59 §4). */
   INVITE_LINK: 'gameday:invite-link',
+  /* Financeiro do dia de jogo do atleta (flag `event_finance`, docs/59 §6). */
+  FINANCE: 'gameday:finance',
 
   /* Dia de jogo do atleta — grade (Americano, Mexicano, Rei da Quadra) */
   PARTICIPANTS: 'gameday:participants',

@@ -39,6 +39,7 @@ import GameDaySettingsCard from '@/v2/components/games/GameDaySettingsCard';
 import GameDayLineControlCard from '@/v2/components/games/GameDayLineControlCard';
 import GameDayWallCard from '@/v2/components/games/GameDayWallCard';
 import GameDayInviteLinkCard from '@/v2/components/games/GameDayInviteLinkCard';
+import GameDayFinanceCard from '@/v2/components/games/GameDayFinanceCard';
 import { t } from '@/core/i18n';
 
 /**
@@ -135,6 +136,8 @@ export default function GameDayModule({ gameDay, podeGerenciar = false }) {
       <GameDayWallCard gameDay={gameDay} />
       {/* Convite por link (flag `event_invite_links`): só no dia do atleta, para quem organiza. */}
       <GameDayInviteLinkCard gameDay={gameDay} />
+      {/* Financeiro (flag `event_finance`): só no dia do atleta. */}
+      <GameDayFinanceCard gameDay={gameDay} />
     </div>
   );
 }

@@ -218,6 +218,15 @@ export const FEATURE_FLAG = Object.freeze({
    * página somem e o servidor recusa — nada é apagado.
    */
   EVENT_INVITE_LINKS: 'event_invite_links',
+  /**
+   * Financeiro do evento (docs/59 §6): cada evento de clube ou dia de jogo
+   * liga o seu — categorias com preço (adulto que joga, que não joga,
+   * criança), itens extras, Pix com o valor, "Já paguei" com comprovante,
+   * pagamentos em dinheiro/cartão/parcial, tesoureiros e o resumo. Tudo pela
+   * função `eventFinance` (as coleções não têm regra). Desligada, a aba some
+   * e o servidor recusa — nada é apagado.
+   */
+  EVENT_FINANCE: 'event_finance',
 
 });
 /**
@@ -677,6 +686,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.EVENT_INVITE_LINKS]: {
     label: tk('Eventos — convite por link'),
     description: tk('Quem organiza um evento de clube ou um dia de jogo gera um link para mandar pelo WhatsApp. Quem abre entra ou cria a conta, responde "vou", "talvez" ou "não vou" e, nas datas com dia de jogo, diz se vai jogar — mesmo sem ser do clube. Desligada, o link para de abrir e nada é apagado.'),
+  },
+  [FEATURE_FLAG.EVENT_FINANCE]: {
+    label: tk('Eventos — financeiro'),
+    description: tk('Quem organiza um evento de clube ou um dia de jogo pode ligar o financeiro dele: categorias com preço (adulto que joga, que não joga, criança), itens extras como camiseta, Pix com o valor certo, "Já paguei" com comprovante, pagamentos em dinheiro, cartão ou em parte, tesoureiros e o resumo do que entrou e do que falta. Desligada, a aba some e nada é apagado.'),
   },
   [FEATURE_FLAG.DUPR_OFFICIAL_SYNC]: {
     label: tk('DUPR oficial (conexão da conta e rating)'),

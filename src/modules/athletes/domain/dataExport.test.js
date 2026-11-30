@@ -131,6 +131,14 @@ describe('exportação: Ligas', () => {
   });
 });
 
+describe('exportação: pagamentos de evento', () => {
+  it('entra só quando coletada, com as participações que a pessoa paga', () => {
+    expect(buildDataExport({ uid: 'u1' })).not.toHaveProperty('event_finance');
+    const dues = [{ id: 'game_day_g1__u1', target_key: 'game_day_g1', amount_cents: 5000, paid_cents: 5000, status: 'paid', payments: [] }];
+    expect(buildDataExport({ uid: 'u1', eventFinance: dues }).event_finance).toEqual(dues);
+  });
+});
+
 describe('exportação: Carreira', () => {
   it('entra só quando coletada, com os torneios de fora e as fotos', () => {
     expect(buildDataExport({ uid: 'u1' })).not.toHaveProperty('career');

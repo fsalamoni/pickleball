@@ -166,6 +166,14 @@ export default function V2Settings() {
       } catch (_) {
         mural = { eventWall: undefined, incomplete: [t('Murais de evento')] };
       }
+      // Pagamentos de evento (docs/59 §6): as participações que a pessoa paga, lidas pelo servidor.
+      let pagamentos = { eventFinance: undefined, incomplete: [] };
+      try {
+        const { collectEventFinanceExport } = await import('@/modules/events/services/eventFinanceService');
+        pagamentos = await collectEventFinanceExport();
+      } catch (_) {
+        pagamentos = { eventFinance: undefined, incomplete: [t('Pagamentos de evento')] };
+      }
       // O que saiu por e-mail, WhatsApp e SMS (registro dos últimos 90 dias).
       let mensagens;
       let mensagensFalhou = false;
@@ -188,6 +196,7 @@ export default function V2Settings() {
         ...ligas.incomplete.map((i) => t(i)),
         ...gamificacao.incomplete.map((i) => t(i)),
         ...mural.incomplete.map((i) => t(i)),
+        ...pagamentos.incomplete.map((i) => t(i)),
       ];
       const pkg = buildDataExport({
         uid: user?.uid,
@@ -204,6 +213,7 @@ export default function V2Settings() {
         leagues: ligas.leagues,
         gamification: gamificacao.gamification,
         eventWall: mural.eventWall,
+        eventFinance: pagamentos.eventFinance,
         incomplete,
       });
       const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' });

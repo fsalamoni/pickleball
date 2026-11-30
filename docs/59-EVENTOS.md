@@ -244,8 +244,85 @@ anda e quem entrou é avisado ("Abriu uma vaga: você está confirmado").
 - Apagar o evento apaga os ajustes. A exclusão de conta apaga o convite da
   pessoa (com os acompanhantes), e a fila anda pelo gatilho.
 
-## 6. Próximas partes
+## 6. Financeiro (flag `event_finance`, default OFF)
 
-O financeiro (categorias com preço por adulto, criança e quem joga, Pix, quem
-pagou, comprovantes e as contas do evento) entra nas próximas etapas e será
-descrito aqui quando estiver no código.
+Vale no **evento de clube** (aba **Financeiro**, `?aba=financeiro`) e no **dia
+de jogo do atleta** (cartão **Financeiro** do `GameDayModule`, recolhido). O
+dia de um evento de clube usa o financeiro do evento; dia de arena e jogo
+aberto não têm (a arena cobra pela reserva). É **opcional**: quem organiza
+liga para o evento dele. O painel é um só, `EventFinancePanel`
+(`src/v2/components/events/finance/`), e tudo passa pela callable
+`eventFinance` (`functions/eventFinance.js`).
+
+**Quem organiza** (criador, administradores nomeados do dia, admin do clube,
+gestor da arena, admin da plataforma: o mesmo `canModerate` de
+`functions/eventTargets.js`) abre **Configurar** (`EventFinanceSettings`):
+- **Categorias de participação** (até 12): nome, valor, adulto ou criança, joga
+  ou não. Nasce com "Adulto que joga", "Adulto que não joga" e "Criança" (0,00).
+- **Itens extras** (até 12): camiseta, kit, almoço, com opções (P, M, G) e
+  valor. Somam ao total de quem escolhe.
+- **Pix**: chave, nome e cidade de quem recebe (o mesmo `buildPixPayload` do
+  torneio: o QR e o copia e cola já levam o valor que falta).
+- **Pagar até** (data e hora; depois, quem deve aparece como atrasado),
+  **instruções** (dinheiro na entrada etc.).
+- **Tesoureiros** (até 10, `PersonPicker`): confirmam pagamentos e montam
+  participações, sem mexer no resto do evento. Só quem organiza muda a
+  configuração.
+- **Quem vê o resumo**: só a organização (padrão) ou também quem participa
+  (só os totais, nunca quem pagou o quê).
+
+Ligar grava o sinal `finance_on` no `club_events`/`game_days` (só o servidor).
+Com ele, quem participa vê a aba/cartão; desligar esconde de novo e não apaga
+nada.
+
+**Quem participa** (`MyEventDue`) escolhe quantas pessoas vão em cada categoria
+e os extras. No evento de clube a escolha já vem sugerida pelos acompanhantes
+da resposta (§5). Vê o total, paga pelo Pix e toca em **Já paguei** com uma
+observação e o comprovante (PDF ou imagem, `ChargeProofField` da federação,
+enviado para `uploads/{uid}/private/evento/`). Nunca se marca como pago: a
+organização é avisada e confirma. Pode mudar a escolha enquanto a organização
+não dispensou nem cancelou.
+
+**O caixa** (`EventDuesBoard`, organização e tesoureiros):
+- o resumo: esperado, recebido, a receber, pessoas, atrasados e quantos de cada
+  categoria e extra (para encomendar camisetas, por exemplo);
+- a lista com busca e filtros (falta pagar, pagos, atrasados) e a planilha
+  (`duesCsv`, com categorias, extras, pago e o que falta);
+- em cada participação: **Registrar pagamento** (valor, Pix, dinheiro, cartão
+  ou transferência; pagar em parte vale), **Estornar** com motivo (o pagamento
+  fica riscado, nunca apagado), **Dispensar** e **Cancelar** com motivo,
+  **Reabrir**, ver o **comprovante** e **Editar** (categorias, extras e um
+  ajuste em reais com motivo; negativo é desconto);
+- **+ Participação**: monta a de alguém com conta (`PersonPicker`) ou só com o
+  nome (quem não tem conta, quem pagou em dinheiro na porta).
+
+A situação de cada participação é calculada, nunca digitada (`dueStatus`):
+cancelada > dispensada > paga > paga em parte > pagamento informado > em
+aberto. Valor zero conta como pago ("Gratuito").
+
+**A conta é uma só**, `functions/eventFinancePolicy.js`, com cópia em
+`src/modules/events/domain/finance.js` e paridade em
+`functions/eventFinance.test.js`. A escolha grava o **preço do momento**:
+mudar a tabela depois não muda o que cada um já escolheu.
+
+**Onde mora.**
+- `event_finance/{club_event_|game_day_}{id}` (configuração) e
+  `event_dues/{chave}__{uid}` (ou `__g…` para quem não tem conta) **não têm
+  regra**: só o servidor lê e grava. A tela recebe a participação sem o caminho
+  do comprovante; o arquivo só sai pela ação `proof` (dono, organização ou
+  tesoureiro), e quando é a organização que abre, fica na auditoria.
+- Toda escrita da organização audita (`event_finance_saved`,
+  `event_finance_payment`, `event_finance_due_set`, `event_finance_due_*`).
+- Avisos: "Pagamento informado" a quem organiza e aos tesoureiros (uma vez por
+  informe) e "Pagamento confirmado" / "recebido em parte" a quem pagou.
+- Apagar o evento ou o dia apaga a configuração e as participações (os mesmos
+  gatilhos do mural). A exclusão de conta mantém a participação nas contas do
+  evento sem o nome, a observação e o comprovante ("Atleta removido"). A
+  exportação de dados leva as participações da pessoa (`event_finance`).
+
+## 7. Próximas partes
+
+As contas do evento (custos e receitas além das participações, prestação de
+contas e o destino do saldo) e a operação (check-in, lembretes, duplicar o
+evento) entram nas próximas etapas e serão descritas aqui quando estiverem no
+código.

@@ -1,0 +1,29 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { financeAction } from '@/modules/events/services/eventFinanceService';
+
+const chave = (alvo) => ['eventFinance', alvo?.kind, alvo?.id];
+
+/** O financeiro do evento como QUEM CHAMA pode ver (ajustes, a sua participação e, da organização, a lista). */
+export function useEventFinance(alvo, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: chave(alvo),
+    queryFn: () => financeAction('get', { kind: alvo.kind, id: alvo.id }),
+    enabled: enabled && Boolean(alvo?.kind && alvo?.id),
+    staleTime: 30_000,
+  });
+}
+
+/** Qualquer ação do financeiro; ao terminar, o financeiro (e o evento, pelo sinal `finance_on`) recarregam. */
+export function useEventFinanceAction(alvo) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ action, ...payload }) => financeAction(action, { kind: alvo.kind, id: alvo.id, ...payload }),
+    onSuccess: (_r, vars) => {
+      qc.invalidateQueries({ queryKey: chave(alvo) });
+      if (vars?.action === 'save') {
+        qc.invalidateQueries({ queryKey: ['club-event'] });
+        qc.invalidateQueries({ queryKey: ['game-days', 'detail'] });
+      }
+    },
+  });
+}
