@@ -2276,6 +2276,14 @@ const limparMural = (prefixo, param) => async (event) => {
   } catch (err) {
     logger.error('limpeza do link de convite falhou', { prefixo, id, err });
   }
+  // As vagas do evento de clube também (docs/59 §5).
+  if (prefixo === 'club_event') {
+    try {
+      await require('./eventSeats').cleanupSettings(fedCtx(), id);
+    } catch (err) {
+      logger.error('limpeza das vagas do evento falhou', { id, err });
+    }
+  }
 };
 
 // CONVITE POR LINK DO EVENTO (flag `event_invite_links`, docs/59 §4). A ação
@@ -2296,6 +2304,22 @@ exports.eventInvite = onCall({ region: REGION, timeoutSeconds: 60 }, async (req)
     throw new HttpsError('internal', 'Falha inesperada. Tente de novo.');
   }
 });
+// VAGAS E LISTA DE ESPERA DO EVENTO (docs/59 §5): o navegador ainda pode
+// gravar o convite direto (regras de sempre), então cada escrita que mexe nas
+// vagas refaz a conta — sem limite de vagas, não faz nada.
+const eventSeatsLib = require('./eventSeats');
+exports.eventInviteSeats = onDocumentWritten(
+  { document: 'event_invites/{inviteId}', database: DATABASE_ID, region: REGION },
+  async (event) => {
+    const before = event.data && event.data.before && event.data.before.exists ? event.data.before.data() : null;
+    const after = event.data && event.data.after && event.data.after.exists ? event.data.after.data() : null;
+    try {
+      await eventSeatsLib.onInviteWritten(fedCtx(), before, after);
+    } catch (err) {
+      logger.error('eventInviteSeats falhou', { inviteId: event.params.inviteId, err });
+    }
+  },
+);
 exports.eventWallCleanupClubEvent = onDocumentDeleted(
   { document: 'club_events/{eventId}', database: DATABASE_ID, region: REGION },
   limparMural('club_event', 'eventId'),

@@ -734,8 +734,17 @@ Lógica em `functions/eventInvite.js`, régua em `functions/eventInvitePolicy.js
 |---|---|---|---|
 | `eventInvite` | callable (só `peek` aceita quem não entrou) | a ÚNICA leitura e escrita de `event_invite_links`: `link_get`, `link_create` (apaga o anterior), `link_revoke` (quem organiza; dia de arena, do jogo aberto e arquivado recusam); `peek` (o mínimo para a página, mesma resposta para todo link inválido); `respond` (evento: cria ou troca `event_invites` com `source: 'link'` numa transação, a 1ª resposta "vou"/"talvez" avisa quem organiza; dia de jogo: só "vou", põe a pessoa no dia e avisa quem criou); `date_join` (presença numa data e, com "vou", o dia de jogo dela — também para o convidado de fora do clube na página do evento). Entrar no dia (`entrarNoDia`, transação) acrescenta `member_uids` + `invited_uids` e cria o participante. Auditoria em `audit_logs` | `/convite/evento/:token`, aba Participantes do evento, cartão Convite por link do dia de jogo, datas do evento |
 
+Vagas, acompanhantes e prazo (docs/59 §5) moram em `functions/eventSeats.js`
+(régua em `eventSeatsPolicy.js`, paridade em `eventSeats.test.js`):
+
+| Função | Tipo / gatilho | O que faz | Quem chama |
+|---|---|---|---|
+| `eventInvite` (ações `seats_get`, `seats_save`, `attend`) | callable | `seats_get`: ajustes, vagas ocupadas, fila e a posição de quem pergunta (quem vê o evento); `seats_save`: quem organiza grava `event_settings` (audita) e a fila anda na hora; `attend`: a resposta de quem já vê o evento, com prazo, acompanhantes e vaga conferidos (a mesma conta do `respond` do link). `date_join` recusa quem está na lista de espera | aba Participantes do evento, página do convite |
+| `eventInviteSeats` | `onDocumentWritten` `event_invites/{inviteId}` | quando a escrita mexe nas vagas (entrou, saiu, mudou o grupo) e o evento tem limite, refaz `allocateSeats` e grava só o que mudou; avisa quem saiu da fila ou voltou para ela. Determinística: a própria escrita não a faz mudar de novo | — |
+
 Os gatilhos `eventWallCleanupClubEvent` e `eventWallCleanupGameDay` também
-apagam os links do evento ou do dia (`cleanupLinks`). A exclusão de conta apaga
+apagam os links do evento ou do dia (`cleanupLinks`) e, no evento de clube, os
+ajustes de vagas (`cleanupSettings`). A exclusão de conta apaga
 os links que a pessoa gerou (`DELETE_BY_QUERY`, `created_by`).
 
 ## 9. Motores duplicados e testes de paridade

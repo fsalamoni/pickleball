@@ -18,11 +18,11 @@
 | Coleções raiz no `firestore.rules` | 248 |
 | Blocos `match` (raiz + subcoleções) | 277 |
 | Índices compostos (`firestore.indexes.json`) | 38 |
-| Cloud Functions exportadas | 136 |
+| Cloud Functions exportadas | 137 |
 | Feature flags ligáveis (`FEATURE_FLAG`) | 20 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 14 |
-| Arquivos de teste (`*.test.js(x)`) | 1037 |
+| Arquivos de teste (`*.test.js(x)`) | 1038 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 65 |
 
@@ -48,7 +48,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | `circuits` | 1 | 1 | 1 | · | · | · | sim |
 | `clubs` | 21 | 15 | 14 | 7 | · | 2 | sim |
 | `coaches` | 11 | 9 | 9 | 16 | · | 2 | sim |
-| `events` | 2 | 2 | 2 | · | · | 2 | sim |
+| `events` | 3 | 2 | 2 | · | · | 2 | sim |
 | `federations` | 50 | 17 | 17 | · | · | 2 | sim |
 | `feed` | 0 | 0 | 0 | 0 | · | · | sim |
 | `games` | 21 | 5 | 12 | 1 | · | 2 | sim |
@@ -466,6 +466,7 @@ Cada coleção raiz tem um bloco `match`; a linha leva à regra exata. Campos e 
 | `avatarAi` | chamável (callable) |  |
 | `eventWall` | federationCallable |  |
 | `eventInvite` | chamável (callable) |  |
+| `eventInviteSeats` | gatilho Firestore | `event_invites/{inviteId}` |
 | `eventWallCleanupClubEvent` | gatilho Firestore | `club_events/{eventId}` |
 | `eventWallCleanupGameDay` | gatilho Firestore | `game_days/{gameDayId}` |
 

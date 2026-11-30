@@ -187,8 +187,65 @@ A régua (validades, respostas, formato do token) tem cópia no cliente
 (`src/modules/events/domain/invite.js`) com paridade em
 `functions/eventInvite.test.js`.
 
-## 5. Próximas partes
+## 5. Vagas, acompanhantes e prazo (mesma flag `event_invite_links`)
 
-Acompanhantes, limite de vagas com lista de espera, prazo para responder e o
-financeiro entram nas próximas etapas e serão descritos aqui quando estiverem
-no código.
+Só no **evento de clube** (o dia de jogo do atleta segue com a inscrição de
+sempre).
+
+**Quem organiza** (criador, admin do clube, admin da plataforma) abre, na aba
+Participantes, o quadro **Vagas, acompanhantes e prazo**
+(`EventSeatsSettings`) e escolhe:
+- **Vagas** (1 a 2.000; em branco, sem limite). Contam a pessoa e quem vai com
+  ela.
+- **Acompanhantes por pessoa** (0 a 10). Cada acompanhante é adulto ou criança,
+  com o primeiro nome opcional. Criança não precisa de conta e nenhum outro
+  dado é pedido.
+- **Responder até** (data e hora; em branco, sem prazo). Depois do prazo só dá
+  para responder "Não vou"; quem já vai mantém o lugar, mas não aumenta o grupo.
+
+O quadro mostra quantas vagas estão ocupadas e quantos esperam.
+
+**Quem responde** usa o cartão `EventAttendanceCard`, o mesmo na aba
+Participantes e na página do convite. Ele tem Vou / Talvez / Não vou, quem vai
+junto, as vagas livres, o prazo e a posição na lista de espera. Com a flag
+ligada, a resposta da aba Participantes passa pelo servidor (ação `attend`);
+sem a flag, segue o "Participar / Sair do evento" de sempre.
+
+**Quem fica com a vaga** é uma conta só, `allocateSeats`
+(`functions/eventSeatsPolicy.js`, cópia em `src/modules/events/domain/seats.js`
+com paridade em `functions/eventSeats.test.js`):
+1. Quem já está confirmado mantém o lugar, na ordem de chegada (`queue_ms`).
+2. A lista de espera ocupa o que sobra, na mesma ordem. Um grupo grande que não
+   cabe não segura a fila: quem cabe entra.
+3. Diminuir as vagas manda os **últimos** confirmados para a fila, avisando-os.
+
+Quem já vai e tenta aumentar o grupo sem vaga é recusado (não perde o lugar).
+Quando alguém sai, responde "Não vou", diminui o grupo ou é removido, a fila
+anda e quem entrou é avisado ("Abriu uma vaga: você está confirmado").
+
+**Onde mora.**
+- `event_settings/club_event_{id}` (`capacity`, `companions_max`,
+  `respond_by_ms`, `updated_ms`, `updated_by`) **não tem regra**: só o servidor
+  lê e grava. Gravar audita (`event_seats_settings_saved`).
+- A resposta continua no `event_invites/{evento}_{uid}`, que ganha `party`
+  (`[{kind: 'adult'|'child', name}]`), `queue_ms` e o status `waitlist`.
+- As regras ainda deixam o navegador gravar o convite (o "Participar" antigo, o
+  início, o organizador removendo alguém). Por isso o gatilho
+  `eventInviteSeats` refaz a conta a cada escrita que mexe nas vagas. Uma
+  resposta gravada direto com o evento lotado vai para a fila. A conta é
+  determinística: o gatilho que dispara depois da própria escrita não muda
+  nada. Sem limite de vagas, o gatilho não faz nada.
+- Quem está na lista de espera não entra nos dias de jogo do evento
+  (`date_join` recusa) até ser confirmado.
+- A agenda do início mostra o evento com "Lista de espera".
+- Com a flag, a capa do evento ganha **Adicionar à agenda** (o `.ics` do
+  `AddToCalendarButton`, horário de Brasília) e **Como chegar** (o local no
+  Google Maps). Nada é gravado.
+- Apagar o evento apaga os ajustes. A exclusão de conta apaga o convite da
+  pessoa (com os acompanhantes), e a fila anda pelo gatilho.
+
+## 6. Próximas partes
+
+O financeiro (categorias com preço por adulto, criança e quem joga, Pix, quem
+pagou, comprovantes e as contas do evento) entra nas próximas etapas e será
+descrito aqui quando estiver no código.

@@ -14,6 +14,7 @@ import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { plainTextExcerpt } from '@/core/domain/richText';
 import { t, fmtData } from '@/core/i18n';
+import AddToCalendarButton from '@/modules/tournament/components/AddToCalendarButton';
 
 // O mural só baixa quando a aba abre (flag `event_wall`, docs/59 §3).
 const EventWall = lazy(() => import('@/v2/components/events/EventWall'));
@@ -45,6 +46,7 @@ export default function V2EventDetail() {
   // resumo sem marcação; o texto formatado fica em "Sobre o evento".
   const richText = useFeatureFlag(FEATURE_FLAG.EVENT_RICH_TEXT);
   const muralOn = useFeatureFlag(FEATURE_FLAG.EVENT_WALL);
+  const convitesOn = useFeatureFlag(FEATURE_FLAG.EVENT_INVITE_LINKS);
 
   if (isLoading) {
     return (
@@ -105,6 +107,34 @@ export default function V2EventDetail() {
               {when && <span className="inline-flex items-center gap-1"><CalendarDays className="h-4 w-4" /> {when}</span>}
               {event.location && <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4" /> {event.location}</span>}
             </div>
+            {convitesOn && (when || event.location) && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {when && (
+                  <AddToCalendarButton
+                    variant="ghost"
+                    label={t('Adicionar à agenda')}
+                    className="border-white/20 bg-white/10 text-white hover:border-white/40"
+                    event={{
+                      uid: `club-event-${event.id}@picklerush`,
+                      start: new Date(event.starts_at),
+                      title: event.title,
+                      location: event.location || '',
+                      url: `${window.location.origin}/clubes/${clubId}/eventos/${event.id}`,
+                    }}
+                  />
+                )}
+                {event.location && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-9 items-center gap-1 rounded-full border border-white/20 bg-white/10 px-4 text-sm font-bold text-white hover:border-white/40 coarse:min-h-11"
+                  >
+                    <MapPin className="h-4 w-4" /> {t('Como chegar')}
+                  </a>
+                )}
+              </div>
+            )}
           </div>
           <V2Button variant="ghost" size="sm" onClick={() => setEditOpen(true)} className="border-white/20 bg-white/10 text-white hover:border-white/40">
             <Pencil className="h-4 w-4" /> {t('Editar evento')}

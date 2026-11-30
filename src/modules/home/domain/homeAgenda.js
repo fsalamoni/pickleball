@@ -288,7 +288,7 @@ export function agendaFromOpenSlots(slots = [], { agora = Date.now(), gameDayIds
 export function agendaFromClubEvents(events = [], { agora = Date.now(), meusClubes = null } = {}) {
   return (events || []).map((e) => {
     const st = e?.my_invite_status;
-    if (!e?.id || !(st === INVITE_STATUS.GOING || st === INVITE_STATUS.MAYBE || st === INVITE_STATUS.INVITED)) return null;
+    if (!e?.id || !(st === INVITE_STATUS.GOING || st === INVITE_STATUS.MAYBE || st === INVITE_STATUS.INVITED || st === INVITE_STATUS.WAITLIST)) return null;
     const [dia, horaBruta] = str(e.starts_at).split('T');
     return item({
       key: `evento:${e.id}`,
@@ -299,7 +299,9 @@ export function agendaFromClubEvents(events = [], { agora = Date.now(), meusClub
       agora,
       title: str(e.title) || t('Evento do clube'),
       subtitle: [e.club_name, e.location].filter(Boolean).join(' · '),
-      status: st === INVITE_STATUS.INVITED ? t('Convite sem resposta') : (st === INVITE_STATUS.MAYBE ? t('Talvez') : t('Você vai')),
+      status: st === INVITE_STATUS.INVITED ? t('Convite sem resposta')
+        : st === INVITE_STATUS.MAYBE ? t('Talvez')
+          : st === INVITE_STATUS.WAITLIST ? t('Lista de espera') : t('Você vai'),
       acao: st === INVITE_STATUS.INVITED,
       link: e.club_id ? `/clubes/${e.club_id}/eventos/${e.id}` : '/clubes',
       eventId: e.id,

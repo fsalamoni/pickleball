@@ -364,7 +364,15 @@ local, status (rascunho/publicado). Publicar evento público notifica membros
 Presença/convites de eventos. `event_invites/{evento}_{uid}`: `status`
 (`invited`|`going`|`maybe`|`not_going`), `source` (`club`|`platform`|`link`),
 `invited_by`. O convite com `source: 'link'` (e o `invited_by` de quem gerou o
-link) só o servidor grava (`eventInvite`, docs/59 §4).
+link) só o servidor grava (`eventInvite`, docs/59 §4). Com vagas (docs/59 §5):
+`status: 'waitlist'` (lista de espera, só o servidor decide), `party`
+(`[{kind: 'adult'|'child', name}]`, os acompanhantes; nome opcional) e
+`queue_ms` (ordem de chegada).
+
+### `event_settings/club_event_{id}` (2026-11-30, flag `event_invite_links`)
+**Sem regra**: só a função `eventInvite` lê e grava. `capacity` (1–2.000 ou
+`null` = sem limite), `companions_max` (0–10), `respond_by_ms` (ou `null`),
+`updated_ms`, `updated_by`. Apagado com o evento. Zero índice.
 
 ### `club_events/{id}/dates/{dateId}` · `club_events/{id}/date_rsvps/{docId}` (subcoleções)
 **Game-day**: datas de jogo e confirmações (`user_id`, uma por pessoa);

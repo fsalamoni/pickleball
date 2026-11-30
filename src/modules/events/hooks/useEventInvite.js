@@ -41,6 +41,43 @@ export function useInviteDateJoin(eventId) {
   });
 }
 
+/* ------------------------------------------- vagas e acompanhantes (§5) --- */
+
+/** Vagas, acompanhantes e prazo do evento de clube (`seats_get`). */
+export function useEventSeats(eventId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['eventInvite', 'seats', eventId],
+    queryFn: () => inviteAction('seats_get', { id: eventId }),
+    enabled: enabled && Boolean(eventId),
+  });
+}
+
+const atualizarEvento = (qc, eventId) => {
+  qc.invalidateQueries({ queryKey: ['eventInvite', 'seats', eventId] });
+  ['event-invites', 'my-event-invites', 'available-events'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+};
+
+/** Quem organiza grava vagas, acompanhantes e prazo (`seats_save`). */
+export function useSaveEventSeats(eventId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ajustes) => inviteAction('seats_save', { id: eventId, ...ajustes }),
+    onSuccess: (r) => {
+      qc.setQueryData(['eventInvite', 'seats', eventId], r);
+      atualizarEvento(qc, eventId);
+    },
+  });
+}
+
+/** A resposta de quem já vê o evento, pelo servidor (`attend`). */
+export function useAttendEvent(eventId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ answer, party }) => inviteAction('attend', { id: eventId, answer, party }),
+    onSuccess: () => atualizarEvento(qc, eventId),
+  });
+}
+
 /** Responder ao evento (`respond`) ou a uma data (`date_join`); o peek recarrega. */
 export function useInviteAnswer(token) {
   const qc = useQueryClient();
