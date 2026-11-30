@@ -38,7 +38,7 @@ const EXT = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png',
 
 /**
  * Envia a nota/recibo/demonstração para `federacao-contas/{uid}/{id}.{ext}`
- * (ou `clube-contas/…` nas contas do clube; só quem envia lê). Ao lançar ou salvar, o servidor copia para a pasta
+ * (ou `clube-contas/…` no clube e `evento-contas/…` no evento; só quem envia lê). Ao lançar ou salvar, o servidor copia para a pasta
  * oficial e apaga este.
  */
 export function uploadAccountFile({ uid, file, onProgress, folder = 'federacao-contas' }) {
@@ -59,6 +59,6 @@ export function uploadAccountFile({ uid, file, onProgress, folder = 'federacao-c
 
 /** Desfaz um envio que não chegou a ser lançado (só a pasta de quem enviou). */
 export async function discardAccountUpload(path) {
-  if (!storage || !/^(federacao|clube)-contas\//.test(String(path || ''))) return;
+  if (!storage || !/^(federacao|clube|evento)-contas\//.test(String(path || ''))) return;
   await deleteObject(storageRef(storage, path)).catch(() => {});
 }

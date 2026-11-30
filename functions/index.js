@@ -2282,7 +2282,7 @@ const limparMural = (prefixo, param) => async (event) => {
   }
   // E o financeiro do evento ou do dia (docs/59 §6).
   try {
-    await eventFinanceLib.cleanupFinance(fedCtx(), `${prefixo}_${id}`);
+    await eventFinanceLib.cleanupFinance(comBucket(fedCtx()), `${prefixo}_${id}`);
   } catch (err) {
     logger.error('limpeza do financeiro do evento falhou', { prefixo, id, err });
   }

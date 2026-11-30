@@ -320,9 +320,77 @@ mudar a tabela depois não muda o que cada um já escolheu.
   evento sem o nome, a observação e o comprovante ("Atleta removido"). A
   exportação de dados leva as participações da pessoa (`event_finance`).
 
-## 7. Próximas partes
+## 7. Contas do evento (mesma flag `event_finance`)
 
-As contas do evento (custos e receitas além das participações, prestação de
-contas e o destino do saldo) e a operação (check-in, lembretes, duplicar o
-evento) entram nas próximas etapas e serão descritas aqui quando estiverem no
-código.
+Além do caixa das participações, a organização e os tesoureiros controlam
+**todas as receitas e despesas** do evento. O painel ganha duas abas:
+**Lançamentos** e **Prestação de contas** (Caixa · Lançamentos · Prestação de
+contas · Configurar).
+
+**É a contabilidade da federação e do clube, com o escopo trocado** — nada foi
+copiado. A aba Lançamentos é a mesma `FedLedgerTab`; o evento entra como um
+terceiro escopo em `accountsScope.js` (`eventAccountsEntity`, `kind: 'event'`):
+chama `eventFinance` em vez de `federationAccounts`/`clubAccounts`, envia o
+anexo para `evento-contas/{uid}/` e invalida o financeiro do evento. A régua do
+lançamento é a mesma `validateEntry` (`functions/federationAccountsPolicy.js` ↔
+`domain/accounts.js`, paridade), com `scope: 'event'` escolhendo as categorias
+do evento:
+- **receitas**: patrocínio, doações, vendas no evento, outras;
+- **despesas**: quadra e espaço, bolas e material, comida e bebida, troféus e
+  brindes, camisetas e uniformes, arbitragem, transporte, hospedagem,
+  decoração, taxas e serviços, reembolsos, outras.
+
+Os ids são gravados: nunca renomeie. **Participações** (`participations`) não
+se lança: cada pagamento recebido (não estornado) já entra sozinho como receita
+automática ("Participação paga", `duesIncomeItems`). Por isso o evento **não
+tem importação de extrato**: ela contaria os pagamentos duas vezes. Também não
+há ano nem orçamento: o evento é um período só.
+
+O que o evento tem a mais que a federação:
+- **Previsão**: a despesa ou receita que ainda vai acontecer (o aluguel da
+  quadra do mês que vem) entra marcada **Previsto**, pode ter data futura e não
+  conta no saldo, só no **saldo previsto**. Quando acontece, **Aconteceu**
+  (`entry_settle`) confirma a data e o valor de verdade (o previsto fica
+  guardado em `planned_amount_cents`).
+- **Rateio das despesas** (`split_apply`): as despesas menos as outras receitas
+  (com ou sem as previsões, a escolha é de quem divide) repartidas entre as
+  participações por **peso de categoria** (0 a 100: a criança paga meia com
+  50, quem não joga fica de fora com 0). O valor de cada uma vira
+  `split_cents` e **soma** ao preço da categoria; para cobrar só a divisão,
+  use categorias com preço zero. A divisão é em centavos inteiros com o maior
+  resto (soma exata), dispensadas e canceladas não entram, e a tela manda a
+  base que mostrou: se as contas mudaram no meio, o servidor recusa e pede para
+  conferir de novo. Quem teve o valor mudado é avisado. Depois de um novo
+  lançamento a tela avisa que o rateio ficou desatualizado. **Desfazer**
+  (`split_clear`) zera as partes.
+- **Fechamento** (`close`, só quem organiza): congela o retrato (participações,
+  outras receitas, despesas, saldo, por categoria) e exige dizer o que acontece
+  com o que sobrou (devolvido, guardado para o próximo evento, doado, outro
+  destino explicado na nota). Fechadas, **nada muda**: nem pagamento, estorno,
+  participação, lançamento ou rateio (o servidor recusa; a tela esconde os
+  botões). "Já paguei" e o comprovante continuam. **Reabrir**
+  (`reopen_accounts`) pede motivo; os dois ficam no **histórico**.
+- **Prestação de contas para quem participa**: com "Quem vê o resumo" em
+  "também quem participa", o fechamento aparece para todos
+  (`EventClosingSummary`) — só os totais, as categorias, o destino e a nota,
+  nunca quem pagou o quê — e cada um recebe um aviso ao fechar.
+
+**Onde mora.** `event_ledger/{id}` (sem regra, só o servidor: `target_key`,
+tipo, categoria, data, valor, descrição, contraparte, anexo, `planned`,
+estorno com motivo e quem fez); o anexo é copiado pelo servidor para
+`evento-contas-oficial/{chave}/` (fechado no Storage, sai pela ação `file`). O
+rateio (`split`), o fechamento (`closing`) e o histórico (`closing_history`)
+ficam em `event_finance`. As contas e a prévia saem de UMA régua
+(`ledgerTotals`, `accountsSummary`, `splitBase`, `splitShares`,
+`normalizeWeights`, `normalizeClosing` em `eventFinancePolicy.js` ↔
+`domain/finance.js`, paridade). Auditoria: `event_ledger_add`,
+`event_ledger_void`, `event_ledger_settle`, `event_finance_split`,
+`event_finance_split_cleared`, `event_finance_closed`,
+`event_finance_reopened`. Apagar o evento apaga os lançamentos e os anexos; a
+exclusão de conta tira o nome de quem lançou, estornou ou confirmou.
+
+## 8. Próximas partes
+
+A operação do evento (check-in, lembretes, duplicar o evento, pendências na
+Minha área, ajuda e dicas) entra na próxima etapa e será descrita aqui quando
+estiver no código.

@@ -46,6 +46,8 @@ describe('paridade: orçamento e prestação de contas', () => {
   it('as mesmas categorias, chaves, estados e tetos', () => {
     expect(s.INCOME).toEqual(c.INCOME_CATEGORIES.map((x) => x.id));
     expect(s.EXPENSE).toEqual(c.EXPENSE_CATEGORIES.map((x) => x.id));
+    expect(s.EVENT_INCOME).toEqual(c.EVENT_INCOME_CATEGORIES.map((x) => x.id));
+    expect(s.EVENT_EXPENSE).toEqual(c.EVENT_EXPENSE_CATEGORIES.map((x) => x.id));
     expect(s.LINE_KEYS).toEqual(c.BUDGET_LINE_KEYS);
     expect(s.CHARGE_ORIGIN_CATEGORY).toEqual(c.CHARGE_ORIGIN_CATEGORY);
     expect(s.BUDGET_STATUS).toEqual(c.BUDGET_STATUS);
@@ -68,6 +70,22 @@ describe('paridade: orçamento e prestação de contas', () => {
       expect(Object.keys(a.errors).sort(), e.description).toEqual(Object.keys(b.errors).sort());
       expect(a.value, e.description).toEqual(b.value);
     });
+    // O escopo do evento: as categorias dele, o anexo da pasta do evento; a do evento não vale na federação.
+    const doEvento = [
+      { kind: 'expense', category: 'court', date: '2026-05-10', amount_cents: 30000, description: 'Quadra', document: { name: 'q.pdf', path: 'evento-contas/u1/abc.pdf', size: 10, content_type: 'application/pdf' } },
+      { kind: 'expense', category: 'travel', date: '2026-05-10', amount_cents: 100, description: 'Só da federação' },
+      { kind: 'income', category: 'participations', date: '2026-05-10', amount_cents: 100, description: 'Automático, não se lança' },
+      { kind: 'income', category: 'sales', date: '2026-05-10', amount_cents: 100, description: 'Bebidas' },
+    ];
+    doEvento.forEach((e) => {
+      const a = s.validateEntry(e, { hoje: '2026-12-31', scope: 'event' });
+      const b = c.validateEntryInput(e, { hoje: '2026-12-31', scope: 'event' });
+      expect(a.ok, e.description).toBe(b.ok);
+      expect(a.value, e.description).toEqual(b.value);
+    });
+    expect(s.validateEntry(doEvento[0], { hoje: '2026-12-31', scope: 'event' }).ok).toBe(true);
+    expect(s.validateEntry(doEvento[0], { hoje: '2026-12-31' }).ok).toBe(false);
+    expect(s.validateEntry(doEvento[2], { hoje: '2026-12-31', scope: 'event' }).ok).toBe(false);
   });
 
   it('a mesma validação do orçamento, das demonstrações, do parecer e da assembleia', () => {

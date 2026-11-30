@@ -15,7 +15,7 @@ já existe.
 | Descrição formatada | `event_rich_text` | `core/domain/richText.js` (puro), `components/ui/markdown-editor.jsx`, `components/ui/markdown-content.jsx`; usados em `clubs/components/EventFormDialog.jsx`, `v2/pages/V2EventDetail.jsx` e `v2/components/clubs/V2ClubEvents.jsx` |
 | Mural | `event_wall` | `domain/wall.js` (limites, cópia de `functions/eventWallPolicy.js`), `services/eventWallService.js` (callable `eventWall` e a exportação), `hooks/useEventWall.js`; tela `v2/components/events/EventWall.jsx`, montada na aba Mural de `V2EventDetail` (`?aba=mural`) e no `GameDayWallCard` do `GameDayModule` |
 | Vagas, acompanhantes e prazo | `event_invite_links` | `domain/seats.js` (`allocateSeats` e a régua; cópia de `functions/eventSeatsPolicy.js`), hooks `useEventSeats`/`useSaveEventSeats`/`useAttendEvent`; quadros `v2/components/events/EventSeatsSettings.jsx` (quem organiza) e `EventAttendanceCard.jsx` (quem responde, na aba Participantes e na página do convite); servidor `functions/eventSeats.js` + gatilho `eventInviteSeats` |
-| Financeiro | `event_finance` | `domain/finance.js` (situação, totais, resumo, sugestão pelos acompanhantes, Pix, planilha; cópia de `functions/eventFinancePolicy.js`), `services/eventFinanceService.js` (callable `eventFinance`, envio do comprovante, exportação), `hooks/useEventFinance.js`; telas em `v2/components/events/finance/` (`EventFinancePanel`, `MyEventDue`, `EventDuesBoard`, `EventFinanceSettings`, `DueSelection`), montadas na aba Financeiro de `V2EventDetail` (`?aba=financeiro`) e no `GameDayFinanceCard` do `GameDayModule` |
+| Financeiro | `event_finance` | `domain/finance.js` (situação, totais, resumo, sugestão pelos acompanhantes, Pix, planilha; cópia de `functions/eventFinancePolicy.js`), `services/eventFinanceService.js` (callable `eventFinance`, envio do comprovante, exportação), `hooks/useEventFinance.js`; telas em `v2/components/events/finance/` (`EventFinancePanel`, `MyEventDue`, `EventDuesBoard`, `EventFinanceSettings`, `DueSelection`, `EventAccountsPanel`; a aba Lançamentos é a `FedLedgerTab` das contas da federação), montadas na aba Financeiro de `V2EventDetail` (`?aba=financeiro`) e no `GameDayFinanceCard` do `GameDayModule` |
 | Convite por link | `event_invite_links` | `domain/invite.js` (validades, respostas, token; cópia de `functions/eventInvitePolicy.js`), `services/eventInviteService.js` (callable `eventInvite`), `hooks/useEventInvite.js`; quadro `v2/components/events/EventInviteLinkPanel.jsx` (na aba Participantes do evento e no `GameDayInviteLinkCard` do `GameDayModule`) e a página `v2/pages/V2EventInvite.jsx` (`/convite/evento/:token`) |
 
 O servidor é dono dos dados novos: `functions/eventTargets.js` (quem vê,
@@ -74,6 +74,14 @@ a operação entram nas próximas etapas da frente.
   `paidCents` — paridade em `functions/eventFinance.test.js`), nunca
   digitados. A escolha grava o preço do momento: mudar a tabela não reescreve
   quem já escolheu.
+- **As contas do evento reaproveitam as da federação** (docs/59 §7): a aba
+  Lançamentos é a `FedLedgerTab` com o escopo `eventAccountsEntity`
+  (`accountsScope.js`), a régua do lançamento é `validateEntry` com
+  `scope: 'event'`; `event_ledger` não tem regra. Nunca bifurque a aba nem
+  lance `participations` (os pagamentos entram sozinhos por
+  `duesIncomeItems`); o evento não tem extrato bancário (contaria duas vezes).
+  Rateio e fechamento saem da mesma régua com paridade (`splitShares`,
+  `accountsSummary`, `normalizeClosing`); fechadas, as contas não mudam.
 - O comprovante só vem da pasta `uploads/{uid}/private/evento/` de quem informa
   e só sai pela ação `proof`; a tela nunca recebe o caminho. Coleção nova do
   financeiro entra na exclusão de conta (à mão, em `accountDeletion.js`) e na

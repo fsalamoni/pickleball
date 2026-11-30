@@ -22,7 +22,7 @@ import { abrirComprovanteDoEvento } from './dueProof';
 
 const dataHora = (ms) => (ms ? fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
-export default function MyEventDue({ alvo, settings, my, party, title }) {
+export default function MyEventDue({ alvo, settings, my, party, title, contasFechadas = false }) {
   const { user } = useAuth();
   const acao = useEventFinanceAction(alvo);
   const grupo = JSON.stringify(party || []);
@@ -71,6 +71,7 @@ export default function MyEventDue({ alvo, settings, my, party, title }) {
               <p className="font-display text-lg font-bold text-ink">{formatBrlCents(my.amount_cents)}</p>
               <p className="text-sm text-gray-600">{[...my.lines.map((l) => `${l.qty}× ${l.name}`), ...my.extras.map((x) => `${x.qty}× ${x.name}${x.option ? ` (${x.option})` : ''}`)].join(' · ')}</p>
               {my.adjust_cents !== 0 && <p className="text-xs text-gray-500">{t('Ajuste da organização: {valor} ({motivo})', { valor: formatBrlCents(my.adjust_cents), motivo: my.adjust_reason })}</p>}
+              {my.split_cents > 0 && <p className="text-xs text-gray-500">{t('Sua parte nas despesas: {valor}', { valor: formatBrlCents(my.split_cents) })}</p>}
               {my.paid_cents > 0 && my.balance_cents > 0 && <p className="text-sm font-semibold text-amber-700">{t('Pago {pago} · falta {falta}', { pago: formatBrlCents(my.paid_cents), falta: formatBrlCents(my.balance_cents) })}</p>}
             </>
           ) : (
@@ -94,7 +95,7 @@ export default function MyEventDue({ alvo, settings, my, party, title }) {
           </div>
         </div>
       )}
-      {my && !editando && !fechada && <V2Button type="button" size="sm" variant="secondary" onClick={() => setEditando(true)}>{t('Mudar quem vai')}</V2Button>}
+      {my && !editando && !fechada && !contasFechadas && <V2Button type="button" size="sm" variant="secondary" onClick={() => setEditando(true)}>{t('Mudar quem vai')}</V2Button>}
 
       {my && !editando && payload && (
         <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center">

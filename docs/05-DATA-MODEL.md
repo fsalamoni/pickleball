@@ -380,8 +380,13 @@ link) só o servidor grava (`eventInvite`, docs/59 §4). Com vagas (docs/59 §5)
 `categories[]` (`id`, `name`, `price_cents`, `kind` adult|child, `plays`),
 `extras[]` (`id`, `name`, `price_cents`, `options[]`), `pay_by_ms`,
 `treasurers[]` (uids), `transparency` (staff|participants), `target_kind`,
-`target_id`, `updated_ms`, `updated_by`.
-`event_dues`: `target_key`, `payer_uid` (ou `null` para quem não tem conta),
+`target_id`, `updated_ms`, `updated_by`; das contas (docs/59 §7): `split`
+(`weights`, `include_planned`, `base_cents`, `units`, `applied_ms`,
+`by_name`, ou `null`), `closing` (o retrato congelado: totais, por categoria,
+`destination` none|returned|kept|donated|other, `note`, `closed_ms`,
+`by_name`, ou `null`) e `closing_history[]` (`kind` closed|reopened, `at_ms`,
+`by_name`, `reason`, até 30).
+`event_dues`: `split_cents` (a parte no rateio, soma ao valor), `target_key`, `payer_uid` (ou `null` para quem não tem conta),
 `payer_name`, `lines[]` (`cat`, `name`, `qty`, `price_cents` do momento),
 `extras[]` (`id`, `name`, `option`, `qty`, `price_cents`), `adjust_cents`,
 `adjust_reason`, `payments[]` (`id`, `amount_cents`, `method`
@@ -393,6 +398,20 @@ igualdade (`target_key`, `payer_uid`), zero índice. Apagados com o evento ou o
 dia; na exclusão de conta a participação fica sem o nome, a observação e o
 comprovante. O sinal público `finance_on` (opcional) mora em
 `club_events/{id}` e `game_days/{id}` e só o servidor grava.
+
+### `event_ledger/{id}` (2026-11-30, flag `event_finance`)
+**Sem regra**: só a função `eventFinance` lê e grava (docs/59 §7). As receitas e
+despesas do evento além das participações: `target_key`, `target_kind`,
+`target_id`, `kind` income|expense, `category` (as do evento, ids gravados),
+`date`, `amount_cents`, `description`, `counterparty`, `document` (`name`,
+`path` em `evento-contas-oficial/{chave}/`, `size`, `content_type`, `sha256`),
+`planned` (previsão), `planned_amount_cents` e `settled_ms`/`settled_by*`
+(quando a previsão aconteceu), `status` posted|void, `void_reason`,
+`voided_*`, `created_by`, `created_by_name`, `created_at_ms`. Consulta de uma
+igualdade (`target_key`), zero índice. Apagados com o evento (e os anexos); na
+exclusão de conta ficam sem o nome de quem lançou, estornou ou confirmou.
+Storage: `evento-contas/{uid}/` (o envio, só o dono lê; o servidor copia para
+`evento-contas-oficial/`, sem regra).
 
 ### `club_events/{id}/dates/{dateId}` · `club_events/{id}/date_rsvps/{docId}` (subcoleções)
 **Game-day**: datas de jogo e confirmações (`user_id`, uma por pessoa);
