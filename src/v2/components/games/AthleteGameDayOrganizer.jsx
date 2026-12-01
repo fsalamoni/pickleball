@@ -965,28 +965,18 @@ function ForaDoRankingDoDia({ previa, podeVincular, onVincular }) {
 function LinkGuestDialog({ gameDay, participants, convidado, onClose }) {
   const link = useLinkGuestParticipant(gameDay.id);
   const { data: athletes = [], isLoading, isError, refetch } = useAthletes();
-  const [busca, setBusca] = useState('');
   const [escolhido, setEscolhido] = useState(null);
   const aberto = Boolean(convidado);
 
-  const noDia = useMemo(
-    () => new Set(participants.map((p) => p.user_id).filter(Boolean)),
-    [participants],
-  );
+  // Todos os atletas fora deste dia — sem corte (o seletor desenha aos poucos).
   const pessoas = useMemo(() => {
-    const q = busca.trim().toLowerCase();
+    const noDia = new Set(participants.map((p) => p.user_id).filter(Boolean));
     return athletes
       .filter((a) => a.id && !noDia.has(a.id))
-      .map((a) => ({ user_id: a.id, name: a.platform_name || a.full_name || 'Atleta', photo_url: a.photo_url || '', city: a.city || '' }))
-      .filter((a) => !q || a.name.toLowerCase().includes(q))
-      .sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'))
-      .slice(0, 50);
-  }, [athletes, noDia, busca]);
+      .map((a) => ({ user_id: a.id, name: a.platform_name || a.full_name || 'Atleta', photo_url: a.photo_url || '', city: a.city || '' }));
+  }, [athletes, participants]);
 
-  // Abre já buscando pelo nome digitado: quase sempre é a mesma pessoa.
-  React.useEffect(() => {
-    if (convidado) { setBusca(convidado.name || ''); setEscolhido(null); }
-  }, [convidado]);
+  React.useEffect(() => { if (convidado) setEscolhido(null); }, [convidado]);
 
   const fechar = () => { setEscolhido(null); onClose(); };
   const confirmar = async () => {
@@ -1011,37 +1001,20 @@ function LinkGuestDialog({ gameDay, participants, convidado, onClose }) {
             {t('Escolha quem é esta pessoa na plataforma. Os jogos que ela fez neste dia passam a ser dela — no ranking, no rating e no perfil — e ela é avisada. Só vincule se tiver certeza de que é a mesma pessoa.')}
           </DialogDescription>
         </DialogHeader>
-        <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={t('Buscar atleta pelo nome…')} />
-        <div className="max-h-[45vh] space-y-1.5 overflow-y-auto">
-          {isLoading ? (
-            <Skeleton className="h-24 rounded-lg" />
-          ) : isError ? (
-            <V2ErrorState
-              inline
-              title={t('A lista de atletas não carregou')}
-              description={t('Sem ela não dá para escolher a conta — tente de novo.')}
-              onRetry={() => refetch()}
-            />
-          ) : pessoas.length === 0 ? (
-            <p className="py-6 text-center text-sm text-gray-400">
-              {t('Nenhum atleta com esse nome fora deste dia. Confira a grafia ou busque só pelo primeiro nome.')}
-            </p>
-          ) : pessoas.map((p) => (
-            <button
-              key={p.user_id}
-              type="button"
-              onClick={() => setEscolhido(p)}
-              aria-pressed={escolhido?.user_id === p.user_id}
-              className={`flex w-full items-center gap-2 rounded-lg border p-2 text-left transition-colors ${
-                escolhido?.user_id === p.user_id ? 'border-ink bg-acid/15' : 'border-gray-100 hover:border-gray-200'
-              }`}
-            >
-              <UserAvatar name={p.name} photoUrl={p.photo_url} size="sm" />
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{p.name}</span>
-              {p.city && <span className="shrink-0 text-xs text-gray-500">{p.city}</span>}
-            </button>
-          ))}
-        </div>
+        {/* Abre já filtrando pelo nome digitado: quase sempre é a mesma pessoa. */}
+        <PersonPicker
+          key={convidado?.id || 'nenhum'}
+          pessoas={pessoas}
+          carregando={isLoading}
+          falhou={isError}
+          onRetry={() => refetch()}
+          tituloFalha={t('A lista de atletas não carregou')}
+          selecionados={escolhido ? [escolhido] : []}
+          onChange={(lista) => setEscolhido(lista[0] || null)}
+          buscaInicial={convidado?.name || ''}
+          placeholder={t('Buscar atleta pelo nome…')}
+          vazio={t('Nenhum atleta com esse nome fora deste dia. Confira a grafia ou busque só pelo primeiro nome.')}
+        />
         <DialogFooter>
           <V2Button variant="ghost" onClick={fechar}>{t('Cancelar')}</V2Button>
           <V2Button onClick={confirmar} disabled={!escolhido || link.isPending}>

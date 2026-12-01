@@ -66,11 +66,12 @@ export const listMyArenaSubscriptions = (uid) => listarMeus(COL_SUBSCRIPTIONS, u
 
 /* -------------------------- Members --------------------------- */
 
-export async function listArenaMembers(arenaId, { limit: lim = 200 } = {}) {
+export async function listArenaMembers(arenaId) {
   if (!db || !arenaId) return [];
   // Sem orderBy no Firestore (o índice de arena_members é por tier, não points)
-  // → ordena por pontos em memória para não falhar.
-  const snap = await getDocs(query(collection(db, COL_MEMBERS), where('arena_id', '==', arenaId), limit(lim)));
+  // → ordena por pontos em memória para não falhar. Sem `limit`: a lista
+  // cortada em 200 escondia membros e o "Incluir membro" oferecia quem já era.
+  const snap = await getDocs(query(collection(db, COL_MEMBERS), where('arena_id', '==', arenaId)));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
     .sort((a, b) => Number(b.points || 0) - Number(a.points || 0));
 }

@@ -13,7 +13,13 @@
  *    (docs/27-FALHA-NAO-E-VAZIO.md);
  *  - três modos: um (`selecionados` com 0–1, mostra o escolhido com "Trocar"),
  *    vários (`multiple`, com os escolhidos em fichas) e AÇÃO (`onEscolher` +
- *    `rotuloAcao`: cada linha é um botão, ex. "Inserir", sem estado de seleção).
+ *    `rotuloAcao`: cada linha é um botão, ex. "Inserir", sem estado de seleção);
+ *  - SEM CORTE: todo nome da fonte está na lista. A tela desenha aos poucos
+ *    (`useListaProgressiva`: um lote na hora, o resto ao rolar) — até 2026-12-01
+ *    a lista parava nos 50 primeiros e quem vinha depois na ordem alfabética
+ *    só aparecia digitando o nome;
+ *  - a busca olha o nome, a cidade e o `detalhe` da linha (ex.: nº de filiado);
+ *    `buscaInicial` abre já filtrando (ex.: o nome digitado de um convidado).
  *
  * Fonte: `pessoas` (lista própria: membros do clube, participantes do dia…) ou,
  * sem ela, o diretório de atletas (`diretorio="listados"`, padrão) ou todos os
@@ -27,8 +33,8 @@ import { Check, Plus, X } from 'lucide-react';
 import { useAllAthletes, useAthletes } from '@/modules/athletes/hooks/useAthletes';
 import { V2Avatar, V2Badge, V2Button, V2ErrorState, V2SearchInput, V2Skeleton } from '@/v2/ui/primitives';
 import { t, tn } from '@/core/i18n';
+import { MostrarMais, useListaProgressiva } from '@/v2/ui/listaProgressiva';
 
-const LIMITE = 50;
 const normaliza = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** O id de uma pessoa, venha de onde vier (perfil, membro, participante). */
@@ -50,6 +56,7 @@ const ondeMora = (p) => (p?.city ? `${p.city}${p.state ? `/${p.state}` : ''}` : 
  *   sugestoes?: object[], tituloSugestoes?: string,
  *   detalhe?: (pessoa: object) => string, dicaEscolhido?: string,
  *   vazio?: string, placeholder?: string, rotulo?: string, primeiro?: (pessoa: object) => boolean, tituloFalha?: string,
+ *   buscaInicial?: string,
  * }} props
  */
 export default function PersonPicker(props) {
@@ -74,14 +81,14 @@ function Lista({
   excluir = new Map(), ocultar = [], max = Infinity,
   pessoas, carregando = false, falhou = false, onRetry,
   sugestoes = [], tituloSugestoes, detalhe = ondeMora, dicaEscolhido,
-  vazio, placeholder, rotulo, primeiro, tituloFalha,
+  vazio, placeholder, rotulo, primeiro, tituloFalha, buscaInicial = '',
 }) {
   const fonte = pessoas;
   const estaCarregando = carregando;
   const estaFalhando = falhou;
   const tentar = onRetry;
 
-  const [busca, setBusca] = useState('');
+  const [busca, setBusca] = useState(buscaInicial || '');
   const fora = useMemo(() => new Set(Array.from(ocultar || []).filter(Boolean)), [ocultar]);
   const todos = useMemo(() => (fonte || [])
     .filter((p) => p && p.hidden !== true && nomeDaPessoa(p) && !fora.has(idDaPessoa(p)))
@@ -89,7 +96,8 @@ function Lista({
     .sort((a, b) => (primeiro ? Number(Boolean(primeiro(b))) - Number(Boolean(primeiro(a))) : 0)
       || nomeDaPessoa(a).localeCompare(nomeDaPessoa(b), 'pt-BR')), [fonte, fora, primeiro]);
   const termo = normaliza(busca.trim());
-  const achados = useMemo(() => (termo ? todos.filter((p) => normaliza(`${nomeDaPessoa(p)} ${p.city || ''}`).includes(termo)) : todos), [todos, termo]);
+  const achados = useMemo(() => (termo ? todos.filter((p) => normaliza(`${nomeDaPessoa(p)} ${p.city || ''} ${detalhe(p) || ''}`).includes(termo)) : todos), [todos, termo, detalhe]);
+  const prog = useListaProgressiva(achados.length, termo);
   const ids = new Set(selecionados.map(idDaPessoa));
   const cheio = multiple && selecionados.length >= max;
   const recentes = (sugestoes || []).filter((p) => !fora.has(idDaPessoa(p)) && !excluir.has(idDaPessoa(p)) && !ids.has(idDaPessoa(p))).slice(0, 6);
@@ -151,11 +159,10 @@ function Lista({
       <V2SearchInput id={id} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={placeholder || t('Filtrar por nome ou cidade')} aria-label={rotulo || t('Filtrar pessoas')} />
       <p className="text-xs text-gray-500">
         {termo ? tn(achados.length, '{n} pessoa encontrada', '{n} pessoas encontradas') : tn(todos.length, '{n} pessoa na lista', '{n} pessoas na lista')}
-        {achados.length > LIMITE ? ` · ${t('mostrando as {n} primeiras; filtre para achar as outras', { n: LIMITE })}` : ''}
       </p>
       {achados.length === 0 ? <p className="text-sm text-gray-500">{vazio || t('Ninguém com esse nome ou cidade.')}</p> : (
         <ul className="max-h-80 divide-y divide-gray-100 overflow-y-auto rounded-2xl border border-gray-100" aria-label={rotulo || t('Pessoas')}>
-          {achados.slice(0, LIMITE).map((p) => {
+          {achados.slice(0, prog.visiveis).map((p) => {
             const pid = idDaPessoa(p);
             const motivo = excluir.get(pid);
             const escolhido = !onEscolher && ids.has(pid);
@@ -181,6 +188,7 @@ function Lista({
               </li>
             );
           })}
+          <MostrarMais as="li" {...prog} />
         </ul>
       )}
     </div>

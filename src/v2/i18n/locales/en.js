@@ -659,4 +659,9 @@ export default {
   "Torneio e liga — equipes": "Tournament and league — teams",
   "Torneio — Americano e Mexicano (por modalidade) e liga em escada individual": "Tournament — Americano and Mexicano (per division) and individual ladder league",
   "Liga": "League",
+  "Mostrar mais ({n} restantes)": "Show more ({n} left)",
+  "Já convocado": "Already called up",
+  "Já está no quadro": "Already on the roster",
+  "Já é membro": "Already a member",
+  "Já é parceiro": "Already a partner",
 };

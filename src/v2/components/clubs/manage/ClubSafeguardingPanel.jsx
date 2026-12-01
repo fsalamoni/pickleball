@@ -18,13 +18,14 @@ import {
 } from '@/modules/clubs/domain/safeguarding';
 import { BACKGROUND_STATUS_LABELS, expiresSoon, sortOverview } from '@/modules/federations/domain/safeguarding';
 import { LIVE_MEMBER_STATUSES } from '@/modules/federations/domain/membership';
+import PersonPicker from '@/v2/components/people/PersonPicker';
 import { isoDateBR } from '@/modules/federations/domain/referees';
-import { BuscaLista, MostrarMais, normalizaBusca as normaliza, useBuscaLista, useFiltroNaUrl } from '../../federations/manage/listTools';
+import { BuscaLista, MostrarMais, useBuscaLista, useFiltroNaUrl } from '../../federations/manage/listTools';
 import { useAvisoNaoSalvo } from '../../federations/manage/naoSalvo';
 import { baixarBlob } from '../../federations/acervo/acervoFiles';
 import { dataCurta } from '../../federations/referees/refUi';
 import ClubGuardianForm from '../association/ClubGuardianForm';
-import { V2Avatar, V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Field, V2FilterChip, V2Input, V2SearchInput, V2Skeleton, V2Surface, V2Textarea, V2Toggle } from '@/v2/ui/primitives';
+import { V2Avatar, V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Field, V2FilterChip, V2Input, V2Skeleton, V2Surface, V2Textarea, V2Toggle } from '@/v2/ui/primitives';
 import { t } from '@/core/i18n';
 
 const ate = (iso) => (iso === SG_FOREVER ? t('sem vencimento') : t('até {data}', { data: dataCurta(iso) }));
@@ -112,15 +113,15 @@ function RevogarDialog({ club, row, onFechar }) {
 
 /** Inclui no quadro um treinador, monitor ou voluntário (quem não tem cargo na diretoria). */
 function DesignarDialog({ club, affiliationsQ, jaNoQuadro, onFechar }) {
-  const [busca, setBusca] = useState('');
   const [alvo, setAlvo] = useState(null);
   const [rotulo, setRotulo] = useState('');
   const m = useClubSafeguardingAction(club.id);
-  const termo = normaliza(busca.trim());
+  // Todos os associados em dia, sem corte; quem já está no quadro aparece com o motivo.
   const candidatos = useMemo(
-    () => (affiliationsQ.data || []).filter((mb) => LIVE_MEMBER_STATUSES.includes(mb.status) && mb.user_id && !jaNoQuadro.has(mb.user_id) && (!termo || normaliza(mb.user_name).includes(termo))).slice(0, 8),
-    [affiliationsQ.data, jaNoQuadro, termo],
+    () => (affiliationsQ.data || []).filter((mb) => LIVE_MEMBER_STATUSES.includes(mb.status) && mb.user_id),
+    [affiliationsQ.data],
   );
+  const noQuadro = useMemo(() => new Map([...jaNoQuadro].map((uid) => [uid, t('Já está no quadro')])), [jaNoQuadro]);
   const enviar = (e) => {
     e.preventDefault();
     if (!alvo) return;
@@ -136,16 +137,21 @@ function DesignarDialog({ club, affiliationsQ, jaNoQuadro, onFechar }) {
         <DialogDescription>{t('Para treinadores, monitores e voluntários que não têm cargo na diretoria. A pessoa é avisada e precisa aceitar o compromisso e enviar a certidão de antecedentes.')}</DialogDescription>
         <form onSubmit={enviar} noValidate className="mt-4 space-y-4">
           <V2Field label={t('Associado')} htmlFor="csg-des-busca" required>
-            {alvo ? (
-              <div className="flex items-center gap-2 text-sm"><span className="font-bold text-ink">{alvo.user_name}</span><V2Button type="button" size="sm" variant="ghost" onClick={() => setAlvo(null)}>{t('Trocar')}</V2Button></div>
-            ) : (
-              <>
-                <V2SearchInput id="csg-des-busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={t('Nome do associado')} aria-label={t('Buscar associado')} />
-                {affiliationsQ.isError && <p className="mt-1 text-xs text-red-600">{t('Não carregaram os associados.')}</p>}
-                {termo && candidatos.length > 0 && <ul className="mt-2 divide-y divide-gray-100 rounded-2xl border border-gray-100">{candidatos.map((mb) => <li key={mb.id}><button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-gray-50" onClick={() => setAlvo(mb)}>{mb.user_name}</button></li>)}</ul>}
-                {termo && affiliationsQ.isSuccess && !candidatos.length && <p className="mt-1 text-xs text-gray-500">{t('Ninguém com esse nome entre os associados.')}</p>}
-              </>
-            )}
+            <PersonPicker
+              id="csg-des-busca"
+              pessoas={candidatos}
+              carregando={affiliationsQ.isLoading}
+              falhou={affiliationsQ.isError}
+              onRetry={() => affiliationsQ.refetch()}
+              tituloFalha={t('Não carregaram os associados.')}
+              excluir={noQuadro}
+              selecionados={alvo ? [alvo] : []}
+              onChange={(lista) => setAlvo(lista[0] || null)}
+              detalhe={(mb) => mb.member_number || ''}
+              placeholder={t('Nome do associado')}
+              rotulo={t('Buscar associado')}
+              vazio={t('Ninguém com esse nome entre os associados.')}
+            />
           </V2Field>
           <V2Field label={t('Função (opcional)')} htmlFor="csg-des-rotulo" hint={t('Ex.: Treinador da escolinha, Monitor das quartas.')}>
             <V2Input id="csg-des-rotulo" maxLength={CLUB_SG_LABEL_MAX} value={rotulo} onChange={(e) => setRotulo(e.target.value)} />

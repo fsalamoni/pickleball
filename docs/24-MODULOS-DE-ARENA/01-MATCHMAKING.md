@@ -146,7 +146,10 @@ destaque no topo.
 
 Compatibilidade por nível na régua única (uma consulta para o lote inteiro de
 candidatos), com a cidade da **arena** como referência — quem procura parceiro
-aqui quer alguém que jogue aqui.
+aqui quer alguém que jogue aqui. Desde 2026-12-01 **todos** os atletas do
+diretório entram na conta e na lista, do mais compatível ao menos (antes eram
+os 120 primeiros do diretório e só os 30 melhores na tela); a tela desenha
+100 por vez e o resto entra rolando (`useListaProgressiva`, docs/07 §3.2).
 
 ## 4. Impacto no banco
 

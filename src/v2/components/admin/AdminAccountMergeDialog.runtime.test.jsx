@@ -65,8 +65,11 @@ const digitar = async (el, valor) => {
 describe('unificar o histórico', () => {
   it('⭐ sugere a mesma pessoa e, ao escolher, pede a prévia ao servidor', async () => {
     await render();
-    expect(document.body.textContent).toContain('Provavelmente é a mesma pessoa');
-    expect(document.body.textContent).not.toContain('Ana Costa');
+    const texto = document.body.textContent;
+    expect(texto).toContain('Provavelmente é a mesma pessoa');
+    // A sugestão vem primeiro; abaixo, a lista inteira (sem corte) para escolher outra.
+    expect(texto.indexOf('Provavelmente é a mesma pessoa')).toBeLessThan(texto.indexOf('Ana Costa'));
+    expect(texto).toContain('Ana Costa');
     await clicar(botao('leonardosilva@gmail.com'));
     expect(pedirPrevia).toHaveBeenCalledWith({ fromUid: 'velho', intoUid: 'novo' });
   });

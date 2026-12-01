@@ -14,7 +14,7 @@
 
 import {
   addDoc, collection, deleteDoc, doc, getDoc, getDocs,
-  limit, query, serverTimestamp, setDoc, updateDoc, where,
+  query, serverTimestamp, setDoc, updateDoc, where,
 } from 'firebase/firestore';
 import { db } from '@/core/config/firebase';
 import { logger } from '@/core/lib/logger';
@@ -170,9 +170,9 @@ export async function getCoach(coachId) {
  * do índice fazia a query falhar e a lista vir vazia (professores não
  * apareciam na busca).
  */
-export async function listCoaches({ limit: lim = 100, region, modality, activeOnly = true, acceptingOnly = true } = {}) {
+export async function listCoaches({ limit: lim = Infinity, region, modality, activeOnly = true, acceptingOnly = true } = {}) {
   if (!db) return [];
-  const snap = await getDocs(query(collection(db, COACH_COLLECTIONS.coaches), limit(500)));
+  const snap = await getDocs(collection(db, COACH_COLLECTIONS.coaches));
   let list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   if (activeOnly) list = list.filter((c) => c.active !== false);
   if (acceptingOnly) list = list.filter((c) => c.accepting_students !== false);

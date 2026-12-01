@@ -659,4 +659,9 @@ export default {
   "Torneio e liga — equipes": "Torneo y liga — equipos",
   "Torneio — Americano e Mexicano (por modalidade) e liga em escada individual": "Torneo — Americano y Mexicano (por modalidad) y liga en escalera individual",
   "Liga": "Liga",
+  "Mostrar mais ({n} restantes)": "Mostrar más ({n} restantes)",
+  "Já convocado": "Ya convocado",
+  "Já está no quadro": "Ya está en el cuadro",
+  "Já é membro": "Ya es miembro",
+  "Já é parceiro": "Ya es socio",
 };

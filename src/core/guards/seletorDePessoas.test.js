@@ -38,6 +38,14 @@ const CONVERTIDAS = [
   'modules/chat/components/NewChatDialog.jsx',
   'v2/components/tournament/TeamRegistrationForm.jsx',
   'v2/pages/V2CircuitManage.jsx',
+  // 2026-12-01: buscas feitas à mão que cortavam em 6–8 nomes.
+  'v2/components/tournament/V2TournamentRegistrationsTab.jsx',
+  'v2/components/clubs/manage/ClubSelectionPanel.jsx',
+  'v2/components/clubs/manage/ClubSafeguardingPanel.jsx',
+  'v2/components/federations/manage/FedDisciplinePanel.jsx',
+  'v2/components/admin/AdminAccountMergeDialog.jsx',
+  'v2/pages/V2ArenaAdminMembers.jsx',
+  'v2/pages/V2ArenaCoaches.jsx',
 ];
 
 function listar(dir, saida = []) {
@@ -74,5 +82,20 @@ describe('⭐ seletor de pessoas único', () => {
     expect(src).toMatch(/V2ErrorState/);
     // A lista aparece sem digitar: nada de "só com termo".
     expect(src).not.toMatch(/if \(!termo\) return \[\]/);
+  });
+
+  // Pedido do dono (2026-12-01): "precisa constar todos os nomes, sem limite".
+  // A lista parava nos 50 primeiros; quem vinha depois só aparecia digitando.
+  it('o padrão não corta a lista: desenha aos poucos, mas todo nome fica disponível', () => {
+    const src = fs.readFileSync(path.join(RAIZ, PADRAO), 'utf8');
+    expect(src).toMatch(/useListaProgressiva\(/);
+    expect(src).toMatch(/<MostrarMais/);
+    expect(src).not.toMatch(/achados\.slice\(0,\s*[A-Z0-9]/);
+  });
+
+  it('as telas convertidas não voltam a cortar a lista de pessoas em N nomes', () => {
+    const corte = /(?:candidatos|pessoas|resultados|buscados|results|achados)[^\n]*\.slice\(0,\s*\d+\)/;
+    const fora = CONVERTIDAS.filter((rel) => corte.test(fs.readFileSync(path.join(RAIZ, rel), 'utf8')));
+    expect(fora).toEqual([]);
   });
 });
