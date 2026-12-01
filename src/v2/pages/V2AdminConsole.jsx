@@ -80,6 +80,7 @@ import { setFeatureFlag, setHomePromosEnabled } from '@/core/services/platformSe
 import { db, firebaseDisabledReason, firebaseServicesEnabled } from '@/core/config/firebase';
 import RankingAutomatico from '@/modules/admin/components/RankingAutomatico';
 import FunctionsHealthCard from '@/modules/admin/components/FunctionsHealthCard';
+const OpsIncidentsPanel = React.lazy(() => import('@/modules/admin/components/OpsIncidentsPanel'));
 import {
   cancelAndArchiveTournament,
   deleteTournamentCascading,
@@ -219,6 +220,7 @@ const SECTIONS = Object.freeze([
   ] },
   { id: 'system', label: tk('Sistema'), icon: ListChecks, quieta: true, tabs: [
     { id: 'audit', label: tk('Auditoria'), icon: ListChecks },
+    { id: 'ocorrencias', label: tk('Ocorrências'), icon: AlertTriangle, keywords: ['erros', 'alertas', 'pausar', 'interruptor', 'custo'] },
     { id: 'tools', label: tk('Diagnóstico'), icon: Wrench, keywords: ['ferramentas', 'avançado', 'restaurar'] },
   ] },
 ]);
@@ -278,6 +280,7 @@ export default function V2AdminConsole() {
         {tab === 'flags'      && <FlagsTab />}
         {tab === 'access'     && <AdminAccessTab />}
         {tab === 'audit'      && <AuditTab />}
+        {tab === 'ocorrencias' && <React.Suspense fallback={<V2Skeleton className="h-64 w-full" />}><OpsIncidentsPanel /></React.Suspense>}
         {tab === 'tools'      && <ToolsTab navigate={navigate} />}
         {tab === 'dupr'       && <AdminDuprExportTab />}
         {tab === 'dupr-piloto' && (

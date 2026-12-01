@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { montar, fonteNoAr, pedidoDeConferencia } = require('../../../scripts/functions-health.cjs');
+const { montar, fonteNoAr, pedidoDeConferencia, ocorrenciaDoRegistro } = require('../../../scripts/functions-health.cjs');
 const DEPLOY = readFileSync('.github/workflows/deploy-firebase.yml', 'utf8');
 const VIGIA = readFileSync('.github/workflows/functions-watchdog.yml', 'utf8');
 const E2E = readFileSync('scripts/e2e.sh', 'utf8');
@@ -282,6 +282,17 @@ describe('funções só são publicadas quando o código delas muda', () => {
     expect(pedidoDeConferencia(['check', arq('e', ['a']), arq('p', []), arq('f', ['a']), arq('s', [])], 5)).toEqual({ catchup_requested_ms: 5 });
     expect(pedidoDeConferencia(['check', arq('e2', ['a']), arq('p2', ['a']), arq('f2', []), arq('s2', [])], 5)).toBeNull();
     expect(pedidoDeConferencia(['deploy', 'ok'], 5)).toBeNull();
+  });
+
+  it('⭐ função sumida ou deploy que falhou vira ocorrência P1 (avisa o admin na hora, docs/60 §4)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'oc-'));
+    const arq = (nome, l) => { const p = join(dir, nome); writeFileSync(p, l.join('\n')); return p; };
+    expect(ocorrenciaDoRegistro(['check', arq('e', ['a']), arq('p', []), arq('f', ['tournamentScheduleWorker']), arq('s', [])]))
+      .toMatchObject({ origem: 'vigilancia', gravidade: 'P1' });
+    expect(ocorrenciaDoRegistro(['check', arq('e2', ['a']), arq('p2', ['a']), arq('f2', []), arq('s2', [])])).toBeNull();
+    expect(ocorrenciaDoRegistro(['deploy', 'falhou', 'HTTP 429'])).toMatchObject({ origem: 'deploy', gravidade: 'P1' });
+    expect(ocorrenciaDoRegistro(['deploy', 'ok'])).toBeNull();
+    expect(ocorrenciaDoRegistro(['deploy', 'pulado'])).toBeNull();
   });
 
   it('a política de limpeza das imagens roda a cada deploy, sem derrubá-lo', () => {

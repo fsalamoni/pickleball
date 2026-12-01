@@ -77,6 +77,20 @@ Sem conferência há mais de 90 min, o cartão diz que a vigilância parou;
 leitura que falha é dita, nunca "tudo publicado". Guarda em
 `src/core/guards/funcoesNoAr.test.js`.
 
+## Ocorrências e interruptores (2026-12)
+
+Sistema → **Ocorrências** (`?tab=ocorrencias`, `components/OpsIncidentsPanel.jsx`,
+carregado sob demanda; domínio `domain/opsIncidents.js`; hook
+`hooks/useOpsIncidents.js`; serviço `services/opsService.js` → chamada
+`opsIncidents`). Lista as falhas do servidor agrupadas pela causa, mais grave
+primeiro (P1–P4, docs/60 §4), com "Marcar como resolvida" (nota opcional; a
+ocorrência reabre sozinha se voltar) e as resolvidas dos últimos 7 dias. Abaixo,
+os **interruptores de emergência** (avatar por IA, e-mail/WhatsApp/SMS, envio
+ao DUPR): pausar e retomar pedem motivo e vão para a Auditoria. O aviso de P1/P2
+chega no sino do admin com link para esta aba. Leitura que falha é dita
+(`V2ErrorState`), nunca "nenhuma ocorrência". As chaves dos interruptores e as
+gravidades têm paridade com `functions/ops.js` (`domain/opsIncidents.test.js`).
+
 ## Hooks
 ```js
 import { useAllPlatformUsers, useDeleteAccounts, useSetAccountStatus } from '@/modules/admin/hooks/usePlatformUsers';

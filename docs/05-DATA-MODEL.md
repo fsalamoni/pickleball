@@ -736,7 +736,10 @@ do domínio e dos modelos, escrito pelo servidor), `ranking_worker` (este
 escrito pelo servidor) e `functions_health` (escrito pela vigilância e pelo
 deploy das funções, `scripts/functions-health.cjs`: `check` com esperadas,
 publicadas, os nomes que faltam e os que sobram (`extra`); `deploy` com `ok`,
-erro, as funções que não subiram (`failed`), commit e `last_ok_at` — o cartão "Funções no ar" do painel admin lê). Não há migração de
+erro, as funções que não subiram (`failed`), commit e `last_ok_at` — o cartão "Funções no ar" do painel admin lê) e `ops`
+(`paused.{avatar_ai|external_messaging|dupr_submit}`, os interruptores de
+emergência — **gravado só pelo servidor**, chamada `opsIncidents`, com o
+motivo na Auditoria e não aqui, porque o documento é público; docs/60 §7.1). Não há migração de
 flags: `normalizeFeatureFlags` lê só as chaves de `FEATURE_FLAG` (ausente ⇒
 `false`), ignora as desconhecidas — inclusive as chaves antigas das
 funcionalidades incorporadas — e as de `PERMANENT_FEATURE` valem sempre `true`.
@@ -1162,6 +1165,24 @@ Ranking de duplas (parcerias) do clube MATERIALIZADO (escopo só clube).
 ### `club_internal_doubles_ratings_ext/{clubId_pairKey}` (Wave C.3)
 Ranking de duplas MATERIALIZADO com fontes externas. Mesmo schema,
 `scope: 'ext'`.
+
+### `ops_incidents/{assinatura}` (2026-12)
+Ocorrências do servidor (docs/60 §4, `functions/ops.js`). Id = sha1 de 24
+hex de origem + mensagem limpa. Campos: `origem`, `mensagem` (sem e-mail,
+sem id de documento, números como `#`), `gravidade_base`, `gravidade`
+(`P1`–`P4`), `status` (`open`|`resolved`), `first_ms`, `opened_ms`,
+`last_ms`, `count`, `window_start_ms`, `window_count`, `notified_ms`,
+`notified_gravidade`, `reopened`, `resolved_ms`, `resolved_by`,
+`resolved_note`, `detalhe`. **Sem regra**: só o servidor grava, e o admin lê
+pela chamada `opsIncidents`. Consultas de um campo só (`status ==`,
+`resolved_ms >=`), sem índice composto. Não guarda dado pessoal; o uid do
+admin que resolveu fica em `resolved_by`.
+
+### `club_ranking_worker/{clubId}` (2026-12)
+Lease do recálculo do ranking do clube, para juntar rajadas de gatilhos
+(`requestClubRankingRecompute`, docs/47 §3): `running_since_ms` (número ou
+`null`), `pending`, `last_run_ms`, `last_error`, `last_error_ms`. **Sem regra**:
+só o servidor lê e grava. Nenhum dado pessoal (o id é o do clube).
 
 **Índices compostos (Wave C.6.1)**: cada uma das 4 coleções
 acima (`club_internal_ratings`, `club_internal_ratings_ext`,

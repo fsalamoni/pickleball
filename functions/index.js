@@ -24,10 +24,20 @@
 const { initializeApp, getApps, getApp } = require('firebase-admin/app');
 const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
-const { onDocumentWritten, onDocumentCreated, onDocumentUpdated, onDocumentDeleted } = require('firebase-functions/v2/firestore');
-const { onSchedule } = require('firebase-functions/v2/scheduler');
+const firestoreGatilhos = require('firebase-functions/v2/firestore');
+const agenda = require('firebase-functions/v2/scheduler');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const logger = require('firebase-functions/logger');
+const ops = require('./ops');
+
+// Ocorrências (docs/60 §4): todo `logger.error` vira ocorrência P3, e agenda
+// ou gatilho que termina com erro vira P2 — agrupadas, classificadas e
+// avisadas ao admin pela gravidade. Ninguém olha o log de uma agenda.
+const onDocumentWritten = ops.vigiar(firestoreGatilhos.onDocumentWritten);
+const onDocumentCreated = ops.vigiar(firestoreGatilhos.onDocumentCreated);
+const onDocumentUpdated = ops.vigiar(firestoreGatilhos.onDocumentUpdated);
+const onDocumentDeleted = ops.vigiar(firestoreGatilhos.onDocumentDeleted);
+const onSchedule = ops.vigiar(agenda.onSchedule);
 const { isEligible } = require('./ranking');
 const {
   requestRankingRecompute, mudouResultado,
@@ -35,7 +45,11 @@ const {
 } = require('./platformRankings');
 const { recuperarSeFaltou } = require('./rankingCatchUp');
 const { isLeagueRankingEligible, leagueMatchChanged } = require('./leagueRanking');
-const { recomputeClubInternalRankings } = require('./clubRanking');
+const {
+  recomputeClubInternalRankings, requestClubRankingRecompute,
+  jogoMudouRanking, membroMudouRanking, clubesDoPerfilAfetados,
+  DECIDIDO, CAMPOS_JOGO_CLUBE, CAMPOS_JOGO_EVENTO: CAMPOS_JOGO_EVENTO_CLUBE, CAMPOS_PARTIDA,
+} = require('./clubRanking');
 const { recomputeSeasonRanking } = require('./seasonRanking');
 const notificationPrefs = require('./notificationPrefs');
 const avisoI18n = require('./avisoI18n');
@@ -46,6 +60,7 @@ const DATABASE_ID = 'pickleball';
 const REGION = 'southamerica-east1';
 
 setGlobalOptions({ region: REGION, maxInstances: 3 });
+ops.instalarNoLogger(logger, { db: () => getFirestore(getApp(), DATABASE_ID) });
 
 // =====================================================================
 // RANKINGS DA PLATAFORMA
@@ -650,8 +665,9 @@ exports.autoCloseChecklists = onSchedule(
 async function recalcOneClub(clubId) {
   if (!clubId) return;
   try {
-    const res = await recomputeClubInternalRankings(getFirestore(getApp(), DATABASE_ID), clubId);
-    logger.info('club_internal_ranking recalculado.', { clubId, ...res });
+    // Rajadas (dia de jogo publicado = dezenas de jogos) viram 1–2 passadas.
+    const res = await requestClubRankingRecompute(getFirestore(getApp(), DATABASE_ID), clubId, { logger });
+    logger.info('club_internal_ranking pedido.', { clubId, ...res });
   } catch (err) {
     logger.error(`Falha ao recalcular o ranking do clube ${clubId}:`, err);
   }
@@ -684,6 +700,10 @@ exports.recomputeClubRankingOnClubGame = onDocumentWritten(
     memory: '512MiB',
   },
   async (event) => {
+    const before = event.data && event.data.before && event.data.before.exists ? event.data.before.data() : null;
+    const after = event.data && event.data.after && event.data.after.exists ? event.data.after.data() : null;
+    // Sorteio, jogo em andamento e campo que a conta não lê: nada a refazer.
+    if (!jogoMudouRanking(before, after, CAMPOS_JOGO_CLUBE, DECIDIDO.jogoClube)) return;
     const db = getFirestore(getApp(), DATABASE_ID);
     const eventSnap = await db.collection('club_events').doc(event.params.eventId).get();
     if (!eventSnap.exists) return;
@@ -708,6 +728,7 @@ exports.recomputeClubRankingOnClubEventGame = onDocumentWritten(
     const before = event.data && event.data.before && event.data.before.exists ? event.data.before.data() : null;
     const payload = data || before;
     if (!payload) return;
+    if (!jogoMudouRanking(before, data, CAMPOS_JOGO_EVENTO_CLUBE, DECIDIDO.jogoEvento)) return;
     const affected = new Set();
     if (payload.club_id) affected.add(payload.club_id);
     const uids = []
@@ -737,6 +758,7 @@ exports.recomputeClubRankingOnTournamentMatch = onDocumentWritten(
     const before = event.data && event.data.before && event.data.before.exists ? event.data.before.data() : null;
     const payload = data || before;
     if (!payload) return;
+    if (!jogoMudouRanking(before, data, CAMPOS_PARTIDA, DECIDIDO.partida)) return;
     // Resolve registration → uids
     const regIds = []
       .concat(payload.side_a_ids || [])
@@ -774,6 +796,9 @@ exports.recomputeClubRankingOnMemberChange = onDocumentWritten(
     const before = event.data && event.data.before && event.data.before.exists ? event.data.before.data() : null;
     const payload = after || before;
     if (!payload) return;
+    if (!membroMudouRanking(before, after)) return;
+    // Trocou de clube: os dois mudam.
+    if (before && after && before.club_id !== after.club_id) await recalcOneClub(before.club_id);
     await recalcOneClub(payload.club_id);
   },
 );
@@ -788,13 +813,12 @@ exports.recomputeClubRankingOnAthleteProfileChange = onDocumentWritten(
     memory: '256MiB',
   },
   async (event) => {
-    const db = getFirestore(getApp(), DATABASE_ID);
     const after = event.data && event.data.after && event.data.after.exists ? event.data.after.data() : null;
     const before = event.data && event.data.before && event.data.before.exists ? event.data.before.data() : null;
-    const afterIds = new Set((after && after.club_ids) || []);
-    const beforeIds = new Set((before && before.club_ids) || []);
-    const all = new Set([...afterIds, ...beforeIds]);
-    for (const clubId of all) {
+    // 🐞 Antes, QUALQUER escrita no perfil (cidade, nível, preferência)
+    // recalculava todos os clubes da pessoa. Agora: nome/foto ⇒ todos;
+    // entrou/saiu ⇒ só aquele clube; o resto ⇒ nenhum.
+    for (const clubId of clubesDoPerfilAfetados(before, after)) {
       // eslint-disable-next-line no-await-in-loop
       await recalcOneClub(clubId);
     }
@@ -802,7 +826,12 @@ exports.recomputeClubRankingOnAthleteProfileChange = onDocumentWritten(
 );
 
 // (6) Admin: recalcular todos os clubes (backfill). Callable.
-const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const https = require('firebase-functions/v2/https');
+
+const { HttpsError } = https;
+// Callable: a pessoa viu o erro, então é P3 (sobe se repetir); `HttpsError`
+// é resposta (sem permissão, dado inválido), não defeito.
+const onCall = ops.vigiar(https.onCall, { gravidade: 'P3', ignorar: (e) => e instanceof HttpsError });
 
 async function isPlatformAdminUser(req, db) {
   if (!req || !req.auth) return false;
@@ -1201,6 +1230,26 @@ exports.adminSupportReveal = onCall(
       logger.error('adminSupportReveal falhou', err);
       throw new HttpsError('internal', err && err.message ? err.message : 'Falha inesperada.');
     }
+  },
+);
+
+// Ocorrências do servidor (docs/60 §4) e interruptores de emergência (§7.1).
+// Só o admin da plataforma. `ops_incidents` não tem regra: só esta função lê.
+const ERROS_OPS = {
+  id: 'Ocorrência inválida.', 'not-found': 'Ocorrência não encontrada.',
+  key: 'Interruptor desconhecido.', reason: 'Escreva o motivo (ao menos 5 letras).',
+};
+exports.opsIncidents = onCall(
+  { region: REGION, timeoutSeconds: 30, maxInstances: 2 },
+  async (req) => {
+    const db = getFirestore(getApp(), DATABASE_ID);
+    if (!(await isPlatformAdminUser(req, db))) {
+      throw new HttpsError('permission-denied', 'Só o admin da plataforma vê as ocorrências.');
+    }
+    const token = req.auth.token || {};
+    const r = await ops.acaoDoPainel(db, req.auth.uid, req.data || {}, Date.now(), { name: token.name || '', email: token.email || '' });
+    if (r && r.ok === false) throw new HttpsError('invalid-argument', ERROS_OPS[r.error] || 'Ação desconhecida.');
+    return r;
   },
 );
 
@@ -1757,7 +1806,7 @@ exports.marketArenaStockSync = onDocumentWritten(
 // (rewrite do Hosting); a validação e o formato moram em `clientErrors.js`.
 // Pública de propósito: o erro pode acontecer antes do login (tela branca).
 // =====================================================================
-const { onRequest } = require('firebase-functions/v2/https');
+const onRequest = ops.vigiar(https.onRequest, { gravidade: 'P3' });
 const clientErrors = require('./clientErrors');
 
 const dentroDoLimiteDeErros = clientErrors.criarLimite();
@@ -1768,7 +1817,12 @@ exports.clientErrorReport = onRequest(
     if (req.method !== 'POST') { res.status(405).end(); return; }
     if (dentroDoLimiteDeErros()) {
       const entrada = clientErrors.entradaDeLog(clientErrors.lerCorpo(req), { userAgent: req.get('user-agent') || '' });
-      if (entrada) logger.write(entrada);
+      if (entrada) {
+        logger.write(entrada);
+        // Erro de tela é P3 (o Error Reporting já guarda a pilha); a mesma
+        // falha 10 vezes em 1 h vira P2 e avisa o admin.
+        ops.registrarDepois({ origem: 'tela', mensagem: entrada.message.split('\n')[0], gravidade: 'P3' });
+      }
     }
     res.status(204).end();
   },
@@ -1867,6 +1921,8 @@ exports.messagingOnNotificationCreate = onDocumentCreated(
   async (event) => {
     const n = event.data && typeof event.data.data === 'function' ? event.data.data() : null;
     if (!n) return;
+    // Interruptor de emergência: pausado, só o aviso essencial sai do sino.
+    if (n.essential !== true && await ops.pausado(getFirestore(getApp(), DATABASE_ID), 'external_messaging')) return;
     try {
       const r = await messaging.handleNotice(deMensagens(), event.params.notifId, n);
       if (r.handled) logger.info('messagingOnNotificationCreate', { notice: event.params.notifId, results: r.results });
@@ -1879,6 +1935,7 @@ exports.messagingOnNotificationCreate = onDocumentCreated(
 exports.messagingQueue = onSchedule(
   { schedule: 'every 10 minutes', timeZone: 'America/Sao_Paulo', region: REGION, timeoutSeconds: 300, memory: '512MiB' },
   async () => {
+    if (await ops.pausado(getFirestore(getApp(), DATABASE_ID), 'external_messaging')) return;
     try {
       const r = await messaging.processQueue(deMensagens());
       if (r.due || r.digests || r.cleaned) logger.info('messagingQueue', r);
@@ -1997,6 +2054,7 @@ exports.duprSubmitWorker = onSchedule(
   { schedule: 'every 15 minutes', timeZone: 'America/Sao_Paulo', region: REGION, timeoutSeconds: 540, memory: '512MiB' },
   async () => {
     const ctx = duprCtx();
+    if (await ops.pausado(ctx.db, 'dupr_submit')) return { skipped: 'pausado' };
     try {
       const r = await duprEnvios.runSubmissions(ctx, () => duprOficial.clienteDuprDe(ctx));
       if (!r.skipped) logger.info('DUPR: passada de envios concluída.', r);
@@ -2239,6 +2297,9 @@ exports.avatarAi = onCall({ region: REGION, timeoutSeconds: 300, memory: '512MiB
   const fn = (Object.hasOwn(avatarAiLib.ACOES, data.action) ? avatarAiLib.ACOES[data.action] : undefined);
   if (!fn) throw new HttpsError('invalid-argument', 'Ação desconhecida.');
   const db = getFirestore(getApp(), DATABASE_ID);
+  if (data.action === 'generate' && await ops.pausado(db, 'avatar_ai')) {
+    throw new HttpsError('unavailable', 'A criação de avatares está pausada pelo admin. Tente mais tarde.');
+  }
   let bucket = null;
   try { bucket = getStorage().bucket(); } catch (err) { logger.warn('avatarAi: Storage indisponível.', err); }
   const actor = { uid: req.auth.uid, name: token.name || '', email: token.email || '', isPlatformAdmin: () => isPlatformAdminUser(req, db) };
