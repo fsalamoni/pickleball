@@ -52,6 +52,24 @@ O editor (`MarkdownEditor`) é o mesmo do fórum do clube; os botões novos
 Cada evento de clube e cada dia de jogo ganha um mural: publicações com texto e
 até 10 fotos, curtidas e comentários.
 
+**Cada evento escolhe (pedido do dono, 2026-12-01).** O mural é uma escolha de
+quem organiza cada evento: o evento pode ser só um dia de jogo simples, que não
+precisa de nada além dos jogos. O mural **nasce desligado**
+(`walls/{chave}.enabled`, ausente = desligado), e quem organiza o liga em Gerir
+evento → "O que este evento usa" (§8.2), no aviso "O mural está desligado neste
+evento" da própria aba ou, no dia de jogo, no cartão Mural. Desligado:
+- a aba Mural some da página do evento e o cartão Mural do dia de jogo só
+  aparece para quem organiza;
+- a função recusa ver, publicar e comentar a quem não organiza
+  (`failed-precondition`); quem organiza segue vendo o que foi guardado;
+- nada é apagado: religar devolve as publicações.
+
+O servidor espelha a escolha no próprio documento (`club_events.wall_on` ou
+`game_days.wall_on`, gravado só pela ação `settings`, como o `finance_on`), e a
+tela decide por ele sem chamar a função. Ligar e desligar entram em
+`audit_logs` (`wall_enabled`, `wall_disabled`). A flag nunca esteve ligada em
+produção, então nenhum mural existente foi desligado.
+
 **Onde aparece.**
 - Evento de clube: aba **Mural** da página do evento (`?aba=mural`; as abas da
   página moram na URL e usam `V2SubTabs`).
@@ -76,7 +94,7 @@ regras de leitura do evento e do dia:
   (`status: 'hidden'`) até quem organiza devolvê-la ou apagá-la. Quem organiza é
   avisado na primeira denúncia.
 - Quem organiza escolhe nos **Ajustes do mural** quem publica (`all` ou
-  `organizers`) e se os comentários ficam abertos.
+  `organizers`), se os comentários ficam abertos e se o mural segue ligado.
 - Remoção por quem organiza avisa o autor e grava em `audit_logs`.
 - Um comentário avisa o autor da publicação.
 
@@ -444,6 +462,33 @@ outros administradores veem a lista e não a mudam.
 - Desligar a flag impede nomear; quem já foi nomeado continua. Apagar o evento
   apaga a lista; a exclusão de conta tira a pessoa da lista.
 
+### 8.2 O que este evento usa
+
+Pedido do dono em 2026-12-01: quem cria o evento liga as ferramentas extras ou
+não, à sua escolha, porque o evento pode ser só um dia de jogo simples ou um
+evento com valores. **Tudo nasce desligado**, e cada ferramenta é escolha do
+evento, não da plataforma (a flag só diz se a ferramenta existe):
+
+| Ferramenta | Desligada (padrão) | Onde liga |
+|---|---|---|
+| Mural | sem aba, sem cartão para quem participa (§3) | "O que este evento usa" ou a própria aba |
+| Financeiro | sem aba Financeiro na página pública, ninguém paga nada (`finance_on`, §6) | Gerir evento → Financeiro |
+| Vagas, acompanhantes e prazo | sem limite, sem acompanhantes, sem prazo (§5) | Gerir evento → Participantes |
+| Convite por link | nenhum link existe até alguém gerar (§4) | Gerir evento → Participantes |
+| Administradores | só quem criou e quem administra o clube (§8.1) | Gerir evento → Administradores |
+| Lembretes automáticos | nenhum (`reminders_on`, §9) | Gerir evento → Avisos |
+
+Presença, Avisos e Tarefas são abas só da organização: quem participa nunca as
+vê, então não pesam no evento simples.
+
+O cartão **"O que este evento usa"** (`EventToolsCard`, aba Dados do evento de
+`V2EventManage`, âncora `evento-ferramentas`) mostra o mural, o financeiro e as
+vagas/convite, cada um com o estado e o botão: o mural liga e desliga ali mesmo
+(ação `settings`), o financeiro e as vagas levam à aba deles. Só aparece o que a
+plataforma ligou (`event_wall`, `event_finance`, `event_invite_links`); sem
+nenhuma das três, o cartão some. "Duplicar" copia também a escolha do mural
+(nunca as publicações).
+
 ## 9. Operação do dia (flag `event_operations`, default OFF)
 
 Ferramentas da organização para o dia a dia do evento de clube, em três abas
@@ -485,7 +530,8 @@ inclusive) e só com a flag.
   qualquer evento (`createClubEvent`, quem duplica é quem cria) e o servidor
   copia os ajustes (`copy_from`, só do mesmo clube, de um evento que a pessoa
   organiza): vagas e acompanhantes, o financeiro (categorias, extras, Pix,
-  tesoureiros, transparência), os administradores que ainda são membros, os
+  tesoureiros, transparência), a escolha do mural (sem as publicações), os
+  administradores que ainda são membros, os
   lembretes e as tarefas desmarcadas. **Não** vão datas, respostas, pagamentos,
   lançamentos, rateio, fechamento nem prazos. A tela leva às Datas do evento
   novo; se a cópia falhar, o evento novo fica e a tela avisa.
@@ -516,7 +562,7 @@ informar o pagamento ou a organização desligar o financeiro tira o item.
 | `evento-financeiro` — configurar, caixa, contas, rateio, fechar | `event_finance` | `evento-financeiro` |
 | `evento-administradores` | `event_admins` | `evento-administradores` |
 | `evento-operacao` — presença, lembretes, aviso, tarefas, duplicar | `event_operations` | `evento-operacao` |
-| `evento-mural` | `event_wall` | `evento-mural` |
+| `evento-mural` — o mural é escolha de cada evento | `event_wall` | `evento-mural`, `evento-ferramentas` |
 
 A pista de rota `/clubes/*/eventos/*/gerir` leva aos artigos da organização e
 `/clubes/*/eventos/*`, aos de quem participa. A página do convite

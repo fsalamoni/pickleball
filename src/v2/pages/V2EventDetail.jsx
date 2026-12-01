@@ -96,7 +96,8 @@ export default function V2EventDetail() {
     { value: 'detalhes', label: showGames ? t('Detalhes e dias de jogo') : t('Detalhes e datas'), icon: Info },
     { value: 'participantes', label: t('Participantes'), icon: Users },
     { value: 'conversa', label: t('Conversa'), icon: MessageSquare },
-    ...(muralOn ? [{ value: 'mural', label: t('Mural'), icon: Images, dica: 'evento-mural-aba' }] : []),
+    // O mural é escolha de quem organiza (`wall_on`, gravado pelo servidor; liga-se em "Gerir evento").
+    ...(muralOn && event.wall_on === true ? [{ value: 'mural', label: t('Mural'), icon: Images, dica: 'evento-mural-aba' }] : []),
   ];
   // A aba aparece só depois que a organização liga o financeiro (`finance_on`,
   // gravado pelo servidor); configurar e o caixa ficam em "Gerir evento".
@@ -106,7 +107,7 @@ export default function V2EventDetail() {
   const organizaAqui = user?.uid === event.created_by || membership?.role === 'admin' || isPlatformAdmin === true;
   const gere = papel.data ? papel.data.organizer === true || papel.data.treasurer === true : organizaAqui;
   if (financeiroVisivel) tabs.push({ value: 'financeiro', label: t('Financeiro'), icon: Wallet, dica: 'evento-financeiro-aba' });
-  const abaAtiva = (tab === 'mural' && !muralOn) || (tab === 'financeiro' && !financeiroVisivel) ? 'detalhes' : tab;
+  const abaAtiva = (tab === 'mural' && !(muralOn && event.wall_on === true)) || (tab === 'financeiro' && !financeiroVisivel) ? 'detalhes' : tab;
 
   return (
     <V2Page>

@@ -118,11 +118,16 @@ describe('operação do evento', () => {
       enabled: true, categories: [{ id: 'adulto', name: 'Adulto', price_cents: 5000 }], extras: [], pay_by_ms: NOW, pix_key: 'x@y.com', split: { a: 1 },
     });
     db.store.docs.set('event_admins/club_event_ev1', { uids: ['ana', 'saiu'] });
+    db.store.docs.set('walls/club_event_ev1', { enabled: true, post_mode: 'organizers', comments: false });
+    db.store.docs.set('wall_posts/p1', { wall: 'club_event_ev1', text: 'foto' });
     await chamar(db, 'org', { action: 'task_add', text: 'Gelo' });
     await chamar(db, 'org', { action: 'task_toggle', task_id: doc(db, 'event_ops/club_event_ev1').tasks[0].id });
     await expect(M.manage(ctx(db), { uid: 'ana' }, { action: 'copy_from', id: 'ev2', from: 'ev1' })).rejects.toThrow(/organiza/);
     const r = await M.manage(ctx(db), { uid: 'org' }, { action: 'copy_from', id: 'ev2', from: 'ev1' });
-    expect(r.copied).toEqual(['seats', 'finance', 'admins', 'ops']);
+    expect(r.copied).toEqual(['wall', 'seats', 'finance', 'admins', 'ops']);
+    expect(doc(db, 'walls/club_event_ev2')).toMatchObject({ enabled: true, post_mode: 'organizers', comments: false });
+    expect(doc(db, 'club_events/ev2').wall_on).toBe(true);
+    expect([...db.store.docs.keys()].filter((k) => k.startsWith('wall_posts/'))).toEqual(['wall_posts/p1']);
     expect(doc(db, 'event_settings/club_event_ev2')).toMatchObject({ capacity: 20, companions_max: 2, respond_by_ms: null });
     const fin = doc(db, 'event_finance/club_event_ev2');
     expect(fin).toMatchObject({ enabled: true, pay_by_ms: null, pix_key: 'x@y.com' });

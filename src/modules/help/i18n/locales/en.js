@@ -2819,4 +2819,12 @@ export default {
   "APAGAR — quem publicou edita e apaga o que é seu; a organização fixa, oculta e apaga o que não cabe, e o autor é avisado.": "DELETE — authors edit and delete their own posts; organizers pin, hide and delete what doesn't belong, and the author is notified.",
   "DENUNCIAR — três denúncias de pessoas diferentes tiram a publicação do ar até a organização devolver ou apagar.": "REPORT — three reports from different people take the post down until the organizers restore or delete it.",
   "este evento do clube": "this club event",
+  "Escolher o que o evento usa": "Choose what the event uses",
+  "Ligar só o que o evento precisa: mural, financeiro, vagas e convite por link.": "Turn on only what the event needs: wall, finance, spots and invite link.",
+  "As escolhas do evento ficam na área da organização.": "The event's choices live in the organizers' area.",
+  "O que este evento usa": "What this event uses",
+  "Tudo começa desligado. Um dia de jogo simples fica assim; um evento com valores liga o financeiro, e quem quiser fotos liga o mural.": "Everything starts off. A simple game day stays that way; an event with fees turns on finance, and whoever wants photos turns on the wall.",
+  "Abra o evento (Clubes → o clube → Eventos). A aba Mural só aparece se a organização ligou o mural daquele evento.": "Open the event (Clubs → the club → Events). The Wall tab only shows if the organizers turned on that event's wall.",
+  "O financeiro é opcional: nasce desligado em cada evento, e um dia de jogo sem dinheiro envolvido fica assim. Em Gerir evento → Financeiro, quem organiza liga o financeiro e nomeia os tesoureiros, que cuidam do dinheiro junto.": "Finance is optional: it starts off in every event, and a game day with no money involved stays that way. In Manage event → Finance, the organizers turn finance on and name the treasurers, who handle the money with them.",
+  "O mural é escolha de quem organiza cada evento: ele nasce desligado e só aparece depois de ligado (em Gerir evento → \"O que este evento usa\" ou, no dia de jogo, no cartão Mural). Ligado, a aba Mural é um espaço de quem participa: textos com fotos, curtidas e comentários. No dia de jogo do clube, o mural é o do evento.": "The wall is the organizers' choice for each event: it starts off and only shows once turned on (in Manage event → \"What this event uses\" or, on a game day, in the Wall card). When on, the Wall tab is a space for participants: posts with photos, likes and comments. On a club game day, the wall is the event's.",
 };

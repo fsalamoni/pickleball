@@ -397,7 +397,9 @@ e os derivados `status`, `amount_cents`, `paid_cents`. Consultas de uma
 igualdade (`target_key`, `payer_uid`), zero índice. Apagados com o evento ou o
 dia; na exclusão de conta a participação fica sem o nome, a observação e o
 comprovante. O sinal público `finance_on` (opcional) mora em
-`club_events/{id}` e `game_days/{id}` e só o servidor grava.
+`club_events/{id}` e `game_days/{id}` e só o servidor grava. O mesmo vale para
+`wall_on` (2026-12-01, flag `event_wall`): o espelho de `walls/{chave}.enabled`,
+gravado pela ação `settings` da `eventWall`; ausente = mural desligado.
 
 ### `event_ledger/{id}` (2026-11-30, flag `event_finance`)
 **Sem regra**: só a função `eventFinance` lê e grava (docs/59 §7). As receitas e

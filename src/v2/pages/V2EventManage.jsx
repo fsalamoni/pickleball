@@ -29,6 +29,7 @@ import { plainTextExcerpt } from '@/core/domain/richText';
 import { t, fmtData } from '@/core/i18n';
 
 const EventAdminsPanel = lazy(() => import('@/v2/components/events/EventAdminsPanel'));
+const EventToolsCard = lazy(() => import('@/v2/components/events/EventToolsCard'));
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
 const EventCheckinPanel = lazy(() => import('@/v2/components/events/ops/EventCheckinPanel'));
 const EventNoticesPanel = lazy(() => import('@/v2/components/events/ops/EventNoticesPanel'));
@@ -154,6 +155,11 @@ export default function V2EventManage() {
               <ExternalLink className="h-4 w-4" aria-hidden="true" /> {t('Ver como quem participa')}
             </Link>
           </V2Surface>
+        )}
+        {aba === 'geral' && (
+          <Suspense fallback={null}>
+            <EventToolsCard event={event} abas={abas} onGo={setAba} />
+          </Suspense>
         )}
         {aba === 'datas' && <V2EventDatesPanel event={event} clubId={clubId} showGames={showGames} gerir />}
         {aba === 'participantes' && <V2EventParticipantsPanel event={event} clubId={clubId} gestao />}

@@ -24,11 +24,17 @@ export function useWallComments(alvo, postId, { enabled = true } = {}) {
   });
 }
 
-/** Qualquer ação do mural; ao terminar, o mural (e os comentários) recarregam. */
+/** Qualquer ação do mural; ao terminar, o mural (e o evento, pelo sinal `wall_on`) recarregam. */
 export function useWallAction(alvo) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ action, ...payload }) => wallAction(action, { kind: alvo.kind, id: alvo.id, ...payload }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: chave(alvo) }),
+    onSuccess: (_r, vars) => {
+      qc.invalidateQueries({ queryKey: chave(alvo) });
+      if (vars?.action === 'settings') {
+        qc.invalidateQueries({ queryKey: ['club-event'] });
+        qc.invalidateQueries({ queryKey: ['game-days', 'detail'] });
+      }
+    },
   });
 }
