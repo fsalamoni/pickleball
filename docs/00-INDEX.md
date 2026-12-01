@@ -48,6 +48,7 @@ Tabela "mudei X → atualizo Y" em [§8](#8-mudei-x--atualizo-y).
 |---|---|
 | [`05-DATA-MODEL.md`](./05-DATA-MODEL.md) | Coleções Firestore, campos, relações, Storage, índices. **Schema.** |
 | [`47-BACKEND-CLOUD-FUNCTIONS.md`](./47-BACKEND-CLOUD-FUNCTIONS.md) | Cada Cloud Function: gatilho, o que escreve, testes, deploy. |
+| [`60-CUSTOS-E-OCORRENCIAS.md`](./60-CUSTOS-E-OCORRENCIAS.md) | Tudo o que roda sozinho (funções, agendas, gatilhos, workflows, APIs) com custo e risco; deploy só quando as funções mudam; ocorrências por gravidade; o que depende do dono. |
 | [`48-PERMISSOES-POR-PERFIL.md`](./48-PERMISSOES-POR-PERFIL.md) | Matriz perfil × recurso e onde cada regra é imposta (regras, função ou só tela). |
 | [`18-RANKINGS.md`](./18-RANKINGS.md) | Quando ranking e rating atualizam; servidor como único escritor. |
 | [`13-NIVEL-UNIFICADO.md`](./13-NIVEL-UNIFICADO.md) | Régua 2.0–8.0 usada em todos os sorteios. |
@@ -105,7 +106,8 @@ Tabela "mudei X → atualizo Y" em [§8](#8-mudei-x--atualizo-y).
 |---|---|
 | Rota, tela, módulo, coleção, índice, função, flag | `npm run docs:inventario` + o doc do assunto |
 | Coleção/campo/regra do Firestore ou Storage | `05-DATA-MODEL.md`, `48-PERMISSOES-POR-PERFIL.md`, `20-SEGURANCA-E-PRIVACIDADE/` se for dado pessoal |
-| Cloud Function | `47-BACKEND-CLOUD-FUNCTIONS.md` |
+| Cloud Function | `47-BACKEND-CLOUD-FUNCTIONS.md` (+ `60-CUSTOS-E-OCORRENCIAS.md` se mudar frequência, gatilho ou o que ela lê/grava em massa) |
+| Workflow do GitHub, deploy, vigilância, API paga de fora | `03-WORKFLOW.md` + `60-CUSTOS-E-OCORRENCIAS.md` |
 | Módulo (comportamento, arquivos-chave) | `src/modules/X/README.md` + seção em `06-MODULES.md` |
 | Componente de UI compartilhado, token, navegação | `07-DESIGN-STANDARD.md` (+ `45`/`30`/`44` se couber) |
 | Campo que escolhe pessoas (dupla, convidado, membro…) | `07-DESIGN-STANDARD.md` §3.2 (`PersonPicker`, guarda `seletorDePessoas`) |

@@ -1159,6 +1159,7 @@ export default {
   "deu certo": "funcionó",
   "falhou": "falló",
   "O último que deu certo foi em {quando}; as funções seguem nessa versão.": "El último que funcionó fue el {quando}; las funciones siguen en esa versión.",
+  "Deploys depois disso não mexeram nas funções e não as publicaram de novo (economia de build). O último foi em {quando}.": "Los despliegues posteriores no tocaron las funciones y no las volvieron a publicar (ahorro de compilación). El último fue el {quando}.",
   "As funções seguem na versão anterior.": "Las funciones siguen en la versión anterior.",
   "O site e as regras não dependem disso.": "El sitio y las reglas no dependen de esto.",
   // Cadastros: panorama, filtros, ordem, paginação e pedido de atualização.

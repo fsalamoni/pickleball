@@ -19,7 +19,7 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { montar } = require('../../../scripts/functions-health.cjs');
+const { montar, fonteNoAr, pedidoDeConferencia } = require('../../../scripts/functions-health.cjs');
 const DEPLOY = readFileSync('.github/workflows/deploy-firebase.yml', 'utf8');
 const VIGIA = readFileSync('.github/workflows/functions-watchdog.yml', 'utf8');
 const E2E = readFileSync('scripts/e2e.sh', 'utf8');
@@ -230,5 +230,62 @@ describe('funções no ar', () => {
     const r = montar(['check', 'nao-existe-1', 'nao-existe-2', 'nao-existe-3', 'nao-existe-4'], new Date());
     expect(r.check).toMatchObject({ expected: 0, published: 0, missing: [], unlabeled: [] });
     expect(() => montar(['outro'], new Date())).toThrow(/modo desconhecido/);
+  });
+});
+
+// 💰 docs/60 §5.1: com `--only`, a CLI nunca pula função sem mudança, e cada
+// função publicada é um build pago. Eram ~140 builds a cada push, mesmo num PR
+// só de tela (conferido no log do deploy do #447: 141 "Successful update").
+describe('funções só são publicadas quando o código delas muda', () => {
+  it('⭐ o deploy compara a impressão do código com a do último deploy inteiro', () => {
+    expect(DEPLOY).toMatch(/FONTE="\$\(git rev-parse HEAD:functions\)-/);
+    expect(DEPLOY).toMatch(/NO_AR=\$\(node scripts\/functions-health\.cjs fonte\)/);
+    expect(DEPLOY).toMatch(/github\.event_name \}\}" = "push" \] && \[ -n "\$NO_AR" \] && \[ "\$NO_AR" = "\$FONTE" \]/);
+    expect(DEPLOY).toMatch(/functions-health\.cjs deploy pulado/);
+    expect(DEPLOY).toMatch(/export FUNCTIONS_SOURCE="\$FONTE"[\s\S]{0,80}bash scripts\/functions-deploy\.sh/);
+  });
+
+  it('⭐ só o deploy que saiu INTEIRO vale como referência (qualquer dúvida publica tudo)', () => {
+    expect(fonteNoAr(null)).toBe('');
+    expect(fonteNoAr({ deploy: { ok: false, source: 'abc' } })).toBe('');
+    expect(fonteNoAr({ deploy: { ok: true, failed: ['x'], source: 'abc' } })).toBe('');
+    expect(fonteNoAr({ deploy: { ok: true, failed: [] } })).toBe('');
+    expect(fonteNoAr({ deploy: { ok: true, failed: [], source: 'abc-123' } })).toBe('abc-123');
+  });
+
+  it('o deploy bom grava a impressão; a falha a apaga', () => {
+    const antes = process.env.FUNCTIONS_SOURCE;
+    process.env.FUNCTIONS_SOURCE = 'tree-1';
+    try {
+      expect(montar(['deploy', 'ok'], new Date()).deploy.source).toBe('tree-1');
+      expect(montar(['deploy', 'falhou', 'Error: x'], new Date()).deploy.source).toBeNull();
+    } finally {
+      if (antes === undefined) delete process.env.FUNCTIONS_SOURCE; else process.env.FUNCTIONS_SOURCE = antes;
+    }
+  });
+
+  it('o deploy pulado não mexe no que diz qual versão está no ar', () => {
+    const agora = new Date('2026-12-01T12:00:00Z');
+    const d = montar(['deploy', 'pulado'], agora).deploy;
+    expect(d).toMatchObject({ skipped_at: agora });
+    expect(d).not.toHaveProperty('ok');
+    expect(d).not.toHaveProperty('at');
+    expect(d).not.toHaveProperty('source');
+  });
+
+  it('⭐ a vigilância republica SÓ as que sumiram, e pede a conferência do ranking', () => {
+    expect(VIGIA).toMatch(/FUNCOES_SO="\$\(cat faltando\.txt sem_rotulo\.txt/);
+    const SCRIPT = readFileSync('scripts/functions-deploy.sh', 'utf8');
+    expect(SCRIPT).toMatch(/if \[ -n "\$\{FUNCOES_SO:-\}" \]; then/);
+    const dir = mkdtempSync(join(tmpdir(), 'saude-'));
+    const arq = (nome, l) => { const p = join(dir, nome); writeFileSync(p, l.join('\n')); return p; };
+    expect(pedidoDeConferencia(['check', arq('e', ['a']), arq('p', []), arq('f', ['a']), arq('s', [])], 5)).toEqual({ catchup_requested_ms: 5 });
+    expect(pedidoDeConferencia(['check', arq('e2', ['a']), arq('p2', ['a']), arq('f2', []), arq('s2', [])], 5)).toBeNull();
+    expect(pedidoDeConferencia(['deploy', 'ok'], 5)).toBeNull();
+  });
+
+  it('a política de limpeza das imagens roda a cada deploy, sem derrubá-lo', () => {
+    expect(DEPLOY).toMatch(/firebase functions:artifacts:setpolicy --location southamerica-east1 --days 1/);
+    expect(DEPLOY).toMatch(/Política de limpeza das imagens das funções \(non-fatal\)/);
   });
 });

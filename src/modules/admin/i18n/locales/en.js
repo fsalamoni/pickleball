@@ -1159,6 +1159,7 @@ export default {
   "deu certo": "succeeded",
   "falhou": "failed",
   "O último que deu certo foi em {quando}; as funções seguem nessa versão.": "The last successful one was on {quando}; the functions remain on that version.",
+  "Deploys depois disso não mexeram nas funções e não as publicaram de novo (economia de build). O último foi em {quando}.": "Later deploys did not touch the functions and did not republish them (saves builds). The latest was on {quando}.",
   "As funções seguem na versão anterior.": "The functions remain on the previous version.",
   "O site e as regras não dependem disso.": "The site and the rules do not depend on this.",
   // Cadastros: panorama, filtros, ordem, paginação e pedido de atualização.

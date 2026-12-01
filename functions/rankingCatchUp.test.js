@@ -19,6 +19,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const {
   impressaoDosResultados, precisaRecuperar, recuperarSeFaltou,
+  motivoDaConferencia, CONFERENCIA_PERIODICA_MS,
 } = require('./rankingCatchUp.js');
 
 const impressao = (over = {}) => impressaoDosResultados({
@@ -82,8 +83,8 @@ describe('precisaRecuperar', () => {
   });
 });
 
-/** Banco mínimo: só o documento do trabalhador de ranking. */
-function bancoCom(worker) {
+/** Banco mínimo: só o documento do trabalhador de ranking. `gravados` guarda os `set`. */
+function bancoCom(worker, gravados = []) {
   return {
     collection: (nome) => ({
       doc: (id) => ({
@@ -91,10 +92,57 @@ function bancoCom(worker) {
           const existe = nome === 'platform_settings' && id === 'ranking_worker' && worker !== undefined;
           return { exists: existe, data: () => worker };
         },
+        set: async (dados) => { gravados.push(dados); },
       }),
     }),
   };
 }
+
+const HORA = 60 * 60 * 1000;
+const AGORA = Date.UTC(2026, 11, 1, 12);
+
+describe('motivoDaConferencia — por ocorrência, não por relógio', () => {
+  it('nunca conferiu: confere', () => {
+    expect(motivoDaConferencia({}, AGORA)).toBe('sem-registro');
+    expect(motivoDaConferencia(undefined, AGORA)).toBe('sem-registro');
+  });
+
+  it('⭐ conferida há 30 min e nada aconteceu: NÃO lê a base (era a cada 30 min, sempre)', () => {
+    expect(motivoDaConferencia({ last_catchup_ms: AGORA - 0.5 * HORA }, AGORA)).toBeNull();
+  });
+
+  it('⭐ a vigilância recriou funções apagadas: confere na hora', () => {
+    expect(motivoDaConferencia({ last_catchup_ms: AGORA - HORA, catchup_requested_ms: AGORA - 60_000 }, AGORA)).toBe('pedido');
+  });
+
+  it('pedido antigo, já atendido, não conta de novo', () => {
+    expect(motivoDaConferencia({ last_catchup_ms: AGORA - HORA, catchup_requested_ms: AGORA - 2 * HORA }, AGORA)).toBeNull();
+  });
+
+  it('⭐ a última passada falhou depois da conferência: confere', () => {
+    const w = { last_catchup_ms: AGORA - HORA, last_run_at: AGORA - 2 * HORA, last_error_at: { toMillis: () => AGORA - 0.2 * HORA } };
+    expect(motivoDaConferencia(w, AGORA)).toBe('falha');
+  });
+
+  it('erro velho, com passada boa depois, não conta', () => {
+    const w = { last_catchup_ms: AGORA - HORA, last_error_at: AGORA - 0.5 * HORA, last_run_at: AGORA - 0.2 * HORA };
+    expect(motivoDaConferencia(w, AGORA)).toBeNull();
+  });
+
+  it('⭐ passada que começou e morreu no meio (lease preso): confere', () => {
+    const w = { last_catchup_ms: AGORA - HORA, running_since: { toMillis: () => AGORA - 20 * 60_000 } };
+    expect(motivoDaConferencia(w, AGORA)).toBe('lease-preso');
+  });
+
+  it('passada em curso há poucos minutos não é lease preso', () => {
+    const w = { last_catchup_ms: AGORA - HORA, running_since: AGORA - 3 * 60_000 };
+    expect(motivoDaConferencia(w, AGORA)).toBeNull();
+  });
+
+  it('rede de segurança: a cada 6 h confere de qualquer jeito', () => {
+    expect(motivoDaConferencia({ last_catchup_ms: AGORA - CONFERENCIA_PERIODICA_MS }, AGORA)).toBe('periodica');
+  });
+});
 
 const silencioso = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
@@ -132,6 +180,25 @@ describe('recuperarSeFaltou', () => {
       requestRankingRecompute, lerImpressao: async () => impressao(), logger: silencioso,
     });
     expect(requestRankingRecompute).toHaveBeenCalledTimes(1);
+  });
+
+  it('⭐ sem motivo: lê só o documento do trabalhador (nem a lista de torneios)', async () => {
+    const requestRankingRecompute = vi.fn();
+    const lerImpressao = vi.fn();
+    const res = await recuperarSeFaltou(bancoCom({ last_catchup_ms: AGORA - HORA }), {
+      requestRankingRecompute, lerImpressao, logger: silencioso, agoraMs: AGORA,
+    });
+    expect(res).toEqual({ ran: false, reason: 'sem-motivo' });
+    expect(lerImpressao).not.toHaveBeenCalled();
+    expect(requestRankingRecompute).not.toHaveBeenCalled();
+  });
+
+  it('com motivo: confere e marca a conferência (com o motivo)', async () => {
+    const gravados = [];
+    await recuperarSeFaltou(bancoCom({ last_result: { fingerprint: impressao() } }, gravados), {
+      requestRankingRecompute: vi.fn(), lerImpressao: async () => impressao(), logger: silencioso, agoraMs: AGORA,
+    });
+    expect(gravados).toEqual([{ last_catchup_ms: AGORA, last_catchup_reason: 'sem-registro' }]);
   });
 
   it('recálculo já em curso (lease): devolve coalesced, sem erro', async () => {

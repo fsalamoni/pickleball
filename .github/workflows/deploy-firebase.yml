@@ -293,6 +293,27 @@ jobs:
           # (2026-09-24, nos dois sentidos). O script é o MESMO que a
           # vigilância (functions-watchdog.yml) usa para recriar o que sumir.
           # Há teste travando isto: src/core/guards/deployFunctions.test.js
+          #
+          # 💰 SÓ QUANDO O CÓDIGO DAS FUNÇÕES MUDOU (docs/60 §5.1). O deploy por
+          # nome faz a CLI publicar TODAS as funções sempre (com `--only`, ela
+          # nunca pula a que não mudou), e cada uma é um build pago no Cloud
+          # Build: eram ~140 builds a cada push, mesmo num PR só de tela. A
+          # impressão é o tree do git da pasta functions/ + a seção functions do
+          # firebase.json; se é a mesma do último deploy que saiu INTEIRO, nada
+          # é publicado. Rodar o workflow à mão (workflow_dispatch) publica sempre.
+          FONTE="$(git rev-parse HEAD:functions)-$(jq -cS '.functions' firebase.json | sha1sum | cut -c1-12)"
+          NO_AR=$(node scripts/functions-health.cjs fonte)
+          if [ "${{ github.event_name }}" = "push" ] && [ -n "$NO_AR" ] && [ "$NO_AR" = "$FONTE" ]; then
+            echo "As funções não mudaram desde o último deploy que saiu inteiro ($FONTE): nada a publicar."
+            node scripts/functions-health.cjs deploy pulado
+            {
+              echo "## Cloud Functions sem mudança"
+              echo ""
+              echo "O código das funções é o mesmo do último deploy bom; nada foi publicado (economia de ~140 builds). Para forçar, rode este workflow à mão."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          export FUNCTIONS_SOURCE="$FONTE"
           OUT=$(bash scripts/functions-deploy.sh)
           RC=$?
           echo "$OUT"
@@ -340,6 +361,30 @@ jobs:
           fi
           # Não falha o job: Hosting/Firestore já foram aplicados; a vigilância refaz o
           # deploy das funções que faltarem e avisa por e-mail (job em vermelho).
+          exit 0
+
+      # 💰 Imagens antigas das funções (docs/60 §5.2). Cada build deixa uma
+      # imagem no Artifact Registry (gcf-artifacts, southamerica-east1), e a
+      # limpeza que a CLI tenta depois do deploy falha por permissão ("Unhandled
+      # error cleaning up build images") — as imagens se acumulam e o
+      # armazenamento é cobrado. A política do repositório apaga as com mais de
+      # 1 dia (o padrão do Firebase; as funções no ar não dependem delas). É a
+      # mesma chamada idempotente a cada deploy: já configurada, não muda nada.
+      # Sem permissão, avisa (o dono configura uma vez no console).
+      - name: Política de limpeza das imagens das funções (non-fatal)
+        run: |
+          set +e
+          OUT=$(firebase functions:artifacts:setpolicy --location southamerica-east1 --days 1 --project "$FIREBASE_PROJECT_ID" --non-interactive --force 2>&1)
+          RC=$?
+          echo "$OUT"
+          if [ $RC -ne 0 ]; then
+            echo "::warning title=Limpeza das imagens das funções::Não deu para configurar a política de limpeza do Artifact Registry (veja o log). Sem ela, as imagens de cada deploy se acumulam e são cobradas. Configure uma vez: docs/60-CUSTOS-E-OCORRENCIAS.md §8."
+            {
+              echo "## ⚠️ Política de limpeza das imagens não configurada"
+              echo ""
+              echo "As imagens de build das funções se acumulam no Artifact Registry. Passo a passo para o dono: docs/60-CUSTOS-E-OCORRENCIAS.md §8."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           exit 0
 
       # Wave C.4: backfill dos rankings de clube após deploy das

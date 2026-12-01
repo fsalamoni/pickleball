@@ -110,9 +110,12 @@ jobs:
         if: steps.conferir.outcome == 'success'
         run: node scripts/functions-health.cjs check esperadas.txt publicadas.txt faltando.txt sem_rotulo.txt sobrando.txt
 
+      # Só as que sumiram ou estão sem o rótulo, pelo nome: cada função
+      # publicada é um build pago, e republicar as 140 por causa de uma era o
+      # custo maior da vigilância (docs/60 §5.1).
       - name: Publicar de novo o que sumiu
         if: steps.conferir.outputs.faltando == 'true' || steps.conferir.outputs.sem_rotulo == 'true'
-        run: bash scripts/functions-deploy.sh
+        run: FUNCOES_SO="$(cat faltando.txt sem_rotulo.txt | sort -u | paste -sd, -)" bash scripts/functions-deploy.sh
 
       - name: Avisar (falha proposital)
         if: steps.conferir.outputs.faltando == 'true'

@@ -164,9 +164,10 @@ exports.recomputeRankingOnLeagueChange = onDocumentWritten(
 //     nunca é reprocessado. Em 2026-09-22 o deploy de outro aplicativo do
 //     mesmo projeto Firebase apagou as funções daqui, e o dia de jogo
 //     publicado naquela noite ficou fora do ranking 2.0–8.0 até alguém
-//     perceber. A cada 30 min esta função compara o que a última passada leu
-//     com o que o banco tem hoje (duas contagens + torneios) e só recalcula
-//     quando falta alguma coisa — em dia, ela não grava nada.
+//     perceber. A cada 30 min esta função lê UM documento e só confere a base
+//     (duas contagens + torneios + ligas) quando há motivo: a vigilância
+//     recriou funções, a última passada falhou ou travou, ou 6 h sem conferir
+//     (`motivoDaConferencia`, docs/60 §5.3). Faltando passada, recalcula.
 exports.catchUpPlatformRankings = onSchedule(
   {
     schedule: 'every 30 minutes',
