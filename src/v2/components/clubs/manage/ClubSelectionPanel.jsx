@@ -16,9 +16,9 @@ import {
   normalizeCallup, occupies, validateCallup,
 } from '@/modules/clubs/domain/selection';
 import { LIVE_MEMBER_STATUSES } from '@/modules/federations/domain/membership';
-import { normalizaBusca as normaliza } from '../../federations/manage/listTools';
+import PersonPicker from '@/v2/components/people/PersonPicker';
 import { dataCurta } from '../../federations/referees/refUi';
-import { V2Avatar, V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Field, V2Input, V2SearchInput, V2Select, V2Skeleton, V2Surface, V2Textarea, V2Toggle } from '@/v2/ui/primitives';
+import { V2Avatar, V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Field, V2Input, V2Select, V2Skeleton, V2Surface, V2Textarea, V2Toggle } from '@/v2/ui/primitives';
 import { t } from '@/core/i18n';
 
 const TOM_STATUS = { draft: 'neutral', open: 'green', closed: 'blue', cancelled: 'red' };
@@ -79,16 +79,16 @@ function ConvocacaoDialog({ club, cu, onFechar }) {
 }
 
 function ConvocarDialog({ club, cu, affiliationsQ, jaConvocados, onFechar }) {
-  const [busca, setBusca] = useState('');
   const [alvo, setAlvo] = useState(null);
   const [papel, setPapel] = useState('athlete');
   const [rotulo, setRotulo] = useState('');
   const m = useClubSelectionAction(club.id);
-  const termo = normaliza(busca.trim());
+  // Todos os associados em dia, sem corte; quem já foi convocado aparece com o motivo.
   const candidatos = useMemo(
-    () => (affiliationsQ.data || []).filter((mb) => LIVE_MEMBER_STATUSES.includes(mb.status) && mb.user_id && !jaConvocados.has(mb.user_id) && (!termo || normaliza(mb.user_name).includes(termo))).slice(0, 8),
-    [affiliationsQ.data, jaConvocados, termo],
+    () => (affiliationsQ.data || []).filter((mb) => LIVE_MEMBER_STATUSES.includes(mb.status) && mb.user_id),
+    [affiliationsQ.data],
   );
+  const jaVai = useMemo(() => new Map([...jaConvocados].map((uid) => [uid, t('Já convocado')])), [jaConvocados]);
   const enviar = (e) => {
     e.preventDefault();
     if (!alvo) return;
@@ -104,16 +104,21 @@ function ConvocarDialog({ club, cu, affiliationsQ, jaConvocados, onFechar }) {
         <DialogDescription>{t('A pessoa é avisada e tem {dias} dias para responder. Menor de idade só é convocado com o responsável legal registrado e autorizando.', { dias: cu.accept_days })}</DialogDescription>
         <form onSubmit={enviar} noValidate className="mt-4 space-y-4">
           <V2Field label={t('Associado')} htmlFor="cs-conv-busca" required>
-            {alvo ? (
-              <div className="flex items-center gap-2 text-sm"><span className="font-bold text-ink">{alvo.user_name}</span><V2Button type="button" size="sm" variant="ghost" onClick={() => setAlvo(null)}>{t('Trocar')}</V2Button></div>
-            ) : (
-              <>
-                <V2SearchInput id="cs-conv-busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={t('Nome do associado')} aria-label={t('Buscar associado')} />
-                {affiliationsQ.isError && <p className="mt-1 text-xs text-red-600">{t('Não carregaram os associados.')}</p>}
-                {termo && candidatos.length > 0 && <ul className="mt-2 divide-y divide-gray-100 rounded-2xl border border-gray-100">{candidatos.map((mb) => <li key={mb.id}><button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-gray-50" onClick={() => setAlvo(mb)}>{mb.user_name}</button></li>)}</ul>}
-                {termo && affiliationsQ.isSuccess && !candidatos.length && <p className="mt-1 text-xs text-gray-500">{t('Ninguém com esse nome entre os associados.')}</p>}
-              </>
-            )}
+            <PersonPicker
+              id="cs-conv-busca"
+              pessoas={candidatos}
+              carregando={affiliationsQ.isLoading}
+              falhou={affiliationsQ.isError}
+              onRetry={() => affiliationsQ.refetch()}
+              tituloFalha={t('Não carregaram os associados.')}
+              excluir={jaVai}
+              selecionados={alvo ? [alvo] : []}
+              onChange={(lista) => setAlvo(lista[0] || null)}
+              detalhe={(mb) => mb.member_number || ''}
+              placeholder={t('Nome do associado')}
+              rotulo={t('Buscar associado')}
+              vazio={t('Ninguém com esse nome entre os associados.')}
+            />
           </V2Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <V2Field label={t('Como vai')} htmlFor="cs-conv-papel"><V2Select id="cs-conv-papel" value={papel} onChange={(e) => setPapel(e.target.value)}>{CALLUP_ROLES.map((r) => <option key={r} value={r}>{t(CALLUP_ROLE_LABELS[r])}</option>)}</V2Select></V2Field>

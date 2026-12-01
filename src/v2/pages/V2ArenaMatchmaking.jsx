@@ -29,7 +29,7 @@ import { ARENA_MODULE_ID } from '@/modules/arenas/domain/modules';
 import { useMyUnifiedLevel, useUnifiedLevels } from '@/modules/rating/hooks/useMyUnifiedLevel';
 import { formatLevel } from '@/modules/arenas/domain/openMatch';
 import {
-  topMatches,
+  sortByMatchScore,
   scoreLabel,
   scoreTone,
   normalizeMatchmakingCriteria,
@@ -37,6 +37,7 @@ import {
 import { V2Badge, V2Button, V2EmptyState, V2Skeleton, V2Surface, V2ErrorState, V2BackLink, V2Page, PAGE_TITLE } from '@/v2/ui/primitives';
 import { t, tn } from '@/core/i18n';
 import { NumberInput } from '@/components/ui/input';
+import { MostrarMais, useListaProgressiva } from '@/v2/ui/listaProgressiva';
 
 function MatchCard({ candidate, score, arenaId, onChat }) {
   const tone = scoreTone(score);
@@ -104,10 +105,11 @@ export default function V2ArenaMatchmaking() {
   );
   const criteria = criteriaValidation.value;
 
-  // Candidatos: todos menos eu. Cortado antes de buscar nível, para o lote
-  // não crescer sem limite numa plataforma grande.
+  // Candidatos: todos menos eu — sem corte. Até 2026-12-01 só os 120
+  // primeiros do diretório eram considerados, e quem vinha depois nunca
+  // aparecia como sugestão, por melhor que fosse o encaixe.
   const candidates = useMemo(
-    () => athletes.filter((a) => a.uid && a.uid !== user?.uid).slice(0, 120),
+    () => athletes.filter((a) => a.uid && a.uid !== user?.uid),
     [athletes, user],
   );
 
@@ -127,8 +129,10 @@ export default function V2ArenaMatchmaking() {
       ...a,
       level: Number.isFinite(levels[a.uid]) ? levels[a.uid] : null,
     }));
-    return topMatches(eu, comNivel, criteria, 30);
+    // Todos os que passam nos critérios, do melhor encaixe ao pior.
+    return sortByMatchScore(eu, comNivel, criteria);
   }, [user?.uid, meuNivel, arena?.city, arena?.state, candidates, levels, criteria]);
+  const prog = useListaProgressiva(matches.length, criteria);
 
   // Sem login
   if (!user) {
@@ -285,7 +289,7 @@ export default function V2ArenaMatchmaking() {
             {tn(matches.length, '{n} sugestão para você', '{n} sugestões para você')}
           </p>
           <div className="space-y-2">
-            {matches.map((m) => (
+            {matches.slice(0, prog.visiveis).map((m) => (
               <MatchCard
                 key={m.uid}
                 candidate={m}
@@ -295,6 +299,7 @@ export default function V2ArenaMatchmaking() {
               />
             ))}
           </div>
+          <MostrarMais {...prog} />
         </div>
       )}
     </V2Page>

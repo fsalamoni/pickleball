@@ -107,8 +107,13 @@ chat tinha caixas de seleção, o circuito um `<select>` com a plataforma toda.
 O que o padrão garante, e que nenhuma tela reescreve:
 
 - **lista já aberta**, em ordem alfabética, com foto, nome e cidade; a busca
-  (nome ou cidade, sem acento) só **estreita**; até 50 por vez, com o aviso
-  "filtre para achar as outras";
+  (nome, cidade ou o `detalhe` da linha, sem acento) só **estreita**;
+  **sem limite de nomes** (pedido do dono, 2026-12-01: até então só os 50
+  primeiros apareciam e o resto exigia digitar) — a tela desenha 100 por vez
+  e o lote seguinte entra sozinho quando a pessoa rola até o fim
+  (`useListaProgressiva` + `MostrarMais`, `src/v2/ui/listaProgressiva.jsx`),
+  com o botão "Mostrar mais (N restantes)" como reserva; `buscaInicial` abre
+  já filtrando (ex.: o nome do convidado a vincular a uma conta);
 - quem não pode ser escolhido aparece **com o motivo** (`excluir`: Map id →
   motivo) e sem botão — sumir calado faz achar que a pessoa não tem conta;
   quem não deve nem aparecer (a própria pessoa) sai por `ocultar`;
@@ -126,8 +131,17 @@ perfis (`diretorio="todos"`, gestão). O item volta como veio. Wrappers que
 só adaptam o formato do valor podem existir (`PartnerPicker`,
 `AthleteMultiPicker`, `FedPersonPicker`, o `AthletePicker` da recepção), mas
 **renderizam o `PersonPicker`**. Guarda: `src/core/guards/seletorDePessoas.test.js`
-(reprova componente `…Picker` de pessoas que não o use e a volta de um
-seletor próprio nas telas convertidas).
+(reprova componente `…Picker` de pessoas que não o use, a volta de um
+seletor próprio nas telas convertidas e o corte da lista em N nomes).
+
+Em 2026-12-01 viraram `PersonPicker` as buscas feitas à mão que paravam em
+6–8 nomes: vincular conta na inscrição do torneio, convocação e quadro de
+proteção do clube, sanção da federação, unificar contas (admin), incluir
+membro e parceiro professor (arena); o vincular convidado do dia de jogo
+deixou de cortar em 50. As fontes também deixaram de cortar: `listCoaches`
+(era 100 de 500), `listArenaMembers` (era 200), o "buscar parceiro" da arena
+(eram os 120 primeiros do diretório e só 30 na tela) e o nível unificado (era
+300 atletas, docs/13 §6).
 
 ### 3.3 Campos padrão — use sempre estes
 

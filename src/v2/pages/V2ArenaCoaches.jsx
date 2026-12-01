@@ -12,7 +12,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  GraduationCap, Search, Plus, Trash2, Pause, Play, MapPin,
+  GraduationCap, Plus, Trash2, Pause, Play, MapPin,
 } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useArena, useMyManagedArenas } from '@/modules/arenas/hooks/useArenas';
@@ -21,11 +21,12 @@ import {
   useRemoveCoachResidency, useUpdateCoachResidency,
 } from '@/modules/coaches/hooks/useCoaches';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import PersonPicker from '@/v2/components/people/PersonPicker';
 import {
   PARTNERSHIP_LABEL, partnershipStatus, partnershipToggle,
 } from '@/modules/arenas/domain/coachRoster';
 import {
-  V2Badge, V2Button, V2EmptyState, V2Field, V2SearchInput,
+  V2Badge, V2Button, V2EmptyState, V2Field,
   V2Skeleton, V2Surface, V2Textarea,
   V2ErrorState, V2BackLink, V2Page,
   PAGE_TITLE,
@@ -37,17 +38,12 @@ import { t } from '@/core/i18n';
 export function AddPartner({ arenaId, linkedIds, onDone }) {
   const { data: coaches = [], isLoading, isError: buscaFalhou, refetch: refazerBusca } = useCoaches({ acceptingOnly: false });
   const add = useAddCoachResidency();
-  const [q, setQ] = useState('');
   const [notes, setNotes] = useState('');
   const [selected, setSelected] = useState(null);
 
-  const results = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return coaches
-      .filter((c) => !linkedIds.has(c.id))
-      .filter((c) => !term || `${c.display_name} ${(c.modalities || []).join(' ')} ${(c.regions || []).join(' ')}`.toLowerCase().includes(term))
-      .slice(0, 8);
-  }, [coaches, q, linkedIds]);
+  // O id do professor é o do documento (o vínculo grava `coach_id`).
+  const professores = useMemo(() => coaches.map((c) => ({ ...c, user_id: c.id })), [coaches]);
+  const jaParceiro = useMemo(() => new Map([...linkedIds].map((id) => [id, t('Já é parceiro')])), [linkedIds]);
 
   const handleAdd = async () => {
     if (!selected) return;
@@ -87,43 +83,20 @@ export function AddPartner({ arenaId, linkedIds, onDone }) {
         </div>
       ) : (
         <div className="mt-3">
-          <V2SearchInput icon={Search} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Buscar professor por nome, modalidade ou região…')} />
-          <div className="mt-3 space-y-2">
-            {isLoading ? (
-              <V2Skeleton lines={3} />
-            ) : buscaFalhou ? (
-              <V2ErrorState
-                inline
-                title={t('Não foi possível buscar os professores')}
-                description={t('A lista de professores da plataforma não chegou.')}
-                onRetry={() => refazerBusca()}
-              />
-            ) : results.length === 0 ? (
-              <p className="text-sm text-gray-500">
-                {coaches.filter((c) => !linkedIds.has(c.id)).length === 0
-                  ? t('Todos os professores disponíveis já são parceiros.')
-                  : t('Nenhum professor encontrado. Ele precisa ter um perfil de professor na plataforma.')}
-              </p>
-            ) : (
-              results.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setSelected(c)}
-                  className="flex w-full items-center gap-3 rounded-2xl border border-gray-100 bg-white p-3 text-left transition-colors hover:border-ink"
-                >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-ink text-xs font-bold text-acid">
-                    {c.display_name?.[0] || '?'}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-ink line-clamp-1">{c.display_name}</p>
-                    {c.modalities?.length > 0 && <p className="text-xs text-gray-500 line-clamp-1">{c.modalities.join(' · ')}</p>}
-                  </div>
-                  <Plus className="h-4 w-4 text-gray-400" />
-                </button>
-              ))
-            )}
-          </div>
+          {/* Todos os professores da plataforma, sem corte; quem já é parceiro aparece com o motivo. */}
+          <PersonPicker
+            pessoas={professores}
+            carregando={isLoading}
+            falhou={buscaFalhou}
+            onRetry={() => refazerBusca()}
+            tituloFalha={t('Não foi possível buscar os professores')}
+            excluir={jaParceiro}
+            onEscolher={setSelected}
+            rotuloAcao={t('Escolher')}
+            detalhe={(c) => [(c.modalities || []).join(' · '), (c.regions || []).join(', ')].filter(Boolean).join(' — ')}
+            placeholder={t('Buscar professor por nome, modalidade ou região…')}
+            vazio={t('Nenhum professor encontrado. Ele precisa ter um perfil de professor na plataforma.')}
+          />
           <div className="mt-3 flex justify-end">
             <V2Button type="button" variant="ghost" onClick={onDone}>{t('Fechar')}</V2Button>
           </div>

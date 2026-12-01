@@ -48,6 +48,7 @@ import {
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useAthletes } from '@/modules/athletes/hooks/useAthletes';
 import ModalityRegistrationDialog from '@/modules/tournament/components/ModalityRegistrationDialog';
+import PersonPicker from '@/v2/components/people/PersonPicker';
 import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat';
 import TeamRegistrationDialog from '@/v2/components/tournament/TeamRegistrationDialog';
 import PixPaymentDialog from '@/modules/tournament/components/PixPaymentDialog';
@@ -429,17 +430,12 @@ function PlayerFields({ prefix, value, onChange }) {
  * de uma pessoa para outra, e isso não se faz por um lápis.
  */
 function AccountLinkField({ label, nome, athletes, ready, failed, excluded, onPick, picked }) {
-  const [busca, setBusca] = useState(nome || '');
-  const pessoas = React.useMemo(() => {
-    const q = busca.trim().toLowerCase();
-    if (!q) return [];
-    return athletes
-      .filter((a) => a.id && !excluded.has(a.id))
-      .map((a) => ({ user_id: a.id, name: a.platform_name || a.full_name || 'Atleta', photo_url: a.photo_url || '', city: a.city || '' }))
-      .filter((a) => a.name.toLowerCase().includes(q))
-      .sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'))
-      .slice(0, 6);
-  }, [athletes, excluded, busca]);
+  // Todos os atletas que ainda não estão nesta inscrição — sem corte; o
+  // seletor abre já filtrando pelo nome digitado.
+  const pessoas = React.useMemo(() => athletes
+    .filter((a) => a.id && !excluded.has(a.id))
+    .map((a) => ({ user_id: a.id, name: a.platform_name || a.full_name || 'Atleta', photo_url: a.photo_url || '', city: a.city || '' })),
+  [athletes, excluded]);
 
   return (
     <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3">
@@ -453,32 +449,19 @@ function AccountLinkField({ label, nome, athletes, ready, failed, excluded, onPi
           <V2Button size="sm" variant="ghost" onClick={() => onPick(null)}>{t('Trocar')}</V2Button>
         </div>
       ) : (
-        <>
-          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={t('Buscar atleta pelo nome…')} />
-          {busca.trim() && (
-            <div className="mt-1.5 space-y-1">
-              {failed ? (
-                <p className="py-2 text-xs text-red-600">{t('A lista de atletas não carregou. Feche e abra de novo para tentar.')}</p>
-              ) : !ready ? (
-                // Sem a lista de atletas na mão, "nenhum atleta" seria mentira
-                // (docs/27-FALHA-NAO-E-VAZIO.md).
-                <p className="py-2 text-xs text-gray-500">{t('A lista de atletas ainda não chegou — feche e abra de novo em instantes.')}</p>
-              ) : pessoas.length === 0 ? (
-                <p className="py-2 text-xs text-gray-500">{t('Nenhum atleta com esse nome. Busque só pelo primeiro nome.')}</p>
-              ) : pessoas.map((p) => (
-                <button
-                  key={p.user_id}
-                  type="button"
-                  onClick={() => onPick(p)}
-                  className="flex w-full items-center justify-between gap-2 rounded-lg border border-gray-100 bg-white px-3 py-1.5 text-left text-sm hover:border-gray-300"
-                >
-                  <span className="truncate font-medium text-ink">{p.name}</span>
-                  {p.city && <span className="shrink-0 text-xs text-gray-500">{p.city}</span>}
-                </button>
-              ))}
-            </div>
-          )}
-        </>
+        // Sem a lista de atletas na mão, "nenhum atleta" seria mentira
+        // (docs/27-FALHA-NAO-E-VAZIO.md): o seletor mostra carregando/falha.
+        <PersonPicker
+          pessoas={pessoas}
+          carregando={!ready && !failed}
+          falhou={failed}
+          tituloFalha={t('A lista de atletas não carregou. Feche e abra de novo para tentar.')}
+          onEscolher={onPick}
+          rotuloAcao={t('Escolher')}
+          buscaInicial={nome || ''}
+          placeholder={t('Buscar atleta pelo nome…')}
+          vazio={t('Nenhum atleta com esse nome. Busque só pelo primeiro nome.')}
+        />
       )}
     </div>
   );

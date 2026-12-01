@@ -2660,7 +2660,6 @@ export default {
   "Montar os cargos, nomear com mandato e passar a administração.": "Set up positions, appoint with a term and hand over the administration.",
   "Monte o orçamento de {ano} e leve-o à aprovação.": "Build the {ano} budget and take it for approval.",
   "Mostrando {n} de {total}. Busque pelo nome para achar os outros.": "Showing {n} of {total}. Search by name to find the others.",
-  "mostrando as {n} primeiras; filtre para achar as outras": "showing the first {n}; filter to find the others",
   "Mostrando os {n} melhores.": "Showing the top {n}.",
   "Mostrar mais ({n})": "Show more ({n})",
   "Mostrar o nível oficial na verificação pública da carteirinha": "Show the official level on the card's public verification",

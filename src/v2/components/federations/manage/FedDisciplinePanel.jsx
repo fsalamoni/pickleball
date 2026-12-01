@@ -18,11 +18,12 @@ import { fedModuleOn } from '@/modules/federations/domain/federation';
 import { canAppeal, reportProtocol, sanctionInForce, sortReports, sortSanctions, validateSanctionInput } from '@/modules/federations/domain/discipline';
 import { formatBrlCents, parseBrlCents } from '@/modules/federations/domain/charges';
 import { LIVE_MEMBER_STATUSES } from '@/modules/federations/domain/membership';
+import PersonPicker from '@/v2/components/people/PersonPicker';
 import { DISCIPLINE_BASIS_LABELS, DISCIPLINE_KIND, DISCIPLINE_KIND_LABELS, DISCIPLINE_STATUS, DISCIPLINE_STATUS_LABELS, REPORT_KIND_LABELS, REPORT_STATUS, REPORT_STATUS_LABELS } from '@/modules/federations/domain/constants';
-import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Field, V2FilterChip, V2Input, V2SearchInput, V2Select, V2Skeleton, V2Surface, V2Textarea, V2Toggle } from '@/v2/ui/primitives';
+import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Field, V2FilterChip, V2Input, V2Select, V2Skeleton, V2Surface, V2Textarea, V2Toggle } from '@/v2/ui/primitives';
 import { t } from '@/core/i18n';
 import { quando } from '../federationUi';
-import { BuscaLista, MostrarMais, normalizaBusca as normaliza, useBuscaLista, useFiltroNaUrl } from './listTools';
+import { BuscaLista, MostrarMais, useBuscaLista, useFiltroNaUrl } from './listTools';
 import { callDiscipline, callReportUpdate, isClubDiscipline, pick, useDisciplineMutation } from './disciplineScope';
 
 const cents = parseBrlCents;
@@ -30,7 +31,6 @@ const cents = parseBrlCents;
 /* ------------------------------------------------------------------ sanções -- */
 
 function SancaoForm({ federation, membersQ, onFechar }) {
-  const [busca, setBusca] = useState('');
   const [memberId, setMemberId] = useState('');
   const [f, setF] = useState({ kind: DISCIPLINE_KIND.WARNING, reason: '', starts_at: '', ends_at: '', multa: '0,00', tournament_name: '', basis: '' });
   const [erros, setErros] = useState({});
@@ -38,8 +38,9 @@ function SancaoForm({ federation, membersQ, onFechar }) {
   const set = (patch) => { setF((x) => ({ ...x, ...patch })); setErros({}); };
   const clube = isClubDiscipline(federation);
   const m = useDisciplineMutation(federation, (payload) => callDiscipline(federation, payload));
-  const termo = normaliza(busca.trim());
-  const candidatos = useMemo(() => (membersQ.data || []).filter((mb) => LIVE_MEMBER_STATUSES.includes(mb.status) && (!termo || normaliza(`${mb.user_name} ${mb.member_number || ''}`).includes(termo))).slice(0, 8), [membersQ.data, termo]);
+  // Todas as filiações em dia, sem corte (a busca olha nome e número).
+  // A filiação se identifica pelo id do documento (dependente e entidade não têm conta).
+  const candidatos = useMemo(() => (membersQ.data || []).filter((mb) => LIVE_MEMBER_STATUSES.includes(mb.status)).map((mb) => ({ ...mb, user_id: mb.id })), [membersQ.data]);
   const alvo = (membersQ.data || []).find((mb) => mb.id === memberId) || null;
   const enviar = (e) => {
     e.preventDefault();
@@ -60,16 +61,20 @@ function SancaoForm({ federation, membersQ, onFechar }) {
   return (
     <form onSubmit={enviar} noValidate className="space-y-4" data-dica="federacao-sancao-formulario">
       <V2Field label={pick(federation, t('Filiado'), t('Associado'))} htmlFor="sa-busca" error={erros.member} required>
-        {alvo ? (
-          <div className="flex items-center gap-2 text-sm"><span className="font-bold text-ink">{alvo.user_name}</span>{alvo.member_number && <span className="text-gray-500">· {alvo.member_number}</span>}<V2Button type="button" size="sm" variant="ghost" onClick={() => setMemberId('')}>{t('Trocar')}</V2Button></div>
-        ) : (
-          <>
-            <V2SearchInput id="sa-busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={t('Nome ou número')} aria-label={pick(federation, t('Buscar filiado'), t('Buscar associado'))} />
-            {membersQ.isError && <p className="mt-1 text-xs text-red-600">{pick(federation, t('Não carregaram os filiados.'), t('Não carregaram os associados.'))}</p>}
-            {termo && candidatos.length > 0 && <ul className="mt-2 divide-y divide-gray-100 rounded-2xl border border-gray-100">{candidatos.map((mb) => <li key={mb.id}><button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-gray-50" onClick={() => setMemberId(mb.id)}>{mb.user_name}{mb.member_number ? ` · ${mb.member_number}` : ''}</button></li>)}</ul>}
-            {termo && membersQ.isSuccess && !candidatos.length && <p className="mt-1 text-xs text-gray-500">{pick(federation, t('Ninguém com esse nome entre os filiados.'), t('Ninguém com esse nome entre os associados.'))}</p>}
-          </>
-        )}
+        <PersonPicker
+          id="sa-busca"
+          pessoas={candidatos}
+          carregando={membersQ.isLoading}
+          falhou={membersQ.isError}
+          onRetry={() => membersQ.refetch()}
+          tituloFalha={pick(federation, t('Não carregaram os filiados.'), t('Não carregaram os associados.'))}
+          selecionados={alvo ? [{ ...alvo, user_id: alvo.id }] : []}
+          onChange={(lista) => setMemberId(lista[0]?.id || '')}
+          detalhe={(mb) => mb.member_number || ''}
+          placeholder={t('Nome ou número')}
+          rotulo={pick(federation, t('Buscar filiado'), t('Buscar associado'))}
+          vazio={pick(federation, t('Ninguém com esse nome entre os filiados.'), t('Ninguém com esse nome entre os associados.'))}
+        />
       </V2Field>
       <div className="grid gap-4 sm:grid-cols-3">
         <V2Field label={t('Tipo')} htmlFor="sa-tipo" error={erros.kind}><V2Select id="sa-tipo" value={f.kind} onChange={(e) => set({ kind: e.target.value })}>{Object.values(DISCIPLINE_KIND).map((v) => <option key={v} value={v}>{t(DISCIPLINE_KIND_LABELS[v])}</option>)}</V2Select></V2Field>
