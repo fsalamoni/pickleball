@@ -13,17 +13,18 @@
  */
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowRight, CheckCircle2, GitMerge, Loader2, Search, ShieldAlert, XCircle,
+  ArrowRight, CheckCircle2, GitMerge, Loader2, ShieldAlert, XCircle,
 } from 'lucide-react';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog';
 import { V2Button, V2Input, V2Textarea } from '@/v2/ui/primitives';
+import PersonPicker from '@/v2/components/people/PersonPicker';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { isOwnerEmail } from '@/core/config/owners';
 import { usePreviewAccountMerge, useMergeAccountHistory } from '@/modules/admin/hooks/usePlatformUsers';
 import {
-  MERGE_CONFIRM_WORD, suggestMergeTargets, validateMergeRequest, normalizarNome,
+  MERGE_CONFIRM_WORD, suggestMergeTargets, validateMergeRequest,
 } from '@/modules/admin/domain/accountMerge';
 import { t, tn } from '@/core/i18n';
 
@@ -46,19 +47,14 @@ export default function AdminAccountMergeDialog({ deleted, users, onClose }) {
   const preview = usePreviewAccountMerge();
   const merge = useMergeAccountHistory();
   const [destino, setDestino] = useState(null);
-  const [busca, setBusca] = useState('');
   const [reason, setReason] = useState('');
   const [confirmText, setConfirmText] = useState('');
   const [resultado, setResultado] = useState(null);
 
   const sugestoes = useMemo(() => suggestMergeTargets(deleted, users), [deleted, users]);
-  const buscados = useMemo(() => {
-    const q = normalizarNome(busca);
-    if (q.length < 2) return [];
-    return (users || [])
-      .filter((u) => u?.uid && [nomeDe(u), u.email, u.uid].some((v) => normalizarNome(v).includes(q)))
-      .slice(0, 8);
-  }, [users, busca]);
+  // Todas as contas, sem corte (o seletor desenha aos poucos); a busca olha
+  // nome, e-mail e uid.
+  const contas = useMemo(() => (users || []).filter((u) => u?.uid).map((u) => ({ ...u, user_id: u.uid })), [users]);
 
   const escolher = (u) => {
     setDestino(u);
@@ -127,23 +123,13 @@ export default function AdminAccountMergeDialog({ deleted, users, onClose }) {
                   <p className="mb-1.5 text-xs font-semibold text-ink">
                     {sugestoes.length > 0 ? t('Ou procure a conta que fica:') : t('Procure a conta que fica:')}
                   </p>
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                    <V2Input className="pl-9" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={t('Nome, e-mail ou uid…')} />
-                  </div>
-                  <div className="mt-1.5 space-y-1">
-                    {buscados.map((u) => (
-                      <button
-                        key={u.uid}
-                        type="button"
-                        onClick={() => escolher(u)}
-                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-gray-100 bg-white px-3 py-1.5 text-left text-sm hover:border-gray-300"
-                      >
-                        <span className="truncate font-medium text-ink">{nomeDe(u)}</span>
-                        <span className="shrink-0 truncate text-2xs text-gray-500">{u.email}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <PersonPicker
+                    pessoas={contas}
+                    onEscolher={escolher}
+                    rotuloAcao={t('Escolher')}
+                    detalhe={(u) => [u.email, u.uid].filter(Boolean).join(' · ')}
+                    placeholder={t('Nome, e-mail ou uid…')}
+                  />
                 </div>
               </div>
             )}

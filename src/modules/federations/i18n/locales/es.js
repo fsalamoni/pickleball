@@ -2660,7 +2660,6 @@ export default {
   "Montar os cargos, nomear com mandato e passar a administração.": "Armar los cargos, nombrar con mandato y traspasar la administración.",
   "Monte o orçamento de {ano} e leve-o à aprovação.": "Arme el presupuesto de {ano} y llévelo a aprobación.",
   "Mostrando {n} de {total}. Busque pelo nome para achar os outros.": "Mostrando {n} de {total}. Busca por nombre para encontrar los demás.",
-  "mostrando as {n} primeiras; filtre para achar as outras": "mostrando las primeras {n}; filtra para encontrar las demás",
   "Mostrando os {n} melhores.": "Mostrando los {n} mejores.",
   "Mostrar mais ({n})": "Mostrar más ({n})",
   "Mostrar o nível oficial na verificação pública da carteirinha": "Mostrar el nivel oficial en la verificación pública del carné",

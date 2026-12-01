@@ -145,8 +145,11 @@ Americano, 10 sorteios × 6 rodadas, 12 atletas espalhados de 2,5 a 5,5, 3 quadr
   já são de leitura pública; `athlete_profiles` já é legível por autenticado.
 - Nenhuma escrita: `unifiedLevelService` é read-only por princípio.
 
-Travas de custo: no máximo **300 atletas** por chamada, em lotes de 30 (o limite
-do `in` do Firestore).
+Custo: lotes de 30 (o limite do `in` do Firestore), três consultas por lote.
+**Sem teto de atletas** desde 2026-12-01 — o corte em 300 deixava quem vinha
+depois com nível "desconhecido", sem aviso (ex.: o "buscar parceiro" da arena
+só olhava os 120 primeiros do diretório). `useUnifiedLevels` guarda o
+resultado por 5 min.
 
 ---
 

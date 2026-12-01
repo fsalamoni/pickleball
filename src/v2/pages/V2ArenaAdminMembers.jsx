@@ -22,10 +22,11 @@ import React, { useMemo, useState } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  CalendarClock, Check, Package, Plus, Search, Trash2,
+  CalendarClock, Check, Package, Plus, Trash2,
   UserPlus, Wallet, X,
 } from 'lucide-react';
 import { useAthletes } from '@/modules/athletes/hooks/useAthletes';
+import PersonPicker from '@/v2/components/people/PersonPicker';
 import {
   useArenaMembers, useArenaPackages, useCreatePackage, useDeletePackage,
   useAddArenaMember, useRemoveArenaMember, useAddPointsToMember, useCreditWallet,
@@ -128,18 +129,10 @@ function NovoPacoteForm({ arenaId, onClose }) {
 /* ------------------------------ incluir membro ----------------------------- */
 
 function IncluirMembro({ arenaId, jaSaoMembros, onClose }) {
-  const { data: athletes = [] } = useAthletes();
+  const atletas = useAthletes();
   const add = useAddArenaMember();
-  const [q, setQ] = useState('');
-
-  const resultados = useMemo(() => {
-    const termo = q.trim().toLowerCase();
-    if (!termo) return [];
-    return athletes
-      .filter((a) => !jaSaoMembros.has(a.id))
-      .filter((a) => `${a.platform_name || ''} ${a.full_name || ''}`.toLowerCase().includes(termo))
-      .slice(0, 8);
-  }, [athletes, q, jaSaoMembros]);
+  // Todo o diretório, sem corte; quem já é membro aparece com o motivo.
+  const jaMembro = useMemo(() => new Map([...jaSaoMembros].map((uid) => [uid, t('Já é membro')])), [jaSaoMembros]);
 
   const incluir = async (a) => {
     try {
@@ -152,7 +145,6 @@ function IncluirMembro({ arenaId, jaSaoMembros, onClose }) {
         },
       });
       toast.success(t('{valor} agora é membro.', { valor: a.platform_name || a.full_name || 'Atleta' }));
-      setQ('');
     } catch (err) {
       toast.error(err?.message || t('Não foi possível incluir.'));
     }
@@ -166,34 +158,16 @@ function IncluirMembro({ arenaId, jaSaoMembros, onClose }) {
           <X className="h-4 w-4" />
         </button>
       </div>
-      <label className="relative block">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-        <input
-          type="search" value={q} onChange={(e) => setQ(e.target.value)}
-          placeholder={t('Buscar atleta pelo nome…')}
-          className="h-11 w-full rounded-2xl border border-gray-200 bg-paper-pure pl-10 pr-4 text-sm"
-        />
-      </label>
-      {q.trim() && resultados.length === 0 && (
-        <p className="mt-2 text-xs text-gray-500">{t('Ninguém encontrado — ou já é membro.')}</p>
-      )}
-      <div className="mt-2 space-y-1.5">
-        {resultados.map((a) => (
-          <button
-            key={a.id}
-            type="button"
-            disabled={add.isPending}
-            onClick={() => incluir(a)}
-            className="flex w-full items-center gap-3 rounded-2xl border border-gray-100 bg-paper-pure p-2.5 text-left hover:border-ink"
-          >
-            <V2Avatar name={a.platform_name || a.full_name} photoUrl={a.photo_url} size="sm" />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
-              {a.platform_name || a.full_name || t('Atleta')}
-            </span>
-            <UserPlus className="h-4 w-4 shrink-0 text-gray-400" />
-          </button>
-        ))}
-      </div>
+      <PersonPicker
+        pessoas={atletas.data || []}
+        carregando={atletas.isLoading}
+        falhou={atletas.isError}
+        onRetry={() => atletas.refetch()}
+        excluir={jaMembro}
+        onEscolher={(a) => { if (!add.isPending) incluir(a); }}
+        rotuloAcao={t('Incluir')}
+        placeholder={t('Buscar atleta pelo nome…')}
+      />
     </div>
   );
 }

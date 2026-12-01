@@ -17,8 +17,8 @@ import { canInviteOrg } from '@/modules/federations/domain/affiliations';
 import { AFFILIATION_STATUS_LABELS, fedOrgDocId } from '@/modules/federations/domain/constants';
 import { V2Badge, V2Button, V2ErrorState, V2Field, V2FilterChip, V2SearchInput, V2Skeleton, V2Textarea } from '@/v2/ui/primitives';
 import { t } from '@/core/i18n';
+import { MostrarMais, useListaProgressiva } from '@/v2/ui/listaProgressiva';
 
-const LIMITE = 50;
 const normaliza = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 export default function FedOrgInviteDialog({ federation, affiliations = [], onClose }) {
@@ -36,6 +36,7 @@ export default function FedOrgInviteDialog({ federation, affiliations = [], onCl
     .sort((a, b) => String(a.name).localeCompare(String(b.name), 'pt-BR')), [q.data]);
   const termo = normaliza(busca.trim());
   const achados = useMemo(() => (termo ? todos.filter((o) => normaliza(`${o.name} ${o.city || ''} ${o.state || ''}`).includes(termo)) : todos), [todos, termo]);
+  const prog = useListaProgressiva(achados.length, `${kind}|${termo}`);
   const m = useFederationMutation(() => inviteAffiliation({ federation, kind, org: escolhido, uid: user?.uid, message: mensagem }));
   const trocarTipo = (k) => { setKind(k); setEscolhido(null); setBusca(''); };
 
@@ -65,7 +66,7 @@ export default function FedOrgInviteDialog({ federation, affiliations = [], onCl
                 <p className="text-sm text-gray-500">{termo ? t('Nada com "{termo}".', { termo: busca.trim() }) : kind === 'club' ? t('Nenhum clube na plataforma ainda.') : t('Nenhuma arena na plataforma ainda.')}</p>
               ) : (
                 <ul className="max-h-72 space-y-1 overflow-y-auto rounded-2xl border border-gray-100 p-1">
-                  {achados.slice(0, LIMITE).map((o) => {
+                  {achados.slice(0, prog.visiveis).map((o) => {
                     const atual = porId.get(fedOrgDocId(federation.id, kind, o.id));
                     const bloqueado = !canInviteOrg(atual);
                     const marcado = escolhido?.id === o.id;
@@ -87,9 +88,9 @@ export default function FedOrgInviteDialog({ federation, affiliations = [], onCl
                       </li>
                     );
                   })}
+                  <MostrarMais as="li" {...prog} />
                 </ul>
               )}
-              {achados.length > LIMITE && <p className="text-xs text-gray-500">{t('Mostrando {n} de {total}. Busque pelo nome para achar os outros.', { n: LIMITE, total: achados.length })}</p>}
             </div>
           )}
           <V2Field label={t('Mensagem (opcional)')} htmlFor="fed-org-msg" hint={t('Vai junto com o convite.')}>

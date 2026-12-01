@@ -21,8 +21,6 @@ import { resolveUnifiedLevel } from '../domain/unifiedLevel.js';
 /** O `in` do Firestore aceita no máximo 30 valores por consulta. */
 const CHUNK = 30;
 
-/** Quantos atletas no máximo por chamada (trava de custo). */
-const MAX_UIDS = 300;
 
 function chunk(list, size) {
   const out = [];
@@ -62,7 +60,10 @@ async function readByIds(collectionName, ids) {
  */
 export async function fetchUnifiedLevels(uids = [], options = {}) {
   const side = options.side === 'singles' ? 'singles' : 'doubles';
-  const ids = [...new Set((uids || []).filter((u) => typeof u === 'string' && u))].slice(0, MAX_UIDS);
+  const ids = [...new Set((uids || []).filter((u) => typeof u === 'string' && u))];
+  // Sem teto: o corte em 300 deixava o resto com nível "desconhecido" calado.
+  // O custo cresce com a lista (3 consultas por lote de 30), e as telas que
+  // pedem muitos atletas guardam o resultado por 5 min (`useUnifiedLevels`).
   const out = new Map();
   if (ids.length === 0) return out;
 
