@@ -179,6 +179,7 @@ export const INVITE_SOURCE = Object.freeze({
   CLUB: 'club', // atleta do clube
   PLATFORM: 'platform', // outro atleta da plataforma (convidado em evento privado)
   LINK: 'link', // chegou pelo link de convite (docs/59 §4; gravado só pelo servidor)
+  EMAIL: 'email', // convidado pelo nome e e-mail, reconhecido ao criar a conta (docs/59 §4.1; só o servidor)
 });
 
 /** Origem de um participante do dia de jogo. */

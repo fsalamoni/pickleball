@@ -3322,8 +3322,8 @@ const GUIAS_BASE = [
     area: GUIA_AREA.COMUNIDADE,
     flags: ['event_admins'],
     title: tk('Nomear administradores do evento'),
-    summary: tk('Dividir a organização do evento com outros membros do clube.'),
-    keywords: ['evento', 'administrador', 'organizador', 'ajudante', 'equipe', 'clube'],
+    summary: tk('Dividir a organização do evento com membros do clube, atletas da plataforma ou pessoas de fora dela.'),
+    keywords: ['evento', 'administrador', 'organizador', 'ajudante', 'equipe', 'clube', 'e-mail'],
     screens: ['/clubes/*/eventos/*', '/clubes/*/eventos/*/gerir'],
     steps: [
       {
@@ -3349,7 +3349,7 @@ const GUIAS_BASE = [
         route: '/clubes/*/eventos/*/gerir',
         target: 'evento-administradores',
         title: tk('Escolha quem ajuda'),
-        body: tk('Até 10 membros do clube. Eles organizam tudo do evento, inclusive os dias de jogo dele, enquanto forem membros. Só quem criou o evento ou administra o clube muda a lista.'),
+        body: tk('Até 10 pessoas: membros do clube, atletas da plataforma ou, pelo nome e e-mail, quem ainda não tem conta. Elas organizam tudo do evento, inclusive os dias de jogo dele. Só quem criou o evento ou administra o clube muda a lista.'),
       },
     ],
   },

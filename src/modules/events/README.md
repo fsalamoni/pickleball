@@ -40,9 +40,12 @@ Ajuda: sete artigos e sete guias dos eventos (`help/domain/helpCenter.js` e
   novo de organização entra em `V2EventManage`, nunca na página pública.
 - **Quem organiza é o servidor que diz** (`useEventRole`; `alvoEvento` lê
   `event_admins`): o documento do evento é gravável por quem participa. O
-  administrador extra só vale enquanto for membro do clube; só o dono (quem
-  criou, admin do clube, admin da plataforma) muda a lista. `event_admins` não
-  tem regra.
+  administrador extra é qualquer conta (do clube ou não) ou a pessoa de fora
+  chamada pelo nome e e-mail, que só assume com o e-mail CONFIRMADO
+  (`functions/eventEmailInvites.js`); só o dono (quem criou, admin do clube,
+  admin da plataforma) muda a lista. `event_admins` e `event_email_invites` não
+  têm regra, e a plataforma não manda e-mail: quem organiza manda o convite
+  pelo próprio e-mail ou WhatsApp (`EventOutsidePeople.jsx`).
 - **Lembrete nunca repete**: o id do aviso é determinístico (`evr_…`); a janela é
   larga para a varredura seguinte alcançar a que falhou. O aviso por grupo não
   sai para zero, conta antes e leva `sent_by` (é texto de pessoa, não do servidor).

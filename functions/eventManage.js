@@ -12,13 +12,18 @@
  *     e, para quem organiza, a lista de administradores com os nomes. Não
  *     depende de flag: a área de gestão do evento existe sem ela.
  *   - `admins_set` (flag `event_admins`): só o DONO (quem criou, quem
- *     administra o clube, o admin da plataforma). Só membro do clube; até 10.
- *     No evento privado o administrador ganha o convite (senão não leria o
- *     evento). Os dias de jogo do evento recebem a lista em `admin_uids`.
+ *     administra o clube, o admin da plataforma). Qualquer conta da
+ *     plataforma, do clube ou não; até 10 (contando os que esperam cadastro).
+ *     No evento privado, e para quem não é do clube, o administrador ganha o
+ *     convite (senão não leria o evento). Os dias de jogo do evento recebem a
+ *     lista em `admin_uids` e em `member_uids` (para quem é de fora ler o dia).
+ *   - `admin_email_add`/`admin_email_remove`: a pessoa DE FORA da plataforma,
+ *     por nome e e-mail (`eventEmailInvites.js`).
  */
 const { resolveTarget } = require('./eventTargets.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
+const Email = require('./eventEmailInvites.js');
 
 const COL = 'event_admins';
 const MAX_ADMINS = 10;
@@ -46,13 +51,20 @@ async function alvoDoEvento(ctx, actor, data) {
 }
 
 async function role(ctx, actor, data) {
+  // Quem foi chamado pelo e-mail e já confirmou o e-mail assume aqui, ao abrir
+  // o evento (docs/59 §8.1).
+  if (actor && actor.uid) await Email.assumirAdmin(ctx, actor, data.id, { gravarAdmins });
   const alvo = await alvoDoEvento(ctx, actor, data);
   const fin = await ctx.db.collection('event_finance').doc(alvo.key).get();
   const treasurer = Boolean(fin.exists && (fin.data().treasurers || []).includes(actor.uid));
   if (!alvo.canSee && !treasurer) falha('permission-denied', 'Você não tem acesso a este evento.');
   const base = { ok: true, organizer: Boolean(alvo.canModerate), owner: Boolean(alvo.owner), treasurer };
   if (!alvo.canModerate) return base;
-  return { ...base, admins: await Promise.all(alvo.adminUids.map((u) => pessoa(ctx, u))) };
+  return {
+    ...base,
+    admins: await Promise.all(alvo.adminUids.map((u) => pessoa(ctx, u))),
+    pending_admins: await Email.adminsPendentes(ctx, alvo.key),
+  };
 }
 
 /**
@@ -63,7 +75,15 @@ async function role(ctx, actor, data) {
 function adminsDoDia(gd, novos) {
   const antes = Array.isArray(gd.event_admin_uids) ? gd.event_admin_uids : [];
   const proprios = (Array.isArray(gd.admin_uids) ? gd.admin_uids : []).filter((u) => !antes.includes(u));
-  return { admin_uids: [...new Set([...proprios, ...novos])], event_admin_uids: novos };
+  // Quem é de fora do clube só lê o dia estando em `member_uids` (como o
+  // organizador nomeado no próprio dia). Sair da lista não tira dali: a
+  // pessoa pode estar jogando, e ler não dá poder nenhum.
+  const membros = Array.isArray(gd.member_uids) ? gd.member_uids : [];
+  return {
+    admin_uids: [...new Set([...proprios, ...novos])],
+    event_admin_uids: novos,
+    member_uids: [...new Set([...membros, ...novos])],
+  };
 }
 
 async function sincronizarDias(ctx, eventId, novos) {
@@ -84,29 +104,42 @@ async function adminsSet(ctx, actor, data) {
   const alvo = await alvoDoEvento(ctx, actor, data);
   if (!alvo.owner) falha('permission-denied', 'Só quem criou o evento ou administra o clube escolhe os administradores.');
   const pedidos = [...new Set((Array.isArray(data.uids) ? data.uids : []).map((u) => String(u || '').slice(0, 128)).filter(Boolean))];
-  if (pedidos.length > MAX_ADMINS) falha('invalid-argument', 'No máximo 10 administradores.');
   const ev = alvo.doc;
-  const novos = pedidos.filter((u) => u !== ev.created_by);
-  const membros = await Promise.all(novos.map((u) => ctx.db.collection('club_members').doc(`${ev.club_id}_${u}`).get()));
-  if (membros.some((m) => !m.exists)) falha('invalid-argument', 'Administrador do evento precisa ser membro do clube.');
+  const novos = pedidos.filter((u) => u !== ev.created_by && !u.includes('/'));
+  const pendentes = (await Email.adminsPendentes(ctx, alvo.key)).length;
+  if (novos.length + pendentes > MAX_ADMINS) falha('invalid-argument', 'No máximo 10 administradores.');
+  // Qualquer conta da plataforma, do clube ou não (pedido do dono, 2026-12-01).
+  const contas = await Promise.all(novos.filter((u) => !alvo.adminUids.includes(u)).map((u) => ctx.db.collection('users').doc(u).get()));
+  if (contas.some((c) => !c.exists)) falha('invalid-argument', 'Escolha uma conta da plataforma.');
+  return gravarAdmins(ctx, actor, alvo, novos);
+}
 
+/**
+ * Grava a lista de administradores do evento (já conferida) e o que vem junto:
+ * convite para quem precisa, aviso a quem entrou, auditoria e os dias de jogo.
+ * Usada pelo `admins_set` e por quem chega pelo e-mail (`eventEmailInvites.js`).
+ */
+async function gravarAdmins(ctx, actor, alvo, novos) {
+  const ev = alvo.doc;
   const antes = alvo.adminUids;
   const entraram = novos.filter((u) => !antes.includes(u));
   const sairam = antes.filter((u) => !novos.includes(u));
   const w = ctx.db.batch();
   w.set(ctx.db.collection(COL).doc(alvo.key), {
     kind: 'club_event', event_id: alvo.id, club_id: ev.club_id || null, uids: novos, updated_ms: ctx.now, updated_by: actor.uid,
-  });
+  }, { merge: true });
   const privado = (ev.visibility || 'public') === 'private';
   const fichas = await Promise.all(entraram.map((u) => pessoa(ctx, u)));
-  for (const p of fichas) {
-    // Evento privado: sem o convite o administrador nem leria o evento.
-    if (privado) {
+  const doClube = await Promise.all(fichas.map((p) => ctx.db.collection('club_members').doc(`${ev.club_id}_${p.uid}`).get()));
+  for (const [i, p] of fichas.entries()) {
+    // Evento privado, ou quem não é do clube: sem o convite o administrador
+    // nem leria o evento.
+    if (privado || !doClube[i].exists) {
       const ref = ctx.db.collection('event_invites').doc(`${alvo.id}_${p.uid}`);
       if (!(await ref.get()).exists) {
         w.set(ref, {
           id: ref.id, event_id: alvo.id, club_id: ev.club_id || null, user_id: p.uid, user_name: p.name, user_photo: p.photo,
-          status: 'invited', source: 'club', invited_by: actor.uid,
+          status: 'invited', source: doClube[i].exists ? 'club' : 'platform', invited_by: actor.uid,
           created_at: ctx.Timestamp.fromMillis(ctx.now), created_at_ms: ctx.now, updated_at: ctx.Timestamp.fromMillis(ctx.now),
         });
       }
@@ -130,7 +163,13 @@ async function adminsSet(ctx, actor, data) {
 }
 
 // A operação do evento (presença, avisos, lembretes, tarefas, duplicar) mora em `eventOps.js`.
-const ACOES = { role, admins_set: adminsSet, ...require('./eventOps.js').ACOES };
+const ACOES = {
+  role,
+  admins_set: adminsSet,
+  // Administrador e convidado de FORA da plataforma, por nome e e-mail.
+  ...Email.acoes({ gravarAdmins, alvoDoEvento, flagAdmins: flagLigada, MAX_ADMINS }),
+  ...require('./eventOps.js').ACOES,
+};
 
 async function manage(ctx, actor, data = {}) {
   const fn = Object.hasOwn(ACOES, data.action) ? ACOES[data.action] : undefined;
@@ -151,6 +190,11 @@ async function onGameDayCreated(ctx, gameDayId, gd) {
 /** O evento foi APAGADO: a lista sai junto. */
 async function cleanupAdmins(ctx, eventId) {
   await ctx.db.collection(COL).doc(`club_event_${eventId}`).delete();
+  // Os convites por e-mail (com os e-mails de quem não tem conta) saem junto.
+  await Email.cleanup(ctx, eventId);
 }
 
-module.exports = { manage, onGameDayCreated, cleanupAdmins, adminsDoDia, COL, MAX_ADMINS };
+/** Conta nova: quem foi chamado pelo e-mail vira convidado ou administrador (`eventEmailInvites.js`). */
+const onUserCreated = (ctx, uid, user) => Email.onUserCreated(ctx, uid, user, { gravarAdmins, alvoDoEvento });
+
+module.exports = { manage, onGameDayCreated, cleanupAdmins, onUserCreated, adminsDoDia, COL, MAX_ADMINS };

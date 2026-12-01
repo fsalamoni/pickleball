@@ -1278,7 +1278,7 @@ exports.marketHousekeeping = onSchedule(
 const federations = require('./federations');
 
 /** Contexto comum das chamadas de federação. */
-const fedCtx = () => ({ db: getFirestore(getApp(), DATABASE_ID), FieldValue: FieldValueDel, Timestamp, now: Date.now(), logger });
+const fedCtx = () => ({ db: getFirestore(getApp(), DATABASE_ID), FieldValue: FieldValueDel, Timestamp, now: Date.now(), logger, auth: getAuth() });
 
 /** Chamada de federação: confere a conta e traduz o erro para a tela. */
 function federationCallable(nome, fn, opts = {}) {
@@ -1286,7 +1286,7 @@ function federationCallable(nome, fn, opts = {}) {
     if (!req.auth) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
     const ctx = fedCtx();
     const token = req.auth.token || {};
-    const actor = { uid: req.auth.uid, name: token.name || '', email: token.email || '', isPlatformAdmin: await isPlatformAdminUser(req, ctx.db) };
+    const actor = { uid: req.auth.uid, name: token.name || '', email: token.email || '', emailVerified: token.email_verified === true, isPlatformAdmin: await isPlatformAdminUser(req, ctx.db) };
     try {
       return await fn(ctx, actor, req.data || {}, req);
     } catch (err) {
@@ -2318,6 +2318,20 @@ exports.eventAdminsGameDay = onDocumentCreated(
       await eventManageLib.onGameDayCreated(fedCtx(), event.params.gameDayId, event.data && event.data.data());
     } catch (err) {
       logger.error('eventAdminsGameDay falhou', { gameDayId: event.params.gameDayId, err });
+    }
+  },
+);
+// Conta nova com o e-mail de quem foi chamado a um evento de clube (convidado ou
+// administrador de fora da plataforma, docs/59 §4.1 e §8.1): vira o convite de sempre.
+exports.eventEmailInviteOnUserCreated = onDocumentCreated(
+  { document: 'users/{uid}', database: DATABASE_ID, region: REGION, timeoutSeconds: 120 },
+  async (event) => {
+    try {
+      const snap = event.data;
+      const user = snap && typeof snap.data === 'function' ? snap.data() : null;
+      if (user) await eventManageLib.onUserCreated(fedCtx(), event.params.uid, user);
+    } catch (err) {
+      logger.error('eventEmailInviteOnUserCreated falhou', { uid: event.params.uid, err });
     }
   },
 );

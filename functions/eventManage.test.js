@@ -1,8 +1,8 @@
 /**
  * Administradores do evento de clube no SERVIDOR (docs/59 §8): só o dono
- * nomeia, só membro do clube, a lista dá poder em TODAS as ferramentas do
- * evento (pelo `eventTargets`), os dias de jogo seguem a lista sem perder quem
- * o dia nomeou, e quem sai do clube deixa de organizar.
+ * nomeia, qualquer conta da plataforma (do clube ou não), a lista dá poder em
+ * TODAS as ferramentas do evento (pelo `eventTargets`), os dias de jogo seguem
+ * a lista sem perder quem o dia nomeou, e só o dono tira alguém da lista.
  */
 import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
@@ -57,22 +57,34 @@ describe('administradores do evento', () => {
     await expect(chamar(db, 'fora', { action: 'role' })).rejects.toThrow(/acesso/);
   });
 
-  it('só o dono nomeia, só membro do clube, até 10, com a flag', async () => {
+  it('só o dono nomeia, só conta da plataforma, até 10, com a flag', async () => {
     const db = cenario();
     await chamar(db, 'org', { action: 'admins_set', uids: ['ana'] });
     await expect(chamar(db, 'ana', { action: 'admins_set', uids: ['ana', 'bia'] })).rejects.toThrow(/criou o evento/);
-    await expect(chamar(db, 'org', { action: 'admins_set', uids: ['fora'] })).rejects.toThrow(/membro do clube/);
+    await expect(chamar(db, 'org', { action: 'admins_set', uids: ['naoexiste'] })).rejects.toThrow(/conta da plataforma/);
     await expect(chamar(db, 'org', { action: 'admins_set', uids: Array.from({ length: 11 }, (_, i) => `u${i}`) })).rejects.toThrow(/10/);
     await expect(chamar(cenario({ flag: false }), 'org', { action: 'admins_set', uids: ['ana'] })).rejects.toThrow(/disponíveis/);
     // O papel não depende da flag: a área de gestão existe sem ela.
     expect(await chamar(cenario({ flag: false }), 'org', { action: 'role' })).toMatchObject({ organizer: true });
   });
 
-  it('quem sai do clube deixa de organizar', async () => {
+  it('administrador de FORA do clube: organiza, ganha o convite e entra nos dias de jogo', async () => {
+    const db = cenario();
+    await chamar(db, 'org', { action: 'admins_set', uids: ['fora'] });
+    expect((await resolveTarget(ctx(db), { uid: 'fora' }, { kind: 'club_event', id: 'ev1' })).canModerate).toBe(true);
+    expect(doc(db, 'event_invites/ev1_fora')).toMatchObject({ status: 'invited', source: 'platform' });
+    expect(doc(db, 'game_days/gd1')).toMatchObject({ admin_uids: ['bia', 'fora'], member_uids: ['fora'] });
+    // Membro do clube num evento público não precisa de convite.
+    await chamar(db, 'org', { action: 'admins_set', uids: ['fora', 'ana'] });
+    expect(doc(db, 'event_invites/ev1_ana')).toBeUndefined();
+  });
+
+  it('sair do clube não tira do evento: só o dono tira', async () => {
     const db = cenario();
     await chamar(db, 'org', { action: 'admins_set', uids: ['ana'] });
     db.store.docs.delete('club_members/c1_ana');
-    db.store.docs.set('event_invites/ev1_ana', { event_id: 'ev1', user_id: 'ana' });
+    expect((await resolveTarget(ctx(db), { uid: 'ana' }, { kind: 'club_event', id: 'ev1' })).canModerate).toBe(true);
+    await chamar(db, 'org', { action: 'admins_set', uids: [] });
     expect((await resolveTarget(ctx(db), { uid: 'ana' }, { kind: 'club_event', id: 'ev1' })).canModerate).toBe(false);
   });
 

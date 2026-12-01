@@ -427,10 +427,21 @@ usam ids determinísticos em `notifications` (`evr_{evento}_…`).
 
 ### `event_admins/club_event_{id}` (2026-11-30, flag `event_admins`)
 **Sem regra**: só a função `eventManage` grava (docs/59 §8). Os administradores
-extras do evento de clube: `kind`, `event_id`, `club_id`, `uids` (até 10,
-membros do clube), `updated_ms`, `updated_by`. Apagado com o evento; a exclusão
-de conta tira a pessoa de `uids`. Os dias de jogo do evento guardam a cópia em
-`game_days.event_admin_uids` (abaixo).
+extras do evento de clube: `kind`, `event_id`, `club_id`, `uids` (contas da
+plataforma, do clube ou não), `pending[]` (`{ id, name, email, by, at_ms }`:
+quem foi chamado pelo e-mail e ainda não tem conta, 90 dias) e
+`pending_emails[]` (o mesmo, só os e-mails, para o gatilho da conta nova
+achar), `updated_ms`, `updated_by`. `uids` + `pending` ≤ 10. Apagado com o
+evento; a exclusão de conta tira a pessoa de `uids`. Os dias de jogo do evento
+guardam a cópia em `game_days.event_admin_uids` (abaixo).
+
+### `event_email_invites/club_event_{id}` (2026-12-01, flag `event_invite_links`)
+**Sem regra**: só a função `eventManage` (ações de `functions/eventEmailInvites.js`)
+lê e grava (docs/59 §4.1). Quem foi convidado ao evento de clube pelo nome e
+e-mail e ainda não tem conta: `kind`, `event_id`, `club_id`, `people[]`
+(`{ id, name, email, by, at_ms }`, até 200, 90 dias), `pending_emails[]`,
+`updated_ms`. A conta nova com o e-mail vira o `event_invites` de sempre
+(`source: 'email'`) e sai daqui. Apagado com o evento.
 
 ### `club_events/{id}/dates/{dateId}` · `club_events/{id}/date_rsvps/{docId}` (subcoleções)
 **Game-day**: datas de jogo e confirmações (`user_id`, uma por pessoa);

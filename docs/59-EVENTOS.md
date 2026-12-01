@@ -205,6 +205,32 @@ A régua (validades, respostas, formato do token) tem cópia no cliente
 (`src/modules/events/domain/invite.js`) com paridade em
 `functions/eventInvite.test.js`.
 
+### 4.1 Convidar quem não está na plataforma (evento de clube, mesma flag)
+
+Pedido do dono, 2026-12-01: como no dia de jogo, o evento de clube convida
+gente de fora do clube (o "Convidar atletas" já trazia os atletas de toda a
+plataforma) e de fora da plataforma. Em Gerir evento → Participantes, o quadro
+**"Convidar quem não está na plataforma"** (`EventGuestEmailInvites`, em
+`src/v2/components/events/EventOutsidePeople.jsx`) pede nome e e-mail. Só quem
+**organiza** usa (a resposta diz se o e-mail já tem conta, e isso não é para
+qualquer participante descobrir).
+
+- Ações da `eventManage` (`functions/eventEmailInvites.js`): `guest_email_add`,
+  `guest_email_list`, `guest_email_remove`.
+- E-mail de uma conta DAQUI (Auth **e** `users/{uid}`) ⇒ o convite de sempre na
+  hora (`event_invites/{evento}_{uid}`, `source: 'email'`) e o aviso. Sem conta
+  ⇒ o pedido fica em `event_email_invites/club_event_{id}` (`people[]`,
+  `pending_emails[]`, até 200, **90 dias**), **sem regra**: só o servidor lê e
+  grava.
+- A plataforma **não manda e-mail**: quem organiza manda pelo próprio e-mail
+  (`mailto:`) ou WhatsApp, com a mensagem pronta e o link de entrar. Quando a
+  pessoa cria a conta com aquele e-mail, o gatilho `eventEmailInviteOnUserCreated`
+  troca o pedido pelo convite de sempre (com o aviso) — não precisa confirmar o
+  e-mail: é só um convite, ela responde.
+- O convidado responde e entra nos dias de jogo como qualquer convidado (o dia
+  de jogo continua aceitando o "convidado sem conta" do próprio dia).
+- Apagar o evento apaga os pedidos (`cleanupAdmins`).
+
 ## 5. Vagas, acompanhantes e prazo (mesma flag `event_invite_links`)
 
 Só no **evento de clube** (o dia de jogo do atleta segue com a inscrição de
@@ -441,26 +467,50 @@ de tela.
 ### 8.1 Administradores do evento (flag `event_admins`, default OFF)
 
 Quem **criou** o evento, quem **administra o clube** e o admin da plataforma (o
-"dono", `owner` em `resolveTarget`) escolhem até **10 membros do clube**
-(`EventAdminsPanel`, com o `PersonPicker` dos membros) para organizar junto. Os
-outros administradores veem a lista e não a mudam.
+"dono", `owner` em `resolveTarget`) escolhem até **10 pessoas** para organizar
+junto (`EventAdminsPanel`). Pedido do dono, 2026-12-01: a escolha é de uma
+lista só, no `PersonPicker`, com os **membros do clube** ("Do clube") e os
+**atletas da plataforma** ("Da plataforma"), e mais o formulário **"Pessoa de
+fora da plataforma"** (nome + e-mail). Os outros administradores veem a lista e
+não a mudam.
 
 - A lista mora em `event_admins/club_event_{id}` (`uids`), **sem regra**: só a
-  callable `eventManage` (ação `admins_set`) grava, com auditoria
-  (`event_admins_set`) e aviso a quem entrou (link para `/gerir`).
+  callable `eventManage` grava (ação `admins_set`; a conta tem de existir em
+  `users`), com auditoria (`event_admins_set`) e aviso a quem entrou (link para
+  `/gerir`).
 - **Quem organiza é UMA conta**: `alvoEvento` (`functions/eventTargets.js`) lê a
   lista, então o administrador organiza em todas as ferramentas do evento —
   mural, convite por link, vagas, financeiro e contas — e recebe os avisos da
-  organização (`organizerUids`). Só vale **enquanto for membro do clube**.
-- No evento **privado** o administrador ganha o convite (`event_invites`, status
-  `invited`), senão não leria o evento; resposta que já existe não é tocada.
-- Os **dias de jogo do evento** recebem a lista em `admin_uids`, com a cópia do
-  que veio do evento em `event_admin_uids`: trocar a lista tira só o que o
-  evento tinha posto e mantém quem o dia nomeou por conta própria. O dia de jogo
+  organização (`organizerUids`). Vale **seja ou não membro do clube**: a lista
+  é escolha do dono, e só ele tira alguém dela.
+- No evento **privado**, e para quem **não é do clube**, o administrador ganha o
+  convite (`event_invites`, status `invited`, `source` `club` ou `platform`),
+  senão não leria o evento; resposta que já existe não é tocada.
+- Os **dias de jogo do evento** recebem a lista em `admin_uids` (com a cópia do
+  que veio do evento em `event_admin_uids`) e em `member_uids` (quem é de fora
+  do clube só lê o dia por ali): trocar a lista tira só o que o evento tinha
+  posto e mantém quem o dia nomeou por conta própria. Sair da lista não tira de
+  `member_uids` (a pessoa pode estar jogando; ler não dá poder). O dia de jogo
   NOVO de um evento já nasce com os administradores (gatilho
   `eventAdminsGameDay`, `onGameDayCreated`).
+- **Pessoa de fora da plataforma** (`functions/eventEmailInvites.js`, ações
+  `admin_email_add`/`admin_email_remove`, só o dono): nome e e-mail ficam em
+  `event_admins.pending[]` (`{ id, name, email, by, at_ms }`) e
+  `pending_emails[]`, contam no limite de 10 e valem **90 dias** (a ação `role`
+  devolve `pending_admins`). A plataforma **não manda e-mail**: a tela mostra
+  "E-mail" (`mailto:`) e "WhatsApp" (`wa.me/?text=`, sem número) com a mensagem
+  pronta e o link `/login?next=/clubes/{clube}/eventos/{id}`. Quem assume:
+  - e-mail de uma conta DAQUI (Auth **e** `users/{uid}` — o login é dividido
+    com outro aplicativo) **confirmado** ⇒ administrador na hora;
+  - conta nova com o e-mail ⇒ o gatilho `eventEmailInviteOnUserCreated`
+    (`users/{uid}` criado) a nomeia se o e-mail do Auth estiver **confirmado**;
+    se não estiver, ela ganha o convite (`source: 'email'`) e o aviso "Confirme
+    o seu e-mail e abra Gerir evento para assumir", e a ação `role` (ao abrir o
+    evento) a nomeia quando o token chegar com `email_verified`. E-mail não
+    confirmado nunca dá poder: qualquer um cria conta com o e-mail de outro.
 - Desligar a flag impede nomear; quem já foi nomeado continua. Apagar o evento
-  apaga a lista; a exclusão de conta tira a pessoa da lista.
+  apaga a lista e os pedidos por e-mail; a exclusão de conta tira a pessoa da
+  lista.
 
 ### 8.2 O que este evento usa
 

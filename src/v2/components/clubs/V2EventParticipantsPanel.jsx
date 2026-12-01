@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Trash2, UserPlus, Users, Globe, Lock, Link2, Ticket } from 'lucide-react';
+import { Trash2, UserPlus, Users, Globe, Lock, Link2, Ticket, Mail } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -36,6 +36,7 @@ import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Skeleton, V2Surface } 
 import { t } from '@/core/i18n';
 
 const EventInviteLinkPanel = lazy(() => import('@/v2/components/events/EventInviteLinkPanel'));
+const EventGuestEmailInvites = lazy(() => import('@/v2/components/events/EventOutsidePeople'));
 const EventSeatsSettings = lazy(() => import('@/v2/components/events/EventSeatsSettings'));
 const EventAttendanceCard = lazy(() => import('@/v2/components/events/EventAttendanceCard'));
 
@@ -213,6 +214,19 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
         </V2Surface>
       )}
 
+      {/* Convidar quem não está na plataforma, por nome e e-mail (docs/59 §4.1): só em "Gerir evento". */}
+      {linkLigado && gestao && (
+        <V2Surface className="p-4 sm:p-5" data-dica="evento-convite-email">
+          <div className="mb-3 flex items-center gap-2">
+            <Mail className="h-5 w-5 text-ink" aria-hidden="true" />
+            <h3 className="font-display text-base font-bold text-ink">{t('Convidar quem não está na plataforma')}</h3>
+          </div>
+          <Suspense fallback={<V2Skeleton className="h-20 rounded-3xl" />}>
+            <EventGuestEmailInvites event={event} />
+          </Suspense>
+        </V2Surface>
+      )}
+
       {/* Participantes */}
       <V2Surface className="p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
@@ -263,6 +277,7 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
                         </div>
                         {inv.source === INVITE_SOURCE.PLATFORM && <div className="text-2xs text-gray-500">{t('Convidado da plataforma')}</div>}
                         {inv.source === INVITE_SOURCE.LINK && <div className="text-2xs text-gray-500">{t('Chegou pelo link de convite')}</div>}
+                        {inv.source === INVITE_SOURCE.EMAIL && <div className="text-2xs text-gray-500">{t('Convidado pelo e-mail')}</div>}
                         {partyCounts(inv.party).total > 0 && (
                           <div className="text-2xs text-gray-500">
                             {t('Com: {nomes}', { nomes: inv.party.map((p) => `${p.name || t('sem nome')} (${t(COMPANION_KIND_LABELS[p.kind] || '')})`).join(', ') })}
@@ -339,7 +354,7 @@ function InviteDialog({ open, onClose, event, clubId, invites }) {
         <DialogHeader>
           <DialogTitle>{t('Convidar atletas')}</DialogTitle>
           <DialogDescription>
-            {t('Convide atletas do clube. Em eventos privados, você também pode convidar outros atletas da plataforma — eles recebem uma notificação para responder.')}
+            {t('Convide atletas do clube ou de toda a plataforma — eles recebem uma notificação para responder. Quem ainda não está na plataforma é convidado pelo e-mail, em Gerir evento → Participantes.')}
           </DialogDescription>
         </DialogHeader>
         <PersonPicker
