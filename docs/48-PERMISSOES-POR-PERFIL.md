@@ -298,14 +298,18 @@ escrita: quem gravou "vou" direto num evento lotado vai para a lista de espera.
 
 `event_admins` não tem regra: toda leitura e escrita é a callable `eventManage`.
 "Dono" = quem criou o evento, admin do clube e `Plat`; "Adm" = administrador do
-evento (membro do clube nomeado pelo dono). As regras do `club_events` não
-mudaram: a área "Gerir evento" é de tela, e o papel vem do servidor.
+evento (qualquer conta nomeada pelo dono, do clube ou não; ou a pessoa de fora
+chamada pelo e-mail, quando cria a conta com ele CONFIRMADO). As regras do
+`club_events` não mudaram: a área "Gerir evento" é de tela, o papel vem do
+servidor, e o administrador de fora do clube lê o evento pelo convite e o dia
+de jogo por `member_uids`, os dois gravados pelo servidor.
 
 | Ação | Participante | Tesoureiro | Adm | Dono | Plat | Onde |
 |---|---|---|---|---|---|---|
 | Abrir "Gerir evento" | ✖ | ✔ só o Financeiro | ✔ | ✔ | ✔ | **Cloud Function** (`eventManage` `role`) + tela |
 | Ver a lista de administradores | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`role`) |
-| Nomear e tirar administradores (até 10, só membro do clube) | ✖ | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`admins_set`, com a flag) |
+| Nomear e tirar administradores (até 10: membro do clube, atleta da plataforma ou pessoa de fora por nome e e-mail) | ✖ | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`admins_set`, `admin_email_add`/`admin_email_remove`, com a flag) |
+| Convidar quem não está na plataforma (nome e e-mail) e ver esses convites | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`guest_email_*`, flag `event_invite_links`) |
 | Organizar mural, convite por link, vagas, financeiro e contas | ✖ | financeiro | ✔ | ✔ | ✔ | **Cloud Function** (`resolveTarget`) |
 | Configurar os dias de jogo do evento | ✖ | ✖ | ✔ (`game_days.admin_uids`, gravado pelo servidor) | ✔ | ✔ | rules (`isGameDayAdminOf`) |
 

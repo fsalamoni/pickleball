@@ -30,6 +30,44 @@ export function useSetEventAdmins(eventId) {
   });
 }
 
+/**
+ * Administrador de FORA da plataforma (nome e e-mail): `admin_email_add` e
+ * `admin_email_remove`. Atualiza o papel, que traz a lista dos que esperam.
+ */
+export function useEventAdminEmail(eventId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ action, ...data }) => manageAction(action, { id: eventId, ...data }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: chave(eventId) });
+      qc.invalidateQueries({ queryKey: ['game-days'] });
+    },
+  });
+}
+
+const chaveEmail = (eventId) => ['eventManage', 'guest-email', eventId];
+
+/** Quem foi convidado pelo e-mail e ainda não tem conta — só quem organiza. */
+export function useEventGuestEmails(eventId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: chaveEmail(eventId),
+    queryFn: () => manageAction('guest_email_list', { id: eventId }),
+    enabled: enabled && Boolean(eventId),
+  });
+}
+
+/** Convidar (`guest_email_add`) ou tirar (`guest_email_remove`) alguém pelo e-mail. */
+export function useEventGuestEmailAction(eventId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ action, ...data }) => manageAction(action, { id: eventId, ...data }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: chaveEmail(eventId) });
+      qc.invalidateQueries({ queryKey: ['event-invites'] });
+    },
+  });
+}
+
 const chaveOps = (eventId) => ['eventManage', 'ops', eventId];
 
 /** A operação do evento (presença, tarefas, avisos enviados, lembretes) — só quem organiza, com a flag. */

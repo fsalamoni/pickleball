@@ -41,10 +41,11 @@ async function alvoEvento(ctx, actor, id) {
   const publico = (ev.visibility || 'public') !== 'private';
   // DONO: quem criou, quem administra o clube, o admin da plataforma. Ele
   // escolhe os administradores extras (`eventManage.js`, docs/59 §8), que
-  // organizam igual enquanto forem membros do clube.
+  // organizam igual — do clube, da plataforma ou que chegaram pelo e-mail
+  // (pedido do dono, 2026-12-01): a lista é a escolha do dono, e só ele tira.
   const dono = Boolean(actor && actor.isPlatformAdmin) || Boolean(uid && ev.created_by === uid) || papel === 'admin';
   const adminUids = extras && Array.isArray(extras.uids) ? extras.uids : [];
-  const organiza = dono || Boolean(uid && papel && adminUids.includes(uid));
+  const organiza = dono || Boolean(uid && adminUids.includes(uid));
   const ve = organiza || convidado || (publico && Boolean(papel));
   return {
     kind: 'club_event', id: String(id), key: `club_event_${id}`, doc: ev,
