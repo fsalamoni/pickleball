@@ -59,6 +59,14 @@ describe('describeFunctionsHealth', () => {
     expect(r.estado).toBe('atencao');
   });
 
+  it('deploy pulado (funções sem mudança) aparece só se for mais novo que o último de verdade', () => {
+    const novo = describeFunctionsHealth({ deploy: { at: ts(AGORA - 5000), ok: true, skipped_at: ts(AGORA), skipped_commit: 'abc123' } }, AGORA);
+    expect(novo.deploy.pulado).toEqual({ ms: AGORA, commit: 'abc123' });
+    expect(novo.estado).toBe('ok');
+    const velho = describeFunctionsHealth({ deploy: { at: ts(AGORA), ok: true, skipped_at: ts(AGORA - 5000) } }, AGORA);
+    expect(velho.deploy.pulado).toBeNull();
+  });
+
   it('lista que não é de textos vira vazia', () => {
     const r = describeFunctionsHealth({ check: { at: AGORA, missing: 'x', unlabeled: [1, 'a'] } }, AGORA);
     expect(r.conferencia.faltando).toEqual([]);

@@ -58,6 +58,11 @@ export function describeFunctionsHealth(doc, agoraMs) {
     ultimoOkMs: emMs(d.last_ok_at),
     commit: d.commit || null,
     runUrl: d.run_url || null,
+    // Desde docs/60 §5.1: o deploy do site que NÃO mexeu nas funções não as
+    // republica. Só conta se for mais novo que o último deploy de verdade.
+    pulado: emMs(d.skipped_at) > emMs(d.at)
+      ? { ms: emMs(d.skipped_at), commit: d.skipped_commit || null }
+      : null,
   } : null;
   if (!conferencia && !deploy) return { estado: 'sem_registro', conferencia, deploy };
   const atencao = (conferencia && (conferencia.velha || conferencia.faltando.length > 0)) || (deploy && !deploy.ok);

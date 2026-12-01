@@ -27,6 +27,12 @@ if [ -z "$CODEBASE" ] || [ "$CODEBASE" = "default" ]; then
 fi
 
 FUNCS=$(grep -oE '^exports\.[A-Za-z0-9_]+' functions/index.js | sed "s/^exports\./functions:${CODEBASE}:/" | paste -sd, -)
+# Só algumas, pelo nome (FUNCOES_SO=a,b): a vigilância republica SÓ as que
+# sumiram, em vez das 140 (cada função publicada é um build pago — docs/60
+# §5.1). Nome que o código não exporta é ignorado; sobrando nada, nada sai.
+if [ -n "${FUNCOES_SO:-}" ]; then
+  FUNCS=$(echo "$FUNCS" | tr ',' '\n' | grep -xF -f <(echo "$FUNCOES_SO" | tr ',' '\n' | sed '/^$/d' | sed "s/^/functions:${CODEBASE}:/") | paste -sd, -)
+fi
 if [ -z "$FUNCS" ]; then
   echo "::warning title=Nenhuma função listada::A lista de funções saiu vazia; nada foi publicado (de propósito)."
   exit 0

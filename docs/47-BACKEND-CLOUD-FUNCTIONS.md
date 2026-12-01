@@ -114,8 +114,15 @@ lê isso (`src/modules/rating/domain/rankingWorkerStatus.js`).
 ### 2.2 Recuperação (`catchUpPlatformRankings`)
 
 Gatilho não tem fila: resultado escrito enquanto a função não existe se perde
-(incidente de 2026-09-22). A cada 30 min a função lê `platform_settings/ranking_worker.last_result.fingerprint`
-e a impressão atual — duas contagens (`count()` de `tournament_matches`
+(incidente de 2026-09-22). A cada 30 min a função lê **um documento**,
+`platform_settings/ranking_worker`, e só segue quando há motivo
+(`motivoDaConferencia`): nunca conferiu, a vigilância pediu
+(`catchup_requested_ms`, gravado quando achou função faltando), a última
+passada falhou, uma passada ficou "rodando" há mais de 9 min, ou 6 h desde a
+última conferência. Sem motivo, termina ali (`sem-motivo`) — antes ela lia
+todos os torneios e ligas a cada 30 min (docs/60 §5.3). Com motivo, grava
+`last_catchup_ms`/`last_catchup_reason` e compara `last_result.fingerprint`
+com a impressão atual — duas contagens (`count()` de `tournament_matches`
 finalizadas e de `club_event_games` finalizados) + hash SHA-1 da assinatura dos
 torneios (`computeSignature`) + os jogos decididos das ligas que valem e o hash
 da assinatura delas (`league_matches`, `league_hash` — `leagueSignature`) — e só pede recálculo se diferirem ou se não
@@ -828,6 +835,25 @@ precisa de Cloud Functions Admin e Service Account User, e as APIs
 cloudfunctions/cloudbuild/artifactregistry/run/eventarc/pubsub habilitadas — ver
 `functions/README.md`).
 
+**Só publica quando as funções mudam** (docs/60 §5.1). Deploy por nome desliga
+o "pular função sem mudança" da CLI (a firebase-tools 13 só pula quando a
+função não foi nomeada no `--only`), e todo merge republicava as ~141 funções,
+um build pago cada. Antes do deploy o passo calcula a impressão da fonte —
+`git rev-parse HEAD:functions` + hash da seção `functions` do `firebase.json` —
+e compara com `functions_health.deploy.source`, gravada só por deploy
+**inteiro** bem-sucedido (`FUNCTIONS_SOURCE`; falha grava `source: null`).
+Igual, num push, o passo termina com "Cloud Functions sem mudança" e grava
+`deploy.skipped_at`/`skipped_commit` (`functions-health.cjs deploy pulado`, que
+não toca `ok`, `at` nem `source`); o cartão diz que os deploys seguintes não
+mexeram nas funções. O disparo manual sempre publica.
+
+**Limpeza das imagens** (docs/60 §5.2): a limpeza que a CLI tenta ao fim de
+cada deploy falha ("Unhandled error cleaning up build images") e as imagens
+se acumulam no Artifact Registry. O passo não-fatal "Política de limpeza das
+imagens das funções" roda `firebase functions:artifacts:setpolicy --location
+southamerica-east1 --days 1 --force`; sem permissão, só avisa e aponta para
+docs/60 §8.2.
+
 🐞 Do #315 ao #321 esse passo falhou em todo deploy (uma função mudou de HTTPS
 para gatilho com o mesmo nome) e nada avisou. Desde o Bloco 0 da rodada 3 ele
 grava o resultado em `platform_settings/functions_health.deploy`
@@ -900,7 +926,11 @@ account do secret `FIREBASE_SERVICE_ACCOUNT` e:
    cartão "Funções no ar" mostra; sem conferência há mais de 90 min, o cartão
    diz que a vigilância parou;
 3. se faltar alguma — ou se alguma nossa não tiver o rótulo do codebase —
-   roda `bash scripts/functions-deploy.sh`;
+   grava `ranking_worker.catchup_requested_ms` (a recuperação do ranking
+   confere o banco na próxima passada, §2.2) e republica **só essas**, pelo
+   nome: `FUNCOES_SO=a,b bash scripts/functions-deploy.sh` (nome que o código
+   não exporta é ignorado; lista vazia não publica nada). Antes republicava as
+   ~141 por causa de uma (docs/60 §5.1);
 4. se algo **sumiu**, **falha o job de propósito** (e-mail ao dono do
    repositório), dizendo que algo fora do repositório apagou funções; a
    recuperação agendada do ranking (`catchUpPlatformRankings`) cobre os

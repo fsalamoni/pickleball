@@ -736,6 +736,10 @@ que não está no código local como "removida" e a APAGA.
    Recusa codebase ausente ou `default`; lista vazia não publica nada (`--only`
    vazio voltaria a ser "tudo"). Não usa `--force`: se a CLI algum dia detectar
    remoção inesperada, o deploy falha em vez de confirmar apagamento.
+   **Só roda quando `functions/` muda** (2026-12-01): por nome, a CLI nunca
+   pula função sem mudança e cada uma é um build pago; o deploy compara a
+   impressão da fonte com a do último deploy inteiro bem-sucedido e, igual,
+   pula o passo (`docs/47` §10.2, `docs/60` §5.1).
    **Tenta de novo só o que falhou** (2026-11-13): com 130 funções, uma falha
    passageira numa delas (cota da API, "Unable to set the invoker for the IAM
    policy") fazia o deploy inteiro sair como falho com as outras 130 no ar. O
@@ -749,10 +753,12 @@ que não está no código local como "removida" e a APAGA.
 3. **Vigilância** — `.github/workflows/functions-watchdog.yml`, a cada 30 min:
    lista as funções do projeto, confere se TODAS as nossas existem em
    `southamerica-east1` e se carregam o rótulo `picklerush`. Faltou alguma?
-   Publica de novo pelo mesmo script e **falha o job de propósito** (o dono do
-   repositório recebe o e-mail do GitHub). Ela não toca no banco; e os
-   resultados publicados enquanto as funções estiveram fora são recuperados
-   pelo `catchUpPlatformRankings` (`docs/18-RANKINGS.md` §3).
+   Publica de novo **só as que faltam**, pelo nome (`FUNCOES_SO`), pelo mesmo
+   script e **falha o job de propósito** (o dono do repositório recebe o
+   e-mail do GitHub). No banco ela só grava o registro do painel e, quando
+   falta função, o pedido `ranking_worker.catchup_requested_ms`: os resultados
+   publicados enquanto as funções estiveram fora são recuperados pelo
+   `catchUpPlatformRankings` (`docs/18-RANKINGS.md` §3, `docs/60` §5.3).
 4. **Função antiga no ar** — o deploy por nome nunca apaga função: a que sai
    do código segue publicada e a vigilância a lista ("Funções antigas no ar").
    Tirar de produção é decisão do dono: com o OK dele, o nome entra na lista

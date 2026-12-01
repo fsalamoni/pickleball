@@ -78,6 +78,51 @@ function precisaRecuperar(anterior, atual) {
     || anterior.league_hash !== atual.league_hash;
 }
 
+/** Instante em ms de um campo gravado (Timestamp do Firestore, Date ou número). */
+function emMs(v) {
+  if (!v) return 0;
+  if (typeof v === 'number') return v;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (v instanceof Date) return v.getTime();
+  return 0;
+}
+
+/** De quanto em quanto tempo a conferência COMPLETA roda mesmo sem motivo. */
+const CONFERENCIA_PERIODICA_MS = 6 * 60 * 60 * 1000;
+/** Igual ao lease de `platformRankings.js`: passada mais velha que isso morreu no meio. */
+const LEASE_PRESO_MS = 9 * 60 * 1000;
+
+/**
+ * POR OCORRÊNCIA, não por relógio (docs/60 §5.3). A conferência completa lê a
+ * lista inteira de torneios e as ligas — feita a cada 30 min, ela crescia com
+ * a base para sempre. Agora a execução de 30 min lê SÓ o documento do
+ * trabalhador e confere a lista inteira apenas quando há um motivo:
+ *
+ *  - `sem-registro`: nunca conferiu (primeira vez depois deste deploy);
+ *  - `pedido`: a vigilância viu função apagada e recriada (o caso de 2026-09-22)
+ *    e gravou `catchup_requested_ms`;
+ *  - `falha`: a última passada terminou em erro depois da última conferência;
+ *  - `lease-preso`: uma passada começou e não terminou (estouro de tempo ou de
+ *    memória mata o processo sem gravar o erro);
+ *  - `periodica`: rede de segurança, a cada 6 h.
+ *
+ * @param {object} worker `platform_settings/ranking_worker`
+ * @param {number} agoraMs
+ * @returns {string|null} o motivo, ou `null` (nada a conferir)
+ */
+function motivoDaConferencia(worker, agoraMs) {
+  const w = worker || {};
+  const ultima = emMs(w.last_catchup_ms);
+  if (!ultima) return 'sem-registro';
+  if (emMs(w.catchup_requested_ms) > ultima) return 'pedido';
+  const erro = emMs(w.last_error_at);
+  if (erro > ultima && erro >= emMs(w.last_run_at)) return 'falha';
+  const desde = emMs(w.running_since);
+  if (desde && agoraMs - desde > LEASE_PRESO_MS) return 'lease-preso';
+  if (agoraMs - ultima >= CONFERENCIA_PERIODICA_MS) return 'periodica';
+  return null;
+}
+
 /**
  * Lê a impressão ATUAL do banco, barata: duas contagens e a lista de torneios.
  * @param {import('firebase-admin/firestore').Firestore} db
@@ -113,20 +158,33 @@ async function recuperarSeFaltou(db, deps) {
   const log = deps.logger || console;
   const lerImpressao = deps.lerImpressao || lerImpressaoAtual;
 
-  const workerSnap = await db.collection('platform_settings').doc('ranking_worker').get();
+  const agora = Number(deps.agoraMs) || Date.now();
+  const ref = db.collection('platform_settings').doc('ranking_worker');
+  const workerSnap = await ref.get();
   const worker = workerSnap.exists ? workerSnap.data() : {};
+  const motivo = motivoDaConferencia(worker, agora);
+  if (!motivo) return { ran: false, reason: 'sem-motivo' };
   const anterior = worker.last_result ? worker.last_result.fingerprint : null;
 
   const atual = await lerImpressao(db);
+  // Marca a conferência feita (a próxima só com um motivo novo). Falhar aqui
+  // não impede a recuperação: no pior caso a próxima execução confere de novo.
+  try {
+    await ref.set({ last_catchup_ms: agora, last_catchup_reason: motivo }, { merge: true });
+  } catch (err) {
+    log.warn('Ranking: não deu para marcar a conferência.', { err: err && err.message });
+  }
   if (!precisaRecuperar(anterior, atual)) return { ran: false, reason: 'em-dia' };
 
-  log.info('Ranking: resultado sem passada correspondente — recuperando.', { anterior, atual });
+  log.info('Ranking: resultado sem passada correspondente — recuperando.', { anterior, atual, motivo });
   const res = await deps.requestRankingRecompute(db, 'recuperacao-agendada', { logger: log });
   return { ran: Boolean(res && res.ran), reason: res && res.ran ? 'recalculado' : (res && res.reason) || 'coalesced' };
 }
 
 module.exports = {
   impressaoDosResultados,
+  motivoDaConferencia,
+  CONFERENCIA_PERIODICA_MS,
   precisaRecuperar,
   lerImpressaoAtual,
   recuperarSeFaltou,

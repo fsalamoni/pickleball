@@ -80,6 +80,12 @@ export default function FunctionsHealthCard() {
             {d.commit ? <span className="font-mono"> · {d.commit}</span> : null}
             {' '}<Link href={d.runUrl}>{t('ver execução')}</Link>
           </p>
+          {d.ok && d.pulado && (
+            <p>
+              {t('Deploys depois disso não mexeram nas funções e não as publicaram de novo (economia de build). O último foi em {quando}.', { quando: formatarMomento(d.pulado.ms) })}
+              {d.pulado.commit ? <span className="font-mono"> · {d.pulado.commit}</span> : null}
+            </p>
+          )}
           {!d.ok && (
             <>
               {d.erro && <p className="break-words font-mono text-[11px] text-amber-800">{d.erro}</p>}

@@ -85,7 +85,10 @@ Cada passada grava uma **impressão** do que leu em
 `platform_settings/ranking_worker.last_result.fingerprint`: quantas partidas de
 torneio decididas, quantos jogos de dia de jogo publicados e o hash da
 assinatura dos torneios elegíveis. A cada 30 min `catchUpPlatformRankings`
-(`functions/rankingCatchUp.js`) lê a impressão ATUAL — duas contagens, uma
+(`functions/rankingCatchUp.js`) lê `ranking_worker` e, só quando há motivo
+(nunca conferiu, a vigilância pediu, a última passada falhou, passada presa há
+mais de 9 min ou 6 h desde a última conferência — `docs/60` §5.3), lê a
+impressão ATUAL — duas contagens, uma
 leitura por mil documentos, mais a lista de torneios — e só recalcula quando
 ela difere. Em dia, **não grava nada**. A passada e a recuperação medem pela
 mesma função (`impressaoDosResultados`). Na primeira execução depois do deploy

@@ -58,30 +58,87 @@ function montar(argv, agora) {
       },
     };
   }
+  if (modo === 'deploy' && resto[0] === 'pulado') {
+    // O código das funções não mudou desde o último deploy bom (docs/60 §5.1):
+    // nada foi publicado. Não toca em `at`/`ok`/`commit`, que seguem dizendo
+    // qual versão está no ar.
+    const { commit } = execucao();
+    return { deploy: { skipped_at: agora, skipped_commit: commit } };
+  }
   if (modo === 'deploy') {
     const ok = resto[0] === 'ok';
     const failed = ok ? [] : String(resto[2] || '').split(',').map((f) => f.trim()).filter((f) => /^[A-Za-z0-9_]+$/.test(f)).slice(0, 100);
     // `last_ok_at` só entra no sucesso: no merge, a falha preserva o anterior.
     // `failed` vazio numa falha = a CLI não apontou função: o deploy inteiro não saiu.
-    return { deploy: { at: agora, ok, error: ok ? null : semCor(resto[1]).slice(0, 500) || null, failed, ...execucao(), ...(ok ? { last_ok_at: agora } : {}) } };
+    // `source` = a impressão do código publicado (FUNCTIONS_SOURCE, calculada
+    // no workflow). Só o deploy completo e bom a grava; numa falha ela some,
+    // e o próximo deploy publica tudo de novo.
+    const source = ok ? (String(process.env.FUNCTIONS_SOURCE || '').trim() || null) : null;
+    return { deploy: { at: agora, ok, error: ok ? null : semCor(resto[1]).slice(0, 500) || null, failed, source, ...execucao(), ...(ok ? { last_ok_at: agora } : {}) } };
   }
   throw new Error(`modo desconhecido: ${modo}`);
 }
 
-async function main() {
-  const dados = montar(process.argv.slice(2), new Date());
+/**
+ * A impressão do código das funções no ar, se o último deploy saiu INTEIRO.
+ * Qualquer dúvida (sem registro, falha, lista de falhas) devolve '' e o deploy
+ * publica tudo — o erro aqui só pode custar um build a mais, nunca uma função
+ * desatualizada.
+ */
+function fonteNoAr(doc) {
+  const d = doc && doc.deploy;
+  if (!d || d.ok !== true) return '';
+  if (Array.isArray(d.failed) && d.failed.length) return '';
+  return typeof d.source === 'string' ? d.source : '';
+}
+
+/**
+ * A vigilância viu função APAGADA (e a publica de novo): eventos de resultado
+ * escritos nesse intervalo se perderam. Pede a conferência do ranking na hora
+ * (`motivoDaConferencia` → 'pedido', functions/rankingCatchUp.js).
+ */
+function pedidoDeConferencia(argv, agoraMs) {
+  const [modo, , , faltando] = argv;
+  if (modo !== 'check' || linhas(faltando).length === 0) return null;
+  return { catchup_requested_ms: agoraMs };
+}
+
+function banco() {
   const { initializeApp } = exigir('firebase-admin/app');
   const { getFirestore, FieldValue } = exigir('firebase-admin/firestore');
   initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID || undefined });
-  await getFirestore('pickleball').doc('platform_settings/functions_health')
+  return { db: getFirestore('pickleball'), FieldValue };
+}
+
+async function main() {
+  const argv = process.argv.slice(2);
+  if (argv[0] === 'fonte') {
+    // Imprime a impressão do código no ar (ou nada). Usado pelo deploy.
+    const { db } = banco();
+    const snap = await db.doc('platform_settings/functions_health').get();
+    process.stdout.write(fonteNoAr(snap.exists ? snap.data() : null));
+    return;
+  }
+  const agora = new Date();
+  const dados = montar(argv, agora);
+  const { db, FieldValue } = banco();
+  await db.doc('platform_settings/functions_health')
     .set({ ...dados, updated_at: FieldValue.serverTimestamp() }, { merge: true });
   console.log('Registro das funções gravado em platform_settings/functions_health.');
+  const pedido = pedidoDeConferencia(argv, agora.getTime());
+  if (pedido) {
+    await db.doc('platform_settings/ranking_worker').set(pedido, { merge: true });
+    console.log('Funções recriadas: conferência do ranking pedida (platform_settings/ranking_worker).');
+  }
 }
 
 if (require.main === module) {
   main().catch((e) => {
-    console.log(`::warning title=Registro das funções::Não deu para gravar platform_settings/functions_health (${e.message}). O painel admin mostra o registro anterior.`);
+    // `fonte` falhando não imprime nada na saída (só no erro): o deploy
+    // publica tudo, que é o lado seguro.
+    const dizer = process.argv[2] === 'fonte' ? console.error : console.log;
+    dizer(`::warning title=Registro das funções::Não deu para ler/gravar platform_settings (${e.message}). O painel admin mostra o registro anterior.`);
   });
 }
 
-module.exports = { montar };
+module.exports = { montar, fonteNoAr, pedidoDeConferencia };
