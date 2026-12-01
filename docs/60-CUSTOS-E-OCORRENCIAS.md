@@ -6,7 +6,8 @@
 > o plano das próximas etapas — incluindo o sistema de **ocorrências por
 > gravidade** que substitui "conferir de tempos em tempos".
 >
-> **Estado**: etapa 1 publicada (§5). As etapas 2–5 (§6) estão planejadas.
+> **Estado**: etapas 1, 2 e 3 implementadas (§4, §5 e §7.1). As etapas 4 e 5
+> (§6) estão planejadas.
 > Os números de funções vêm de `docs/46-INVENTARIO.md` §7 (gerado do código).
 
 ---
@@ -23,12 +24,14 @@
   **Corrigido na etapa 1** (§5.1 e §5.2).
 - O segundo maior gasto é de **leituras e escritas no banco** feitas por
   rotinas que repetem a mesma conta sem nada ter mudado — a recuperação do
-  ranking a cada 30 min (corrigida, §5.3) e o ranking de clube, que apaga e
-  regrava tudo a cada escrita (etapa 2).
-- Hoje um erro numa rotina do servidor **só vai para o log** e ninguém é
-  avisado. A etapa 3 cria as **ocorrências** (§4): cada erro vira um registro
-  classificado por gravidade; o grave avisa o admin na hora, o médio avisa
-  quando se repete, o leve entra num resumo.
+  ranking a cada 30 min (corrigida, §5.3) e o ranking de clube, que apagava e
+  regravava tudo a cada escrita (corrigido na etapa 2, §5.4).
+- Antes, um erro numa rotina do servidor **só ia para o log** e ninguém era
+  avisado. Desde a etapa 3 cada erro vira uma **ocorrência** (§4) agrupada pela
+  causa e classificada por gravidade: a grave avisa o admin na hora, a média
+  quando se repete, a leve acumula no Painel admin → Sistema → Ocorrências. Ali
+  também ficam os **interruptores de emergência** (§7.1), que pausam sem
+  deploy os serviços que custam a cada uso.
 - Algumas proteções de custo só existem do lado do Google e **dependem do
   dono** (orçamento com alerta, limpeza de imagens se a permissão faltar).
   Estão em §8, passo a passo.
@@ -72,7 +75,7 @@ inteira por uma mudança que não importa.
 | Família | Gatilhos | Achado | Decisão |
 |---|---|---|---|
 | Ranking da plataforma (`platformRankings`) | partidas de torneio, jogos de dia de jogo, torneios, ligas | já filtram "o resultado mudou?" (`mudouResultado`) e coalescem por lease | manter |
-| **Ranking de clube** (`clubRanking`) | `recomputeClubRankingOn{ClubGame,ClubEventGame,TournamentMatch,MemberChange,AthleteProfileChange}` | **sem filtro de mudança**; cada recálculo **apaga e regrava** todos os documentos do clube em 4 coleções; mudar a foto do perfil recalcula todos os clubes da pessoa | **etapa 2** (maior gasto de banco) |
+| **Ranking de clube** (`clubRanking`) | `recomputeClubRankingOn{ClubGame,ClubEventGame,TournamentMatch,MemberChange,AthleteProfileChange}` | **era**: sem filtro de mudança; cada recálculo **apagava e regravava** todos os documentos do clube em 4 coleções; qualquer escrita no perfil recalculava todos os clubes da pessoa | resolvido na etapa 2 (§5.4) |
 | Avisos (`notifications`) | push + mensageria no mesmo documento | dois gatilhos no mesmo caminho | etapa 5: juntar em duas fases |
 | Torneios / partidas / jogos de evento / anúncios do Mercado / usuários / dias de jogo | 2–3 gatilhos no mesmo caminho | cada escrita acorda todos | etapa 5: juntar em duas fases |
 | Demais (federação, carreira, mural, convites, Mercado…) | um por caminho | escrevem só quando a régua manda | manter |
@@ -132,7 +135,8 @@ clique se algo sair do controle — é a etapa 3 (§7.1).
    mudança. Com vários merges por dia, eram milhares de builds por mês. →
    resolvido em §5.1/§5.2.
 2. **Leituras do ranking de clube**: cada escrita de jogo ou perfil lê o clube
-   inteiro e regrava 4 coleções. → etapa 2.
+   inteiro e regravava 4 coleções. → resolvido em §5.4 (filtro, rajadas
+   juntas, só a diferença); a leitura do clube a cada recálculo continua.
 3. **Varreduras frequentes** (5 e 15 min) que leem coleções inteiras. → etapa 5.
 4. **Recuperação do ranking a cada 30 min** lendo todos os torneios e ligas.
    → resolvido em §5.3.
@@ -140,29 +144,38 @@ clique se algo sair do controle — é a etapa 3 (§7.1).
 
 ---
 
-## 4. Ocorrências por gravidade (a política)
+## 4. Ocorrências por gravidade
 
-Em vez de "conferir a cada X horas", **cada fato registra uma ocorrência**, e
-a gravidade decide quando alguém é avisado.
+Em vez de "conferir a cada X horas", **cada falha registra uma ocorrência**, e
+a gravidade decide quando alguém é avisado. Código em `functions/ops.js`
+(regra pura `proximoEstado`, testada em `functions/ops.test.js`).
 
-| Classe | Exemplos | Quem é avisado e quando |
+| Classe | De onde vem hoje | Quem é avisado e quando |
 |---|---|---|
-| **P1 — agora** | função apagada por fora; deploy que falhou; orçamento passou de 100%; pagamento confirmado que não deu baixa; regra de segurança fora do ar | admin na hora (aviso no app + e-mail/push pelo canal de mensageria) |
-| **P2 — quando repete** | a mesma rotina falhou 3× em 1 h; rajada de erros de tela (≥ 20 em 10 min da mesma assinatura); provedor externo recusando; teto de API atingido | admin quando o limiar é cruzado, uma vez por janela |
-| **P3 — no resumo** | erro isolado de rotina; webhook recusado (assinatura inválida); lease preso que se resolveu | resumo diário no Painel admin, sem aviso |
-| **P4 — só registro** | rotina que pulou por não ter o que fazer; deploy pulado por falta de mudança | só no painel |
+| **P1 — agora** | a vigilância achou função apagada; o deploy das funções falhou (`scripts/functions-health.cjs`); P2 que segue repetindo há mais de 1 h | todo admin da plataforma, na hora (aviso no sino, marcado como essencial — sai também por e-mail/celular quando a mensageria estiver ligada); repete no máximo a cada 6 h enquanto continuar |
+| **P2 — quando repete** | gatilho ou tarefa agendada que **terminou com erro** (o `vigiar` em volta de `onDocument*`/`onSchedule`) | ao chegar a **3 na mesma hora**, uma vez por janela de 1 h |
+| **P3 — acumula** | qualquer `logger.error` de qualquer módulo; erro inesperado numa chamada da tela (`onCall`/`onRequest`; recusa de permissão ou de dado inválido, `HttpsError`, não conta); erro de tela relatado em `/api/erro` | ninguém; com **10 na mesma hora** vira P2 e avisa |
+| **P4 — só registro** | reservado (nada usa ainda) | só no painel |
 
 Regras que valem para todas:
 
-- **Agrupar por assinatura** (origem + tipo + mensagem sem números/ids): a
-  mesma falha 500 vezes é UMA ocorrência com contagem 500, não 500 avisos.
-- **Escala sozinha**: P3 que repete vira P2; P2 que dura mais de 1 h vira P1.
-- **Encerramento**: a ocorrência fecha quando a origem volta a funcionar (a
-  próxima passada bem-sucedida grava "resolvida"); o admin também pode fechar
-  com motivo.
-- **Sem dado pessoal** na ocorrência: rota sem ids, mensagem limpa (a mesma
-  limpeza de `functions/clientErrors.js`).
-- **Só o servidor grava**; só o admin lê.
+- **Agrupar por assinatura**: origem (o nome da função, `FUNCTION_TARGET`) +
+  mensagem limpa (`limparMensagem`: sem e-mail, sem id de documento, números
+  viram `#`), num sha1 de 24 caracteres que é o id do documento. A mesma falha
+  500 vezes é UMA ocorrência com contagem 500, não 500 avisos.
+- **Sem enxurrada no banco**: cada instância grava a mesma assinatura no
+  máximo uma vez por minuto e soma o resto na gravação seguinte.
+- **Registrar nunca derruba quem registra**: falha ao gravar é engolida, e a
+  execução espera o registro terminar antes de acabar (`esvaziar`).
+- **Encerramento**: o admin marca como resolvida no painel, com nota
+  opcional. Se a falha voltar, a ocorrência **reabre sozinha** ("Voltou a
+  acontecer") e conta de novo. Não há fechamento automático: uma falha que
+  parou não prova que foi corrigida.
+- **Sem dado pessoal**: a mensagem é limpa antes de gravar, e o aviso leva só
+  origem, mensagem limpa e contagem.
+- **Só o servidor grava; só o admin lê**: `ops_incidents` não tem regra no
+  `firestore.rules` (o cliente não alcança) e a tela lê pela chamada
+  `opsIncidents`, que confere o admin da plataforma.
 
 Frequência das conferências de segurança que continuam por relógio (porque o
 fato a observar é "algo deixou de existir", que não gera evento):
@@ -227,14 +240,29 @@ quando há motivo (`motivoDaConferencia`, `functions/rankingCatchUp.js`):
 O resto da lógica (comparar a impressão e recalcular se faltou) é o de antes.
 De 48 leituras completas por dia para ~4.
 
+### 5.4 Ranking de clube sem regravar à toa (etapa 2)
+
+Três cortes, detalhados em docs/47 §3:
+
+1. **Filtro nos gatilhos**: sortear, começar um jogo, mudar a quadra, o papel
+   de um membro ou a cidade do perfil não acordam mais o recálculo. Só o que
+   muda o resultado (placar, lados, vencedor, status decidido, entrar/sair do
+   clube, nome ou foto que aparecem na linha).
+2. **Rajadas juntas**: publicar um dia de jogo com 20 jogos acordava 20
+   recálculos inteiros do clube; agora um lease por clube
+   (`club_ranking_worker/{clubId}`) transforma a rajada em 1–2 passadas.
+3. **Só a diferença**: a escrita compara com o que está gravado e mexe só nas
+   linhas que mudaram — num jogo novo, tipicamente as 4–8 pessoas daquele
+   jogo, em vez de todo o clube nas 4 coleções.
+
 ---
 
 ## 6. Próximas etapas
 
 | Etapa | O que | Ganho |
 |---|---|---|
-| **2 — ranking de clube** | filtrar os gatilhos pelos campos que a conta usa (placar, sets, pontos, lados, status, vencedor, clube, torneio; no perfil só nome, foto e `club_ids`); **gravar só a diferença** em vez de apagar e regravar; coalescer rajadas como o ranking da plataforma | o maior corte de leituras/escritas |
-| **3 — ocorrências e interruptores** | coleção de ocorrências (só o servidor grava), `logger.error` que registra, Painel admin → Sistema → Ocorrências, avisos P1/P2 ao admin; interruptores em `platform_settings/ops` (desligar avatar IA, mensageria externa, envio ao DUPR, varreduras) lidos com cache | ninguém mais descobre problema pelo usuário |
+| ~~2 — ranking de clube~~ | feito (§5.4) | — |
+| ~~3 — ocorrências e interruptores~~ | feito (§4 e §7.1) | — |
 | **4 — freio e orçamento** | freio de laço (gatilho que dispara a si mesmo mais de N vezes por minuto para e abre P1); função que recebe o alerta do orçamento (Pub/Sub) e abre P1 com o percentual | proteção contra fatura surpresa |
 | **5 — varreduras e gatilhos** | sentinela para `tournamentScheduleWorker` (um documento com a próxima data devida); envio ao DUPR por evento; juntar gatilhos repetidos do mesmo caminho em duas fases (1: a cópia vira inócua; 2: apagar a função antiga **só com o OK do dono, nome a nome**) | menos passadas e menos funções |
 
@@ -242,13 +270,21 @@ De 48 leituras completas por dia para ~4.
 
 ## 7. Controles de custo e segurança
 
-### 7.1 Interruptores (etapa 3)
+### 7.1 Interruptores de emergência (etapa 3)
 
-Um documento `platform_settings/ops`, só o admin escreve, lido pelo servidor
-com cache de 60 s. Cada chave desliga uma família sem deploy: `avatar_ai`,
-`external_messaging`, `dupr_submit`, `sweeps` (varreduras não essenciais).
-Desligado ⇒ a função responde "pausado pelo admin" e registra P4. Nunca apaga
-nada.
+Painel admin → Sistema → Ocorrências → "Interruptores de emergência". Pausar e
+retomar exigem **motivo**, vão para a Auditoria (`ops_pause_on`/
+`ops_pause_off`) e gravam `platform_settings/ops.paused.{chave}` pelo
+servidor (chamada `opsIncidents`, ação `pause`). O servidor lê o documento
+com cache de 60 s, então a pausa vale em até 1 minuto. Leitura que falha
+**não pausa** (o interruptor é para emergência, não pode desligar serviço por
+uma queda de rede). Nada é apagado.
+
+| Chave | O que para | O que continua |
+|---|---|---|
+| `avatar_ai` | a ação `generate` do `avatarAi` responde "pausada pelo admin" | ver, salvar e recuperar o último avatar; a configuração do admin |
+| `external_messaging` | o envio por e-mail/WhatsApp/SMS de cada aviso novo e a fila (`messagingQueue`) | o aviso no sino; o aviso **essencial** (segurança da conta) segue saindo; o que ficou na fila sai ao retomar |
+| `dupr_submit` | a varredura `duprSubmitWorker` | o livro `dupr_submissions`; ao retomar, a próxima passada envia o que ficou |
 
 ### 7.2 App Check
 

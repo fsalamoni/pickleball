@@ -31,10 +31,16 @@ porque a escrita não pode ser do navegador.
 
 ### 1.1 Convenções que valem para todas
 
-- **Erro de agendada/gatilho não vira alerta**: ranking, gamificação e push
-  capturam o erro, logam e retornam (o próximo ciclo refaz). Exceções que
-  relançam: `advanceOpenSlotWaitlist`, `refreshLadderWeekly`,
-  `aggregateNpsDaily`, `autoCloseChecklists` (`throw err`).
+- **Erro vira ocorrência** (`functions/ops.js`, docs/60 §4): `index.js`
+  envolve `onDocument*`/`onSchedule` com `ops.vigiar` (handler que termina
+  com erro ⇒ P2), `onCall`/`onRequest` com `vigiar` P3 (`HttpsError` não
+  conta) e instala `ops.instalarNoLogger` (todo `logger.error` de qualquer
+  módulo ⇒ P3). Ranking, gamificação e push seguem capturando o erro, logando e
+  retornando (o próximo ciclo refaz) — o `logger.error` já registra. Exceções
+  que relançam: `advanceOpenSlotWaitlist`, `refreshLadderWeekly`,
+  `aggregateNpsDaily`, `autoCloseChecklists` (`throw err`). Função nova
+  importa `onCall`/`onSchedule`/`onDocument*` dos nomes que `index.js` já
+  define, nunca direto de `firebase-functions`, senão fica fora da vigilância.
 - **Idempotência**: prêmios de XP e avisos da gamificação usam id fixo e
   `create` (a mesma concessão nunca vale duas vezes); o recálculo de ranking
   refaz tudo do zero.
@@ -155,11 +161,34 @@ Lê `club_members`, `athlete_profiles`, `club_events` (+ subcoleção `games`),
 | `recomputeAllClubInternalRankings` | **callable**, 540 s/1 GiB | backfill de todos os clubes | **só platform admin** (`isPlatformAdminUser`: claim `platform_admin` ou `users/{uid}.role == 'platform_admin'`); senão `permission-denied` |
 | `recomputeOneClubInternalRanking` | **callable**, 120 s | recalcula um clube (`data.clubId`) | exige login (`unauthenticated`); passa se platform admin **ou** `club_members/{clubId}_{uid}.role == 'admin'`; senão `permission-denied`. Cliente: `useClubRankingAdmin.js` |
 
-Observação: `recalcOneClub` captura o erro e só loga — um clube que falha não
-derruba os outros. **Teste**: não há `*.test.js` em `functions/` para
-`clubRanking.js` nem para os wrappers de `index.js` (não encontrei cobertura
-dedicada; o cálculo é o mesmo motor de rating, coberto indiretamente pelos
-testes de motores no cliente).
+**Só recalcula quando muda o ranking** (docs/60, etapa 2). Antes, cada
+escrita recalculava e a escrita apagava e regravava o clube inteiro nas quatro
+coleções. Hoje:
+
+- **Filtro nos gatilhos** (`jogoMudouRanking` com `DECIDIDO` e os campos
+  `CAMPOS_JOGO_CLUBE`/`CAMPOS_JOGO_EVENTO`/`CAMPOS_PARTIDA`): jogo que não
+  estava nem ficou decidido (sorteio, em andamento) não recalcula; decidido dos
+  dois lados, só se mudou placar, sets, pontos, lados, status, vencedor, clube
+  ou torneio. Membro: só entrar, sair ou trocar de clube/conta
+  (`membroMudouRanking`; trocar de clube recalcula os dois). Perfil
+  (`clubesDoPerfilAfetados`): nome ou foto ⇒ todos os clubes da pessoa;
+  entrou/saiu ⇒ só aquele clube; cidade, nível e o resto ⇒ nenhum.
+- **Rajadas viram poucas passadas** (`requestClubRankingRecompute`): lease por
+  clube em `club_ranking_worker/{clubId}` (`running_since_ms`, `pending`,
+  `last_run_ms`, `last_error*`; sem regra — só o servidor). Quem chega com um
+  recálculo em curso marca `pending`; quem roda faz mais uma passada no fim,
+  até 3. Lease de mais de 4 min é tomado de novo. Pendente que sobra depois da
+  3ª passada é atendido na próxima escrita ou pelo `recomputeAllClubsMonthly`.
+- **Grava só a diferença** (`writeClubInternalRankings`, devolve
+  `{ gravadas, apagadas, iguais }`): linha igual à gravada (ignorando
+  `updated_at`) fica; nova ou mudada é gravada; a que não existe mais é
+  apagada.
+
+As callables e a mensal chamam `recomputeClubInternalRankings` direto (sem
+lease). `recalcOneClub` captura o erro e só loga — um clube que falha não
+derruba os outros. **Teste**: `functions/clubRanking.test.js` (filtros, escrita
+da diferença e lease); o cálculo em si segue coberto pelos testes do cliente
+(`src/modules/clubs/domain/clubRanking*.test.js`).
 
 ## 4. Arenas: fila de espera do jogo aberto e rotinas
 
@@ -379,6 +408,29 @@ Reporting** agrupa, conta e avisa por e-mail quando aparece um erro novo
 **Testes**: `functions/clientErrors.test.js` (formato, e-mail, pilhas, corpo
 hostil, teto); cliente em `src/core/domain/errorReport.test.js`. O deploy
 confere `POST /api/erro` → 204 depois de publicar (aviso, não falha).
+
+### 7.1a Ocorrências e interruptores (`opsIncidents`, `functions/ops.js`)
+
+Callable só do admin da plataforma (`isPlatformAdminUser`), `maxInstances: 2`.
+Ações: `list` (abertas + resolvidas nos últimos 7 dias, até 200 cada, e o
+estado dos interruptores), `resolve` (id de 24 hex, nota opcional) e
+`pause` (chave da lista `INTERRUPTORES`, `on`, motivo ≥ 5 letras;
+auditoria `ops_pause_on`/`ops_pause_off`). Tela: Painel admin → Sistema →
+Ocorrências (`OpsIncidentsPanel`).
+
+| Peça | O que faz |
+|---|---|
+| `registrarOcorrencia` | transação em `ops_incidents/{sha1(origem+mensagem limpa)}`; uma gravação por minuto por assinatura e instância; nunca lança |
+| `proximoEstado` (pura) | janela de 1 h; P2 avisa com 3, P3 vira P2 com 10, P2 com mais de 1 h vira P1, P1 reavisa a cada 6 h; resolvida que volta reabre |
+| `avisarAdmins` | `notifications` para cada `users.role == 'platform_admin'`, `type: 'ops_incident'`, `origin: 'server'`, `essential` no P1, link `/admin/painel?tab=ocorrencias` |
+| `pausado(db, chave)` | lê `platform_settings/ops.paused` com cache de 60 s; falha de leitura ⇒ não pausado |
+| P1 de fora | `scripts/functions-health.cjs` (vigilância e deploy, no GitHub Actions) registra P1 quando falta função ou o deploy das funções falha |
+
+Interruptores lidos: `avatarAi` (só `generate`), `messagingOnNotificationCreate`
+(menos o aviso essencial) e `messagingQueue` (`external_messaging`),
+`duprSubmitWorker` (`dupr_submit`). Testes: `functions/ops.test.js`,
+`src/modules/admin/domain/opsIncidents.test.js` (paridade das chaves) e
+`src/core/guards/funcoesNoAr.test.js`.
 
 ### 7.2 Câmera de linhas sem conta (`lineGuest`, `functions/lineGuest.js`)
 
@@ -981,7 +1033,8 @@ Nunca use `firebase deploy --only functions` (amplo).
    com `*.test.js` ao lado; se o cliente tem a mesma regra, escreva o teste de
    paridade.
 2. Em `functions/index.js`: `exports.nome = onX({ …, database: DATABASE_ID,
-   region: REGION }, …)` com a exportação **no início da linha**.
+   region: REGION }, …)` com a exportação **no início da linha**, usando os
+   `onX` que `index.js` já define (vigiados, §1.1).
 3. Callable: confira `req.auth` e o papel **dentro da função** (o Admin SDK não
    passa pelas regras); erro conhecido vira `HttpsError` com código; `execute`
    destrutivo exige prévia e motivo.

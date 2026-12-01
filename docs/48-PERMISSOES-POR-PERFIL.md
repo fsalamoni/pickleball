@@ -619,6 +619,7 @@ validada por formato/autoria/revisão; só o admin modera. Detalhe em
 | Escrever `season_rankings` pelo cliente | ✔ pelas regras (`isPlatformAdmin`) | ✔ | rules; na prática quem escreve é a função diária |
 | Excluir contas / unificar históricos (**executar**) | ✖ | ✔ | **Cloud Function** (e-mail do dono verificado) |
 | Suspender / bloquear / revelar contato | ✔ | ✔ | **Cloud Function** |
+| Ver ocorrências do servidor, resolvê-las e pausar/retomar um serviço (`ops_incidents`, `platform_settings/ops`) | ✔ | ✔ | **servidor** (`opsIncidents`, `isPlatformAdminUser`); `ops_incidents` sem regra (o cliente não lê); pausar exige motivo e grava auditoria `ops_pause_on`/`ops_pause_off` |
 | Restaurar o próprio `role` (bootstrap) | — | ✔ | rules (`isOwner && isPlatformOwnerEmail`) e `FirebaseAuthContext` |
 | Revogar o poder de outra conta | ✖ | ✔ | rules |
 | Comunicações: chaves dos provedores, domínio, testes, registro de envios | ✔ via função | ✔ | **Cloud Function** `messagingAdmin`; `platform_secrets` é `read, write: if false` (nem o admin lê pelo cliente — o painel vê só "configurada") |

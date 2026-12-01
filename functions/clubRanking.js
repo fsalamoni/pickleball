@@ -565,24 +565,33 @@ async function recomputeClubInternalRankings(db, clubId) {
   };
 }
 
-/** Escreve os 4 rankings nas coleções materializadas (substitui o anterior). */
+/** Mesmos valores, ignorando `updated_at` (a hora não muda o ranking). */
+function linhaIgual(atual, nova) {
+  if (!atual) return false;
+  return Object.keys(nova).every((k) => k === 'updated_at'
+    || JSON.stringify(atual[k] === undefined ? null : atual[k])
+      === JSON.stringify(nova[k] === undefined ? null : nova[k]));
+}
+
+/**
+ * Escreve os 4 rankings nas coleções materializadas, gravando SÓ a diferença:
+ * linha igual à gravada fica como está, linha nova ou mudada é gravada, e a
+ * que não existe mais (atleta que saiu) é apagada. 🐞 Antes apagava e
+ * regravava o clube inteiro a cada jogo — num clube de 60 atletas, ~240
+ * escritas por placar lançado (docs/60 §6, etapa 2).
+ * @returns {Promise<{ gravadas: number, apagadas: number, iguais: number }>}
+ */
 async function writeClubInternalRankings(db, clubId, rankings) {
   const now = new Date();
 
-  // Lê os documentos existentes para saber o que apagar (cobre o caso
-  // de o conjunto de atletas mudar — atleta que saiu não pode ficar
-  // materializado).
-  const existingInternal = await db.collection(RANKINGS_INTERNAL).where('club_id', '==', clubId).get();
-  const existingExt = await db.collection(RANKINGS_EXT).where('club_id', '==', clubId).get();
-  const existingDoublesInternal = await db.collection(RANKINGS_DOUBLES_INTERNAL).where('club_id', '==', clubId).get();
-  const existingDoublesExt = await db.collection(RANKINGS_DOUBLES_EXT).where('club_id', '==', clubId).get();
+  // Lê os documentos existentes para comparar e para saber o que apagar
+  // (atleta que saiu não pode ficar materializado).
+  const existentes = await Promise.all([RANKINGS_INTERNAL, RANKINGS_EXT, RANKINGS_DOUBLES_INTERNAL, RANKINGS_DOUBLES_EXT]
+    .map((col) => db.collection(col).where('club_id', '==', clubId).get()));
+  const atuais = new Map();
+  existentes.forEach((snap) => snap.docs.forEach((d) => atuais.set(d.ref.path, { ref: d.ref, data: d.data() })));
 
   const ops = [];
-  // Limpa
-  existingInternal.docs.forEach((d) => ops.push({ type: 'delete', ref: d.ref }));
-  existingExt.docs.forEach((d) => ops.push({ type: 'delete', ref: d.ref }));
-  existingDoublesInternal.docs.forEach((d) => ops.push({ type: 'delete', ref: d.ref }));
-  existingDoublesExt.docs.forEach((d) => ops.push({ type: 'delete', ref: d.ref }));
 
   // Individual
   (rankings.individual_internal || []).forEach((row) => {
@@ -682,20 +691,153 @@ async function writeClubInternalRankings(db, clubId, rankings) {
     });
   });
 
+  // Só a diferença: o que ficou igual sai da lista; o que sumiu é apagado.
+  const queridos = new Set(ops.map((op) => op.ref.path));
+  const mudancas = ops.filter((op) => !linhaIgual(atuais.get(op.ref.path)?.data, op.data));
+  const apagar = Array.from(atuais.values()).filter((a) => !queridos.has(a.ref.path))
+    .map((a) => ({ type: 'delete', ref: a.ref }));
+  const escrever = mudancas.concat(apagar);
+
   // Aplica em chunks
-  for (let i = 0; i < ops.length; i += SAFE_BATCH_WRITE_SIZE) {
+  for (let i = 0; i < escrever.length; i += SAFE_BATCH_WRITE_SIZE) {
     const batch = db.batch();
-    ops.slice(i, i + SAFE_BATCH_WRITE_SIZE).forEach((op) => {
+    escrever.slice(i, i + SAFE_BATCH_WRITE_SIZE).forEach((op) => {
       if (op.type === 'delete') batch.delete(op.ref);
       else batch.set(op.ref, op.data);
     });
     await batch.commit();
   }
+  return { gravadas: mudancas.length, apagadas: apagar.length, iguais: ops.length - mudancas.length };
+}
+
+/* ------------------------- O que acorda o recálculo ------------------------- */
+
+/** Campos que o recálculo lê de cada fonte (o resto não muda o ranking). */
+const CAMPOS_JOGO_CLUBE = Object.freeze(['score_a', 'score_b', 'sets', 'points_a', 'points_b', 'side_a', 'side_b']);
+const CAMPOS_JOGO_EVENTO = Object.freeze(['status', 'winner_side', 'score_a', 'score_b', 'side_a_ids', 'side_b_ids', 'club_id']);
+const CAMPOS_PARTIDA = Object.freeze(['status', 'winner_side', 'score_a', 'score_b', 'side_a_ids', 'side_b_ids', 'tournament_id']);
+const CAMPOS_PERFIL = Object.freeze(['platform_name', 'full_name', 'photo_url']);
+
+const vencedorOk = (x) => x.winner_side === 'a' || x.winner_side === 'b';
+/** Jogo que conta no ranking (os normalizadores descartam o resto). */
+const DECIDIDO = Object.freeze({
+  jogoClube: (g) => (Number(g.score_a) || 0) !== (Number(g.score_b) || 0),
+  jogoEvento: (g) => g.status === 'finished' && vencedorOk(g),
+  partida: (m) => FINISHED_STATUSES.indexOf(m.status) >= 0 && vencedorOk(m),
+});
+
+function difere(a, b, campos) {
+  return campos.some((c) => JSON.stringify(a[c] === undefined ? null : a[c])
+    !== JSON.stringify(b[c] === undefined ? null : b[c]));
+}
+
+/**
+ * A escrita no jogo muda o ranking do clube? Jogo que não estava nem ficou
+ * decidido (sorteado, em andamento) não conta; decidido dos dois lados, só
+ * se mudou um campo que a conta lê.
+ */
+function jogoMudouRanking(before, after, campos, decidido) {
+  const b = before && decidido(before) ? before : null;
+  const a = after && decidido(after) ? after : null;
+  if (!a && !b) return false;
+  if (!a || !b) return true;
+  return difere(b, a, campos);
+}
+
+/** Entrou, saiu ou trocou de clube/conta. Papel e afins não mudam o ranking. */
+function membroMudouRanking(before, after) {
+  if (!before || !after) return true;
+  return difere(before, after, ['club_id', 'user_id']);
+}
+
+/**
+ * Clubes a recalcular quando o perfil muda: nome ou foto (aparecem na linha)
+ * ⇒ todos os clubes da pessoa; senão só os que ela ENTROU ou SAIU.
+ */
+function clubesDoPerfilAfetados(before, after) {
+  const antes = new Set((before && before.club_ids) || []);
+  const depois = new Set((after && after.club_ids) || []);
+  const exibicao = !before || !after || difere(before, after, CAMPOS_PERFIL);
+  const todos = new Set([...antes, ...depois]);
+  return Array.from(todos).filter((c) => exibicao || antes.has(c) !== depois.has(c));
+}
+
+/* ------------------------------ Coalescência ------------------------------ */
+
+const COL_WORKER = 'club_ranking_worker';
+/** Passada que não terminou nisso morreu (o gatilho mais longo tem 180 s). */
+const LEASE_CLUBE_MS = 4 * 60 * 1000;
+const MAX_PASSADAS_CLUBE = 3;
+
+/**
+ * Pede o recálculo de UM clube, juntando as rajadas: publicar um dia de jogo
+ * grava dezenas de jogos de uma vez, e cada um acordava um recálculo inteiro
+ * do clube. Com o lease em `club_ranking_worker/{clubId}` (só o servidor; sem
+ * regra, o cliente não lê nem grava), quem chega com um recálculo em curso só
+ * marca `pending`, e quem está rodando faz mais uma passada no fim.
+ */
+async function requestClubRankingRecompute(db, clubId, opts = {}) {
+  const log = opts.logger || console;
+  const recalcular = opts.recalcular || ((id) => recomputeClubInternalRankings(db, id));
+  const agora = opts.agora || Date.now;
+  const ref = db.collection(COL_WORKER).doc(clubId);
+  let tenho = true;
+  try {
+    tenho = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const desde = (snap.exists && Number(snap.data().running_since_ms)) || 0;
+      if (desde && agora() - desde < LEASE_CLUBE_MS) {
+        tx.set(ref, { pending: true }, { merge: true });
+        return false;
+      }
+      tx.set(ref, { running_since_ms: agora(), pending: false }, { merge: true });
+      return true;
+    });
+  } catch (err) {
+    log.error(`Ranking do clube ${clubId}: falha ao tomar o lease; recalculando assim mesmo.`, err);
+  }
+  if (!tenho) return { ran: false, reason: 'coalesced' };
+
+  let passadas = 0;
+  let denovo = false;
+  try {
+    do {
+      // eslint-disable-next-line no-await-in-loop
+      await recalcular(clubId);
+      passadas += 1;
+      // eslint-disable-next-line no-await-in-loop
+      denovo = await db.runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        const pendente = Boolean(snap.exists && snap.data().pending);
+        const fim = !pendente || passadas >= MAX_PASSADAS_CLUBE;
+        tx.set(ref, {
+          pending: false,
+          running_since_ms: fim ? null : agora(),
+          last_run_ms: agora(),
+        }, { merge: true });
+        return !fim;
+      });
+    } while (denovo);
+  } catch (err) {
+    try {
+      await ref.set({ running_since_ms: null, pending: false, last_error: String(err && err.message || err), last_error_ms: agora() }, { merge: true });
+    } catch (e) { /* o TTL do lease resolve */ }
+    throw err;
+  }
+  return { ran: true, passadas };
 }
 
 module.exports = {
   recomputeClubInternalRankings,
   writeClubInternalRankings,
+  requestClubRankingRecompute,
+  jogoMudouRanking,
+  membroMudouRanking,
+  clubesDoPerfilAfetados,
+  DECIDIDO,
+  CAMPOS_JOGO_CLUBE,
+  CAMPOS_JOGO_EVENTO,
+  CAMPOS_PARTIDA,
   // exposed for tests
   __test: {
     pairKey,

@@ -103,6 +103,24 @@ function pedidoDeConferencia(argv, agoraMs) {
   return { catchup_requested_ms: agoraMs };
 }
 
+/**
+ * Ocorrência P1 (docs/60 §4): função que sumiu ou deploy das funções que
+ * falhou avisam o admin na hora, pelo mesmo registro das falhas do servidor
+ * (`functions/ops.js`). Deploy bom, pulado ou vigilância sem falta: nada.
+ */
+function ocorrenciaDoRegistro(argv) {
+  const [modo, ...resto] = argv;
+  if (modo === 'check') {
+    const falta = linhas(resto[2]);
+    if (falta.length === 0) return null;
+    return { origem: 'vigilancia', gravidade: 'P1', mensagem: `funções sumiram e foram republicadas: ${falta.slice(0, 10).join(', ')}` };
+  }
+  if (modo === 'deploy' && resto[0] === 'falhou') {
+    return { origem: 'deploy', gravidade: 'P1', mensagem: `deploy das funções falhou: ${semCor(resto[1]).slice(0, 200) || 'sem mensagem'}` };
+  }
+  return null;
+}
+
 function banco() {
   const { initializeApp } = exigir('firebase-admin/app');
   const { getFirestore, FieldValue } = exigir('firebase-admin/firestore');
@@ -125,6 +143,11 @@ async function main() {
   await db.doc('platform_settings/functions_health')
     .set({ ...dados, updated_at: FieldValue.serverTimestamp() }, { merge: true });
   console.log('Registro das funções gravado em platform_settings/functions_health.');
+  const ocorrencia = ocorrenciaDoRegistro(argv);
+  if (ocorrencia) {
+    const r = await require(path.join(funcoes, 'ops.js')).registrarOcorrencia(ocorrencia, { db });
+    console.log(r.gravada ? 'Ocorrência P1 registrada (o admin é avisado).' : 'Não deu para registrar a ocorrência.');
+  }
   const pedido = pedidoDeConferencia(argv, agora.getTime());
   if (pedido) {
     await db.doc('platform_settings/ranking_worker').set(pedido, { merge: true });
@@ -141,4 +164,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { montar, fonteNoAr, pedidoDeConferencia };
+module.exports = { montar, fonteNoAr, pedidoDeConferencia, ocorrenciaDoRegistro };
