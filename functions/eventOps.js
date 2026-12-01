@@ -13,6 +13,7 @@ const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 const FP = require('./eventFinancePolicy.js');
 const SP = require('./eventSeatsPolicy.js');
+const WP = require('./eventWallPolicy.js');
 
 const COL = 'event_ops';
 /** Limites — cópia em `src/modules/events/domain/ops.js` (paridade em `eventOps.test.js`). */
@@ -205,14 +206,22 @@ async function copyFrom(ctx, actor, data) {
   const velho = await resolveTarget(ctx, actor, { kind: 'club_event', id: data.from });
   if (!velho.canModerate) falha('permission-denied', 'Você não organiza o evento de origem.');
   if (velho.clubId !== novo.clubId || velho.id === novo.id) falha('invalid-argument', 'Copie de um evento do mesmo clube.');
-  const [seats, fin, adm, op] = await Promise.all([
+  const [seats, fin, adm, op, mural] = await Promise.all([
     ctx.db.collection('event_settings').doc(velho.key).get(),
     ctx.db.collection('event_finance').doc(velho.key).get(),
     ctx.db.collection('event_admins').doc(velho.key).get(),
     lerOps(ctx, velho.key),
+    ctx.db.collection('walls').doc(velho.key).get(),
   ]);
   const w = ctx.db.batch();
   const copiado = [];
+  // O mural: a escolha (ligado, quem publica, comentários), nunca as publicações.
+  if (mural.exists) {
+    const m = WP.normalizeWallSettings(mural.data());
+    w.set(ctx.db.collection('walls').doc(novo.key), { ...m, updated_ms: ctx.now, updated_by: actor.uid });
+    w.set(ctx.db.collection('club_events').doc(novo.id), { wall_on: m.enabled }, { merge: true });
+    copiado.push('wall');
+  }
   if (seats.exists) {
     const s = SP.normalizeSettings(seats.data());
     w.set(ctx.db.collection('event_settings').doc(novo.key), {

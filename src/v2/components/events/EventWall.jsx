@@ -45,6 +45,9 @@ export default function EventWall({ alvo }) {
     return <V2ErrorState title={t('Não foi possível abrir o mural')} description={mural.error?.message} onRetry={() => mural.refetch()} />;
   }
 
+  // Desligado (o padrão de todo evento): só quem organiza chega aqui, e a escolha é dele.
+  if (topo.settings?.enabled === false) return <MuralDesligado acao={acao} total={topo.total} />;
+
   return (
     <div className="space-y-4" data-dica="evento-mural">
       {topo.can_post && <Composer alvo={alvo} acao={acao} />}
@@ -170,6 +173,30 @@ function Composer({ acao }) {
 
 /* ------------------------------------------------------------- ajustes -- */
 
+function MuralDesligado({ acao, total }) {
+  const ligar = async () => {
+    try {
+      await acao.mutateAsync({ action: 'settings', settings: { enabled: true } });
+      toast.success(t('Mural ligado: quem participa já pode publicar.'));
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+  return (
+    <V2Surface variant="compacto" className="space-y-3 px-4 py-4 shadow-none" data-dica="evento-mural">
+      <p className="text-sm font-semibold text-ink">{t('O mural está desligado neste evento')}</p>
+      <p className="text-sm text-gray-500">
+        {t('Ligue se quiser que quem participa publique fotos e recados, curta e comente. Desligado, ninguém vê o mural.')}
+        {total > 0 ? ` ${tn(total, 'Há {n} publicação guardada.', 'Há {n} publicações guardadas.')}` : ''}
+      </p>
+      <V2Button type="button" size="sm" onClick={ligar} disabled={acao.isPending}>
+        {acao.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+        {t('Ligar o mural')}
+      </V2Button>
+    </V2Surface>
+  );
+}
+
 function Ajustes({ settings, acao }) {
   const [aberto, setAberto] = useState(false);
   const cfg = settings || { post_mode: 'all', comments: true };
@@ -204,6 +231,10 @@ function Ajustes({ settings, acao }) {
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={cfg.comments} disabled={acao.isPending} onChange={(e) => salvar({ comments: e.target.checked })} />
             {t('Comentários abertos')}
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked disabled={acao.isPending} onChange={() => salvar({ enabled: false })} />
+            {t('Mural ligado (desmarque para tirá-lo do evento; as publicações ficam guardadas)')}
           </label>
           <p className="text-xs text-gray-500">{t('Você pode fixar, ocultar e apagar qualquer publicação. Com {n} denúncias de pessoas diferentes, a publicação sai do ar até você decidir.', { n: WALL_REPORTS_TO_HIDE })}</p>
         </div>

@@ -30,6 +30,7 @@ vi.mock('@/v2/components/clubs/V2EventDatesPanel', () => ({ default: ({ gerir })
 vi.mock('@/v2/components/clubs/V2EventParticipantsPanel', () => ({ default: ({ gestao }) => <div>participantes gestao={String(Boolean(gestao))}</div> }));
 vi.mock('@/v2/components/clubs/V2EventChat', () => ({ default: () => null }));
 vi.mock('@/v2/components/events/EventAdminsPanel', () => ({ default: () => <div>painel de administradores</div> }));
+vi.mock('@/v2/components/events/EventToolsCard', () => ({ default: () => <div>o que este evento usa</div> }));
 vi.mock('@/v2/components/events/finance/EventFinancePanel', () => ({ default: ({ view }) => <div>financeiro view={view}</div> }));
 vi.mock('@/v2/components/events/ops/EventCheckinPanel', () => ({ default: () => <div>painel de presença</div> }));
 vi.mock('@/v2/components/events/ops/EventNoticesPanel', () => ({ default: () => <div>painel de avisos</div> }));
@@ -139,5 +140,27 @@ describe('página pública do evento', () => {
     estado.role = { organizer: false, treasurer: false };
     await montar('/clubes/c1/eventos/ev1');
     expect(container.querySelector('a[href="/clubes/c1/eventos/ev1/gerir"]')).toBeFalsy();
+  });
+
+  it('o mural é escolha do evento: com a flag, a aba só aparece depois que a organização o liga', async () => {
+    estado.flags = { event_wall: true };
+    await montar('/clubes/c1/eventos/ev1?tab=mural');
+    expect(botao('Mural')).toBeFalsy();
+    act(() => root.unmount());
+    root = createRoot(container);
+    EVENTO.wall_on = true;
+    try {
+      await montar('/clubes/c1/eventos/ev1');
+      expect(botao('Mural')).toBeTruthy();
+    } finally {
+      delete EVENTO.wall_on;
+    }
+  });
+});
+
+describe('Gerir evento: o que este evento usa', () => {
+  it('a aba Geral mostra as ferramentas que o evento escolhe', async () => {
+    await montar('/clubes/c1/eventos/ev1/gerir');
+    expect(container.textContent).toContain('o que este evento usa');
   });
 });

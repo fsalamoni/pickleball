@@ -42,6 +42,9 @@ function cenario({ flag = true } = {}) {
     'event_invites/ev1_dud': { event_id: 'ev1', user_id: 'dud', status: 'going' },
     'game_days/gdc': { club_id: 'c1', club_event_id: 'ev1', created_by: 'org', member_uids: ['org'] },
     'game_days/gd1': { created_by: 'org', member_uids: ['org', 'ana'], visibility: 'public', title: 'Play de sábado' },
+    // Os murais dos cenários já foram ligados por quem organiza (o padrão é desligado).
+    'walls/club_event_ev1': { enabled: true },
+    'walls/game_day_gd1': { enabled: true },
   });
   const bucket = { name: BUCKET, file: (p) => ({ delete: async () => { apagados.push(p); } }) };
   return { db, bucket, apagados };
@@ -87,6 +90,24 @@ describe('mural: quem vê e quem publica', () => {
     expect((await chamar(c, ANA, { action: 'list' })).can_post).toBe(false);
     await chamar(c, { uid: 'adm' }, { action: 'post', text: 'Programação: 9h' });
     await expect(chamar(c, ANA, { action: 'settings', settings: { post_mode: 'all' } })).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('o mural é escolha de cada evento: desligado, só quem organiza chega; ligar não desfaz os ajustes e grava o sinal', async () => {
+    const c = cenario();
+    c.db.store.docs.delete('walls/club_event_ev1');
+    await expect(chamar(c, ANA, { action: 'list' })).rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(chamar(c, ANA, { action: 'post', text: 'oi' })).rejects.toMatchObject({ code: 'failed-precondition' });
+    const l = await chamar(c, ORG, { action: 'list' });
+    expect(l).toMatchObject({ can_post: false, can_moderate: true, settings: { enabled: false } });
+    await chamar(c, ORG, { action: 'settings', settings: { post_mode: 'organizers' } });
+    await chamar(c, ORG, { action: 'settings', settings: { enabled: true } });
+    expect(c.db.store.docs.get('walls/club_event_ev1')).toMatchObject({ enabled: true, post_mode: 'organizers', comments: true });
+    expect(c.db.store.docs.get('club_events/ev1').wall_on).toBe(true);
+    expect((await chamar(c, ANA, { action: 'list' })).can_post).toBe(false);
+    await chamar(c, ORG, { action: 'settings', settings: { enabled: false } });
+    expect(c.db.store.docs.get('club_events/ev1').wall_on).toBe(false);
+    await expect(chamar(c, ANA, { action: 'list' })).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(docs(c, 'audit_logs').map((a) => a.action)).toEqual(['wall_enabled', 'wall_disabled']);
   });
 
   it('flag desligada: nada funciona, menos a exportação dos próprios dados', async () => {

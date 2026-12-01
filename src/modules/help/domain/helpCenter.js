@@ -2036,7 +2036,7 @@ const ATLETA = {
       keywords: ['evento', 'financeiro', 'tesoureiro', 'pix', 'categoria', 'despesa', 'receita', 'rateio', 'prestação de contas', 'fechar', 'planilha'],
       guias: ['evento-financeiro'],
       blocks: [
-        p(tk('Em Gerir evento → Financeiro, quem organiza liga o financeiro e nomeia os tesoureiros, que cuidam do dinheiro junto.')),
+        p(tk('O financeiro é opcional: nasce desligado em cada evento, e um dia de jogo sem dinheiro envolvido fica assim. Em Gerir evento → Financeiro, quem organiza liga o financeiro e nomeia os tesoureiros, que cuidam do dinheiro junto.')),
         list(
           tk('CONFIGURAR — categorias com preço (adulto ou criança, joga ou não), extras com opções, a chave Pix, as instruções, o prazo de pagamento e o que quem participa vê dos totais.'),
           tk('CAIXA — cada participação com o valor, o que entrou e a situação. "Registrar pagamento" aceita pagamento em partes; estornar pede motivo e nada se apaga. O comprovante abre aqui.'),
@@ -2086,9 +2086,9 @@ const ATLETA = {
       title: tk('O mural do evento'),
       summary: tk('Fotos, comentários e curtidas de quem participa.'),
       keywords: ['evento', 'mural', 'foto', 'comentário', 'curtir', 'denunciar'],
-      guias: ['evento-mural'],
+      guias: ['evento-mural', 'evento-ferramentas'],
       blocks: [
-        p(tk('A aba Mural do evento é um espaço de quem participa: textos com fotos, curtidas e comentários. No dia de jogo do clube, o mural é o do evento.')),
+        p(tk('O mural é escolha de quem organiza cada evento: ele nasce desligado e só aparece depois de ligado (em Gerir evento → "O que este evento usa" ou, no dia de jogo, no cartão Mural). Ligado, a aba Mural é um espaço de quem participa: textos com fotos, curtidas e comentários. No dia de jogo do clube, o mural é o do evento.')),
         list(
           tk('QUEM VÊ — quem pode ver o evento. Nos Ajustes do mural, a organização escolhe se todos publicam ou só ela, e se os comentários ficam abertos.'),
           tk('APAGAR — quem publicou edita e apaga o que é seu; a organização fixa, oculta e apaga o que não cabe, e o autor é avisado.'),

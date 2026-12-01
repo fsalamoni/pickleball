@@ -50,9 +50,14 @@ function validateWallComment(text) {
   return { ok: true, value: t };
 }
 
-/** Ajustes do mural; ausente = todo mundo publica e comenta. */
+/**
+ * Ajustes do mural. O mural é escolha de quem organiza CADA evento: ausente =
+ * desligado (um dia de jogo simples não ganha mural sem ninguém pedir). Ligado,
+ * por padrão todo mundo publica e comenta.
+ */
 function normalizeWallSettings(s = {}) {
   return {
+    enabled: Boolean(s && s.enabled === true),
     post_mode: WALL_POST_MODES.includes(s && s.post_mode) ? s.post_mode : 'all',
     comments: !(s && s.comments === false),
   };

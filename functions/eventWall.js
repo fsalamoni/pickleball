@@ -62,14 +62,16 @@ async function ajustes(ctx, alvo) {
   return P.normalizeWallSettings(s.exists ? s.data() : {});
 }
 
-/** Pode publicar: participa e o mural está aberto a todos, ou organiza. */
-const podePublicar = (alvo, cfg) => alvo.canModerate || (alvo.participates && cfg.post_mode === 'all');
+/** Pode publicar: o mural está ligado e a pessoa organiza, ou participa num mural aberto a todos. */
+const podePublicar = (alvo, cfg) => cfg.enabled && (alvo.canModerate || (alvo.participates && cfg.post_mode === 'all'));
 
 async function contexto(ctx, actor, data) {
   if (!(await flagLigada(ctx))) falha('failed-precondition', 'O mural de eventos não está disponível.');
   const alvo = await resolveTarget(ctx, actor, { kind: data.kind, id: data.id });
   if (!alvo.canSee) falha('permission-denied', 'Você não tem acesso a este evento.');
   const cfg = await ajustes(ctx, alvo);
+  // Mural desligado neste evento: só quem organiza chega (para ligá-lo ou ver o que já houve).
+  if (!cfg.enabled && !alvo.canModerate) falha('failed-precondition', 'O mural deste evento está desligado.');
   return { alvo, cfg };
 }
 
@@ -209,6 +211,7 @@ async function comments(ctx, actor, data, { alvo }) {
 }
 
 async function comment(ctx, actor, data, { alvo, cfg }) {
+  if (!cfg.enabled) falha('failed-precondition', 'O mural deste evento está desligado.');
   if (!cfg.comments) falha('failed-precondition', 'Os comentários deste mural estão fechados.');
   if (!alvo.participates) falha('permission-denied', 'Só quem participa do evento comenta.');
   const { ref: postRef, p } = await postDoMural(ctx, alvo, data.postId);
@@ -295,10 +298,17 @@ async function restore(ctx, actor, data, { alvo }) {
   return { ok: true };
 }
 
-async function settings(ctx, actor, data, { alvo }) {
+async function settings(ctx, actor, data, { alvo, cfg: atual }) {
   exigeModerador(alvo);
-  const cfg = P.normalizeWallSettings(data.settings);
-  await ctx.db.collection(WALLS).doc(alvo.key).set({ ...cfg, updated_ms: ctx.now, updated_by: actor.uid }, { merge: true });
+  // Só o que veio muda: ligar o mural não desfaz "quem publica" nem os comentários.
+  const cfg = P.normalizeWallSettings({ ...atual, ...(data.settings || {}) });
+  const b = ctx.db.batch();
+  b.set(ctx.db.collection(WALLS).doc(alvo.key), { ...cfg, updated_ms: ctx.now, updated_by: actor.uid }, { merge: true });
+  // O sinal público no documento (como o `finance_on`): a tela mostra o mural sem chamar o servidor.
+  const col = alvo.kind === 'club_event' ? 'club_events' : 'game_days';
+  b.set(ctx.db.collection(col).doc(alvo.id), { wall_on: cfg.enabled }, { merge: true });
+  if (cfg.enabled !== atual.enabled) auditoria(ctx, b, actor, cfg.enabled ? 'wall_enabled' : 'wall_disabled', { wall: alvo.key });
+  await b.commit();
   return { ok: true, settings: cfg };
 }
 

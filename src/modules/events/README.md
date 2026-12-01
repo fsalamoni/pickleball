@@ -58,6 +58,13 @@ Ajuda: sete artigos e sete guias dos eventos (`help/domain/helpCenter.js` e
 - **Texto antigo não muda de cara**: a página passa `preserveBreaks`, que mantém
   as quebras de linha simples (`preserveLineBreaks`).
 - Na capa e nas listas vai o resumo sem marcação (`plainTextExcerpt`).
+- **Cada evento escolhe o que usa** (docs/59 §8.2): o mural nasce desligado
+  (`walls/{chave}.enabled`) e a tela decide pelo espelho `wall_on` do evento ou
+  do dia, gravado só pela ação `settings`; o financeiro (`finance_on`), as
+  vagas, o link, os administradores e os lembretes já nasciam desligados. O
+  cartão "O que este evento usa" (`v2/components/events/EventToolsCard.jsx`)
+  fica na aba Dados do evento de "Gerir evento". Ferramenta nova do evento
+  nasce desligada e entra nesse cartão.
 - **O mural é só do servidor**: `wall_posts`, `wall_comments` e `walls` não têm
   regra. Nunca leia essas coleções do navegador nem acrescente regra a elas (o
   `firestore.rules` está no teto). Nenhum uid sai do servidor: cada item diz só
