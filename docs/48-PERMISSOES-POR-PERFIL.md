@@ -276,7 +276,8 @@ regras do evento (`isEventInvitee`).
 | Ver título, quem convidou, local e próximas datas | ✔ | ✔ | ✔ | ✔ | **Cloud Function** (`peek`) |
 | Responder vou / talvez / não vou (vira convidado do evento) | ✖ | ✔ | — | — | **Cloud Function** (`respond`) |
 | Entrar no dia de jogo do evento ou do atleta | ✖ | ✔ (só "vou"; sair é o "Sair" de sempre) | — | — | **Cloud Function** (`respond`, `date_join`) |
-| Convidado de fora do clube dizer "vou" numa data com dia de jogo | — | ✔ convidado do evento (não na lista de espera) | — | — | **Cloud Function** (`date_join`) |
+| Convidado de fora do clube dizer "vou" numa data com dia de jogo | — | ✔ convidado do evento (não na lista de espera; pelo id do evento vale sem a flag) | — | — | **Cloud Function** (`date_join`) |
+| Convidado de fora do clube LER os dias de jogo do evento (qualquer convite, sem flag) | ✖ | ✔ convidado do evento | — | — | **Cloud Function** (gatilhos `eventInviteSeats`/`eventAdminsGameDay` e `eventManage` `role` põem em `member_uids` + `invited_uids`, docs/59 §4.2) |
 | Mudar vagas, acompanhantes e prazo do evento de clube | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`seats_save`) |
 | Ver vagas livres e o tamanho da fila | ✔ (pelo link, sem nomes) | ✔ quem vê o evento | ✔ | ✔ | **Cloud Function** (`peek`, `seats_get`) |
 | Responder com acompanhantes, respeitando vagas e prazo | ✖ | ✔ quem vê o evento | — | — | **Cloud Function** (`attend`, `respond`) |

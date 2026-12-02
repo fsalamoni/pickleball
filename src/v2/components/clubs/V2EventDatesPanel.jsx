@@ -23,8 +23,6 @@ import {
   useMyMembership,
 } from '@/modules/clubs/hooks/useClubs';
 import { useInviteDateJoin } from '@/modules/events/hooks/useEventInvite';
-import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
-import { FEATURE_FLAG } from '@/core/featureFlags';
 import { RSVP_STATUS, RSVP_STATUS_LABELS } from '@/modules/clubs/domain/constants';
 import {
   GAME_DAY_FORMAT, GAME_DAY_FORMAT_LABELS, isCourtByCourtFormat,
@@ -253,11 +251,11 @@ function DateCard({ event, clubId, date, rsvps, showGames, term, gerir }) {
   const archiveGameDay = useArchiveEventGameDay();
   const gameDayId = isModularEventDate(date) ? date.game_day_id : null;
   // Convidado de FORA do clube: a regra não o deixa entrar no dia de jogo do
-  // clube. Com o convite por link ligado, o "vou" passa pelo servidor
-  // (`eventInvite` → `date_join`), que grava a presença e o põe no dia.
-  const linkLigado = useFeatureFlag(FEATURE_FLAG.EVENT_INVITE_LINKS);
-  const membership = useMyMembership(gameDayId && linkLigado ? clubId : null);
-  const foraDoClube = Boolean(gameDayId && linkLigado && membership.isSuccess && !membership.data);
+  // clube, então o "vou" passa pelo servidor (`eventInvite` → `date_join`),
+  // que grava a presença e o põe no dia. Vale para todo convidado (link,
+  // e-mail, chamado da plataforma), com ou sem o convite por link (docs/59 §4.2).
+  const membership = useMyMembership(gameDayId ? clubId : null);
+  const foraDoClube = Boolean(gameDayId && membership.isSuccess && !membership.data);
   const entrarPeloServidor = useInviteDateJoin(eventId);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);

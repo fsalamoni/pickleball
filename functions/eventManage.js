@@ -24,6 +24,7 @@ const { resolveTarget } = require('./eventTargets.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 const Email = require('./eventEmailInvites.js');
+const Guest = require('./eventGuestAccess.js');
 
 const COL = 'event_admins';
 const MAX_ADMINS = 10;
@@ -58,6 +59,17 @@ async function role(ctx, actor, data) {
   const fin = await ctx.db.collection('event_finance').doc(alvo.key).get();
   const treasurer = Boolean(fin.exists && (fin.data().treasurers || []).includes(actor.uid));
   if (!alvo.canSee && !treasurer) falha('permission-denied', 'Você não tem acesso a este evento.');
+  // Convidado de fora do clube: ao abrir o evento, garante a leitura dos dias
+  // de jogo dele (o convite anterior a essa regra se conserta aqui, sem
+  // migração; docs/59 §4.2). Falhar aqui não pode fechar o evento.
+  if (!alvo.canModerate) {
+    try {
+      const convite = await ctx.db.collection('event_invites').doc(`${alvo.id}_${actor.uid}`).get();
+      if (convite.exists) await Guest.conceder(ctx, alvo.id, actor.uid, alvo.doc);
+    } catch (err) {
+      if (ctx.logger) ctx.logger.warn('eventManage.role: acesso do convidado aos dias de jogo falhou', { id: alvo.id, err: String(err) });
+    }
+  }
   const base = { ok: true, organizer: Boolean(alvo.canModerate), owner: Boolean(alvo.owner), treasurer };
   if (!alvo.canModerate) return base;
   return {
@@ -177,14 +189,18 @@ async function manage(ctx, actor, data = {}) {
   return fn(ctx, actor, data);
 }
 
-/** Gatilho: dia de jogo NOVO de um evento de clube já nasce com os administradores do evento. */
+/**
+ * Gatilho: dia de jogo NOVO de um evento de clube já nasce com os
+ * administradores do evento e com os convidados de fora do clube (que só
+ * leem o dia estando nele; `eventGuestAccess.js`).
+ */
 async function onGameDayCreated(ctx, gameDayId, gd) {
   if (!gd || !gd.club_event_id) return false;
   const s = await ctx.db.collection(COL).doc(`club_event_${gd.club_event_id}`).get();
   const uids = s.exists && Array.isArray(s.data().uids) ? s.data().uids : [];
-  if (!uids.length) return false;
-  await ctx.db.collection('game_days').doc(String(gameDayId)).update(adminsDoDia(gd, uids));
-  return true;
+  if (uids.length) await ctx.db.collection('game_days').doc(String(gameDayId)).update(adminsDoDia(gd, uids));
+  const convidados = await Guest.onGameDayCreated(ctx, gameDayId, gd);
+  return uids.length > 0 || convidados;
 }
 
 /** O evento foi APAGADO: a lista sai junto. */
