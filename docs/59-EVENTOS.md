@@ -167,12 +167,23 @@ só `peek` aceita quem não entrou):
 | Ação | Quem | Efeito |
 |---|---|---|
 | `link_get` / `link_create` / `link_revoke` | quem organiza (`canModerate`) | lê, cria ou apaga o link do evento em `event_invite_links` |
-| `peek` | qualquer um com o token | o mínimo para a página: título, quem convidou, local, próximas datas (até 8) e, com conta, as respostas da pessoa |
+| `peek` | qualquer um com o token | o mínimo para a página: título, quem convidou, local, próximas datas (até 8) e, com conta, as respostas da pessoa. Com conta, dá também a **passagem** (abaixo) |
 | `respond` (evento de clube) | conta logada com o token | cria `event_invites/{evento}_{uid}` com `source: 'link'` e `invited_by`, ou troca o `status`. A pessoa vira convidada e passa a ler o evento pelas regras de sempre (`isEventInvitee`) |
 | `respond` (dia de jogo) | idem, só `going` | põe a pessoa no dia (abaixo) |
 | `date_join` | convidado do evento (pelo token ou pelo `id`) | grava `date_rsvps/{data}_{uid}`; com "vou" numa data com dia de jogo, põe a pessoa no dia |
 
-**Entrar no dia de jogo** (`entrarNoDia`, numa transação) acrescenta o uid a
+**A passagem: o link basta** (pedido do dono, 2026-12-02). Quem abre um link
+válido com a conta passa a ver o evento ou o dia de jogo, esteja ou não na
+lista de convidados (`darPassagem`): no evento de clube nasce o convite de
+sempre ainda sem resposta (`status: 'invited'`, `source: 'link'`), que abre o
+evento pelas regras e, pelo §4.2, os dias de jogo dele a quem é de fora do
+clube; no dia de jogo, o uid entra em `member_uids` + `invited_uids` (ler,
+sem participante). O `date_join` pelo token também dá a passagem, então "Vou
+jogar" numa data funciona antes de responder ao evento. Só para quem ainda não
+via; conta um uso do link, uma vez. A página do convite mostra "Abrir o
+evento" / "Ver o dia de jogo" já antes da resposta.
+
+**Entrar no dia de jogo** (`noDia`, numa transação) acrescenta o uid a
 `member_uids` e `invited_uids` e cria o participante no formato de
 `buildGameDayParticipant` (`source: 'joined'`, `via_link: true`). É o servidor
 quem faz porque a regra do `game_days` não deixa quem é de fora do clube entrar

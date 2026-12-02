@@ -85,7 +85,11 @@ Ajuda: sete artigos e sete guias dos eventos (`help/domain/helpCenter.js` e
   id é o SHA-256 do token e só `peek` aceita quem não entrou. Link inválido,
   vencido, trocado ou com a flag desligada responde igual (a resposta não é
   sonda).
-- **Entrar no dia de jogo pelo convite é do servidor** (`entrarNoDia`): põe o uid
+- **O link basta** (`darPassagem`, docs/59 §4): abrir um link válido com a conta
+  já deixa ver o evento (convite `invited`, `source: 'link'`) ou o dia de jogo
+  (`member_uids` + `invited_uids`), esteja ou não na lista. Nunca exija estar
+  na lista para quem chegou pelo link.
+- **Entrar no dia de jogo pelo convite é do servidor** (`noDia`): põe o uid
   em `member_uids` **e** `invited_uids` e cria o participante no formato de
   `buildGameDayParticipant`. Sem `invited_uids`, o "Sair" de sempre tiraria a
   pessoa da leitura do dia; sem o formato, o sorteio leria campos faltando.

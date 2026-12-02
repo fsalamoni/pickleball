@@ -227,9 +227,13 @@ function ComConta({ token }) {
           {entrou ? (
             <V2Button asChild><Link to={`/dia-de-jogo/${p.game_day_id}`}>{t('Abrir o dia de jogo')}</Link></V2Button>
           ) : (
-            <V2Button type="button" disabled={responder.isPending} onClick={() => responderEvento('going')}>
-              {responder.isPending ? t('Entrando…') : t('Vou jogar')}
-            </V2Button>
+            <>
+              <V2Button type="button" disabled={responder.isPending} onClick={() => responderEvento('going')}>
+                {responder.isPending ? t('Entrando…') : t('Vou jogar')}
+              </V2Button>
+              {/* O link já deu a passagem: dá para olhar o dia antes de entrar. */}
+              <V2Button asChild variant="secondary"><Link to={`/dia-de-jogo/${p.game_day_id}`}>{t('Ver o dia de jogo')}</Link></V2Button>
+            </>
           )}
           {p.date && (
             <V2Button type="button" variant="ghost" onClick={() => baixarAgenda({ uid: `dia-${p.game_day_id}@picklerush`, title: p.title, date: p.date, time: p.time, location: p.location })}>
@@ -243,7 +247,6 @@ function ComConta({ token }) {
   } else {
     const p = peek.data;
     const status = p.my?.status;
-    const respondeu = status && status !== 'invited';
     const vai = status === 'going' || status === 'maybe';
     corpo = (
       <div className="space-y-5">
@@ -267,7 +270,8 @@ function ComConta({ token }) {
             </ul>
           </section>
         )}
-        {respondeu && p.club_id && (
+        {/* O link já deu a passagem: o evento abre mesmo antes de responder. */}
+        {p.club_id && (
           <div className="flex justify-center">
             <V2Button asChild variant="secondary"><Link to={`/clubes/${p.club_id}/eventos/${p.event_id}`}>{t('Abrir o evento')}</Link></V2Button>
           </div>
