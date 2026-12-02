@@ -990,6 +990,10 @@ Dia de jogo criado por um atleta (primo do dia de jogo dos clubes, sem clube don
 - `event_admin_uids[]` (**opcional, aditivo**, só o servidor) — no dia de jogo de
   um evento de clube, quais de `admin_uids` vieram dos administradores do
   evento (docs/59 §8): trocar a lista tira só esses.
+- `event_guest_uids[]` (**opcional, aditivo**, só o servidor) — no dia de jogo de
+  um evento de clube, quais convidados do evento, de FORA do clube, o servidor
+  pôs em `member_uids`/`invited_uids` para lerem o dia (docs/59 §4.2): o convite
+  apagado tira só esses.
 - `admin_uids[]` (**opcional, aditivo**) — uids que o criador nomeou como admin
   do dia de jogo. Quem entra aqui também entra em `member_uids` (para enxergar o
   dia de jogo se ele for privado). Sair de admin **não** remove de `member_uids`.

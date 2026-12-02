@@ -388,9 +388,12 @@ async function respond(ctx, actor, data) {
  * convidado e não é do clube (`id`): a regra não o deixa entrar no dia.
  */
 async function dateJoin(ctx, actor, data) {
-  await exigeFlag(ctx);
   let alvo;
   if (data.token) {
+    // Só o LINK depende da flag. O convidado de fora do clube (chamado da
+    // plataforma, pelo e-mail, administrador) responde à data por aqui com
+    // ou sem ela: a regra não o deixa entrar no dia do clube (docs/59 §4.2).
+    await exigeFlag(ctx);
     const aberto = await abrirLink(ctx, actor, data.token);
     if (!aberto) falha('failed-precondition', NEUTRO);
     alvo = aberto.alvo;

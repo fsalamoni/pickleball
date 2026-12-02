@@ -231,6 +231,32 @@ qualquer participante descobrir).
   de jogo continua aceitando o "convidado sem conta" do próprio dia).
 - Apagar o evento apaga os pedidos (`cleanupAdmins`).
 
+### 4.2 O convidado de fora do clube vê o evento inteiro (sem flag)
+
+Pedido do dono, 2026-12-02: quem entra num evento pelo convite, mesmo sem ser
+do clube, tem o acesso **garantido** — a partir do convite o evento fica
+disponível e visível para ele. Valia para o evento, as datas, a conversa e a
+lista de participantes (a regra lê `event_invites/{evento}_{uid}`), mas **não**
+para o dia de jogo de cada data: o `game_days` do clube só abre para quem é do
+clube ou está em `member_uids`. O convidado de fora via "Organização de jogos"
+com erro e o dia não aparecia nos dias de jogo dele.
+
+- O servidor (`functions/eventGuestAccess.js`) põe o convidado de FORA do clube
+  nos dias de jogo do evento como convidado do dia: `member_uids` +
+  `invited_uids` + a cópia `event_guest_uids` (o que veio do evento). Ler não
+  dá poder nenhum; jogar segue pelo "Vou" da data.
+- Quando: convite criado (gatilho `eventInviteSeats`, qualquer origem — link,
+  e-mail, "Convidar atletas", administrador nomeado), dia de jogo novo do
+  evento (`eventAdminsGameDay`) e ao abrir o evento (ação `role` da
+  `eventManage`), que conserta o convite anterior a esta regra **sem
+  migração**.
+- Convite apagado tira só o que o evento deu: quem está jogando no dia, quem o
+  organiza e quem o criou continuam lendo.
+- Quem é do clube não é tocado (já lê pelo clube). **Não depende de flag**, e o
+  "Vou" da data do convidado de fora (`eventInvite` → `date_join` pelo id do
+  evento) também não: só o caminho pelo token do link exige `event_invite_links`.
+- Zero regra nova: `member_uids` e `invited_uids` já existiam.
+
 ## 5. Vagas, acompanhantes e prazo (mesma flag `event_invite_links`)
 
 Só no **evento de clube** (o dia de jogo do atleta segue com a inscrição de

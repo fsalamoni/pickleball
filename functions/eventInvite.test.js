@@ -129,6 +129,16 @@ describe('link: quem recebe', () => {
     expect(p.my.dates).toEqual({ d1: { rsvp: 'going', joined: true }, d2: { rsvp: 'not_going', joined: false } });
   });
 
+  it('convidado de fora sem o link (flag desligada): o "vou" da data passa pelo id; o token segue exigindo a flag', async () => {
+    const db = cenario({ flag: false });
+    await expect(chamar(db, FORA, { action: 'date_join', id: 'ev1', dateId: 'd1' })).rejects.toBeTruthy();
+    db.store.docs.set('event_invites/ev1_fora', { event_id: 'ev1', user_id: 'fora', status: 'accepted' });
+    const r = await chamar(db, FORA, { action: 'date_join', id: 'ev1', dateId: 'd1' });
+    expect(r).toMatchObject({ joined: true, game_day_id: 'gdc' });
+    expect(db.store.docs.get('game_days/gdc').member_uids).toContain('fora');
+    await expect(chamar(db, FORA, { action: 'date_join', token: 'x'.repeat(32), dateId: 'd1' })).rejects.toMatchObject({ code: 'failed-precondition' });
+  });
+
   it('dia de jogo do atleta: "vou" entra no dia e avisa o criador; outra resposta é recusada', async () => {
     const db = cenario();
     const { link } = await chamar(db, ORG, { action: 'link_create', kind: 'game_day', id: 'gd1' });

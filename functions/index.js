@@ -2443,6 +2443,13 @@ exports.eventInviteSeats = onDocumentWritten(
     } catch (err) {
       logger.error('eventInviteSeats falhou', { inviteId: event.params.inviteId, err });
     }
+    // Convidado de fora do clube: passa a ler (ou deixa de ler) os dias de
+    // jogo do evento (docs/59 §4.2). Sem flag: é a garantia de quem foi convidado.
+    try {
+      await require('./eventGuestAccess').onInviteWritten(fedCtx(), before, after);
+    } catch (err) {
+      logger.error('acesso do convidado aos dias de jogo falhou', { inviteId: event.params.inviteId, err });
+    }
   },
 );
 exports.eventWallCleanupClubEvent = onDocumentDeleted(

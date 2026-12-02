@@ -89,6 +89,12 @@ Ajuda: sete artigos e sete guias dos eventos (`help/domain/helpCenter.js` e
   em `member_uids` **e** `invited_uids` e cria o participante no formato de
   `buildGameDayParticipant`. Sem `invited_uids`, o "Sair" de sempre tiraria a
   pessoa da leitura do dia; sem o formato, o sorteio leria campos faltando.
+- **O convidado de fora do clube lê os dias de jogo do evento** (docs/59 §4.2,
+  sem flag): `functions/eventGuestAccess.js` o põe em `member_uids` +
+  `invited_uids` + `event_guest_uids` quando o convite nasce, no dia de jogo
+  novo e ao abrir o evento; convite apagado tira só o que o evento deu. Na
+  tela, o "Vou" da data de quem não é do clube vai sempre ao servidor
+  (`date_join` pelo id), com ou sem o link ligado.
 - Dia de jogo de arena e do jogo aberto não aceita link (vagas e quadra são da
   arena). O token nunca vai para outra URL (`helpLinkFor` o troca por `link`).
 - A régua do convite (`domain/invite.js`) tem paridade em
