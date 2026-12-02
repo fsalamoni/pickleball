@@ -274,6 +274,7 @@ regras do evento (`isEventInvitee`).
 |---|---|---|---|---|---|
 | Gerar, trocar, desligar o link | ✖ | ✖ | ✔ (não no dia de arena, do jogo aberto ou arquivado) | ✔ | **Cloud Function** (`link_*`) |
 | Ver título, quem convidou, local e próximas datas | ✔ | ✔ | ✔ | ✔ | **Cloud Function** (`peek`) |
+| Ver o evento ou o dia de jogo do link, mesmo fora da lista de convidados (abrir o link com a conta já dá a passagem) | ✖ | ✔ | — | — | **Cloud Function** (`peek`, `date_join`) |
 | Responder vou / talvez / não vou (vira convidado do evento) | ✖ | ✔ | — | — | **Cloud Function** (`respond`) |
 | Entrar no dia de jogo do evento ou do atleta | ✖ | ✔ (só "vou"; sair é o "Sair" de sempre) | — | — | **Cloud Function** (`respond`, `date_join`) |
 | Convidado de fora do clube dizer "vou" numa data com dia de jogo | — | ✔ convidado do evento (não na lista de espera; pelo id do evento vale sem a flag) | — | — | **Cloud Function** (`date_join`) |

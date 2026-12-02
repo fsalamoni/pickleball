@@ -109,7 +109,6 @@ describe('link: quem recebe', () => {
   it('na data com dia de jogo: presença + participante + passagem; sem dia de jogo, só a presença', async () => {
     const db = cenario();
     const { link } = await chamar(db, ORG, { action: 'link_create', ...EV });
-    await expect(chamar(db, FORA, { action: 'date_join', token: link.token, dateId: 'd1' })).rejects.toMatchObject({ code: 'permission-denied' });
     await chamar(db, FORA, { action: 'respond', token: link.token, answer: 'going' });
     const r = await chamar(db, FORA, { action: 'date_join', token: link.token, dateId: 'd1' });
     expect(r).toMatchObject({ joined: true, game_day_id: 'gdc', rsvp: 'going' });
@@ -127,6 +126,46 @@ describe('link: quem recebe', () => {
     expect(r2).toMatchObject({ joined: false, rsvp: 'not_going', game_day_id: null });
     const p = await chamar(db, FORA, { action: 'peek', token: link.token });
     expect(p.my.dates).toEqual({ d1: { rsvp: 'going', joined: true }, d2: { rsvp: 'not_going', joined: false } });
+  });
+
+  it('o link basta: quem abre com a conta passa a ver o evento, mesmo fora da lista; responder depois avisa uma vez', async () => {
+    const db = cenario();
+    const { link } = await chamar(db, ORG, { action: 'link_create', ...EV });
+    const p = await chamar(db, FORA, { action: 'peek', token: link.token });
+    expect(p.my).toMatchObject({ status: 'invited', organizer: false });
+    expect(db.store.docs.get('event_invites/ev1_fora')).toMatchObject({ status: 'invited', source: 'link', invited_by: 'org', user_id: 'fora' });
+    expect(docs(db, 'event_invite_links')[0].uses).toBe(1);
+    // Abrir de novo não conta outro uso nem mexe no convite.
+    await chamar(db, FORA, { action: 'peek', token: link.token });
+    expect(docs(db, 'event_invite_links')[0].uses).toBe(1);
+    // Quem organiza não ganha convite.
+    await chamar(db, ORG, { action: 'peek', token: link.token });
+    expect(db.store.docs.get('event_invites/ev1_org')).toBeUndefined();
+    await chamar(db, FORA, { action: 'respond', token: link.token, answer: 'going' });
+    expect(db.store.docs.get('event_invites/ev1_fora').status).toBe('going');
+    expect(docs(db, 'event_invite_links')[0].uses).toBe(1);
+    expect(docs(db, 'notifications').map((n) => n.user_id)).toEqual(['org']);
+  });
+
+  it('o link basta também para a data: "vou jogar" sem ter respondido ao evento', async () => {
+    const db = cenario();
+    const { link } = await chamar(db, ORG, { action: 'link_create', ...EV });
+    const r = await chamar(db, FORA, { action: 'date_join', token: link.token, dateId: 'd1' });
+    expect(r).toMatchObject({ joined: true, game_day_id: 'gdc' });
+    expect(db.store.docs.get('event_invites/ev1_fora').status).toBe('invited');
+    expect(db.store.docs.get('game_days/gdc').member_uids).toContain('fora');
+  });
+
+  it('dia de jogo: abrir o link com a conta já deixa ler o dia; jogar segue no "Vou jogar"', async () => {
+    const db = cenario();
+    const { link } = await chamar(db, ORG, { action: 'link_create', kind: 'game_day', id: 'gd1' });
+    const p = await chamar(db, FORA, { action: 'peek', token: link.token });
+    expect(p.my).toMatchObject({ joined: false });
+    expect(db.store.docs.get('game_days/gd1')).toMatchObject({ member_uids: ['org', 'fora'], invited_uids: ['fora'] });
+    expect(sub(db, 'game_days/gd1/participants/')).toHaveLength(0);
+    await chamar(db, FORA, { action: 'respond', token: link.token, answer: 'going' });
+    expect(sub(db, 'game_days/gd1/participants/')).toHaveLength(1);
+    expect(docs(db, 'event_invite_links')[0].uses).toBe(1);
   });
 
   it('convidado de fora sem o link (flag desligada): o "vou" da data passa pelo id; o token segue exigindo a flag', async () => {

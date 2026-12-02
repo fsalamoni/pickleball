@@ -188,6 +188,38 @@ async function participanteDe(ctx, gdId, uid, tr) {
   return r.docs[0] || null;
 }
 
+/**
+ * A PASSAGEM do link (docs/59 §4, pedido do dono 2026-12-02): quem entra com
+ * a conta por um link válido passa a VER o alvo, esteja ou não na lista.
+ * Evento de clube ⇒ o convite de sempre, ainda sem resposta (`invited`,
+ * `source: 'link'`), que pelas regras abre o evento e, pelo gatilho
+ * `eventInviteSeats`, os dias de jogo dele a quem é de fora do clube. Dia de
+ * jogo ⇒ `member_uids` + `invited_uids` (ler; jogar segue no "Vou jogar").
+ * Só para quem ainda não vê; conta um uso do link. `true` quando deu agora.
+ */
+async function darPassagem(ctx, aberto, uid) {
+  const { ref, link, alvo } = aberto;
+  if (!uid || alvo.canSee) return false;
+  if (alvo.kind === 'game_day') {
+    await noDia(ctx, alvo.id, uid, null, { jogar: false });
+  } else {
+    const cRef = ctx.db.collection('event_invites').doc(`${alvo.id}_${uid}`);
+    const u = await perfil(ctx, uid);
+    const criou = await ctx.db.runTransaction(async (tr) => {
+      if ((await tr.get(cRef)).exists) return false;
+      tr.set(cRef, {
+        id: cRef.id, event_id: alvo.id, club_id: alvo.doc.club_id || null, user_id: uid, user_name: nomeDe(u), user_photo: fotoDe(u),
+        status: 'invited', source: 'link', invited_by: link.created_by || null,
+        created_at: ctx.Timestamp.fromMillis(ctx.now), created_at_ms: ctx.now, updated_at: ctx.Timestamp.fromMillis(ctx.now),
+      });
+      return true;
+    });
+    if (!criou) return false;
+  }
+  await ref.update({ uses: ctx.FieldValue.increment(1) });
+  return true;
+}
+
 async function peek(ctx, actor, data) {
   if (!(await flagLigada(ctx))) return { valid: false, off: true };
   const aberto = await abrirLink(ctx, actor, data.token);
@@ -195,6 +227,7 @@ async function peek(ctx, actor, data) {
   const { link, alvo } = aberto;
   const d = alvo.doc;
   const uid = actor && actor.uid;
+  await darPassagem(ctx, aberto, uid);
   const base = { valid: true, kind: alvo.kind, title: alvo.title, invited_by: link.created_by_name || '' };
   if (alvo.kind === 'game_day') {
     const meu = uid ? await participanteDe(ctx, alvo.id, uid) : null;
@@ -281,11 +314,12 @@ async function attend(ctx, actor, data) {
 }
 
 /**
- * Põe a pessoa no dia de jogo (numa transação): o participante, se ainda não
- * há, e `member_uids` + `invited_uids` — a passagem que deixa ler o dia e
- * sair sozinha depois, pelo "Sair" de sempre. `true` quando entrou agora.
+ * Põe a pessoa no dia de jogo (numa transação): `member_uids` + `invited_uids`
+ * — a passagem que deixa ler o dia e sair sozinha depois, pelo "Sair" de
+ * sempre — e, com `jogar`, o participante, se ainda não há. `true` quando
+ * entrou agora para jogar.
  */
-async function entrarNoDia(ctx, gdId, uid, u) {
+async function noDia(ctx, gdId, uid, u, { jogar = true } = {}) {
   const gdRef = ctx.db.collection('game_days').doc(gdId);
   return ctx.db.runTransaction(async (tr) => {
     const gdSnap = await tr.get(gdRef);
@@ -299,7 +333,7 @@ async function entrarNoDia(ctx, gdId, uid, u) {
     if (!membros.includes(uid)) patch.member_uids = [...membros, uid];
     if (!convidados.includes(uid) && gd.created_by !== uid) patch.invited_uids = [...convidados, uid];
     if (Object.keys(patch).length) tr.update(gdRef, { ...patch, updated_at: ctx.Timestamp.fromMillis(ctx.now) });
-    if (ja) return false;
+    if (ja || !jogar) return false;
     const pRef = gdRef.collection('participants').doc();
     // O mesmo formato de `buildGameDayParticipant` (o cliente): o sorteio lê estes campos.
     tr.set(pRef, {
@@ -334,10 +368,11 @@ async function respond(ctx, actor, data) {
   if (alvo.kind === 'game_day') {
     // No dia de jogo, responder pelo link é ENTRAR; sair é pelo dia de jogo.
     if (data.answer !== 'going') falha('invalid-argument', 'Para sair, abra o dia de jogo e toque em "Sair".');
-    const entrou = await entrarNoDia(ctx, alvo.id, actor.uid, u);
+    const entrou = await noDia(ctx, alvo.id, actor.uid, u);
     if (entrou) {
       const b = ctx.db.batch();
-      b.update(ref, { uses: ctx.FieldValue.increment(1) });
+      // Quem abriu o link antes já contou o uso na passagem.
+      if (!alvo.canSee) b.update(ref, { uses: ctx.FieldValue.increment(1) });
       if (alvo.doc.created_by !== actor.uid) {
         aviso(ctx, b, alvo.doc.created_by, {
           title: tx('{nome} entrou pelo link de convite', { nome }),
@@ -352,6 +387,9 @@ async function respond(ctx, actor, data) {
   }
 
   if (!P.INVITE_LINK_ANSWERS.includes(data.answer)) falha('invalid-argument', 'Resposta inválida.');
+  const antes = await ctx.db.collection('event_invites').doc(`${alvo.id}_${actor.uid}`).get();
+  // A passagem (ou outro convite) já criou o convite sem resposta: esta é a 1ª resposta.
+  const primeira = !antes.exists || antes.data().status === 'invited';
   // Prazo, acompanhantes e vagas: a mesma conta da resposta de quem é do clube (docs/59 §5).
   const r = await Seats.answerEvent(ctx, {
     eventId: alvo.id,
@@ -362,10 +400,9 @@ async function respond(ctx, actor, data) {
     perfil: { name: nome, photo: fotoDe(u) },
     extra: { source: 'link', invited_by: link.created_by },
   });
-  const novo = r.novo;
-  if (novo) await ref.update({ uses: ctx.FieldValue.increment(1) });
+  if (r.novo) await ref.update({ uses: ctx.FieldValue.increment(1) });
   // Quem organiza fica sabendo de quem chegou pelo link (uma vez por pessoa, e não do "não vou" nem da fila).
-  if (novo && (r.status === 'going' || r.status === 'maybe')) {
+  if (primeira && (r.status === 'going' || r.status === 'maybe')) {
     const b = ctx.db.batch();
     const orgs = (await organizerUids(ctx, alvo)).filter((x) => x !== actor.uid);
     orgs.forEach((o) => aviso(ctx, b, o, {
@@ -396,6 +433,8 @@ async function dateJoin(ctx, actor, data) {
     await exigeFlag(ctx);
     const aberto = await abrirLink(ctx, actor, data.token);
     if (!aberto) falha('failed-precondition', NEUTRO);
+    // O link basta: quem chegou por ele vê o evento, esteja ou não na lista.
+    if (await darPassagem(ctx, aberto, actor.uid)) aberto.alvo.canSee = true;
     alvo = aberto.alvo;
   } else {
     alvo = await resolveTarget(ctx, actor, { kind: 'club_event', id: data.id });
@@ -423,7 +462,7 @@ async function dateJoin(ctx, actor, data) {
   }, { merge: true });
   let joined = false;
   if (vai && dt.game_day_id) {
-    await entrarNoDia(ctx, dt.game_day_id, actor.uid, u);
+    await noDia(ctx, dt.game_day_id, actor.uid, u);
     joined = true;
   }
   return { date_id: dateId, rsvp: vai ? 'going' : 'not_going', joined, game_day_id: dt.game_day_id || null };
