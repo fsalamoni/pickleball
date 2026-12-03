@@ -13,10 +13,10 @@
  */
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Bell, CalendarDays, Copy, ExternalLink, Info, ListChecks, Lock, Pencil, ShieldCheck, UserCheck, Users, Wallet } from 'lucide-react';
+import { Bell, CalendarDays, Copy, ExternalLink, Info, ListChecks, Lock, Pencil, ShieldCheck, Swords, UserCheck, Users, Wallet } from 'lucide-react';
 import { useClubEvent } from '@/modules/clubs/hooks/useClubs';
 import { useEventRole } from '@/modules/events/hooks/useEventManage';
-import { eventManageTabs } from '@/modules/events/domain/manage';
+import { eventManageTabsWithGames, resolveManageTab } from '@/modules/events/domain/manage';
 import { CLUB_EVENT_TYPE, eventTypeLabel, isGameDayEvent, isPrivateEvent } from '@/modules/clubs/domain/constants';
 import { EventFormDialog } from '@/modules/clubs/components/EventFormDialog';
 import V2EventDatesPanel from '@/v2/components/clubs/V2EventDatesPanel';
@@ -35,11 +35,14 @@ const EventCheckinPanel = lazy(() => import('@/v2/components/events/ops/EventChe
 const EventNoticesPanel = lazy(() => import('@/v2/components/events/ops/EventNoticesPanel'));
 const EventTasksPanel = lazy(() => import('@/v2/components/events/ops/EventTasksPanel'));
 const EventDuplicateDialog = lazy(() => import('@/v2/components/events/ops/EventDuplicateDialog'));
+const EventGamesPanel = lazy(() => import('@/v2/components/events/games/EventGamesPanel'));
 
 // A âncora de cada aba é escrita por extenso: as dicas guiadas conferem que ela existe (`dicas.test.js`).
 const ROTULOS = {
   geral: { label: 'Dados do evento', icon: Info, dica: 'evento-gerir-geral' },
   datas: { label: 'Datas', icon: CalendarDays, dica: 'evento-gerir-datas' },
+  // Com os jogos do evento (flag `event_games`, docs/59 §12) a aba Datas vira Jogos.
+  jogos: { label: 'Jogos', icon: Swords, dica: 'evento-gerir-jogos' },
   participantes: { label: 'Participantes', icon: Users, dica: 'evento-gerir-participantes' },
   presenca: { label: 'Presença', icon: UserCheck, dica: 'evento-gerir-presenca' },
   avisos: { label: 'Avisos', icon: Bell, dica: 'evento-gerir-avisos' },
@@ -61,6 +64,7 @@ export default function V2EventManage() {
   const adminsOn = useFeatureFlag(FEATURE_FLAG.EVENT_ADMINS);
   const financeOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
   const opsOn = useFeatureFlag(FEATURE_FLAG.EVENT_OPERATIONS);
+  const gamesOn = useFeatureFlag(FEATURE_FLAG.EVENT_GAMES);
   const [editOpen, setEditOpen] = useState(false);
   const [dupOpen, setDupOpen] = useState(false);
   const [params, setParams] = useSearchParams();
@@ -86,7 +90,7 @@ export default function V2EventManage() {
     );
   }
   const event = evento.data;
-  const abas = event ? eventManageTabs(papel.data, { adminsOn, financeOn, opsOn }) : [];
+  const abas = event ? eventManageTabsWithGames(papel.data, { adminsOn, financeOn, opsOn, gamesOn }) : [];
   if (!event || abas.length === 0) {
     return (
       <V2Page>
@@ -103,7 +107,7 @@ export default function V2EventManage() {
   }
 
   const pedida = params.get('aba');
-  const aba = abas.includes(pedida) ? pedida : abas[0];
+  const aba = resolveManageTab(pedida, abas);
   const setAba = (v) => {
     const p = new URLSearchParams(params);
     if (v === abas[0]) p.delete('aba'); else p.set('aba', v);
@@ -162,6 +166,11 @@ export default function V2EventManage() {
           </Suspense>
         )}
         {aba === 'datas' && <V2EventDatesPanel event={event} clubId={clubId} showGames={showGames} gerir />}
+        {aba === 'jogos' && (
+          <Suspense fallback={<V2Skeleton className="h-72 rounded-4xl" />}>
+            <EventGamesPanel event={event} clubId={clubId} gerir />
+          </Suspense>
+        )}
         {aba === 'participantes' && <V2EventParticipantsPanel event={event} clubId={clubId} gestao />}
         {['presenca', 'avisos', 'tarefas'].includes(aba) && (
           <V2Surface>

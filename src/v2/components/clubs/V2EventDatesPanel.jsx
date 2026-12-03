@@ -1,6 +1,6 @@
-import React, { lazy, Suspense, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { CalendarDays, MapPin, Plus, Trash2, Check, X, Pencil, ChevronDown, ChevronRight, Users, Swords } from 'lucide-react';
+import { CalendarDays, MapPin, Plus, Trash2, Check, X, Pencil, ChevronDown, ChevronRight, Users, Swords, Sparkles } from 'lucide-react';
 
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,6 +21,8 @@ import {
   useSetEventDateRsvp,
   useClub,
   useMyMembership,
+  useEventParticipants,
+  useEventGames,
 } from '@/modules/clubs/hooks/useClubs';
 import { useInviteDateJoin } from '@/modules/events/hooks/useEventInvite';
 import { RSVP_STATUS, RSVP_STATUS_LABELS } from '@/modules/clubs/domain/constants';
@@ -29,9 +31,10 @@ import {
 } from '@/modules/clubs/domain/gameDayFormats';
 import { useGameDayFormatChoices } from '@/modules/games/hooks/useGameDayFormatChoices';
 import {
-  useCreateEventGameDay, useSyncEventGameDay, useArchiveEventGameDay,
+  useCreateEventGameDay, useSyncEventGameDay, useArchiveEventGameDay, useUpgradeEventDate,
 } from '@/modules/games/hooks/useClubGameDay';
-import { isModularEventDate } from '@/modules/games/domain/clubGameDay';
+import { isModularEventDate, canUpgradeLegacyDate } from '@/modules/games/domain/clubGameDay';
+import { EVENT_GAME_KIND } from '@/modules/events/domain/eventGames';
 import { t, tn, fmtData } from '@/core/i18n';
 
 // A organização de jogos carrega o módulo inteiro (as três visões por formato,
@@ -51,8 +54,15 @@ function formatDateTime(value) {
  * Lista os "dias de jogo" (ou datas) do evento. Cada um é um card colapsável
  * com abas internas: Participação (RSVP + editar/excluir) e — quando o evento
  * comporta jogos — Organização de jogos própria daquele dia.
+ *
+ * Com os jogos do evento (flag `event_games`, docs/59 §12 — `jogosOn`):
+ * qualquer evento tem dias de jogo; a data que já é um dia de jogo mostra a
+ * organização de jogos, e a data simples ganha "Organizar jogos nesta data".
+ * Quem cria é o "Novo jogo" da aba Jogos (`novo = { kind, n }`: cada `n`
+ * novo abre o formulário daquele tipo); `semCabecalho` deixa o título e o
+ * botão para quem embrulha.
  */
-export default function EventDatesPanel({ event, clubId, showGames = false, gerir = true }) {
+export default function EventDatesPanel({ event, clubId, showGames = false, gerir = true, jogosOn = false, novo = null, onNovoFim, semCabecalho = false }) {
   const eventId = event.id;
   const term = showGames ? 'dia de jogo' : 'data';
   const termPlural = showGames ? t('Dias de jogo') : t('Datas');
@@ -70,6 +80,19 @@ export default function EventDatesPanel({ event, clubId, showGames = false, geri
   const formatosOferecidos = useGameDayFormatChoices();
   const recurringOn = true;
   const [adding, setAdding] = useState(false);
+  // O tipo pedido no "Novo jogo": dia de jogo ou só uma data (presença).
+  const [addKind, setAddKind] = useState(null);
+  const criaJogo = addKind ? addKind === EVENT_GAME_KIND.GAME_DAY : showGames;
+  useEffect(() => {
+    if (!novo?.n) return;
+    setAddKind(novo.kind);
+    setAdding(true);
+  }, [novo?.n, novo?.kind]);
+  const fecharNovo = () => {
+    setAdding(false);
+    setAddKind(null);
+    if (onNovoFim) onNovoFim();
+  };
   const [form, setForm] = useState({
     date_time: '',
     location: event.location || '',
@@ -104,15 +127,15 @@ export default function EventDatesPanel({ event, clubId, showGames = false, geri
         const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}T${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
         const payload = { club_id: event.club_id, date_time: iso, location: form.location, note: form.note };
         // eslint-disable-next-line no-await-in-loop
-        await (showGames
+        await (criaJogo
           ? createGameDay.mutateAsync({ ...payload, format: form.format, play_courts: form.play_courts })
           : addDate.mutateAsync(payload));
       }
-      toast.success(showGames
+      toast.success(criaJogo
           ? tn(weeks, 'Dia de jogo adicionado.', '{n} dias de jogo adicionados.')
           : tn(weeks, 'Data adicionada.', '{n} datas adicionadas.'));
       setForm((p) => ({ ...p, date_time: '', location: event.location || '', note: '', repeat_weeks: 1 }));
-      setAdding(false);
+      fecharNovo();
     } catch (err) {
       toast.error(err.message || t('Não foi possível adicionar.'));
     }
@@ -120,7 +143,7 @@ export default function EventDatesPanel({ event, clubId, showGames = false, geri
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      {!semCabecalho && <div className="flex items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-ink">{t('{grupo} do evento', { grupo: termPlural })}</h3>
           <p className="text-sm text-gray-500">
@@ -134,11 +157,16 @@ export default function EventDatesPanel({ event, clubId, showGames = false, geri
             <Plus className="mr-1.5 h-4 w-4" /> {showGames ? t('Novo dia de jogo') : t('Nova data')}
           </V2Button>
         )}
-      </div>
+      </div>}
 
       {adding && (
         <V2Surface className="rounded-xl border-green-200">
           <div className="p-4">
+            {addKind && (
+              <h4 className="mb-3 font-display text-base font-bold text-ink">
+                {criaJogo ? t('Novo dia de jogo') : t('Nova data (só presença)')}
+              </h4>
+            )}
             <form onSubmit={handleAdd} className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="new_date_time">{t('Data e hora *')}</Label>
@@ -152,7 +180,7 @@ export default function EventDatesPanel({ event, clubId, showGames = false, geri
                 <Label htmlFor="new_date_note">{t('Observação')}</Label>
                 <Input id="new_date_note" value={form.note} onChange={(e) => setForm((p) => ({ ...p, note: e.target.value }))} maxLength={200} placeholder={t('Ex.: levar bola, quadra 2…')} />
               </div>
-              {showGames && (
+              {criaJogo && (
                 <>
                   <div className="space-y-1.5">
                     <Label htmlFor="new_date_format">{t('Formato')}</Label>
@@ -197,7 +225,7 @@ export default function EventDatesPanel({ event, clubId, showGames = false, geri
                 </div>
               )}
               <div className="flex justify-end gap-2 sm:col-span-2">
-                <V2Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>{t('Cancelar')}</V2Button>
+                <V2Button type="button" variant="ghost" size="sm" onClick={fecharNovo}>{t('Cancelar')}</V2Button>
                 <V2Button type="submit" size="sm" disabled={addDate.isPending || createGameDay.isPending}>{t('Adicionar')}</V2Button>
               </div>
             </form>
@@ -221,25 +249,31 @@ export default function EventDatesPanel({ event, clubId, showGames = false, geri
         />
       ) : (
         <div className="space-y-3">
-          {dates.map((d) => (
-            <DateCard
-              key={d.id}
-              event={event}
-              clubId={clubId}
-              date={d}
-              rsvps={rsvpsByDate.get(d.id) || []}
-              showGames={showGames}
-              term={term}
-              gerir={gerir}
-            />
-          ))}
+          {dates.map((d) => {
+            // Com os jogos do evento, a data que JÁ é um dia de jogo mostra a
+            // organização de jogos em qualquer tipo de evento.
+            const jogosAqui = showGames || (jogosOn && isModularEventDate(d));
+            return (
+              <DateCard
+                key={d.id}
+                event={event}
+                clubId={clubId}
+                date={d}
+                rsvps={rsvpsByDate.get(d.id) || []}
+                showGames={jogosAqui}
+                term={jogosAqui ? 'dia de jogo' : term}
+                gerir={gerir}
+                podeVirarJogo={jogosOn && gerir && !jogosAqui}
+              />
+            );
+          })}
         </div>
       )}
     </div>
   );
 }
 
-function DateCard({ event, clubId, date, rsvps, showGames, term, gerir }) {
+function DateCard({ event, clubId, date, rsvps, showGames, term, gerir, podeVirarJogo = false }) {
   const { user } = useAuth();
   const eventId = event.id;
   const setRsvp = useSetEventDateRsvp(eventId);
@@ -374,8 +408,10 @@ function DateCard({ event, clubId, date, rsvps, showGames, term, gerir }) {
               </TabsContent>
             </Tabs>
           ) : (
+            <>
+            {podeVirarJogo && <OrganizeGamesHere event={event} clubId={clubId} date={date} />}
             <PresenceSection
-                  gerir={gerir}
+              gerir={gerir}
               date={date}
               editing={editing}
               setEditing={setEditing}
@@ -389,6 +425,7 @@ function DateCard({ event, clubId, date, rsvps, showGames, term, gerir }) {
               onRsvp={handleRsvp}
               rsvpPending={setRsvp.isPending || entrarPeloServidor.isPending}
             />
+            </>
           )}
         </div>
       )}
@@ -404,6 +441,38 @@ function DateCard({ event, clubId, date, rsvps, showGames, term, gerir }) {
         onConfirm={handleDelete}
       />
     </V2Surface>
+  );
+}
+
+/**
+ * A data simples de um evento que não é dia de jogo (confraternização,
+ * reunião…) vira um dia de jogo SÓ se estiver vazia — a mesma porta estreita
+ * do legado (`canUpgradeLegacyDate`): nada a mover, nada perdido. Consulta
+ * falhando não conta como vazio.
+ */
+function OrganizeGamesHere({ event, clubId, date }) {
+  const { data: club = null } = useClub(clubId);
+  const participantes = useEventParticipants(event.id);
+  const jogos = useEventGames(event.id);
+  const converter = useUpgradeEventDate(event, club || { id: clubId });
+  const desconhecido = participantes.isError || jogos.isError || participantes.isLoading || jogos.isLoading;
+  const veredito = canUpgradeLegacyDate({ dateId: date.id, participants: participantes.data || [], games: jogos.data || [] });
+  if (desconhecido || !veredito.ok) return null;
+  const ativar = async () => {
+    try {
+      await converter.mutateAsync({ date, format: GAME_DAY_FORMAT.AMERICANO, play_courts: 1 });
+      toast.success(t('Esta data agora é um dia de jogo.'));
+    } catch (err) {
+      toast.error(err?.message || t('Não foi possível ativar.'));
+    }
+  };
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-gray-200 bg-paper/60 p-3">
+      <p className="text-sm text-gray-600">{t('Vai ter jogo nesta data? Ela vira um dia de jogo, com sorteio, placar e telão; a presença continua igual.')}</p>
+      <V2Button type="button" size="sm" variant="outline" onClick={ativar} disabled={converter.isPending}>
+        <Sparkles className="mr-1.5 h-4 w-4" aria-hidden="true" /> {t('Organizar jogos nesta data')}
+      </V2Button>
+    </div>
   );
 }
 

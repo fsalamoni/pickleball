@@ -243,6 +243,14 @@ export const FEATURE_FLAG = Object.freeze({
    * os lembretes param e nada é apagado.
    */
   EVENT_OPERATIONS: 'event_operations',
+  /**
+   * Jogos do evento de clube (docs/59 §12): a aba "Datas" de "Gerir evento"
+   * vira "Jogos", com "Novo jogo" — dias de jogo e as MODALIDADES de um
+   * torneio do evento (o torneio da plataforma, criado pela função
+   * `eventManage`), a página do evento com os resultados e o telão do
+   * evento. Desligada, nada novo é criado e o que já existe segue no ar.
+   */
+  EVENT_GAMES: 'event_games',
 
 });
 /**
@@ -714,6 +722,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.EVENT_OPERATIONS]: {
     label: tk('Eventos — operação do dia'),
     description: tk('Na área "Gerir evento" de um evento de clube: marcar quem chegou, mandar um aviso só para um grupo (quem confirmou, quem não respondeu, quem não pagou), lembretes automáticos (o evento é amanhã, o prazo de resposta e de pagamento), tarefas da organização e duplicar o evento para a próxima edição. Desligada, isso some, os lembretes param e nada é apagado.'),
+  },
+  [FEATURE_FLAG.EVENT_GAMES]: {
+    label: tk('Eventos — jogos e torneio'),
+    description: tk('Na área "Gerir evento" de um evento de clube, a aba "Datas" vira "Jogos": quem organiza cria dias de jogo e modalidades de torneio com os participantes do evento, com inscrições, sorteio, chaves, resultados e ranking de cada modalidade. A página do evento mostra tudo para acompanhar, e o evento ganha um telão. Desligada, nada novo é criado e o que já existe continua no ar.'),
   },
   [FEATURE_FLAG.DUPR_OFFICIAL_SYNC]: {
     label: tk('DUPR oficial (conexão da conta e rating)'),

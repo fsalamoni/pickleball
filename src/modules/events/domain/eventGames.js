@@ -1,0 +1,96 @@
+/**
+ * JOGOS DO EVENTO DE CLUBE (docs/59 §12, flag `event_games`) — regra pura.
+ *
+ * Um evento pode ter vários jogos: dias de jogo (o módulo de dia de jogo, uma
+ * data cada) e as modalidades de UM torneio do evento (o torneio da
+ * plataforma, com `club_event_id`, criado só pelo servidor). Quem joga sai
+ * dos participantes do evento.
+ */
+
+/** O que "Novo jogo" cria. Os valores são de tela (não vão ao banco). */
+export const EVENT_GAME_KIND = Object.freeze({
+  GAME_DAY: 'dia_de_jogo',
+  MODALITY: 'modalidade',
+  DATE: 'data',
+});
+
+/** Ordem da lista: quem confirmou primeiro, depois talvez, depois só convidado. */
+const PESO = { going: 0, maybe: 1, waitlist: 2, invited: 3 };
+
+/**
+ * Os participantes do evento que podem ser inscritos numa modalidade: os
+ * convidados (menos quem disse que não vai) e quem respondeu "vou"/"talvez"
+ * numa data. Um por conta, com o melhor status e os dados do diretório
+ * (nível, categoria, cidade, foto) quando a pessoa está nele.
+ *
+ * @param {{ invites?: object[], rsvps?: object[], athletes?: object[] }} fontes
+ * @returns {Array<{ uid: string, name: string, status: string, leveling_level: string, competition_gender: string, photo_url: string, city: string, state: string }>}
+ */
+export function eventPlayerPool({ invites = [], rsvps = [], athletes = [] } = {}) {
+  const diretorio = new Map((athletes || []).map((a) => [a.user_id || a.uid || a.id, a]));
+  const pessoas = new Map();
+  const juntar = (uid, nome, foto, status) => {
+    if (!uid || !(status in PESO)) return;
+    const atual = pessoas.get(uid);
+    if (atual && PESO[atual.status] <= PESO[status]) return;
+    const a = diretorio.get(uid) || {};
+    const name = String(a.display_name || a.platform_name || a.full_name || nome || 'Atleta').trim();
+    // `platform_name` é o nome que o seletor da inscrição mostra e grava.
+    pessoas.set(uid, {
+      uid,
+      name,
+      platform_name: name,
+      status,
+      leveling_level: a.leveling_level || a.level || '',
+      competition_gender: a.competition_gender || '',
+      photo_url: a.photo_url || foto || '',
+      city: a.city || '',
+      state: a.state || '',
+    });
+  };
+  (invites || []).forEach((i) => juntar(i.user_id, i.user_name, i.user_photo, i.status || 'invited'));
+  (rsvps || []).forEach((r) => juntar(r.user_id, r.user_name, null, r.status));
+  return [...pessoas.values()].sort((a, b) => PESO[a.status] - PESO[b.status] || a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/**
+ * O torneio do evento numa lista de torneios: o mais antigo com o
+ * `club_event_id` E o `club_id` do evento — a mesma conta do servidor
+ * (`functions/eventGames.js`). Conferir o clube impede que um torneio
+ * qualquer apareça como o do evento.
+ */
+export function pickEventTournament(tournaments, event) {
+  if (!event) return null;
+  const doEvento = (tournaments || [])
+    .filter((t) => t && t.club_event_id === event.id && t.club_id === event.club_id && t.archived !== true)
+    .sort((a, b) => Number(a.created_at_ms || 0) - Number(b.created_at_ms || 0));
+  return doEvento[0] || null;
+}
+
+/** Onde se gere e onde se vê o torneio de um evento (`null` se ele não é de evento). */
+export function eventTournamentLinks(tournament) {
+  if (!tournament?.club_event_id || !tournament?.club_id) return null;
+  const base = `/clubes/${tournament.club_id}/eventos/${tournament.club_event_id}`;
+  return { manage: `${base}/gerir?aba=jogos`, page: base, telao: `${base}/telao` };
+}
+
+/**
+ * As telas do TELÃO do evento: o torneio (quando há) e cada data que é um
+ * dia de jogo, em ordem de data. A tela que abre primeiro é o dia de jogo de
+ * HOJE (o que está acontecendo); sem ele, o torneio; sem os dois, a primeira.
+ *
+ * @param {{ tournament?: object|null, dates?: object[], now?: number }} fontes
+ * @returns {{ screens: Array<{ key: string, kind: 'tournament'|'game_day', id: string, at: number|null }>, initial: number }}
+ */
+export function eventTelaoScreens({ tournament = null, dates = [], now = Date.now() } = {}) {
+  const screens = [];
+  if (tournament?.id) screens.push({ key: `t:${tournament.id}`, kind: 'tournament', id: tournament.id, at: null });
+  (dates || [])
+    .filter((d) => typeof d?.game_day_id === 'string' && d.game_day_id)
+    .map((d) => ({ d, at: Date.parse(d.date_time) }))
+    .sort((a, b) => (Number.isNaN(a.at) ? Infinity : a.at) - (Number.isNaN(b.at) ? Infinity : b.at))
+    .forEach(({ d, at }) => screens.push({ key: `g:${d.game_day_id}`, kind: 'game_day', id: d.game_day_id, at: Number.isNaN(at) ? null : at }));
+  const dia = (ms) => new Date(ms).toDateString();
+  const hoje = screens.findIndex((x) => x.kind === 'game_day' && x.at != null && dia(x.at) === dia(now));
+  return { screens, initial: hoje >= 0 ? hoje : 0 };
+}

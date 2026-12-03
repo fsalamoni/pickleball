@@ -480,7 +480,7 @@ participa.
 | Página pública (`/clubes/:clubId/eventos/:eventId`) | Gerir evento (`…/gerir`) |
 |---|---|
 | Detalhes, as datas com a minha presença e os jogos de cada dia | **Dados do evento** (`?aba=geral`): resumo e "Editar evento" |
-| Participantes: a minha resposta, a lista e "Convidar atletas" | **Datas** (`?aba=datas`): o mesmo `V2EventDatesPanel` com `gerir` — criar, editar e excluir datas e dias de jogo |
+| Participantes: a minha resposta, a lista e "Convidar atletas" | **Datas** (`?aba=datas`): o mesmo `V2EventDatesPanel` com `gerir` — criar, editar e excluir datas e dias de jogo. Com a flag `event_games` vira **Jogos** (`?aba=jogos`, §12) |
 | Conversa e mural | **Participantes** (`?aba=participantes`): o mesmo `V2EventParticipantsPanel` com `gestao` — visibilidade, vagas e prazo, convite por link e tirar alguém da lista |
 | Financeiro só depois que a organização liga (`finance_on`): a minha participação e o resumo (`EventFinancePanel view="participant"`) | **Administradores** (`?aba=administradores`, flag `event_admins`) |
 | "Gerir evento" no topo, só para quem organiza ou é tesoureiro | **Financeiro** (`?aba=financeiro`, flag `event_finance`): caixa, lançamentos, prestação de contas e configuração (`view="staff"`, sem a minha participação) |
@@ -650,13 +650,14 @@ informar o pagamento ou a organização desligar o financeiro tira o item.
 | `evento-administradores` | `event_admins` | `evento-administradores` |
 | `evento-operacao` — presença, lembretes, aviso, tarefas, duplicar | `event_operations` | `evento-operacao` |
 | `evento-mural` — o mural é escolha de cada evento | `event_wall` | `evento-mural`, `evento-ferramentas` |
+| — (o artigo `eventos-clube` cobre) | `event_games` | `evento-jogos` (aba Jogos, "Novo jogo", telão) |
 
 A pista de rota `/clubes/*/eventos/*/gerir` leva aos artigos da organização e
 `/clubes/*/eventos/*`, aos de quem participa. A página do convite
 (`/convite/evento/:token`) não tem pista: o token nunca vai para outra URL.
 
 **Âncoras.** As abas de "Gerir evento" têm âncora escrita por extenso
-(`evento-gerir-geral`, `-datas`, `-participantes`, `-presenca`, `-avisos`,
+(`evento-gerir-geral`, `-datas`, `-jogos`, `-participantes`, `-presenca`, `-avisos`,
 `-tarefas`, `-administradores`, `-financeiro`, em `ROTULOS` de
 `V2EventManage`), e a aba Mural da página do evento, `evento-mural-aba`: o
 guarda das dicas só enxerga âncora literal. São contrato dos guias: não
@@ -688,3 +689,81 @@ da subcoleção só são lidas para os eventos cuja data do cadastro já passou
 carregaram nunca viram "encerrado": o evento fica entre os em aberto, sem
 selo (docs/27). Zero banco, zero regra. O artigo de ajuda `eventos-clube`
 explica a separação.
+
+## 12. Jogos do evento: dias de jogo e modalidades de torneio (flag `event_games`, default OFF)
+
+Pedido do dono em 2026-12-03: um evento de clube (de qualquer tipo) pode ter
+**vários jogos** com os participantes dele — dias de jogo e modalidades de
+torneio, com tudo o que o torneio tem (inscrições, sorteio, grupos, chaves,
+resultados e ranking da modalidade). Nada de módulo novo: o dia de jogo é o
+`game_days` de sempre (§25 do dia de jogo como módulo) e as modalidades são de
+um **torneio da plataforma** ligado ao evento.
+
+### 12.1 Onde fica
+
+| Quem | Onde | O que vê e faz |
+|---|---|---|
+| Quem organiza (criador, administradores do evento, admin do clube) | Gerir evento → **Jogos** (`?aba=jogos`; `?aba=datas` continua chegando, `resolveManageTab`) | "**Novo jogo**" (diálogo): *Dia de jogo*, *Modalidade de torneio* ou *Só uma data* (presença). As datas e dias de jogo do `V2EventDatesPanel` (com `jogosOn`); a data simples vazia ganha "Organizar jogos nesta data" (`canUpgradeLegacyDate` — nada a mover). O **painel inteiro do torneio** (`V2TournamentAdminPanel embedded`): Geral, Modalidades, Inscrições, Sorteio, Resultados. Links para a página do torneio, o controle de linhas e o **telão do evento** |
+| Quem participa | Página do evento → "**Detalhes e jogos**" (`?aba=jogos` abre ali) | As datas com a presença e o dia de jogo de cada uma (onde **os jogadores lançam placar e chamam jogos**, como em todo dia de jogo); cada modalidade com **Classificação** e **Jogos**, sem comando (`EventModalityView`, as mesmas peças da página da modalidade); botão do telão quando há jogo |
+| A TV | `/clubes/:clubId/eventos/:eventId/telao` (`V2EventTelao`) | O telão do torneio (`src/pages/Telao.jsx`) e o de cada dia de jogo (`V2GameDayTelao`), montados por dentro com o id por prop. Barra para trocar de tela e "Alternar sozinho" (45 s). Abre no dia de jogo de **hoje**; sem ele, no torneio (`eventTelaoScreens`). Claro (`AparenciaClara`), com login e boundary que se recupera sozinho |
+
+As modalidades de torneio **só a organização** mexe (o torneio nasce com as
+inscrições **fechadas** ao público — `registrations_closed` — e quem inscreve é
+a equipe). A página do torneio (`/torneios/:id`) continua existindo para ver;
+"Gerenciar torneio" e `/torneios/:id/gerenciar` levam à aba Jogos do evento, e
+a página ganha "Ver o evento do clube". O torneio do evento **não** aparece na
+lista pública de torneios (`listPublicTournaments` o tira): é achado pelo
+evento.
+
+### 12.2 O torneio do evento (servidor)
+
+Ação `games_tournament` da callable `eventManage` (`functions/eventGames.js`):
+
+- só quem **organiza** o evento (`resolveTarget(...).canModerate`);
+- com `create: true` e a flag ligada, cria **um** torneio: nome e local do
+  evento, cidade/UF do clube, `club_id`/`club_name`, `club_event_id`,
+  `origin: 'club_event'`, visibilidade igual à do evento, pontuação e ordem de
+  desempate padrão (cópia com teste de paridade), `created_at_ms`, auditoria
+  `event_tournament_created`;
+- a cada abertura da aba (e quando a lista de administradores do evento muda,
+  `admins_set`) acerta a **equipe do torneio** com quem organiza o evento:
+  grava `tournament_admins/{torneio}_{uid}` com `source: 'club_event'` para
+  quem falta e apaga só os `source: 'club_event'` de quem deixou de organizar —
+  administrador que alguém pôs à mão no torneio fica.
+
+**Qual é o torneio do evento:** o mais antigo com `club_event_id == evento` **e**
+`club_id == clube do evento` (`pickEventTournament`, a mesma conta no
+servidor). O `club_id` de torneio só é gravado por quem administra o clube ou
+pela diretoria esportiva (regra `tournamentClubOk`), então um torneio qualquer
+que diga ser "do evento" não entra. **Zero regra nova, zero índice**: a leitura é
+a consulta pública de torneios (`club_event_id ==` + `status in` visíveis) e a
+escrita do torneio passa pelas regras de sempre (quem está em
+`tournament_admins`).
+
+Apagar o evento **não** apaga o torneio (os resultados já podem estar no
+ranking de quem jogou).
+
+### 12.3 Inscrever os participantes do evento
+
+Na aba Jogos, o diálogo de inscrição da modalidade (`ModalityRegistrationDialog`)
+recebe, por contexto (`RegistrationPeopleContext`), **os participantes do
+evento** (`eventPlayerPool`: convidados que não recusaram e quem respondeu
+"vou"/"talvez", um por conta, com nível, categoria e cidade do diretório) no
+lugar da lista de usuários da plataforma. Inscrição feita pela organização com
+a conta escolhida não pede e-mail (o contato é da conta), e o e-mail de quem
+inscreve **não** vai mais para o contato do jogador A.
+
+### 12.4 Dias de jogo
+
+Cada dia de jogo do evento é uma data com `game_day_id` (§25 do dia de jogo
+como módulo): quem organiza e quem joga seguem as regras de sempre (organizar no
+painel, lançar placar e chamar jogos pelos próprios jogadores no Play e no
+Americano aprimorado, telão próprio em `/dia-de-jogo/:id/telao`). Com a flag,
+qualquer evento (não só "dia de jogo"/"torneio") mostra os jogos da data que é
+um dia de jogo.
+
+### 12.5 Desligada
+
+Nada é criado (a ação recusa `create`), a aba volta a ser **Datas** e a página
+do evento volta a "Detalhes e datas". O torneio e os dias de jogo já criados
+continuam no ar — o telão e a página do torneio seguem funcionando.

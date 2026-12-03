@@ -87,8 +87,11 @@ function timeText(value) {
   return Number.isNaN(d.getTime()) ? '' : fmtData(d, { hour: '2-digit', minute: '2-digit' });
 }
 
-export default function Telao() {
-  const { tournamentId } = useParams();
+// `tournamentId` por prop: o telão do EVENTO de clube monta este telão por
+// dentro (docs/59 §12); pela rota, vem da URL.
+export default function Telao({ tournamentId: idDoEvento } = {}) {
+  const params = useParams();
+  const tournamentId = idDoEvento || params.tournamentId;
 
   const { data, isLoading, isError, dataUpdatedAt } = useQuery({
     queryKey: ['telao', tournamentId],

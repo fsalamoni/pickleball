@@ -580,7 +580,9 @@ export async function listPublicTournaments() {
     where('status', 'in', VISIBLE_TOURNAMENT_STATUSES),
   );
   const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data());
+  // O torneio de um EVENTO de clube (docs/59 §12) é achado pelo evento: as
+  // inscrições são dos participantes do evento, pela organização.
+  return snap.docs.map((d) => d.data()).filter((tt) => tt.origin !== 'club_event');
 }
 
 /**

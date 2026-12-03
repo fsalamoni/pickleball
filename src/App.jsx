@@ -23,6 +23,7 @@ const PublicTournament = lazy(() => import('@/pages/PublicTournament'));
 const PrintTournament = lazy(() => import('@/pages/PrintTournament'));
 const Telao = lazy(() => import('@/pages/Telao'));
 const GameDayTelao = lazy(() => import('@/v2/pages/V2GameDayTelao'));
+const EventTelao = lazy(() => import('@/v2/pages/V2EventTelao'));
 const ArenaKiosk = lazy(() => import('@/v2/pages/V2ArenaKiosk'));
 const PublicClub = lazy(() => import('@/pages/PublicClub'));
 const PublicClubVerify = lazy(() => import('@/pages/PublicClubVerify'));
@@ -170,6 +171,21 @@ export default function App() {
                     <ProtectedRoute>
                       <V2RouteBoundary name="telao" unattended>
                         <GameDayTelao />
+                      </V2RouteBoundary>
+                    </ProtectedRoute>
+                  </AparenciaClara>
+                )}
+              />
+              {/* Telão do EVENTO de clube (docs/59 §12): o telão do torneio do
+                  evento e o de cada dia de jogo dele, numa tela só. Exige
+                  login — o evento só é legível por conta logada. */}
+              <Route
+                path="/clubes/:clubId/eventos/:eventId/telao"
+                element={(
+                  <AparenciaClara>
+                    <ProtectedRoute>
+                      <V2RouteBoundary name="telao-evento" unattended>
+                        <EventTelao />
                       </V2RouteBoundary>
                     </ProtectedRoute>
                   </AparenciaClara>

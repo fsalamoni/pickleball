@@ -117,7 +117,9 @@ export async function createRegistration(input, actor) {
   }
 
   const id = doc(collection(db, COL)).id;
-  const playerAEmail = normalizeEmail(player_a?.email || actor?.email);
+  // A organização inscrevendo OUTRA pessoa pela conta (sem e-mail) não pode
+  // virar o contato dela com o e-mail de quem inscreve.
+  const playerAEmail = normalizeEmail(player_a?.email || (actorIsAdmin ? '' : actor?.email));
   const playerBEmail = normalizeEmail(player_b?.email);
   const playerAUserId = player_a?.user_id || (!actorIsAdmin ? actor?.uid : null) || null;
   const playerBUserId = player_b?.user_id || null;

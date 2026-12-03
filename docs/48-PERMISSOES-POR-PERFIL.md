@@ -322,6 +322,18 @@ Operação do dia (flag `event_operations`, docs/59 §9), `event_ops` sem regra:
 | Marcar chegada, mandar aviso a um grupo, ligar lembretes, tarefas | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`eventManage`: `checkin`, `notify`, `reminders_set`, `task_*`) |
 | Duplicar o evento (copiar os ajustes para o evento novo) | ✖ | ✖ | ✔ (de um evento que organiza; vira dono do novo) | ✔ | ✔ | **Cloud Function** (`copy_from`) |
 
+Jogos do evento (flag `event_games`, docs/59 §12). O torneio do evento é um
+torneio comum: a escrita passa pelas regras de `tournaments` e filhos, pela
+equipe em `tournament_admins` que o servidor mantém igual a quem organiza o
+evento. Nenhuma regra nova.
+
+| Ação | Participante | Tesoureiro | Adm | Dono | Plat | Onde |
+|---|---|---|---|---|---|---|
+| Criar o torneio do evento e entrar na equipe dele | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`eventManage` `games_tournament`) |
+| Modalidades, inscrições, sorteio e resultados do torneio do evento | ✖ | ✖ | ✔ (via `tournament_admins`, `source: 'club_event'`) | ✔ | ✔ | rules (`isTournamentAdmin`) |
+| Ver as modalidades (classificação e jogos) e o telão do evento | ✔ (quem lê o evento; torneio fora do rascunho é público) | ✔ | ✔ | ✔ | ✔ | rules (leitura de `tournaments`/`club_events`) |
+| Lançar placar e chamar jogos num dia de jogo do evento | ✔ (como em todo dia de jogo, conforme o modo de gestão) | — | ✔ | ✔ | ✔ | rules (`game_days`) |
+
 ### 4.6 Arena
 
 | Ação | Atl | GesA (`manager`) | Dono (`owner`) | Plat | Onde |
