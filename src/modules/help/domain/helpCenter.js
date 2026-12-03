@@ -1983,6 +1983,7 @@ const ATLETA = {
       blocks: [
         p(tk('Os eventos ficam na aba Eventos do clube: confraternização, torneio interno, dia de jogo de várias datas. A página do evento é de quem participa: detalhes, datas, a sua resposta, a conversa e o que o clube ligou para aquele evento.')),
         list(
+          tk('EM ABERTO E ENCERRADOS — a aba mostra primeiro os eventos que ainda vão acontecer, o mais próximo no topo, com a situação de cada um (Hoje, Agendado, Data a definir). Os que já aconteceram ficam em "Eventos encerrados", logo abaixo, do mais recente ao mais antigo. Um evento de várias datas só se encerra quando não sobra nenhuma data por vir.'),
           tk('RESPONDER — "Vou", "Talvez" ou "Não vou", e por data quando o evento tem mais de uma. Convite sem resposta aparece em Minha área → "Precisa de você".'),
           tk('DIA DE JOGO — se a data tem dia de jogo, quem vai entra nele e joga como em qualquer dia de jogo.'),
           tk('GERIR EVENTO — quem organiza (quem criou e quem administra o clube) vê o botão "Gerir evento". Ele abre uma área separada, com os dados do evento, as datas e os participantes, para a organização não se misturar com o que os participantes veem.'),

@@ -661,3 +661,30 @@ A pista de rota `/clubes/*/eventos/*/gerir` leva aos artigos da organização e
 `V2EventManage`), e a aba Mural da página do evento, `evento-mural-aba`: o
 guarda das dicas só enxerga âncora literal. São contrato dos guias: não
 renomeie.
+
+## 11. Em aberto × encerrados na aba Eventos do clube
+
+A aba Eventos da página do clube (`v2/components/clubs/V2ClubEvents.jsx`)
+separa os eventos em duas partes. Antes era uma lista só, do mais antigo ao
+mais novo, sem dizer o que já tinha acontecido.
+
+- **Próximos e em aberto** — o mais próximo primeiro, com um selo de situação:
+  *Hoje*, *Agendado*, *Próxima data a marcar* (recorrente sem data futura) ou
+  *Data a definir*. A data mostrada é a PRÓXIMA, não a primeira.
+- **Eventos encerrados** — cartão recolhível (`V2CollapsibleCard`,
+  `sectionId="clube-eventos-encerrados"`, recolhido por padrão e lembrado por
+  pessoa), do mais recente ao mais antigo, com o selo *Encerrado*, a "Última
+  data" e o botão "Ver evento". Recolhido, o corpo é desmontado e os cartões
+  não consultam nada.
+
+A conta é `clubs/domain/eventTimeline.js` (pura, com teste): um evento só se
+encerra quando nenhuma data — a do cadastro (`starts_at`) e as de
+`club_events/{id}/dates` (`date_time`) — é de hoje em diante, contando por DIA
+local (o evento das 10h segue "Hoje" à noite). O recorrente sem data futura
+fica em aberto por `RECURRING_GRACE_DAYS` (60) depois da última data. As datas
+da subcoleção só são lidas para os eventos cuja data do cadastro já passou
+(`needsEventDates`), por `useEventDatesMany` — a mesma chave de
+`useEventDates`, então abrir o evento depois não lê de novo. Datas que não
+carregaram nunca viram "encerrado": o evento fica entre os em aberto, sem
+selo (docs/27). Zero banco, zero regra. O artigo de ajuda `eventos-clube`
+explica a separação.
