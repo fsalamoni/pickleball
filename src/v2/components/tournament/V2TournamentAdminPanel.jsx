@@ -50,8 +50,16 @@ const ADMIN_TABS = [
   { value: 'resultados', label: tk('Resultados'), icon: Swords, dica: 'torneio-aba-resultados' },
 ];
 
-export default function V2TournamentAdminPanel({ tournament }) {
-  const [activeTab, setActiveTab] = useState('geral');
+/**
+ * `embedded`: dentro da gestão de um EVENTO de clube (docs/59 §11) — o mesmo
+ * painel, com o texto do evento. `novaModalidade`: um número que muda a cada
+ * "Novo jogo → Modalidade de torneio"; abre a aba e o formulário de criar.
+ */
+export default function V2TournamentAdminPanel({ tournament, initialTab = 'geral', embedded = false, novaModalidade = 0 }) {
+  const [activeTab, setActiveTab] = useState(initialTab);
+  useEffect(() => {
+    if (novaModalidade) setActiveTab('modalidades');
+  }, [novaModalidade]);
   const opsOn = true;
   useAutoCloseTournament(tournament);
 
@@ -62,10 +70,17 @@ export default function V2TournamentAdminPanel({ tournament }) {
 
   return (
     <div className="space-y-6">
-      <CompetitionAdminHub
-        title={t('Controle a operação do torneio.')}
-        description={t('Status, modalidades, inscrições, sorteio e resultados — separados da visão do atleta.')}
-      />
+      {embedded ? (
+        <CompetitionAdminHub
+          title={t('Torneio do evento')}
+          description={t('Modalidades, inscrições dos participantes, sorteio, chaves e resultados. Só a organização mexe aqui; quem participa acompanha na página do evento.')}
+        />
+      ) : (
+        <CompetitionAdminHub
+          title={t('Controle a operação do torneio.')}
+          description={t('Status, modalidades, inscrições, sorteio e resultados — separados da visão do atleta.')}
+        />
+      )}
 
       {/* Quebra em linhas no celular em vez de rolar para o lado: aba que não
           cabe na tela não é vista. */}
@@ -80,7 +95,7 @@ export default function V2TournamentAdminPanel({ tournament }) {
       <div className="mt-6">
         {activeTab === 'resumo' && opsOn && <V2TournamentOpsTab tournament={tournament} />}
         {activeTab === 'geral' && <TournamentAdminTab tournament={tournament} />}
-        {activeTab === 'modalidades' && <V2TournamentModalitiesTab tournament={tournament} isAdmin />}
+        {activeTab === 'modalidades' && <V2TournamentModalitiesTab tournament={tournament} isAdmin abrirNova={novaModalidade} />}
         {activeTab === 'inscricoes' && <V2TournamentRegistrationsTab tournament={tournament} isAdmin />}
         {activeTab === 'sorteio' && <V2TournamentDrawTab tournament={tournament} isAdmin />}
         {activeTab === 'resultados' && <V2TournamentMatches tournament={tournament} isAdmin />}

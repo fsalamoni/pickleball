@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
-import { EVENT_ADMINS_MAX, EVENT_MANAGE_TABS, eventManageTabs } from './manage.js';
+import { EVENT_ADMINS_MAX, EVENT_MANAGE_TABS, eventManageTabs, eventManageTabsWithGames, resolveManageTab } from './manage.js';
 
 const require = createRequire(import.meta.url);
 const servidor = require('../../../../functions/eventManage.js');
@@ -15,6 +15,18 @@ describe('abas de "Gerir evento"', () => {
     expect(eventManageTabs({ treasurer: true }, { financeOn: false })).toEqual([]);
     expect(eventManageTabs({ organizer: false }, { adminsOn: true, financeOn: true })).toEqual([]);
     expect(eventManageTabs(undefined)).toEqual([]);
+  });
+
+  it('com `event_games`, "Datas" vira "Jogos" no mesmo lugar; os links antigos seguem chegando', () => {
+    const abas = eventManageTabsWithGames({ organizer: true }, { gamesOn: true });
+    expect(abas).toEqual(['geral', 'jogos', 'participantes']);
+    expect(eventManageTabsWithGames({ organizer: true })).toEqual(['geral', 'datas', 'participantes']);
+    expect(eventManageTabsWithGames({ treasurer: true }, { financeOn: true, gamesOn: true })).toEqual(['financeiro']);
+    expect(resolveManageTab('datas', abas)).toBe('jogos');
+    expect(resolveManageTab('jogos', ['geral', 'datas'])).toBe('datas');
+    expect(resolveManageTab('participantes', abas)).toBe('participantes');
+    expect(resolveManageTab('financeiro', abas)).toBe('geral');
+    expect(resolveManageTab(null, abas)).toBe('geral');
   });
 
   it('o limite de administradores é o mesmo do servidor', () => {

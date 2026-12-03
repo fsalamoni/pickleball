@@ -21,6 +21,8 @@ import AddToCalendarButton from '@/modules/tournament/components/AddToCalendarBu
 const EventWall = lazy(() => import('@/v2/components/events/EventWall'));
 // O financeiro também (flag `event_finance`, docs/59 §6).
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
+// Os jogos do evento (flag `event_games`, docs/59 §11) moram em "Detalhes e jogos".
+const EventGamesPanel = lazy(() => import('@/v2/components/events/games/EventGamesPanel'));
 const ABAS = ['detalhes', 'participantes', 'conversa', 'mural', 'financeiro'];
 
 /** O financeiro do evento com os acompanhantes que a pessoa já disse (sugerem as categorias). */
@@ -46,6 +48,7 @@ export default function V2EventDetail() {
   // A aba mora na URL (`?aba=mural`): é o link do aviso de comentário.
   const [params, setParams] = useSearchParams();
   const pedida = params.get('aba');
+  // `?aba=jogos` (link dos jogos do evento) abre os detalhes, onde eles moram.
   const [tab, setTabState] = useState(ABAS.includes(pedida) ? pedida : 'detalhes');
   const setTab = (v) => {
     setTabState(v);
@@ -59,6 +62,7 @@ export default function V2EventDetail() {
   const muralOn = useFeatureFlag(FEATURE_FLAG.EVENT_WALL);
   const convitesOn = useFeatureFlag(FEATURE_FLAG.EVENT_INVITE_LINKS);
   const financeiroOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
+  const jogosOn = useFeatureFlag(FEATURE_FLAG.EVENT_GAMES);
   const { user, isPlatformAdmin = false } = useAuth();
 
   if (isLoading) {
@@ -93,7 +97,7 @@ export default function V2EventDetail() {
   const when = formatDateTime(event.starts_at);
 
   const tabs = [
-    { value: 'detalhes', label: showGames ? t('Detalhes e dias de jogo') : t('Detalhes e datas'), icon: Info },
+    { value: 'detalhes', label: jogosOn ? t('Detalhes e jogos') : showGames ? t('Detalhes e dias de jogo') : t('Detalhes e datas'), icon: Info },
     { value: 'participantes', label: t('Participantes'), icon: Users },
     { value: 'conversa', label: t('Conversa'), icon: MessageSquare },
     // O mural é escolha de quem organiza (`wall_on`, gravado pelo servidor; liga-se em "Gerir evento").
@@ -189,7 +193,13 @@ export default function V2EventDetail() {
                   : <p className="mt-1 whitespace-pre-wrap text-sm leading-7 text-gray-600">{event.description}</p>}
               </V2Surface>
             )}
-            <V2EventDatesPanel event={event} clubId={clubId} showGames={showGames} gerir={false} />
+            {jogosOn ? (
+              <Suspense fallback={<V2Skeleton className="h-72 rounded-4xl" />}>
+                <EventGamesPanel event={event} clubId={clubId} />
+              </Suspense>
+            ) : (
+              <V2EventDatesPanel event={event} clubId={clubId} showGames={showGames} gerir={false} />
+            )}
           </>
         )}
         {abaAtiva === 'participantes' && <V2EventParticipantsPanel event={event} clubId={clubId} />}

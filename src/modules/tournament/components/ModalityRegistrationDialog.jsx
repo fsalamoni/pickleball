@@ -17,6 +17,7 @@ import { Link } from 'react-router-dom';
 import { useFederationsEnabled, useMyMemberships } from '@/modules/federations/hooks/useFederations';
 import { membershipRequirement, sanctionState } from '@/modules/federations/domain/sanction';
 import { useAllPlatformUsers } from '@/modules/admin/hooks/usePlatformUsers';
+import { useRegistrationPeople } from '@/modules/tournament/components/registrationPeople';
 import { MODALITY_FORMAT, COMPETITION_GENDER } from '@/modules/tournament/domain/constants';
 import { countOccupiedRegistrations, isRegistrationCapacityReached } from '@/modules/tournament/domain/capacity';
 import {
@@ -79,8 +80,15 @@ export default function ModalityRegistrationDialog({
   const filiacao = fedOn && !isAdmin ? membershipRequirement(tournament, minhasFiliacoes.isSuccess ? minhasFiliacoes.data : undefined, { doubles: modality?.format === MODALITY_FORMAT.DOUBLES }) : { required: false, ok: true, message: '', partnerHint: '' };
   // Seletor de atletas da plataforma: exclusivo do admin da plataforma, atrás
   // da flag, e apenas quando o modal está aberto em modo admin do torneio.
-  const canPickAthletes = Boolean(isAdmin && isPlatformAdmin && adminAthleteRegOn);
-  const { data: platformUsers = [], isError: falhouPlataforma } = useAllPlatformUsers({ enabled: canPickAthletes && open });
+  // No torneio de um EVENTO de clube (docs/59 §11) quem organiza escolhe entre
+  // os participantes do evento — a lista vem da gestão do evento.
+  const doEvento = useRegistrationPeople();
+  const canPickAthletes = Boolean(isAdmin && adminAthleteRegOn && (doEvento || isPlatformAdmin));
+  const plataforma = useAllPlatformUsers({ enabled: canPickAthletes && open && !doEvento });
+  const platformUsers = useMemo(() => (doEvento ? doEvento.people : (plataforma.data || [])), [doEvento, plataforma.data]);
+  const falhouPlataforma = doEvento ? doEvento.isError : plataforma.isError;
+  const rotuloLista = doEvento?.label;
+  const carregandoLista = doEvento ? Boolean(doEvento.isLoading) : undefined;
   // Convite de dupla (flag partner_invites): atleta comum escolhe o parceiro
   // no diretório público de atletas.
   const canPickPartner = Boolean(
@@ -235,13 +243,15 @@ export default function ModalityRegistrationDialog({
       return toast.error(t('Informe o nome da dupla (jogador B).'));
     }
     if (isAdmin) {
-      if (!form.player_a_email.trim() || !form.player_a_level) {
+      // Com a conta escolhida na lista, o e-mail não é preciso: a inscrição já
+      // nasce ligada à conta (não é provisória).
+      if ((!form.player_a_email.trim() && !form.player_a_user_id) || !form.player_a_level) {
         return toast.error(t('Informe e-mail e nível do jogador A.'));
       }
       if (!form.player_a_gender) {
         return toast.error(t('Informe o gênero do jogador A.'));
       }
-      if (modality.format === MODALITY_FORMAT.DOUBLES && (!form.player_b_email.trim() || !form.player_b_level)) {
+      if (modality.format === MODALITY_FORMAT.DOUBLES && ((!form.player_b_email.trim() && !form.player_b_user_id) || !form.player_b_level)) {
         return toast.error(t('Informe e-mail e nível do jogador B.'));
       }
       if (modality.format === MODALITY_FORMAT.DOUBLES && !form.player_b_gender) {
@@ -412,9 +422,10 @@ export default function ModalityRegistrationDialog({
 
           {canPickAthletes && (
             <AthletePicker
-              label={t('Escolher atleta cadastrado (Jogador A)')}
+              label={rotuloLista ? t('{lista} (Jogador A)', { lista: rotuloLista }) : t('Escolher atleta cadastrado (Jogador A)')}
               users={eligiblePlatformUsers}
               falhou={falhouPlataforma}
+              carregando={carregandoLista}
               selectedUserId={form.player_a_user_id}
               onSelect={(u) => selectAthlete('a', u)}
               onClear={() => clearAthlete('a')}
@@ -452,9 +463,10 @@ export default function ModalityRegistrationDialog({
             <>
               {canPickAthletes && (
                 <AthletePicker
-                  label={t('Escolher atleta cadastrado (Jogador B)')}
+                  label={rotuloLista ? t('{lista} (Jogador B)', { lista: rotuloLista }) : t('Escolher atleta cadastrado (Jogador B)')}
                   users={eligiblePlatformUsers}
                   falhou={falhouPlataforma}
+                  carregando={carregandoLista}
                   selectedUserId={form.player_b_user_id}
                   onSelect={(u) => selectAthlete('b', u)}
                   onClear={() => clearAthlete('b')}
@@ -544,7 +556,7 @@ export default function ModalityRegistrationDialog({
  * plataforma). Lista todos os atletas com filtro por nome; ao escolher, os
  * dados do jogador são preenchidos e a inscrição é vinculada à conta real.
  */
-function AthletePicker({ label, users, selectedUserId, onSelect, onClear, falhou = false }) {
+function AthletePicker({ label, users, selectedUserId, onSelect, onClear, falhou = false, carregando }) {
   // O seletor padrão da plataforma (`PersonPicker`), com a lista que o admin já tem.
   const selected = selectedUserId ? users.find((u) => u.uid === selectedUserId) : null;
   const comNome = useMemo(() => users.map((u) => ({ ...u, name: platformUserDisplayName(u) })), [users]);
@@ -553,7 +565,7 @@ function AthletePicker({ label, users, selectedUserId, onSelect, onClear, falhou
       <Label className="text-xs uppercase tracking-wide text-gray-500">{label}</Label>
       <PersonPicker
         pessoas={comNome}
-        carregando={users.length === 0 && !falhou}
+        carregando={carregando ?? (users.length === 0 && !falhou)}
         falhou={falhou}
         selecionados={selected ? [{ ...selected, name: platformUserDisplayName(selected) }] : []}
         onChange={(lista) => (lista[0] ? onSelect(users.find((u) => u.uid === lista[0].uid) || lista[0]) : onClear())}

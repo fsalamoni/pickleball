@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2, BookOpen, CalendarClock, Layers, Settings2, Ticket } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -116,7 +116,7 @@ function modalityDuprBucket(form) {
   return buckets.includes(DUPR_BUCKET.TOURNAMENT_ROTATION) ? DUPR_BUCKET.TOURNAMENT_ROTATION : buckets[0];
 }
 
-export default function V2TournamentModalitiesTab({ tournament, isAdmin }) {
+export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNova = 0 }) {
   const multiPhaseEnabled = true;
   const teamsEnabled = true;
   const {
@@ -130,6 +130,14 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin }) {
   const [editingModality, setEditingModality] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  // "Novo jogo → Modalidade de torneio" na gestão do evento (docs/59 §11):
+  // cada pedido novo abre o formulário de criar.
+  useEffect(() => {
+    if (!abrirNova || !isAdmin) return;
+    setEditingModality(null);
+    setForm(emptyForm);
+    setOpen(true);
+  }, [abrirNova, isAdmin]);
   // Auto-correção de grupo único: reaproveita a rotina idempotente que remove
   // marcadores `m.group` e docs de grupo órfãos de fases grupo único. Vinculada
   // à modalidade em edição (a limpeza só roda ao salvar uma edição).

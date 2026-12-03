@@ -63,6 +63,7 @@ describe('⭐ telão, totem e impressão ficam claros', () => {
     const alvo = rotas.filter((r) => ROTA_SEMPRE_CLARA.test(r.path));
     expect(alvo.map((r) => r.path).sort()).toEqual([
       '/arenas/:arenaId/totem',
+      '/clubes/:clubId/eventos/:eventId/telao',
       '/dia-de-jogo/:gameDayId/telao',
       '/torneios/:tournamentId/imprimir',
       '/torneios/:tournamentId/telao',

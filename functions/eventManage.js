@@ -19,12 +19,14 @@
  *     lista em `admin_uids` e em `member_uids` (para quem é de fora ler o dia).
  *   - `admin_email_add`/`admin_email_remove`: a pessoa DE FORA da plataforma,
  *     por nome e e-mail (`eventEmailInvites.js`).
+ *   - `games_tournament`: o torneio do evento, com as modalidades (`eventGames.js`).
  */
 const { resolveTarget } = require('./eventTargets.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 const Email = require('./eventEmailInvites.js');
 const Guest = require('./eventGuestAccess.js');
+const Games = require('./eventGames.js');
 
 const COL = 'event_admins';
 const MAX_ADMINS = 10;
@@ -171,6 +173,12 @@ async function gravarAdmins(ctx, actor, alvo, novos) {
   });
   await w.commit();
   const dias = await sincronizarDias(ctx, alvo.id, novos);
+  // O torneio do evento (docs/59 §11) segue a mesma lista de quem organiza.
+  try {
+    await Games.aposAdmins(ctx, actor, alvo.id);
+  } catch (err) {
+    if (ctx.logger) ctx.logger.warn('eventManage: equipe do torneio do evento não acertada', { id: alvo.id, err: String(err) });
+  }
   return { ok: true, admins: await Promise.all(novos.map((u) => pessoa(ctx, u))), game_days: dias };
 }
 
@@ -181,6 +189,8 @@ const ACOES = {
   // Administrador e convidado de FORA da plataforma, por nome e e-mail.
   ...Email.acoes({ gravarAdmins, alvoDoEvento, flagAdmins: flagLigada, MAX_ADMINS }),
   ...require('./eventOps.js').ACOES,
+  // Os jogos do evento: o torneio com as modalidades (`eventGames.js`, docs/59 §11).
+  ...Games.ACOES,
 };
 
 async function manage(ctx, actor, data = {}) {

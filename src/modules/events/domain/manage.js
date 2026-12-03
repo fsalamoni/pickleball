@@ -19,3 +19,23 @@ export function eventManageTabs(role, { adminsOn = false, financeOn = false, ops
   }
   return role?.treasurer === true && financeOn ? ['financeiro'] : [];
 }
+
+/**
+ * Com a flag `event_games` (docs/59 §11) a aba "Datas" vira "Jogos": o mesmo
+ * lugar, agora com os dias de jogo e as modalidades do torneio do evento.
+ */
+export function eventManageTabsWithGames(role, opcoes = {}) {
+  const abas = eventManageTabs(role, opcoes);
+  return opcoes.gamesOn ? abas.map((a) => (a === 'datas' ? 'jogos' : a)) : abas;
+}
+
+/**
+ * A aba pedida na URL. `?aba=datas` e `?aba=jogos` são o MESMO lugar: os
+ * links antigos (duplicar, avisos) seguem chegando com a flag ligada ou não.
+ */
+export function resolveManageTab(pedida, abas) {
+  const alias = { datas: 'jogos', jogos: 'datas' };
+  if (abas.includes(pedida)) return pedida;
+  if (alias[pedida] && abas.includes(alias[pedida])) return alias[pedida];
+  return abas[0];
+}

@@ -18,6 +18,7 @@ import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { useTournament, useIsTournamentAdmin } from '@/modules/tournament/hooks/useTournament';
 import { TOURNAMENT_STATUS_LABELS } from '@/modules/tournament/domain/constants';
+import { eventTournamentLinks } from '@/modules/events/domain/eventGames';
 import V2TournamentAdminPanel from '@/v2/components/tournament/V2TournamentAdminPanel';
 import V2TutorialLauncher from '@/v2/components/tutorial/V2TutorialLauncher';
 import { TUTORIAL_ID } from '@/modules/help/domain/tutorials';
@@ -45,6 +46,11 @@ export default function V2TournamentAdmin() {
 
   // Não é criador/admin: volta para a visão pública (sem vazar a gestão).
   if (!tournament || !isAdmin) return <Navigate to={`/torneios/${tournamentId}`} replace />;
+
+  // Torneio de um EVENTO de clube (docs/59 §11): as modalidades se gerem na
+  // aba Jogos de "Gerir evento", com os participantes do evento.
+  const doEvento = tournament.origin === 'club_event' ? eventTournamentLinks(tournament) : null;
+  if (doEvento) return <Navigate to={doEvento.manage} replace />;
 
   return (
     <V2Page>

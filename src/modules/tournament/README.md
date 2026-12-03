@@ -211,3 +211,16 @@ Ver `docs/37-TORNEIO-ETAPAS-TURNOS-E-CHECKIN.md`.
   (`buildKnockoutDiagram`) — nunca uma cópia dessas contas.
 
 Ver `docs/55-TORNEIO-MINHA-PARTICIPACAO.md`.
+
+## Torneio de um evento de clube (docs/59 §11)
+
+Com a flag `event_games`, um evento de clube tem um torneio (`origin:
+'club_event'`, `club_event_id`), criado pelo servidor. Ele usa este módulo
+inteiro, com duas portas: `ModalityRegistrationDialog` lê
+`RegistrationPeopleContext` (`components/registrationPeople.js`) — quando há
+contexto, a lista de pessoas da inscrição é a dos participantes do evento, e
+quem inscreve com conta escolhida não precisa de e-mail — e
+`V2TournamentAdminPanel` aceita `embedded`/`novaModalidade`. A gestão
+(`/torneios/:id/gerenciar`) e o "Gerenciar torneio" levam à aba Jogos do
+evento; `listPublicTournaments` não lista esse torneio.
+

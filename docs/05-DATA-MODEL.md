@@ -221,6 +221,8 @@ tela. Ver `docs/26-TORNEIO-FORMATOS-E-REGRAS.md`.
 ### `tournament_admins/{tournamentId_uid}`
 Admin compartilhado do torneio (não afeta admin da plataforma).
 `tournament_id`, `user_id`, `user_name`, `role` (`owner|admin`), `created_at`.
+Opcional `source: 'club_event'`: gravado pelo servidor para quem organiza o evento dono do torneio
+(docs/59 §11) e tirado quando a pessoa deixa de organizar.
 **Sem e-mail** (P1-01: a coleção é legível por qualquer conta logada). O primeiro
 admin (`owner`) só é gravado por quem consta como `creator_uid` do torneio.
 
@@ -549,6 +551,15 @@ Campos extras opcionais: `club_id: string|null` (o clube em nome de quem o torne
 `club_name: string` (cópia para exibir, até 120). Quem marca: administração do clube ou `sports`,
 com a flag `club_association` ligada (regra `tournamentClubOk()`). Consulta: só `club_id ==`.
 Ausente = torneio comum. `docs/52` §5.10.
+
+### `tournaments/{id}` (torneio de um EVENTO de clube — docs/59 §11)
+Campos extras opcionais, gravados **só pelo servidor** ao criar (`eventManage`, ação
+`games_tournament`): `club_event_id` (o evento), `origin: 'club_event'` e `created_at_ms`, além do
+`club_id`/`club_name` do clube do evento. Nasce `registrations_closed` (a organização inscreve os
+participantes do evento) com a visibilidade do evento. O torneio do evento é o mais antigo com
+`club_event_id` **e** `club_id` do evento. Consulta: `club_event_id ==` + `status in` (visíveis),
+sem índice. `listPublicTournaments` não o lista. Em `tournament_admins`, a equipe que vem do evento
+leva `source: 'club_event'` (o servidor a acerta com quem organiza o evento; sem `source` = posta à mão).
 
 ### `arena_courts/{id}` (Sprint 1 ARE-01)
 Quadras nomeadas da arena (substitui o `court_count: int` legado).

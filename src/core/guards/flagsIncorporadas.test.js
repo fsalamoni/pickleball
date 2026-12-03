@@ -9,11 +9,11 @@ import {
  * que uma funcionalidade incorporada volte a depender do banco.
  */
 describe('funcionalidades incorporadas não são flags', () => {
-  it('restam as 3 flags que estavam desligadas, o Mercado (2026-10-13), os idiomas (2026-10-14), o e-mail e celular (2026-10-16), as federações (2026-10-18) a associação de clubes (2026-10-25), o controle de linhas (2026-11-02) a carreira do atleta (2026-11-04) a linha do tempo do torneio (2026-11-06) as ligas (2026-11-12), o avatar (2026-11-22) , a descrição formatada, o mural, o convite por link, o financeiro, os administradores e a operação do evento (2026-11-30), e nada mais', () => {
+  it('restam as 3 flags que estavam desligadas, o Mercado (2026-10-13), os idiomas (2026-10-14), o e-mail e celular (2026-10-16), as federações (2026-10-18) a associação de clubes (2026-10-25), o controle de linhas (2026-11-02) a carreira do atleta (2026-11-04) a linha do tempo do torneio (2026-11-06) as ligas (2026-11-12), o avatar (2026-11-22) , a descrição formatada, o mural, o convite por link, o financeiro, os administradores e a operação do evento (2026-11-30), os jogos do evento (2026-12-03), e nada mais', () => {
     expect(Object.values(FEATURE_FLAG).sort()).toEqual(
-      ['athlete_career', 'avatar_creator', 'club_association', 'dupr_official_sync', 'event_admins', 'event_finance', 'event_invite_links', 'event_operations', 'event_rich_text', 'event_wall', 'external_messaging', 'federations', 'gameday_king_of_court', 'gameday_mexicano', 'leagues_arenas', 'leagues_athletes', 'leagues_clubs', 'leagues_coaches', 'leagues_federations', 'line_control', 'marketplace', 'multi_language', 'tournament_personal_view'],
+      ['athlete_career', 'avatar_creator', 'club_association', 'dupr_official_sync', 'event_admins', 'event_finance', 'event_games', 'event_invite_links', 'event_operations', 'event_rich_text', 'event_wall', 'external_messaging', 'federations', 'gameday_king_of_court', 'gameday_mexicano', 'leagues_arenas', 'leagues_athletes', 'leagues_clubs', 'leagues_coaches', 'leagues_federations', 'line_control', 'marketplace', 'multi_language', 'tournament_personal_view'],
     );
-    expect(countFlags({}).total).toBe(23);
+    expect(countFlags({}).total).toBe(24);
   });
 
   it('as 33 incorporadas valem true mesmo com o banco dizendo false', () => {

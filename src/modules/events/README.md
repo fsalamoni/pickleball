@@ -18,6 +18,7 @@ já existe.
 | Financeiro | `event_finance` | `domain/finance.js` (situação, totais, resumo, sugestão pelos acompanhantes, Pix, planilha; cópia de `functions/eventFinancePolicy.js`), `services/eventFinanceService.js` (callable `eventFinance`, envio do comprovante, exportação), `hooks/useEventFinance.js`; telas em `v2/components/events/finance/` (`EventFinancePanel`, `MyEventDue`, `EventDuesBoard`, `EventFinanceSettings`, `DueSelection`, `EventAccountsPanel`; a aba Lançamentos é a `FedLedgerTab` das contas da federação), montadas na aba Financeiro de `V2EventDetail` (`?aba=financeiro`) e no `GameDayFinanceCard` do `GameDayModule`; o que a pessoa ainda deve vai à Minha área por `useMyEventDues` (ação `pending`) |
 | Gerir evento e administradores | `event_admins` (a área existe sem flag) | `domain/manage.js` (abas, limite), `services/eventManageService.js` (callable `eventManage`), `hooks/useEventManage.js` (`useEventRole`, `useSetEventAdmins`); página `v2/pages/V2EventManage.jsx` (`/clubes/:clubId/eventos/:eventId/gerir`) e `v2/components/events/EventAdminsPanel.jsx`; os painéis do evento ganham o modo de gestão (`V2EventDatesPanel gerir`, `V2EventParticipantsPanel gestao`, `EventFinancePanel view`) |
 | Operação do dia (presença, avisos, lembretes, tarefas, duplicar) | `event_operations` | `domain/ops.js` (limites e grupos, paridade com `functions/eventOps.js`), hooks `useEventOps`/`useEventNoticePreview`/`useEventOpsAction` em `hooks/useEventManage.js`; telas em `v2/components/events/ops/` (abas Presença, Avisos e Tarefas de `V2EventManage` e "Duplicar" na aba Geral) |
+| Jogos do evento (dias de jogo e modalidades de torneio, telão) | `event_games` | `domain/eventGames.js` (`eventPlayerPool`, `pickEventTournament`, `eventTournamentLinks`, `eventTelaoScreens`), `services/eventGamesService.js` (consulta do torneio do evento e a ação `games_tournament`), `hooks/useEventGames.js`; telas `v2/components/events/games/EventGamesPanel.jsx` (aba Jogos de `V2EventManage` e "Detalhes e jogos" de `V2EventDetail`) e `EventModalityView.jsx`, e o telão `v2/pages/V2EventTelao.jsx` (`/clubes/:clubId/eventos/:eventId/telao`); servidor `functions/eventGames.js`. As modalidades usam o painel do torneio (`V2TournamentAdminPanel embedded`) e a inscrição recebe os participantes do evento por `RegistrationPeopleContext` (docs/59 §11) |
 | Convite por link | `event_invite_links` | `domain/invite.js` (validades, respostas, token; cópia de `functions/eventInvitePolicy.js`), `services/eventInviteService.js` (callable `eventInvite`), `hooks/useEventInvite.js`; quadro `v2/components/events/EventInviteLinkPanel.jsx` (na aba Participantes do evento e no `GameDayInviteLinkCard` do `GameDayModule`) e a página `v2/pages/V2EventInvite.jsx` (`/convite/evento/:token`) |
 
 O servidor é dono dos dados novos: `functions/eventTargets.js` (quem vê,
@@ -33,6 +34,15 @@ Ajuda: sete artigos e sete guias dos eventos (`help/domain/helpCenter.js` e
 `ROTULOS` de `V2EventManage`: aba nova ganha âncora por extenso.
 
 ## Regras que não podem regredir
+
+- **O torneio do evento é um torneio comum da plataforma** (docs/59 §11): só o
+  servidor o cria (`games_tournament`), e é o mais antigo com o
+  `club_event_id` **e** o `club_id` do evento (`pickEventTournament`, a mesma
+  conta no servidor) — nunca confie só no `club_event_id`. A equipe dele em
+  `tournament_admins` com `source: 'club_event'` segue quem organiza o evento;
+  o servidor nunca apaga administrador sem esse `source`. As modalidades se
+  gerem só em "Gerir evento" (a gestão do torneio redireciona para lá);
+  ninguém cria um segundo caminho de inscrição, sorteio ou resultado.
 
 - **A administração do evento de clube fica em "Gerir evento", fora da página
   pública** (docs/59 §8): na página pública ninguém cria/edita/exclui data,

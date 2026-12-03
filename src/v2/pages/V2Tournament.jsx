@@ -8,6 +8,7 @@ import { FEATURE_FLAG } from '@/core/featureFlags';
 import { MyNextMatchStrip, V2FollowPlayers, V2MyParticipation } from '@/v2/components/tournament/TournamentTimeline';
 import { useMeInTournament } from '@/modules/tournament/hooks/usePersonalTimeline';
 import { buildICS, icsFilename } from '@/modules/tournament/domain/ics';
+import { eventTournamentLinks } from '@/modules/events/domain/eventGames';
 import { useClipboard } from '@/core/lib/useClipboard';
 import { useTournament, useIsTournamentAdmin, useModalities } from '@/modules/tournament/hooks/useTournament';
 import {
@@ -166,8 +167,12 @@ export default function V2Tournament() {
 
   // Console dedicado ligado: a gestão sai da página pública. Um /admin direto
   // redireciona para a página de gestão.
+  // Torneio de um EVENTO de clube (docs/59 §11): a gestão mora na aba Jogos
+  // de "Gerir evento", junto dos dias de jogo do evento.
+  const doEvento = tournament?.origin === 'club_event' ? eventTournamentLinks(tournament) : null;
+  const gerirTo = doEvento?.manage || `/torneios/${tournamentId}/gerenciar`;
   if (adminConsoleOn && isAdmin && tab === 'admin') {
-    return <Navigate to={`/torneios/${tournamentId}/gerenciar`} replace />;
+    return <Navigate to={gerirTo} replace />;
   }
 
   const abasPessoais = personalOn ? ['minha-participacao', 'acompanhar'] : [];
@@ -227,8 +232,13 @@ export default function V2Tournament() {
         actions={(
           <>
             {adminConsoleOn && isAdmin && (
-              <Link to={`/torneios/${tournament.id}/gerenciar`} data-dica="torneio-gerenciar" className={HERO_ACTION_PRIMARY}>
+              <Link to={gerirTo} data-dica="torneio-gerenciar" className={HERO_ACTION_PRIMARY}>
                 <ShieldCheck className="h-4 w-4" /> {t('Gerenciar torneio')}
+              </Link>
+            )}
+            {doEvento && (
+              <Link to={doEvento.page} className={HERO_ACTION}>
+                <CalendarClock className="h-4 w-4" /> {t('Ver o evento do clube')}
               </Link>
             )}
             {tournament.invite_code && (

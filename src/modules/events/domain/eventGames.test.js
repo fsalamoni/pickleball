@@ -1,0 +1,67 @@
+import { describe, it, expect } from 'vitest';
+import { eventPlayerPool, pickEventTournament, eventTournamentLinks, eventTelaoScreens } from './eventGames.js';
+
+describe('participantes do evento para as modalidades', () => {
+  it('convidados e quem respondeu numa data, um por conta, quem confirmou primeiro', () => {
+    const pool = eventPlayerPool({
+      invites: [
+        { user_id: 'ana', user_name: 'Ana', status: 'invited' },
+        { user_id: 'bia', user_name: 'Bia', status: 'going', user_photo: 'https://x/b.png' },
+        { user_id: 'caio', user_name: 'Caio', status: 'not_going' },
+      ],
+      rsvps: [
+        { user_id: 'ana', user_name: 'Ana', status: 'going' },
+        { user_id: 'duda', user_name: 'Duda', status: 'maybe' },
+        { user_id: 'eva', user_name: 'Eva', status: 'not_going' },
+      ],
+      athletes: [{ id: 'ana', display_name: 'Ana Souza', leveling_level: 'intermediario', competition_gender: 'female', city: 'POA', state: 'RS' }],
+    });
+    expect(pool.map((p) => [p.uid, p.status])).toEqual([['ana', 'going'], ['bia', 'going'], ['duda', 'maybe']]);
+    expect(pool[0]).toMatchObject({ name: 'Ana Souza', leveling_level: 'intermediario', competition_gender: 'female', city: 'POA' });
+    expect(pool[1].photo_url).toBe('https://x/b.png');
+  });
+
+  it('sem fontes, lista vazia', () => {
+    expect(eventPlayerPool()).toEqual([]);
+  });
+});
+
+describe('o torneio do evento', () => {
+  const ev = { id: 'e1', club_id: 'c1' };
+  it('só o do mesmo clube, o mais antigo, nunca arquivado', () => {
+    const lista = [
+      { id: 'b', club_event_id: 'e1', club_id: 'c1', created_at_ms: 20 },
+      { id: 'a', club_event_id: 'e1', club_id: 'c1', created_at_ms: 10, archived: true },
+      { id: 'x', club_event_id: 'e1', club_id: 'outro', created_at_ms: 1 },
+      { id: 'c', club_event_id: 'e1', club_id: 'c1', created_at_ms: 30 },
+    ];
+    expect(pickEventTournament(lista, ev).id).toBe('b');
+    expect(pickEventTournament([], ev)).toBeNull();
+    expect(pickEventTournament(lista, null)).toBeNull();
+  });
+
+  it('os links levam ao evento (gestão na aba Jogos)', () => {
+    expect(eventTournamentLinks({ club_event_id: 'e1', club_id: 'c1' })).toEqual({
+      manage: '/clubes/c1/eventos/e1/gerir?aba=jogos', page: '/clubes/c1/eventos/e1', telao: '/clubes/c1/eventos/e1/telao',
+    });
+    expect(eventTournamentLinks({ club_id: 'c1' })).toBeNull();
+  });
+});
+
+describe('eventTelaoScreens', () => {
+  const agora = new Date('2026-12-12T15:00:00').getTime();
+  const datas = [
+    { id: 'd2', game_day_id: 'g2', date_time: '2026-12-12T09:00:00' },
+    { id: 'd1', game_day_id: 'g1', date_time: '2026-12-05T09:00:00' },
+    { id: 'd3', date_time: '2026-12-01T09:00:00' },
+  ];
+  it('torneio primeiro, dias de jogo por data, data simples fora, abre no dia de hoje', () => {
+    const { screens, initial } = eventTelaoScreens({ tournament: { id: 't1' }, dates: datas, now: agora });
+    expect(screens.map((x) => x.key)).toEqual(['t:t1', 'g:g1', 'g:g2']);
+    expect(initial).toBe(2);
+  });
+  it('sem jogo hoje abre na primeira; sem nada, lista vazia', () => {
+    expect(eventTelaoScreens({ tournament: { id: 't1' }, dates: datas, now: new Date('2026-12-20T10:00:00').getTime() }).initial).toBe(0);
+    expect(eventTelaoScreens({}).screens).toEqual([]);
+  });
+});
