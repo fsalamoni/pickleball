@@ -173,7 +173,7 @@ async function gravarAdmins(ctx, actor, alvo, novos) {
   });
   await w.commit();
   const dias = await sincronizarDias(ctx, alvo.id, novos);
-  // O torneio do evento (docs/59 §11) segue a mesma lista de quem organiza.
+  // O torneio do evento (docs/59 §12) segue a mesma lista de quem organiza.
   try {
     await Games.aposAdmins(ctx, actor, alvo.id);
   } catch (err) {
@@ -189,7 +189,7 @@ const ACOES = {
   // Administrador e convidado de FORA da plataforma, por nome e e-mail.
   ...Email.acoes({ gravarAdmins, alvoDoEvento, flagAdmins: flagLigada, MAX_ADMINS }),
   ...require('./eventOps.js').ACOES,
-  // Os jogos do evento: o torneio com as modalidades (`eventGames.js`, docs/59 §11).
+  // Os jogos do evento: o torneio com as modalidades (`eventGames.js`, docs/59 §12).
   ...Games.ACOES,
 };
 

@@ -21,7 +21,7 @@ import AddToCalendarButton from '@/modules/tournament/components/AddToCalendarBu
 const EventWall = lazy(() => import('@/v2/components/events/EventWall'));
 // O financeiro também (flag `event_finance`, docs/59 §6).
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
-// Os jogos do evento (flag `event_games`, docs/59 §11) moram em "Detalhes e jogos".
+// Os jogos do evento (flag `event_games`, docs/59 §12) moram em "Detalhes e jogos".
 const EventGamesPanel = lazy(() => import('@/v2/components/events/games/EventGamesPanel'));
 const ABAS = ['detalhes', 'participantes', 'conversa', 'mural', 'financeiro'];
 

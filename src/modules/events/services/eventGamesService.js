@@ -1,5 +1,5 @@
 /**
- * Jogos do evento de clube (docs/59 §11): o TORNEIO do evento.
+ * Jogos do evento de clube (docs/59 §12): o TORNEIO do evento.
  *
  * Ler é uma consulta comum a `tournaments` (leitura pública fora do
  * rascunho): `club_event_id ==` e `status in` (sem o rascunho — senão a regra

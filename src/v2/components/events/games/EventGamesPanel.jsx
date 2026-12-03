@@ -1,5 +1,5 @@
 /**
- * JOGOS DO EVENTO DE CLUBE (docs/59 §11, flag `event_games`).
+ * JOGOS DO EVENTO DE CLUBE (docs/59 §12, flag `event_games`).
  *
  * Um evento tem quantos jogos a organização quiser, com os participantes
  * dele: DIAS DE JOGO (o módulo de dia de jogo, um por data — os jogadores

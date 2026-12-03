@@ -3138,7 +3138,7 @@ const GUIAS_BASE = [
       },
     ],
   },
-  // Jogos do evento (flag `event_games`, docs/59 §11).
+  // Jogos do evento (flag `event_games`, docs/59 §12).
   {
     id: 'evento-jogos',
     area: GUIA_AREA.COMUNIDADE,

@@ -167,7 +167,7 @@ export default function V2Tournament() {
 
   // Console dedicado ligado: a gestão sai da página pública. Um /admin direto
   // redireciona para a página de gestão.
-  // Torneio de um EVENTO de clube (docs/59 §11): a gestão mora na aba Jogos
+  // Torneio de um EVENTO de clube (docs/59 §12): a gestão mora na aba Jogos
   // de "Gerir evento", junto dos dias de jogo do evento.
   const doEvento = tournament?.origin === 'club_event' ? eventTournamentLinks(tournament) : null;
   const gerirTo = doEvento?.manage || `/torneios/${tournamentId}/gerenciar`;

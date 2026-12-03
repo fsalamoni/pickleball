@@ -1,5 +1,5 @@
 /**
- * O torneio do evento de clube no SERVIDOR (docs/59 §11): só quem organiza o
+ * O torneio do evento de clube no SERVIDOR (docs/59 §12): só quem organiza o
  * evento cria e abre; a equipe do torneio segue quem organiza o evento; o
  * torneio de outro clube nunca é "o do evento"; e a pontuação e o desempate
  * padrão são os do cliente (paridade).

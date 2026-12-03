@@ -1,5 +1,5 @@
 /**
- * Jogos do evento de clube (docs/59 §11): o torneio do evento e quem pode
+ * Jogos do evento de clube (docs/59 §12): o torneio do evento e quem pode
  * ser inscrito nas modalidades dele.
  */
 import { useMemo } from 'react';

@@ -51,7 +51,7 @@ const ADMIN_TABS = [
 ];
 
 /**
- * `embedded`: dentro da gestão de um EVENTO de clube (docs/59 §11) — o mesmo
+ * `embedded`: dentro da gestão de um EVENTO de clube (docs/59 §12) — o mesmo
  * painel, com o texto do evento. `novaModalidade`: um número que muda a cada
  * "Novo jogo → Modalidade de torneio"; abre a aba e o formulário de criar.
  */

@@ -22,7 +22,7 @@
 | Feature flags ligáveis (`FEATURE_FLAG`) | 24 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1056 |
+| Arquivos de teste (`*.test.js(x)`) | 1058 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 66 |
 
@@ -46,7 +46,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | `career` | 11 | 2 | 2 | · | · | 2 | sim |
 | `chat` | 2 | 1 | 1 | 1 | · | · | sim |
 | `circuits` | 1 | 1 | 1 | · | · | · | sim |
-| `clubs` | 21 | 15 | 14 | 7 | · | 2 | sim |
+| `clubs` | 22 | 15 | 14 | 7 | · | 2 | sim |
 | `coaches` | 11 | 9 | 9 | 16 | · | 2 | sim |
 | `events` | 7 | 5 | 5 | · | · | 2 | sim |
 | `federations` | 50 | 17 | 17 | · | · | 2 | sim |

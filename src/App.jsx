@@ -176,7 +176,7 @@ export default function App() {
                   </AparenciaClara>
                 )}
               />
-              {/* Telão do EVENTO de clube (docs/59 §11): o telão do torneio do
+              {/* Telão do EVENTO de clube (docs/59 §12): o telão do torneio do
                   evento e o de cada dia de jogo dele, numa tela só. Exige
                   login — o evento só é legível por conta logada. */}
               <Route

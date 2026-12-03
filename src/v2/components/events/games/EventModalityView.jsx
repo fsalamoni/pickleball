@@ -1,5 +1,5 @@
 /**
- * Uma modalidade do torneio do evento, para quem ACOMPANHA (docs/59 §11):
+ * Uma modalidade do torneio do evento, para quem ACOMPANHA (docs/59 §12):
  * classificação e jogos — as mesmas peças da página da modalidade, sem
  * nenhum comando (lançar e sortear é da gestão do evento).
  */

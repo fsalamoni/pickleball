@@ -554,7 +554,7 @@ export default {
   "Confirme o seu e-mail e abra \"Gerir evento\" para assumir.": "Confirma tu correo y abre \"Gestionar evento\" para asumir.",
   "Você foi convidado para o evento \"{evento}\"": "Te invitaron al evento \"{evento}\"",
   "Abra o evento para dizer se vai.": "Abre el evento para decir si vas.",
-  // Jogos do evento (docs/59 §11).
+  // Jogos do evento (docs/59 §12).
   "Eventos — jogos e torneio": "Eventos — juegos y torneo",
   "Na área \"Gerir evento\" de um evento de clube, a aba \"Datas\" vira \"Jogos\": quem organiza cria dias de jogo e modalidades de torneio com os participantes do evento, com inscrições, sorteio, chaves, resultados e ranking de cada modalidade. A página do evento mostra tudo para acompanhar, e o evento ganha um telão. Desligada, nada novo é criado e o que já existe continua no ar.": "En el área \"Gestionar evento\" de un evento de club, la pestaña \"Fechas\" pasa a ser \"Juegos\": quien organiza crea días de juego y modalidades de torneo con los participantes del evento, con inscripciones, sorteo, cuadros, resultados y ranking de cada modalidad. La página del evento muestra todo para seguirlo, y el evento gana una pantalla gigante. Desactivada, no se crea nada nuevo y lo que ya existe sigue publicado.",
   "{lista} (Jogador A)": "{lista} (Jugador A)",

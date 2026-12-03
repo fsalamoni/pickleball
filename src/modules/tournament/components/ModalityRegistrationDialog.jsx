@@ -80,7 +80,7 @@ export default function ModalityRegistrationDialog({
   const filiacao = fedOn && !isAdmin ? membershipRequirement(tournament, minhasFiliacoes.isSuccess ? minhasFiliacoes.data : undefined, { doubles: modality?.format === MODALITY_FORMAT.DOUBLES }) : { required: false, ok: true, message: '', partnerHint: '' };
   // Seletor de atletas da plataforma: exclusivo do admin da plataforma, atrás
   // da flag, e apenas quando o modal está aberto em modo admin do torneio.
-  // No torneio de um EVENTO de clube (docs/59 §11) quem organiza escolhe entre
+  // No torneio de um EVENTO de clube (docs/59 §12) quem organiza escolhe entre
   // os participantes do evento — a lista vem da gestão do evento.
   const doEvento = useRegistrationPeople();
   const canPickAthletes = Boolean(isAdmin && adminAthleteRegOn && (doEvento || isPlatformAdmin));

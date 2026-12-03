@@ -212,7 +212,7 @@ Ver `docs/37-TORNEIO-ETAPAS-TURNOS-E-CHECKIN.md`.
 
 Ver `docs/55-TORNEIO-MINHA-PARTICIPACAO.md`.
 
-## Torneio de um evento de clube (docs/59 §11)
+## Torneio de um evento de clube (docs/59 §12)
 
 Com a flag `event_games`, um evento de clube tem um torneio (`origin:
 'club_event'`, `club_event_id`), criado pelo servidor. Ele usa este módulo

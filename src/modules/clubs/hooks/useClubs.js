@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import {
   createClub,
@@ -547,6 +547,31 @@ export function useEventDates(eventId) {
     queryFn: () => listEventDates(eventId),
     enabled: !!eventId,
   });
+}
+
+/**
+ * As datas de VÁRIOS eventos (a aba Eventos do clube, para separar os em
+ * aberto dos encerrados). Mesma chave de `useEventDates`: abrir o evento
+ * depois não lê de novo. Devolve `datesOf(id)` — `undefined` enquanto carrega
+ * ou quando a leitura falhou (não se sabe, docs/27) — e `isLoading`.
+ */
+export function useEventDatesMany(eventIds) {
+  const ids = eventIds || [];
+  const results = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ['event-dates', id],
+      queryFn: () => listEventDates(id),
+      enabled: !!id,
+      // Uma tentativa a mais só: a lista espera estas leituras para separar
+      // as seções, e a falha já tem destino (fica entre os em aberto).
+      retry: 1,
+    })),
+  });
+  const byId = new Map(ids.map((id, i) => [id, results[i]]));
+  return {
+    datesOf: (id) => (byId.get(id)?.isSuccess ? byId.get(id).data : undefined),
+    isLoading: results.some((r) => r.isLoading),
+  };
 }
 
 export function useAddEventDate(eventId) {

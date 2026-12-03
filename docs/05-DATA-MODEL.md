@@ -222,7 +222,7 @@ tela. Ver `docs/26-TORNEIO-FORMATOS-E-REGRAS.md`.
 Admin compartilhado do torneio (não afeta admin da plataforma).
 `tournament_id`, `user_id`, `user_name`, `role` (`owner|admin`), `created_at`.
 Opcional `source: 'club_event'`: gravado pelo servidor para quem organiza o evento dono do torneio
-(docs/59 §11) e tirado quando a pessoa deixa de organizar.
+(docs/59 §12) e tirado quando a pessoa deixa de organizar.
 **Sem e-mail** (P1-01: a coleção é legível por qualquer conta logada). O primeiro
 admin (`owner`) só é gravado por quem consta como `creator_uid` do torneio.
 
@@ -552,7 +552,7 @@ Campos extras opcionais: `club_id: string|null` (o clube em nome de quem o torne
 com a flag `club_association` ligada (regra `tournamentClubOk()`). Consulta: só `club_id ==`.
 Ausente = torneio comum. `docs/52` §5.10.
 
-### `tournaments/{id}` (torneio de um EVENTO de clube — docs/59 §11)
+### `tournaments/{id}` (torneio de um EVENTO de clube — docs/59 §12)
 Campos extras opcionais, gravados **só pelo servidor** ao criar (`eventManage`, ação
 `games_tournament`): `club_event_id` (o evento), `origin: 'club_event'` e `created_at_ms`, além do
 `club_id`/`club_name` do clube do evento. Nasce `registrations_closed` (a organização inscreve os

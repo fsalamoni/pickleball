@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { CalendarDays, MapPin, Pencil, Plus, Repeat, Trash2, Users, ArrowRight, Globe, Lock } from 'lucide-react';
+import { CalendarClock, CalendarDays, CheckCircle2, Clock, MapPin, Pencil, Plus, Repeat, Trash2, Users, ArrowRight, Globe, Lock } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
-import { useClubEvents, useDeleteClubEvent, useEventInvites } from '@/modules/clubs/hooks/useClubs';
+import { useClubEvents, useDeleteClubEvent, useEventDatesMany, useEventInvites } from '@/modules/clubs/hooks/useClubs';
+import { needsEventDates, splitClubEvents } from '@/modules/clubs/domain/eventTimeline';
+import V2CollapsibleCard from '@/v2/ui/V2CollapsibleCard';
 import {
   CLUB_EVENT_TYPE,
   INVITE_STATUS,
@@ -17,7 +19,7 @@ import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Skeleton, V2Surface } 
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { plainTextExcerpt } from '@/core/domain/richText';
-import { t, tn, fmtData } from '@/core/i18n';
+import { t, tk, tn, fmtData } from '@/core/i18n';
 
 function formatDateTime(value) {
   if (!value) return null;
@@ -35,13 +37,33 @@ const TYPE_TONE = {
   training: 'green',
 };
 
+/**
+ * A situação de cada evento na lista (`clubEventState`). `desconhecido` não
+ * leva selo: as datas não carregaram e a tela não afirma nada (docs/27).
+ */
+const STATE_BADGE = {
+  hoje: { tone: 'acid', label: tk('Hoje'), icon: Clock },
+  proximo: { tone: 'blue', label: tk('Agendado'), icon: CalendarClock },
+  recorrente: { tone: 'amber', label: tk('Próxima data a marcar'), icon: CalendarClock },
+  sem_data: { tone: 'amber', label: tk('Data a definir'), icon: CalendarClock },
+  encerrado: { tone: 'neutral', label: tk('Encerrado'), icon: CheckCircle2 },
+};
+
 export default function V2ClubEvents({ clubId, isAdmin }) {
-  const { data: events = [], isLoading, isError, refetch } = useClubEvents(clubId);
+  const { data: events = [], isLoading: eventsLoading, isError, refetch } = useClubEvents(clubId);
   const [createOpen, setCreateOpen] = useState(false);
 
-  // Sem eventos, o botão de criar mora no próprio aviso de vazio — dois
-  // botões iguais na mesma tela só fazem a pessoa procurar a diferença.
-  const vazio = !isLoading && !isError && events.length === 0;
+  // Em aberto × encerrados (docs/59 §11): as datas da subcoleção só são lidas
+  // para os eventos cuja data do cadastro já passou.
+  const now = Date.now();
+  const idsToRead = events.filter((e) => needsEventDates(e, now)).map((e) => e.id);
+  const { datesOf, isLoading: datesLoading } = useEventDatesMany(idsToRead);
+  const isLoading = eventsLoading || datesLoading;
+  const { open, closed } = isLoading || isError ? { open: [], closed: [] } : splitClubEvents(events, datesOf, now);
+
+  // Sem eventos em aberto, o botão de criar mora no próprio aviso de vazio —
+  // dois botões iguais na mesma tela só fazem a pessoa procurar a diferença.
+  const vazio = !isLoading && !isError && open.length === 0;
 
   return (
     <div className="space-y-4">
@@ -64,17 +86,43 @@ export default function V2ClubEvents({ clubId, isAdmin }) {
           description={t('Os eventos continuam lá — só não conseguimos buscá-los agora.')}
           onRetry={() => refetch()}
         />
-      ) : events.length === 0 ? (
-        <V2EmptyState
-          icon={CalendarDays}
-          title={t('Nenhum evento planejado')}
-          description={t('Crie o primeiro evento do clube e convide os membros.')}
-          action={<V2Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" /> {t('Criar evento')}</V2Button>}
-        />
       ) : (
-        <div className="space-y-3">
-          {events.map((event) => <EventCard key={event.id} event={event} clubId={clubId} isAdmin={isAdmin} />)}
-        </div>
+        <>
+          {open.length === 0 ? (
+            <V2EmptyState
+              icon={CalendarDays}
+              title={closed.length ? t('Nenhum evento em aberto') : t('Nenhum evento planejado')}
+              description={closed.length
+                ? t('Os eventos que já aconteceram estão em “Eventos encerrados”, logo abaixo.')
+                : t('Crie o primeiro evento do clube e convide os membros.')}
+              action={<V2Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" /> {t('Criar evento')}</V2Button>}
+            />
+          ) : (
+            <section className="space-y-3" aria-labelledby="clube-eventos-abertos">
+              <h3 id="clube-eventos-abertos" className="text-sm font-semibold text-ink">
+                {t('Próximos e em aberto')} <span className="font-normal text-gray-500">({open.length})</span>
+              </h3>
+              {open.map((item) => <EventCard key={item.event.id} item={item} clubId={clubId} isAdmin={isAdmin} />)}
+            </section>
+          )}
+
+          {closed.length > 0 && (
+            // Recolhido por padrão (a escolha fica por pessoa); recolhido, o
+            // corpo é desmontado e os cartões não consultam nada.
+            <V2CollapsibleCard
+              sectionId="clube-eventos-encerrados"
+              defaultCollapsed
+              icon={CheckCircle2}
+              iconClassName="text-gray-500"
+              title={t('Eventos encerrados')}
+              count={closed.length}
+              summary={t('Os que já aconteceram, do mais recente ao mais antigo.')}
+              bodyClassName="space-y-3"
+            >
+              {closed.map((item) => <EventCard key={item.event.id} item={item} clubId={clubId} isAdmin={isAdmin} />)}
+            </V2CollapsibleCard>
+          )}
+        </>
       )}
 
       <EventFormDialog clubId={clubId} open={createOpen} onClose={() => setCreateOpen(false)} />
@@ -82,7 +130,8 @@ export default function V2ClubEvents({ clubId, isAdmin }) {
   );
 }
 
-function EventCard({ event, clubId, isAdmin }) {
+function EventCard({ item, clubId, isAdmin }) {
+  const { event, state, next, last } = item;
   const { user } = useAuth();
   const { data: invites = [] } = useEventInvites(event.id);
   const deleteEvent = useDeleteClubEvent(clubId);
@@ -93,7 +142,16 @@ function EventCard({ event, clubId, isAdmin }) {
 
   const canManage = isAdmin || event.created_by === user?.uid;
   const participantCount = invites.filter((r) => r.status !== INVITE_STATUS.INVITED).length;
-  const when = formatDateTime(event.starts_at);
+  // A data que importa: a PRÓXIMA no evento em aberto, a ÚLTIMA no encerrado
+  // (o evento de várias datas mostrava sempre a primeira, já passada).
+  const closedEvent = state === 'encerrado';
+  const when = next != null
+    ? formatDateTime(next)
+    : (closedEvent || state === 'recorrente') && last != null
+      ? t('Última data: {data}', { data: formatDateTime(last) })
+      : formatDateTime(event.starts_at);
+  const badge = STATE_BADGE[state];
+  const BadgeIcon = badge?.icon;
   const gameDay = isGameDayEvent(event.type);
   const isPrivate = isPrivateEvent(event);
 
@@ -115,6 +173,7 @@ function EventCard({ event, clubId, isAdmin }) {
               quebrava em lugares diferentes a cada evento. */}
           <h4 className="break-words font-display text-base font-bold text-ink">{event.title}</h4>
           <div className="mt-2 flex flex-wrap items-center gap-2">
+            {badge && <V2Badge tone={badge.tone}><BadgeIcon className="h-3 w-3" /> {t(badge.label)}</V2Badge>}
             <V2Badge tone={TYPE_TONE[event.type] || 'neutral'}>{eventTypeLabel(event.type)}</V2Badge>
             <V2Badge tone="neutral">
               {isPrivate ? <Lock className="h-3 w-3" /> : <Globe className="h-3 w-3" />}
@@ -149,7 +208,7 @@ function EventCard({ event, clubId, isAdmin }) {
         <V2Button size="sm" variant="ghost" onClick={() => setEditOpen(true)}><Pencil className="h-3.5 w-3.5" /> {t('Editar')}</V2Button>
         <V2Button asChild size="sm" variant="secondary" className="ml-auto">
           <Link to={`/clubes/${clubId}/eventos/${event.id}`}>
-            {gameDay ? t('Organizar / ingressar') : t('Ingressar no evento')} <ArrowRight className="h-3.5 w-3.5" />
+            {closedEvent ? t('Ver evento') : gameDay ? t('Organizar / ingressar') : t('Ingressar no evento')} <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </V2Button>
       </div>

@@ -41,7 +41,7 @@ const EventGamesPanel = lazy(() => import('@/v2/components/events/games/EventGam
 const ROTULOS = {
   geral: { label: 'Dados do evento', icon: Info, dica: 'evento-gerir-geral' },
   datas: { label: 'Datas', icon: CalendarDays, dica: 'evento-gerir-datas' },
-  // Com os jogos do evento (flag `event_games`, docs/59 §11) a aba Datas vira Jogos.
+  // Com os jogos do evento (flag `event_games`, docs/59 §12) a aba Datas vira Jogos.
   jogos: { label: 'Jogos', icon: Swords, dica: 'evento-gerir-jogos' },
   participantes: { label: 'Participantes', icon: Users, dica: 'evento-gerir-participantes' },
   presenca: { label: 'Presença', icon: UserCheck, dica: 'evento-gerir-presenca' },

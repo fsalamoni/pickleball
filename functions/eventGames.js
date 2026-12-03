@@ -1,5 +1,5 @@
 /**
- * JOGOS DO EVENTO DE CLUBE (docs/59 §11, flag `event_games`) — o TORNEIO do
+ * JOGOS DO EVENTO DE CLUBE (docs/59 §12, flag `event_games`) — o TORNEIO do
  * evento, com as modalidades, inscrições, sorteio, resultados e ranking de
  * qualquer torneio da plataforma.
  *

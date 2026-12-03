@@ -1,5 +1,5 @@
 /**
- * JOGOS DO EVENTO DE CLUBE (docs/59 §11, flag `event_games`) — regra pura.
+ * JOGOS DO EVENTO DE CLUBE (docs/59 §12, flag `event_games`) — regra pura.
  *
  * Um evento pode ter vários jogos: dias de jogo (o módulo de dia de jogo, uma
  * data cada) e as modalidades de UM torneio do evento (o torneio da

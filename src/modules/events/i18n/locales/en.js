@@ -554,7 +554,7 @@ export default {
   "Confirme o seu e-mail e abra \"Gerir evento\" para assumir.": "Confirm your email and open \"Manage event\" to take over.",
   "Você foi convidado para o evento \"{evento}\"": "You were invited to the event \"{evento}\"",
   "Abra o evento para dizer se vai.": "Open the event to say whether you are going.",
-  // Jogos do evento (docs/59 §11).
+  // Jogos do evento (docs/59 §12).
   "Eventos — jogos e torneio": "Events — games and tournament",
   "Na área \"Gerir evento\" de um evento de clube, a aba \"Datas\" vira \"Jogos\": quem organiza cria dias de jogo e modalidades de torneio com os participantes do evento, com inscrições, sorteio, chaves, resultados e ranking de cada modalidade. A página do evento mostra tudo para acompanhar, e o evento ganha um telão. Desligada, nada novo é criado e o que já existe continua no ar.": "In a club event's \"Manage event\" area, the \"Dates\" tab becomes \"Games\": organizers create game days and tournament divisions with the event's participants, with registrations, draw, brackets, results and a ranking for each division. The event page shows everything to follow along, and the event gets a big screen. When off, nothing new is created and what already exists stays up.",
   "{lista} (Jogador A)": "{lista} (Player A)",

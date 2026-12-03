@@ -244,7 +244,7 @@ export const FEATURE_FLAG = Object.freeze({
    */
   EVENT_OPERATIONS: 'event_operations',
   /**
-   * Jogos do evento de clube (docs/59 §11): a aba "Datas" de "Gerir evento"
+   * Jogos do evento de clube (docs/59 §12): a aba "Datas" de "Gerir evento"
    * vira "Jogos", com "Novo jogo" — dias de jogo e as MODALIDADES de um
    * torneio do evento (o torneio da plataforma, criado pela função
    * `eventManage`), a página do evento com os resultados e o telão do

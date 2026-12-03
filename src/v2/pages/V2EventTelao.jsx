@@ -1,5 +1,5 @@
 /**
- * TELÃO DO EVENTO DE CLUBE (docs/59 §11, flag `event_games`).
+ * TELÃO DO EVENTO DE CLUBE (docs/59 §12, flag `event_games`).
  *
  * Uma TV para o evento inteiro: o telão do TORNEIO do evento (todas as
  * modalidades, jogos em quadra, próximos e resultados) e o telão de cada DIA

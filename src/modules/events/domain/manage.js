@@ -21,7 +21,7 @@ export function eventManageTabs(role, { adminsOn = false, financeOn = false, ops
 }
 
 /**
- * Com a flag `event_games` (docs/59 §11) a aba "Datas" vira "Jogos": o mesmo
+ * Com a flag `event_games` (docs/59 §12) a aba "Datas" vira "Jogos": o mesmo
  * lugar, agora com os dias de jogo e as modalidades do torneio do evento.
  */
 export function eventManageTabsWithGames(role, opcoes = {}) {

@@ -55,7 +55,7 @@ function formatDateTime(value) {
  * com abas internas: Participação (RSVP + editar/excluir) e — quando o evento
  * comporta jogos — Organização de jogos própria daquele dia.
  *
- * Com os jogos do evento (flag `event_games`, docs/59 §11 — `jogosOn`):
+ * Com os jogos do evento (flag `event_games`, docs/59 §12 — `jogosOn`):
  * qualquer evento tem dias de jogo; a data que já é um dia de jogo mostra a
  * organização de jogos, e a data simples ganha "Organizar jogos nesta data".
  * Quem cria é o "Novo jogo" da aba Jogos (`novo = { kind, n }`: cada `n`

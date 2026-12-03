@@ -322,7 +322,7 @@ Operação do dia (flag `event_operations`, docs/59 §9), `event_ops` sem regra:
 | Marcar chegada, mandar aviso a um grupo, ligar lembretes, tarefas | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`eventManage`: `checkin`, `notify`, `reminders_set`, `task_*`) |
 | Duplicar o evento (copiar os ajustes para o evento novo) | ✖ | ✖ | ✔ (de um evento que organiza; vira dono do novo) | ✔ | ✔ | **Cloud Function** (`copy_from`) |
 
-Jogos do evento (flag `event_games`, docs/59 §11). O torneio do evento é um
+Jogos do evento (flag `event_games`, docs/59 §12). O torneio do evento é um
 torneio comum: a escrita passa pelas regras de `tournaments` e filhos, pela
 equipe em `tournament_admins` que o servidor mantém igual a quem organiza o
 evento. Nenhuma regra nova.

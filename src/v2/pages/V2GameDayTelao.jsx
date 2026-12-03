@@ -676,7 +676,7 @@ function RankingDoDia({ linhas }) {
 /* --------------------------------- página --------------------------------- */
 
 // `gameDayId` por prop: o telão do EVENTO de clube monta este telão por
-// dentro (docs/59 §11); pela rota, vem da URL.
+// dentro (docs/59 §12); pela rota, vem da URL.
 export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
   const params = useParams();
   const gameDayId = idDoEvento || params.gameDayId;

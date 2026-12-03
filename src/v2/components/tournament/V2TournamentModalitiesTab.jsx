@@ -130,7 +130,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   const [editingModality, setEditingModality] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [deleteTarget, setDeleteTarget] = useState(null);
-  // "Novo jogo → Modalidade de torneio" na gestão do evento (docs/59 §11):
+  // "Novo jogo → Modalidade de torneio" na gestão do evento (docs/59 §12):
   // cada pedido novo abre o formulário de criar.
   useEffect(() => {
     if (!abrirNova || !isAdmin) return;
