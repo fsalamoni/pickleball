@@ -561,6 +561,15 @@ no telão. O **ranking da casa** também separa: o dia vira um evento por tipo
 (`gameDayHouseEvents`), cada um com a sua colocação — e continua contando como
 um dia.
 
+**A posição é do domínio (2026-12-06).** Cada linha traz `position`, e o
+painel, o telão e o ranking da casa mostram ESSE número — nunca o índice da
+linha. Mesma campanha (vitórias, derrotas, saldo e pontos sofridos iguais) ⇒
+mesma posição; o nome só ordena a lista. Quem ainda não jogou vai para o fim,
+sem posição ("–"). 🐞 Antes eram três números para a mesma pessoa: o painel
+numerava 1..N e punha "0 V · 0 D" ACIMA de quem jogou e perdeu (menos
+derrotas), o telão tirava quem não jogou e o ranking da casa dividia os
+empates. Guarda em `src/core/guards/torneioRegras.test.js`.
+
 ### 11.5. O ranking e o rating da plataforma
 
 Já funcionava, e agora está provado: o espelho em `club_event_games` grava

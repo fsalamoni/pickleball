@@ -14,7 +14,11 @@
  *  2. menor número de DERROTAS;
  *  3. melhor SALDO de pontos (pró − contra);
  *  4. menor número de pontos SOFRIDOS (contra);
- *  5. nome (desempate estável em pt-BR).
+ *  5. nome — só a ordem da lista: empatados em 1–4 DIVIDEM a posição.
+ *
+ * Quem ainda não jogou fica no fim, sem posição (`position: null`). Cada linha
+ * traz `position`: a tabela do organizador, o telão e o ranking da casa
+ * mostram esse número, e nunca o índice da linha.
  */
 
 import {
@@ -38,7 +42,7 @@ function makeRow(id, name) {
 /**
  * @param {Array<{id:string,name?:string}>} participants  participantes do dia
  * @param {Array} games  jogos do dia (com side_a/side_b/score_a/score_b)
- * @returns {Array<{id,name,games,wins,losses,pointsFor,pointsAgainst,diff}>}
+ * @returns {Array<{id,name,games,wins,losses,pointsFor,pointsAgainst,diff,position:number|null}>}
  */
 export function computeGameDayLeaderboard(participants, games) {
   const rows = new Map();
@@ -89,15 +93,38 @@ export function computeGameDayLeaderboard(participants, games) {
     });
   });
 
-  return Array.from(rows.values())
+  const ordenadas = Array.from(rows.values())
     .map((r) => ({ ...r, diff: r.pointsFor - r.pointsAgainst }))
     .sort((x, y) => {
-      if (y.wins !== x.wins) return y.wins - x.wins;
-      if (x.losses !== y.losses) return x.losses - y.losses;
-      if (y.diff !== x.diff) return y.diff - x.diff;
-      if (x.pointsAgainst !== y.pointsAgainst) return x.pointsAgainst - y.pointsAgainst;
-      return String(x.name || '').localeCompare(String(y.name || ''), 'pt-BR');
+      // Quem ainda não jogou vai para o fim. 🐞 Antes "0 V · 0 D" ficava ACIMA
+      // de quem jogou e perdeu (menos derrotas), e a tabela do organizador
+      // dava a esse atleta uma posição diferente da do telão e do ranking da
+      // casa, que já tiravam quem não jogou.
+      if ((x.games > 0) !== (y.games > 0)) return x.games > 0 ? -1 : 1;
+      return compararCampanha(x, y)
+        || String(x.name || '').localeCompare(String(y.name || ''), 'pt-BR');
     });
+
+  // A POSIÇÃO é da própria função — toda tela mostra `position`, nunca o
+  // índice da linha. Mesma campanha ⇒ mesma posição (o nome só ordena a
+  // lista, não separa empatados); quem não jogou fica sem posição.
+  let anterior = null;
+  return ordenadas.map((r, i) => {
+    let position = null;
+    if (r.games > 0) {
+      position = anterior && compararCampanha(anterior.row, r) === 0 ? anterior.position : i + 1;
+      anterior = { row: r, position };
+    }
+    return { ...r, position };
+  });
+}
+
+/** Os critérios do ranking do dia (0 = mesma campanha). */
+function compararCampanha(x, y) {
+  if (y.wins !== x.wins) return y.wins - x.wins;
+  if (x.losses !== y.losses) return x.losses - y.losses;
+  if (y.diff !== x.diff) return y.diff - x.diff;
+  return x.pointsAgainst - y.pointsAgainst;
 }
 
 /**

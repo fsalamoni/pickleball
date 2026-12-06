@@ -79,7 +79,7 @@ import {
   listPhaseGroups,
   movePhaseEntrantBetweenGroups,
 } from '../services/phaseService';
-import { computeModalityRanking, computeModalityRankingStructured } from '../services/rankingService';
+import { computeModalityRankingStructured } from '../services/rankingService';
 import { getMyTournamentHistory } from '../services/participationService';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useFunnel } from '@/modules/analytics/hooks/useFunnel';
@@ -914,16 +914,6 @@ export function useClearStaleSingleGroupMarkers(modalityId) {
 }
 
 /* ------------------------------ Ranking -------------------------------- */
-
-export function useModalityRanking(modalityId, stageIndex) {
-  return useQuery({
-    queryKey: ['ranking', modalityId, stageIndex ?? 'all'],
-    queryFn: () => computeModalityRanking(modalityId, stageIndex),
-    enabled: !!modalityId,
-    refetchInterval: 20000,
-    refetchOnWindowFocus: true,
-  });
-}
 
 export function useModalityRankingStructured(modalityId) {
   return useQuery({

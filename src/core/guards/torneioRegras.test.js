@@ -271,13 +271,42 @@ describe('⭐ a ordem de desempate é UMA para o torneio inteiro (2026-11-14)', 
   // para toda modalidade e fase — a tabela, o avanço, a prévia, o pódio e o
   // que a tela explica. Antes ela morava em cada fase e a capa mostrava um
   // texto fixo, sem confronto direto, que não batia com nada.
+  // A tabela da tela e a colocação do pódio moram em `phaseStandings.js`
+  // (2026-12-05); o guarda abaixo prova que as duas passam por lá.
   const QUEM_CLASSIFICA = [
-    'src/modules/tournament/services/rankingService.js',
+    'src/modules/tournament/domain/phaseStandings.js',
     'src/modules/tournament/services/phaseService.js',
     'src/modules/tournament/components/NextPhasePreview.jsx',
-    'src/modules/tournament/domain/podium.js',
     'src/modules/tournament/components/PhaseRulesSummary.jsx',
   ];
+
+  it('⭐ a tabela da tela e o pódio são UMA conta (phaseStandings)', () => {
+    // 🐞 A tabela classificava grupo a grupo (com os critérios de equipes);
+    // o pódio juntava todos numa tabela por vitórias. O campeão do pódio
+    // podia não ser o 1º da tabela.
+    ['src/modules/tournament/services/rankingService.js', 'src/modules/tournament/domain/podium.js'].forEach((caminho) => {
+      const src = semComentarios(ler(caminho));
+      expect(src, caminho).toContain('phaseStandings(');
+      expect(src, `${caminho} voltou a classificar por conta própria`).not.toMatch(/buildRanking\(|rankEntrantsInGroup\(/);
+    });
+    // O histórico do atleta (medalha "1º de N", títulos do perfil) usa o pódio.
+    const hist = semComentarios(ler('src/modules/tournament/services/participationService.js'));
+    expect(hist).toContain('modalityPlacement(');
+    expect(hist).not.toContain('computeModalityRanking');
+  });
+
+  it('⭐ o ranking do dia mostra a posição do domínio, nunca o índice da linha', () => {
+    // 🐞 O organizador numerava 1..N com quem não jogou no meio; o telão
+    // tirava quem não jogou; o ranking da casa dividia os empates. Três
+    // números para a mesma pessoa no mesmo dia.
+    const telao = semComentarios(ler('src/v2/pages/V2GameDayTelao.jsx'));
+    expect(telao).toContain('linha.position');
+    const tabela = semComentarios(ler('src/modules/clubs/components/GameDayLeaderboard.jsx'));
+    expect(tabela).toContain('r.position');
+    expect(tabela).not.toMatch(/\{i \+ 1\}/);
+    const casa = semComentarios(ler('src/modules/arenas/domain/houseRanking.js'));
+    expect(casa).not.toContain('mesmaCampanha');
+  });
   QUEM_CLASSIFICA.forEach((caminho) => {
     it(`⭐ ${caminho.split('/').pop()} pega a ordem por effectiveTiebreakOrder`, () => {
       const src = semComentarios(ler(caminho));

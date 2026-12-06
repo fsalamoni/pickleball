@@ -95,6 +95,37 @@ describe('computeGameDayLeaderboard', () => {
 /*  Onda CF — um ranking do dia por tipo de jogo                       */
 /* ------------------------------------------------------------------ */
 
+describe('⭐ posição do ranking do dia (a mesma no organizador, no telão e no ranking da casa)', () => {
+  const parts = [P('a', 'Ana'), P('b', 'Bia'), P('c', 'Caio'), P('d', 'Dan'), P('e', 'Eva')];
+  const games = [
+    { side_a: side('a', 'b'), side_b: side('c', 'd'), score_a: 11, score_b: 6 },
+  ];
+
+  it('mesma campanha ⇒ mesma posição (o nome só ordena a lista)', () => {
+    const rows = computeGameDayLeaderboard(parts, games);
+    const pos = Object.fromEntries(rows.map((r) => [r.id, r.position]));
+    expect(pos).toMatchObject({ a: 1, b: 1, c: 3, d: 3 });
+  });
+
+  it('quem ainda não jogou fica no FIM e sem posição — nunca acima de quem jogou e perdeu', () => {
+    const rows = computeGameDayLeaderboard(parts, games);
+    expect(rows[rows.length - 1].id).toBe('e');
+    expect(rows[rows.length - 1].position).toBeNull();
+    // Antes "0 V · 0 D" ficava acima de "0 V · 1 D" e empurrava a posição de quem perdeu.
+    expect(rows.find((r) => r.id === 'c').position).toBe(3);
+  });
+
+  it('a posição segue a ordem: empatados dividem, o seguinte pula', () => {
+    const tres = [
+      { side_a: side('a'), side_b: side('b'), score_a: 11, score_b: 5 },
+      { side_a: side('c'), side_b: side('d'), score_a: 11, score_b: 5 },
+      { side_a: side('e'), side_b: side('d'), score_a: 11, score_b: 9 },
+    ];
+    const rows = computeGameDayLeaderboard(parts, tres);
+    expect(rows.map((r) => [r.id, r.position])).toEqual([['a', 1], ['c', 1], ['e', 3], ['b', 4], ['d', 5]]);
+  });
+});
+
 describe('⭐ computeGameDayLeaderboards — simples e duplas separados', () => {
   const parts = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => P(id, id.toUpperCase()));
   const duplas = { side_a: side('a', 'b'), side_b: side('c', 'd'), score_a: 11, score_b: 7 };

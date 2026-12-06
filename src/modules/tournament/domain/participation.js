@@ -76,12 +76,12 @@ export function summarizeMyRegistrations(registrations = []) {
  *   userId: string,
  *   tournamentById: Map<string, object>,
  *   modalityById: Map<string, object>,
- *   rankingByModality: Map<string, Array<object>>,
+ *   placementByModality: Map<string, { placement: Map<string, { position, played, won }>, complete: boolean }>,
  * }} ctx
  * @returns {Array<object>}
  */
 export function buildParticipationHistory(registrations, ctx) {
-  const { userId, tournamentById, modalityById, rankingByModality } = ctx;
+  const { userId, tournamentById, modalityById, placementByModality = new Map() } = ctx;
   const groups = new Map();
 
   (registrations || []).forEach((reg) => {
@@ -96,9 +96,13 @@ export function buildParticipationHistory(registrations, ctx) {
       });
     }
 
-    const ranking = rankingByModality.get(reg.modality_id) || [];
-    const started = ranking.some((e) => (e.played || 0) > 0);
-    const entry = ranking.find((e) => e.participant_id === reg.id) || null;
+    // A colocação é a do PÓDIO (`modalityPlacement`) — a mesma da chave, da
+    // tabela e dos troféus. 🐞 Antes era uma tabela única por vitórias de
+    // TODAS as fases: quem ganhou mais jogos nos grupos aparecia "1º" mesmo
+    // tendo perdido a final. A posição só existe com a categoria ENCERRADA.
+    const { placement = new Map(), complete = false } = placementByModality.get(reg.modality_id) || {};
+    const jogaram = [...placement.values()].filter((e) => (e.played || 0) > 0);
+    const entry = placement.get(String(reg.id)) || null;
 
     groups.get(tid).entries.push({
       registration: reg,
@@ -106,14 +110,15 @@ export function buildParticipationHistory(registrations, ctx) {
       partnerName: partnerNameFor(reg, userId),
       partnerPhoto: partnerPhotoFor(reg, userId),
       ranking:
-        entry && started
+        entry && jogaram.length > 0
           ? {
-              position: entry.position,
-              total: ranking.length,
+              position: complete && Number.isFinite(entry.position) ? entry.position : null,
+              total: jogaram.length,
               played: entry.played || 0,
-              wins: entry.wins || 0,
-              losses: entry.losses || 0,
+              wins: entry.won || 0,
+              losses: Math.max(0, (entry.played || 0) - (entry.won || 0)),
               started: true,
+              complete,
             }
           : null,
     });

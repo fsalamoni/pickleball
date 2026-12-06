@@ -620,3 +620,56 @@ e impressão) a fase de mata-mata virava tabela de vitórias e saldo. E a
   Chave" saiu: a visão em colunas de RODADAS dos grupos saiu junto.
 
 **Banco: zero.** Só aparência; nenhuma conta de classificação mudou.
+
+## 15. A tabela e o pódio são UMA conta (2026-12-06)
+
+**O defeito.** "O ranking e os vencedores que aparecem na gestão estão
+diferentes." Eram contas diferentes para a mesma pergunta:
+
+- a **tabela** (aba Ranking, `/p/:id`, impressão) classificava grupo a grupo,
+  com os critérios de equipes nas modalidades de equipe;
+- o **pódio** (resultados, cartões, troféus, ranking da casa, envio à
+  federação) juntava TODOS os grupos da última fase numa tabela só, sempre
+  com os critérios individuais — e na **dupla eliminação** classificava por
+  vitórias, não pela grande final;
+- o **histórico do atleta** ("1º de 12", títulos e pódios do perfil, "Seu
+  último torneio" no início) usava uma terceira: todas as fases somadas por
+  vitórias. Quem ganhou mais jogos nos grupos e perdeu a final aparecia "1º";
+- a **dupla formada** numa fase seguinte virava duas linhas com os mesmos
+  números, e o pódio dava 1º a um e 2º ao outro;
+- num **empate absoluto** quem decide é a ordem de entrada, e cada tela a
+  tirava de uma consulta diferente.
+
+**Agora.**
+- `phaseStandings` (`domain/phaseStandings.js`) é a fonte única das tabelas
+  de UMA fase: grupo único (modalidade ou Americano em etapas) ⇒ uma tabela;
+  grupos gravados ⇒ uma por grupo; sem eles, uma por `m.group`. Critérios de
+  equipes quando há `team_config`; ordem de desempate do TORNEIO
+  (`effectiveTiebreakOrder`); jogos ordenados por fase, rodada, posição e id
+  antes de tudo (o empate absoluto não depende mais da consulta). Fora dos
+  formatos de rotação, um LADO é um participante: a dupla formada é UMA linha e
+  as duas inscrições dividem a colocação.
+- `computeModalityRankingStructured` (a tabela) e `modalityPlacement` (o
+  pódio) chamam `phaseStandings`. Com vários grupos na última fase, a
+  colocação final é `phaseFinalOrder`: por colocação no grupo e, dentro dela,
+  pelo método de comparação entre grupos da fase (§4.2).
+- **Mata-mata:** colocação só com a final DECIDIDA (antes, uma semifinal
+  decidida com a outra pendente virava "final", e uma tabela da chave por
+  vitórias dava posições). **Dupla eliminação:** 1º e 2º pela grande final
+  (GF-2 quando a chave dos perdedores vence a GF-1), 3º quem perde a final da
+  chave dos perdedores, 4º quem perde a rodada anterior; com `allRounds`, as
+  rodadas anteriores da chave dos perdedores dividem posições.
+- **Histórico do atleta** (`participationService`): a colocação é a do
+  `modalityPlacement` e só existe com a categoria ENCERRADA
+  (`isModalityComplete`); em andamento a linha mostra V/D e "Em andamento",
+  nunca "3º de 12". Os títulos e pódios do perfil e da gamificação
+  (`buildPlayerStats`) saem daí. `computeModalityRanking` (a tabela única por
+  vitórias) e `useModalityRanking` foram apagados.
+- Guarda em `src/core/guards/torneioRegras.test.js`; os empates estão em
+  `domain/phaseStandings.test.js`.
+
+**Banco: zero.** Tudo é derivado na hora. O que já foi GRAVADO com a conta
+antiga não foi reescrito: conquistas já desbloqueadas e resultados já
+enviados ao ranking oficial de uma federação continuam como estão (mudar dado
+gravado é decisão do dono). XP e estatísticas da gamificação são refeitos
+pelo próprio motor na próxima visita.

@@ -50,10 +50,15 @@ function medalEmoji(position) {
 
 function RankingBadge({ ranking }) {
   if (!ranking) return <span className="text-xs text-gray-500">{t('Aguardando início dos jogos')}</span>;
-  const medal = medalEmoji(ranking.position);
+  // A colocação é a do pódio do torneio, e só existe com a categoria
+  // encerrada — antes disso, "3º de 12" seria um palpite.
+  const temPosicao = Number.isFinite(ranking.position);
+  const medal = temPosicao ? medalEmoji(ranking.position) : null;
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
-      <V2Badge tone={medal ? 'amber' : 'neutral'}>{medal ? `${medal} ` : ''}{t('{position}º de {total}', { position: ranking.position, total: ranking.total })}</V2Badge>
+      {temPosicao
+        ? <V2Badge tone={medal ? 'amber' : 'neutral'}>{medal ? `${medal} ` : ''}{t('{position}º de {total}', { position: ranking.position, total: ranking.total })}</V2Badge>
+        : !ranking.complete && <V2Badge tone="neutral">{t('Em andamento')}</V2Badge>}
       <span className="tabular-nums text-gray-600">
         {ranking.wins}V – {ranking.losses}D<span className="text-gray-400"> {t('· {played} jogo(s)', { played: ranking.played })}</span>
       </span>
