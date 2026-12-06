@@ -87,13 +87,14 @@ function LeaderboardTable({ rows }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => (
+          {rows.map((r) => (
             <tr key={r.id} className="border-b border-gray-100 last:border-0">
               <td className="py-2 pr-2 text-left">
+                {/* `position` do domínio: empatados dividem; quem não jogou fica com "–". */}
                 <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                  i === 0 && r.games > 0 ? 'bg-acid text-ink' : 'text-gray-500'
+                  r.position === 1 ? 'bg-acid text-ink' : 'text-gray-500'
                 }`}>
-                  {i + 1}
+                  {r.position ?? '–'}
                 </span>
               </td>
               <td className="py-2 pr-2">

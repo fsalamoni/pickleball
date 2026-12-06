@@ -649,10 +649,11 @@ function RankingDoDia({ linhas }) {
           </tr>
         </thead>
         <tbody>
-          {visiveis.map((linha, i) => (
+          {visiveis.map((linha) => (
             <tr key={linha.id} className="border-t border-white/5">
-              <td className={`px-3 py-2 font-display text-lg font-black ${i < 3 ? 'text-acid' : 'text-white/30'}`}>
-                {i + 1}
+              {/* A posição do ranking do dia (empatados dividem), a mesma do organizador. */}
+              <td className={`px-3 py-2 font-display text-lg font-black ${linha.position <= 3 ? 'text-acid' : 'text-white/30'}`}>
+                {linha.position}
               </td>
               <td className="max-w-0 truncate px-3 py-2 text-lg font-semibold text-white">{linha.name}</td>
               <td className="px-3 py-2 text-center text-lg font-bold text-white">{linha.wins}</td>

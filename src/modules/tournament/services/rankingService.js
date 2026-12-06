@@ -9,57 +9,9 @@ import { listAllMatchesForModality } from './matchService.js';
 import { listRegistrations } from './registrationService.js';
 import { getModality } from './modalityService.js';
 import { getTournament } from './tournamentService.js';
-import { resolveStageScoringConfig } from '../domain/scoring.js';
-import { buildRanking } from '../domain/ranking.js';
+import { phaseStandings } from '../domain/phaseStandings.js';
 import { normalizePhase, normalizePhases, supportsGroups } from '../domain/phases.js';
-import { rankEntrantsInGroup } from '../domain/phaseProgression.js';
-import { effectiveTiebreakOrder } from '../domain/tournamentTiebreak.js';
 import { TOURNAMENT_STAGE_TYPE, TOURNAMENT_STAGE_TYPE_LABELS, PHASE_DIVISION_MODE } from '../domain/constants.js';
-
-/**
- * Calcula o ranking de uma modalidade considerando todas as fases já jogadas
- * (ou apenas uma fase específica se `stageIndex` for fornecido).
- */
-export async function computeModalityRanking(modalityId, stageIndex) {
-  const modality = await getModality(modalityId);
-  if (!modality) return [];
-  const tournament = await getTournament(modality.tournament_id);
-
-  // Lê TODOS os jogos da modalidade de uma vez (mesma fonte da aba "Jogos"),
-  // sem filtrar por stage_index no servidor — assim o ranking enxerga
-  // exatamente os jogos já lançados, independentemente de como o stage_index
-  // foi gravado. Se uma fase específica for pedida, filtra no cliente.
-  const allMatches = await listAllMatchesForModality(modalityId);
-  const matches = typeof stageIndex === 'number'
-    ? allMatches.filter((m) => Number(m.stage_index ?? 0) === stageIndex)
-    : allMatches;
-
-  const registrations = await listRegistrations(modalityId);
-  const participantIds = registrations.map((r) => r.id);
-
-  const ranking = buildRanking(
-    matches,
-    participantIds,
-    typeof stageIndex === 'number'
-      ? resolveStageScoringConfig(modality, tournament, stageIndex)
-      : (match) => resolveStageScoringConfig(modality, tournament, match.stage_index ?? 0),
-    {
-      // A ordem de desempate do torneio (uma só, nas regras gerais).
-      tiebreakOrder: effectiveTiebreakOrder(
-        tournament,
-        typeof stageIndex === 'number' ? normalizePhases(modality.stages)[stageIndex] : null,
-      ),
-    },
-  );
-
-  // enriquece com label e fotos dos participantes para o front
-  const regById = new Map(registrations.map((r) => [r.id, r]));
-  return ranking.map((r) => {
-    const reg = regById.get(r.participant_id);
-    const label = reg?.label || (reg ? `${reg.player_a_name}${reg.player_b_name ? ' / ' + reg.player_b_name : ''}` : r.participant_id);
-    return { ...r, label, players: registrationPeople(reg) };
-  });
-}
 
 /* --------------------- Ranking estruturado (por fase/grupo) -------------- */
 
@@ -148,10 +100,6 @@ export async function computeModalityRankingStructured(modalityId) {
   const phases = normalizePhases(modality.stages);
   const registrations = await listRegistrations(modalityId);
   const regById = new Map(registrations.map((r) => [r.id, r]));
-  // Modalidade de equipes: a classificação de cada grupo usa os critérios do
-  // formato de equipes (confrontos → etapas → pontos → confronto direto).
-  const rankOptions = { teamConfig: modality.team_config || null };
-
   // Fonte única de jogos (igual à aba "Jogos"): lê tudo por modality_id e
   // separa por fase no cliente. Evita depender de igualdade estrita de
   // stage_index no servidor, garantindo que o ranking reflita os resultados já
@@ -174,7 +122,6 @@ export async function computeModalityRankingStructured(modalityId) {
     const matches = allMatches.filter((m) => Number(m.stage_index ?? 0) === i);
     // Fase configurada quando existir; senão, deriva o tipo a partir dos jogos.
     const phase = phases[i] || normalizePhase({ type: matches[0]?.stage_type });
-    const phaseScoring = resolveStageScoringConfig(modality, tournament, i);
     if (matches.length === 0) {
       result.push({
         stageIndex: i,
@@ -185,71 +132,15 @@ export async function computeModalityRankingStructured(modalityId) {
       });
       continue;
     }
-    // Americano em etapas: UMA tabela, somando todas as etapas — os grupos de
-    // cada etapa são só a organização dos jogos (e não há grupo gravado).
-    const tabelaUnica = phase.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS;
+    // A tabela sai de `phaseStandings` — a MESMA conta do pódio, dos troféus,
+    // do ranking da casa e do histórico do atleta. Americano em etapas e
+    // "grupo único" viram uma tabela só; grupos gravados, uma por grupo; sem
+    // eles, uma por `m.group`. A ordem de desempate é a do TORNEIO.
+    const tabelaUnica = phase.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS
+      || modality.stages?.[i]?.division_mode === PHASE_DIVISION_MODE.SINGLE;
     const storedGroups = tabelaUnica ? [] : await readPhaseGroups(modalityId, i);
-    // 🐞 A ordem de desempate decidia quem AVANÇAVA, mas a tabela da tela usava
-    // sempre a ordem padrão — e a tela podia mostrar uma classificação diferente
-    // da que valeu. A ordem é a do TORNEIO (regras gerais), a mesma do avanço.
-    const phaseRankOptions = { ...rankOptions, tiebreakOrder: effectiveTiebreakOrder(tournament, phase) };
-
-    // Linhas de uma tabela a partir de um conjunto de jogos (participantes
-    // deduzidos dos lados dos jogos). Usado em ambos os ramos abaixo.
-    const buildGroupRows = (groupMatches) => {
-      const ids = new Set();
-      groupMatches.forEach((m) => {
-        (m.side_a_ids || []).forEach((id) => ids.add(id));
-        (m.side_b_ids || []).forEach((id) => ids.add(id));
-      });
-      const entrants = [...ids].map((id) => ({ id, members: [id] }));
-      const ranked = rankEntrantsInGroup(entrants, groupMatches, phaseScoring, phaseRankOptions);
-      return ranked.map((r) => rowFromRanked(r, regById));
-    };
-
-    // "Grupo único" definido na modalidade: uma só tabela, combinando TODOS os
-    // jogos da fase — mesmo que um sorteio antigo tenha gravado grupos ou
-    // marcado `m.group`. A classificação deve seguir o que foi definido na
-    // modalidade (ver problema: grupo único não pode exibir vários grupos).
-    // Só colapsa quando a fase DECLARA explicitamente `division_mode: 'single'`
-    // (o PhasesEditor sempre grava o modo). Uma fase de grupos antiga sem esse
-    // campo (`{ type: 'groups' }`) mantém os grupos sorteados — não presume
-    // grupo único por omissão.
-    const singleGroupIntended =
-      modality.stages?.[i]?.division_mode === PHASE_DIVISION_MODE.SINGLE;
-
-    let groups;
-    if (singleGroupIntended || tabelaUnica) {
-      groups = [{ name: null, rows: buildGroupRows(matches) }];
-    } else if (storedGroups.length > 0) {
-      groups = storedGroups.map((g) => {
-        const entrants = Array.isArray(g.entrants) && g.entrants.length
-          ? g.entrants
-          : (g.participants || []).map((id) => ({ id, members: [id] }));
-        const memberSet = new Set(entrants.flatMap((e) => e.members || [e.id]));
-        const groupMatches = matches.filter((m) =>
-          (m.group ? m.group === g.name : (m.side_a_ids || []).some((id) => memberSet.has(id))));
-        const ranked = rankEntrantsInGroup(entrants, groupMatches, phaseScoring, phaseRankOptions);
-        return { name: g.name, rows: ranked.map((r) => rowFromRanked(r, regById)) };
-      });
-    } else {
-      // Sem grupos persistidos em `tournament_groups`. Se os JOGOS trazem a
-      // marcação de grupo (`m.group`, gravada no sorteio), reconstrói uma tabela
-      // por grupo a partir dela — assim a classificação fica dividida por grupo
-      // mesmo que os metadados de grupo não tenham sido lidos/gravados. Só cai no
-      // "grupo único" quando os jogos não têm grupo algum (pontos corridos,
-      // chaves, americana etc.).
-      const groupNames = [...new Set(matches.map((m) => m.group).filter(Boolean))]
-        .sort((a, b) => String(a).localeCompare(String(b), 'pt-BR'));
-      if (groupNames.length > 0) {
-        groups = groupNames.map((name) => ({
-          name,
-          rows: buildGroupRows(matches.filter((m) => m.group === name)),
-        }));
-      } else {
-        groups = [{ name: null, rows: buildGroupRows(matches) }];
-      }
-    }
+    const { groups: tabelas } = phaseStandings({ modality, tournament, stageIndex: i, matches, storedGroups });
+    const groups = tabelas.map((g) => ({ name: g.name, rows: g.ranked.map((r) => rowFromRanked(r, regById)) }));
 
     result.push({
       stageIndex: i,

@@ -113,7 +113,7 @@ Regras: `firestore.rules` — match por coleção.
 5. Sortear → `drawService` + `domain/draw.js` (seed reproduzível)
 6. Agendar quadras → `courtService` + `domain/scheduling.js`
 7. Registrar resultados → `matchService.updateScore` → atualiza ranking
-8. Ranking recalculado → `rankingService` + `domain/ranking.js`
+8. Ranking recalculado → `rankingService` + `domain/phaseStandings.js` (a mesma conta do pódio)
 9. Cloud Function `recomputeRankingOnTournamentChange` atualiza nacional
 
 ## Hooks expostos
@@ -211,6 +211,16 @@ Ver `docs/37-TORNEIO-ETAPAS-TURNOS-E-CHECKIN.md`.
   (`buildKnockoutDiagram`) — nunca uma cópia dessas contas.
 
 Ver `docs/55-TORNEIO-MINHA-PARTICIPACAO.md`.
+
+## Classificação e colocação: uma conta só (2026-12-06)
+
+- `domain/phaseStandings.js` (`phaseStandings`, `phaseFinalOrder`) monta as
+  tabelas de uma fase; a tabela da tela (`rankingService`) e o pódio
+  (`domain/podium.js` → `modalityPlacement`/`modalityPodium`) chamam ela.
+- Troféus, ranking da casa, cartões, envio à federação, Minha participação e
+  o histórico do atleta (`participationService`, posição só com a categoria
+  encerrada) usam `modalityPlacement`. Nunca classifique de novo numa tela.
+- Ver `docs/26-TORNEIO-FORMATOS-E-REGRAS.md` §15.
 
 ## Torneio de um evento de clube (docs/59 §12)
 

@@ -56,15 +56,16 @@ describe('buildParticipationHistory', () => {
     ['m1', { id: 'm1', name: 'Duplas Masc A', format: 'doubles', stages: [{ type: 'round_robin' }] }],
     ['m2', { id: 'm2', name: 'Simples B', format: 'singles', stages: [{ type: 'knockout' }] }],
   ]);
-  const rankingByModality = new Map([
-    [
-      'm1',
-      [
-        { participant_id: 'r1', position: 1, played: 3, wins: 3, losses: 0 },
-        { participant_id: 'rx', position: 2, played: 3, wins: 1, losses: 2 },
-      ],
-    ],
-    ['m2', [{ participant_id: 'r2', position: 1, played: 0, wins: 0, losses: 0 }]], // não iniciado
+  // O formato de `modalityPlacement`: id da inscrição → { position, played, won }.
+  const placementByModality = new Map([
+    ['m1', {
+      complete: true,
+      placement: new Map([
+        ['r1', { position: 1, played: 3, won: 3 }],
+        ['rx', { position: 2, played: 3, won: 1 }],
+      ]),
+    }],
+    ['m2', { complete: false, placement: new Map([['r2', { position: null, played: 0, won: 0 }]]) }], // não iniciado
   ]);
 
   const regs = [
@@ -73,7 +74,7 @@ describe('buildParticipationHistory', () => {
   ];
 
   it('agrupa por torneio, ordena por data desc e mapeia ranking', () => {
-    const history = buildParticipationHistory(regs, { userId, tournamentById, modalityById, rankingByModality });
+    const history = buildParticipationHistory(regs, { userId, tournamentById, modalityById, placementByModality });
     expect(history).toHaveLength(2);
     // Copa A (jun) antes de Copa B (jan)
     expect(history[0].tournamentId).toBe('t1');
@@ -81,11 +82,20 @@ describe('buildParticipationHistory', () => {
 
     const a = history[0].entries[0];
     expect(a.partnerName).toBe('Parça');
-    expect(a.ranking).toEqual({ position: 1, total: 2, played: 3, wins: 3, losses: 0, started: true });
+    expect(a.ranking).toEqual({ position: 1, total: 2, played: 3, wins: 3, losses: 0, started: true, complete: true });
 
     const b = history[1].entries[0];
     expect(b.partnerName).toBeNull();
     expect(b.ranking).toBeNull(); // modalidade ainda não iniciada
+  });
+
+  it('categoria em andamento: mostra V/D, mas nenhuma posição (não é palpite)', () => {
+    const emAndamento = new Map([['m1', {
+      complete: false,
+      placement: new Map([['r1', { position: 1, played: 2, won: 2 }], ['rx', { position: 2, played: 2, won: 0 }]]),
+    }]]);
+    const [g] = buildParticipationHistory([regs[0]], { userId, tournamentById, modalityById, placementByModality: emAndamento });
+    expect(g.entries[0].ranking).toMatchObject({ position: null, wins: 2, losses: 0, started: true, complete: false });
   });
 
   it('coloca inscrições canceladas por último dentro do torneio', () => {
@@ -93,7 +103,7 @@ describe('buildParticipationHistory', () => {
       { id: 'rc', tournament_id: 't1', modality_id: 'm2', status: REGISTRATION_STATUS.CANCELLED, player_a_user_id: 'u1', player_a_name: 'Eu' },
       ...regs.filter((r) => r.tournament_id === 't1'),
     ];
-    const history = buildParticipationHistory(multi, { userId, tournamentById, modalityById, rankingByModality });
+    const history = buildParticipationHistory(multi, { userId, tournamentById, modalityById, placementByModality });
     const t1 = history.find((g) => g.tournamentId === 't1');
     expect(t1.entries[t1.entries.length - 1].registration.status).toBe(REGISTRATION_STATUS.CANCELLED);
   });
@@ -104,7 +114,7 @@ describe('buildParticipationHistory', () => {
       userId,
       tournamentById: new Map(),
       modalityById: new Map(),
-      rankingByModality: new Map(),
+      placementByModality: new Map(),
     });
     expect(history).toHaveLength(1);
     expect(history[0].tournament).toBeNull();

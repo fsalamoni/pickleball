@@ -151,12 +151,6 @@ function jogoDecidido(g) {
   return Number.isFinite(Number(g.score_a)) && Number.isFinite(Number(g.score_b));
 }
 
-/** Mesma campanha ⇒ mesma posição (quem empata em tudo não é separado pelo nome). */
-function mesmaCampanha(a, b) {
-  return a.wins === b.wins && a.losses === b.losses
-    && a.diff === b.diff && a.pointsAgainst === b.pointsAgainst;
-}
-
 /**
  * O que um dia de jogo da arena leva ao ranking da casa.
  *
@@ -193,10 +187,10 @@ export function gameDayHouseEvent({ gameDay, participants = [], games = [] } = {
 
   const porId = new Map(lista.map((p) => [p.id, p]));
   const porUid = new Map();
-  let posicaoAnterior = 0;
-  linhas.forEach((l, i) => {
-    const posicao = i > 0 && mesmaCampanha(l, linhas[i - 1]) ? posicaoAnterior : i + 1;
-    posicaoAnterior = posicao;
+  linhas.forEach((l) => {
+    // A posição é a do ranking do dia (`position`, empatados dividem) — a
+    // mesma que o organizador e o telão mostram.
+    const posicao = l.position;
     const p = porId.get(l.id);
     if (!p?.user_id || porUid.has(p.user_id)) return;
     porUid.set(p.user_id, {

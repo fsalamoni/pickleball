@@ -39,9 +39,13 @@ ganhou.
 ## 2. De onde vem
 
 - **Pódio** — `tournament/domain/podium.js` (`modalityPodium`): fonte única,
-  usada também pelo ranking da casa (`houseRanking.js` importa dela). Mata-mata:
-  final decide 1º e 2º; 3º lugar pela disputa de 3º ou, sem ela, os dois
-  semifinalistas; outros formatos pela classificação da última fase. **Só
+  usada também pelo ranking da casa (`houseRanking.js` importa dela), pelo
+  histórico do atleta e pelos títulos do perfil. Mata-mata:
+  final decide 1º e 2º (só com a final DECIDIDA); 3º lugar pela disputa de 3º
+  ou, sem ela, os dois semifinalistas; dupla eliminação pela grande final (o
+  jogo de desempate quando a chave dos perdedores vence o primeiro) e pela
+  chave dos perdedores; outros formatos pela MESMA tabela que a tela mostra
+  (`phaseStandings`, docs/26 §15). **Só
   com a categoria completa** (`isModalityComplete`) — pódio parcial anunciaria
   um campeão que ainda está jogando.
 - **Troféus** — `modules/trophies/domain/trophies.js`: de torneio

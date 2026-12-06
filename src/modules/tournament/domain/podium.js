@@ -7,35 +7,83 @@
  * vitórias no lugar da chave daria o título a quem ganhou mais jogos na fase
  * de grupos, e não a quem venceu a final.
  *
+ * Dupla eliminação: 1º e 2º pela GRANDE FINAL (o jogo de desempate, quando o
+ * lado dos perdedores vence o primeiro), 3º quem perdeu a final da chave dos
+ * perdedores, 4º quem perdeu a rodada anterior a ela. 🐞 Antes saía de uma
+ * tabela por vitórias, e o campeão podia não ser quem venceu a grande final.
+ *
  * Qualquer outra estrutura (pontos corridos, grupos, suíço, americana,
- * mexicano, dupla eliminação): a classificação oficial da ÚLTIMA fase, com os
- * critérios de desempate da plataforma (`buildRanking`).
+ * mexicano): a MESMA tabela que a tela mostra (`phaseStandings`) — grupos,
+ * critérios de equipes, dupla formada como uma linha, ordem de desempate do
+ * torneio; com vários grupos, por colocação e pelo método de comparação entre
+ * grupos da fase.
  *
  * PURO. Sem React, sem Firebase.
  */
-import { buildRanking } from './ranking.js';
-import { resolveStageScoringConfig } from './scoring.js';
 import { normalizePhases } from './phases.js';
-import { effectiveTiebreakOrder } from './tournamentTiebreak.js';
 import { isMatchDecided, matchLoserIds, matchWinnerIds } from './progression.js';
 import { MATCH_STATUS, TOURNAMENT_STAGE_TYPE, rotulos } from './constants.js';
 import { isModalityComplete } from './tournamentCompletion.js';
+import { phaseFinalOrder, phaseStandings, sideIds as idsDoLado } from './phaseStandings.js';
 import { t, tk } from '@/core/i18n';
-
-function idsDoLado(m, lado) {
-  const ids = m?.[lado === 'a' ? 'side_a_ids' : 'side_b_ids'];
-  if (Array.isArray(ids) && ids.length > 0) return ids.map(String).filter(Boolean);
-  const bruto = m?.[lado === 'a' ? 'side_a' : 'side_b'];
-  if (bruto == null) return [];
-  if (Array.isArray(bruto)) return bruto.map(String).filter(Boolean);
-  return String(bruto).split('+').map((s) => s.trim()).filter(Boolean);
-}
 
 /** O jogo aconteceu de verdade (dois lados, resultado) — bye e W.O. não. */
 function jogouDeVerdade(m) {
   return m?.status === MATCH_STATUS.FINISHED
     && idsDoLado(m, 'a').length > 0 && idsDoLado(m, 'b').length > 0
     && matchWinnerIds(m) != null;
+}
+
+const rodada = (m) => Number(m.round) || 1;
+
+/** Mata-mata: as posições pela chave — só com a final decidida. */
+function colocacaoMataMata(jogos, coloca, allRounds) {
+  const principais = jogos.filter((m) => !m.third_place);
+  const ultimaRodada = Math.max(0, ...principais.map(rodada));
+  const finais = principais.filter((m) => rodada(m) === ultimaRodada);
+  // A final é o jogo único da última rodada, e só vale decidida: uma
+  // semifinal decidida com a outra pendente não é final de ninguém.
+  if (finais.length !== 1 || !isMatchDecided(finais[0])) return;
+  coloca(matchWinnerIds(finais[0]), 1);
+  coloca(matchLoserIds(finais[0]), 2);
+  const terceiro = jogos.find((m) => m.third_place && isMatchDecided(m));
+  const daRodada = (r) => principais.filter((m) => rodada(m) === r && isMatchDecided(m));
+  if (terceiro) {
+    coloca(matchWinnerIds(terceiro), 3);
+    coloca(matchLoserIds(terceiro), 4);
+  } else {
+    daRodada(ultimaRodada - 1).forEach((m) => coloca(matchLoserIds(m), 3));
+  }
+  if (allRounds) {
+    for (let k = 2; ultimaRodada - k >= 1; k += 1) {
+      daRodada(ultimaRodada - k).forEach((m) => coloca(matchLoserIds(m), 2 ** k + 1));
+    }
+  }
+}
+
+/** Dupla eliminação: as posições pela grande final e pela chave dos perdedores. */
+function colocacaoDuplaEliminacao(jogos, coloca, allRounds) {
+  const gf = (r) => jogos.find((m) => m.bracket === 'gf' && rodada(m) === r);
+  const gf1 = gf(1);
+  if (!gf1 || !isMatchDecided(gf1)) return;
+  // O lado dos perdedores venceu a primeira: vale o jogo de desempate.
+  const final = gf1.winner_side === 'b' ? gf(2) : gf1;
+  if (!final || !isMatchDecided(final)) return;
+  coloca(matchWinnerIds(final), 1);
+  coloca(matchLoserIds(final), 2);
+  // Chave dos perdedores, da última rodada para trás: quem cai mais tarde
+  // fica mais acima; quem cai na mesma rodada divide a posição.
+  const rodadasLb = [...new Set(jogos.filter((m) => m.bracket === 'lb').map(rodada))].sort((a, b) => b - a);
+  let posicao = 3;
+  for (const r of rodadasLb) {
+    if (!allRounds && posicao > 4) break;
+    const lados = jogos
+      .filter((m) => m.bracket === 'lb' && rodada(m) === r && isMatchDecided(m))
+      .map((m) => matchLoserIds(m) || [])
+      .filter((l) => l.length > 0);
+    lados.forEach((l) => coloca(l, posicao));
+    posicao += lados.length;
+  }
 }
 
 /**
@@ -45,6 +93,10 @@ function jogouDeVerdade(m) {
  * antes ganha a posição da rodada em que caiu, como nos circuitos: quartas
  * = 5º, oitavas = 9º, 16 avos = 17º (2^k + 1). É o que o ranking oficial da
  * federação usa para pontuar cada rodada alcançada.
+ *
+ * Vale a ÚLTIMA fase com jogo decidido. Numa fase de chave a colocação só
+ * existe com a final decidida — antes caía numa "tabela" da chave por
+ * vitórias, que não é a colocação de ninguém.
  *
  * @returns {Map<string, { position: number|null, played: number, won: number }>}
  *   chave = id da inscrição
@@ -58,7 +110,7 @@ export function modalityPlacement({ modality = null, tournament = null, matches 
 
   const daCategoria = (matches || []).filter((m) => !modality?.id || !m.modality_id || m.modality_id === modality.id);
   daCategoria.filter(jogouDeVerdade).forEach((m) => {
-    const vencedores = new Set(matchWinnerIds(m) || []);
+    const vencedores = new Set((matchWinnerIds(m) || []).map(String));
     [...idsDoLado(m, 'a'), ...idsDoLado(m, 'b')].forEach((id) => {
       const s = garante(id);
       s.played += 1;
@@ -70,9 +122,9 @@ export function modalityPlacement({ modality = null, tournament = null, matches 
   if (decididos.length === 0) return saida;
 
   const ultimaFase = Math.max(...decididos.map((m) => Number(m.stage_index ?? 0) || 0));
-  const naUltima = decididos.filter((m) => (Number(m.stage_index ?? 0) || 0) === ultimaFase);
+  const naUltima = daCategoria.filter((m) => (Number(m.stage_index ?? 0) || 0) === ultimaFase);
   const fases = normalizePhases(modality?.stages);
-  const tipo = fases[ultimaFase]?.type;
+  const tipo = fases[ultimaFase]?.type || naUltima[0]?.stage_type;
 
   const coloca = (ids, posicao) => (ids || []).forEach((id) => {
     const s = garante(String(id));
@@ -80,39 +132,18 @@ export function modalityPlacement({ modality = null, tournament = null, matches 
   });
 
   if (tipo === TOURNAMENT_STAGE_TYPE.KNOCKOUT) {
-    const principais = naUltima.filter((m) => !m.third_place);
-    const ultimaRodada = Math.max(0, ...principais.map((m) => Number(m.round) || 1));
-    const finais = principais.filter((m) => (Number(m.round) || 1) === ultimaRodada);
-    if (finais.length === 1) {
-      coloca(matchWinnerIds(finais[0]), 1);
-      coloca(matchLoserIds(finais[0]), 2);
-      const terceiro = naUltima.find((m) => m.third_place);
-      if (terceiro) {
-        coloca(matchWinnerIds(terceiro), 3);
-        coloca(matchLoserIds(terceiro), 4);
-      } else {
-        principais
-          .filter((m) => (Number(m.round) || 1) === ultimaRodada - 1)
-          .forEach((m) => coloca(matchLoserIds(m), 3));
-      }
-      if (allRounds) {
-        for (let k = 2; ultimaRodada - k >= 1; k += 1) {
-          principais
-            .filter((m) => (Number(m.round) || 1) === ultimaRodada - k)
-            .forEach((m) => coloca(matchLoserIds(m), 2 ** k + 1));
-        }
-      }
-      return saida;
-    }
-    // Final ainda sem vencedor: cai na classificação geral da fase.
+    colocacaoMataMata(naUltima, coloca, allRounds);
+    return saida;
+  }
+  if (tipo === TOURNAMENT_STAGE_TYPE.DOUBLE_KNOCKOUT) {
+    colocacaoDuplaEliminacao(naUltima, coloca, allRounds);
+    return saida;
   }
 
-  const participantes = [...new Set(naUltima.flatMap((m) => [...idsDoLado(m, 'a'), ...idsDoLado(m, 'b')]))];
-  const config = (m) => resolveStageScoringConfig(modality, tournament, m.stage_index ?? 0);
-  // A ordem de desempate do torneio — a mesma da tabela que a tela mostra.
-  buildRanking(naUltima, participantes, config, { tiebreakOrder: effectiveTiebreakOrder(tournament, fases[ultimaFase]) })
-    .filter((r) => Number(r.played) > 0)
-    .forEach((r) => coloca([String(r.participant_id)], Number(r.position)));
+  // A MESMA tabela da tela (a dupla formada é UMA linha: as duas inscrições
+  // dividem a colocação).
+  const tabelas = phaseStandings({ modality, tournament, stageIndex: ultimaFase, matches: daCategoria });
+  phaseFinalOrder(tabelas).forEach((e, idx) => coloca(e.members || [e.id], idx + 1));
   return saida;
 }
 
