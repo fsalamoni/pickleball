@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  INTERNAL_LINK_PATTERN, destinoDeAviso, hashDaAncora, isRuleSafeLink, linkDeAviso,
+  INTERNAL_LINK_PATTERN, destinoDeAviso, destinoDoLogin, hashDaAncora, isRuleSafeLink, linkDeAviso, loginComVolta,
 } from './internalLink.js';
 
 describe('linkDeAviso — o aviso pede só o que a regra aceita', () => {
@@ -86,5 +86,24 @@ describe('destinoDeAviso — para onde a tela pode navegar', () => {
     expect(destinoDeAviso(42)).toBeNull();
     expect(destinoDeAviso('')).toBeNull();
     expect(destinoDeAviso(`/${'a'.repeat(2001)}`)).toBeNull();
+  });
+});
+
+describe('loginComVolta / destinoDoLogin — o link volta depois do login', () => {
+  it('leva o caminho, a busca e a âncora no next', () => {
+    expect(loginComVolta({ pathname: '/clubes/c1', search: '?invite=AB12' }))
+      .toBe(`/login?next=${encodeURIComponent('/clubes/c1?invite=AB12')}`);
+    expect(destinoDoLogin('/clubes/c1?invite=AB12')).toBe('/clubes/c1?invite=AB12');
+  });
+  it('início, login e caminho estranho vão para o login sem next', () => {
+    expect(loginComVolta({ pathname: '/' })).toBe('/login');
+    expect(loginComVolta({ pathname: '/login', search: '?next=/x' })).toBe('/login');
+    expect(loginComVolta({ pathname: '//evil.com' })).toBe('/login');
+  });
+  it('o destino depois do login só aceita caminho interno', () => {
+    expect(destinoDoLogin('https://evil.com')).toBe('/');
+    expect(destinoDoLogin('/\\evil.com')).toBe('/');
+    expect(destinoDoLogin('/login?next=/x')).toBe('/');
+    expect(destinoDoLogin(undefined)).toBe('/');
   });
 });

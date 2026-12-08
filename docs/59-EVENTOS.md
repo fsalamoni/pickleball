@@ -151,7 +151,10 @@ evento**: gerar outro apaga o anterior.
 **A página do convite** (`/convite/evento/:token`, `V2EventInvite`):
 - Sem conta: o `MainEntry` do `App.jsx` mostra o nome do evento, quem convidou,
   o local e as próximas datas, e leva a `/login?next=` — a pessoa volta direto
-  ao convite.
+  ao convite. O `MainEntry` monta o convite como ROTA (`convite/evento/:token`):
+  🐞 até 2026-12-08 ele era escolhido por `startsWith` sob o `/*`, o
+  `useParams()` da página vinha sem token e quem abria o link sem conta ficava
+  no "carregando" para sempre (`src/App.mainEntry.runtime.test.jsx`).
 - Com conta, evento de clube: **Vou / Talvez / Não vou**; depois, data a data,
   "Vou jogar" / "Não vou jogar" (ou "Vou" / "Não vou" na data sem dia de jogo),
   "Pôr na agenda" (.ics, `buildICS`) e os atalhos para o evento e o dia de jogo.

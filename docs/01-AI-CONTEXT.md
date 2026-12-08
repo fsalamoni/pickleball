@@ -105,7 +105,12 @@ Duas tabelas, e **a lista completa e atual está em `docs/46-INVENTARIO.md` §4*
 - **Raiz (`src/App.jsx`)**: públicas e sem layout — `/login`, `/p/:id`
   (torneio público), `/torneios/:id/imprimir`, `/torneios/:id/telao`,
   `/dia-de-jogo/:id/telao`, `/arenas/:id/totem`, `/c/:clubId`, `/r/:code`
-  (convite); redirecionamentos legados; o resto cai no `MainEntry`.
+  (convite); redirecionamentos legados; o resto cai no `MainEntry`. Sem conta,
+  o `MainEntry` mostra a apresentação (`/`) e os dois convites por link
+  (`carreira/convite/:token`, `convite/evento/:token`); qualquer outro link vai
+  ao login com `?next=` (`loginComVolta`, `core/domain/internalLink.js`) e,
+  depois de entrar, `V2Login` volta a ele (`destinoDoLogin`) — com a busca
+  junto (`/clubes/:id?invite=…`).
 - **Aplicativo (`V2App.jsx`)**: dentro do `V2Layout`, exige login
   (`ProtectedRoute`); `/admin/*` exige `platform_admin` (`AdminRoute`). Áreas:
   torneios, arenas (Central em `/arenas/:id/gerir?aba=`), dia de jogo, procura-jogo,

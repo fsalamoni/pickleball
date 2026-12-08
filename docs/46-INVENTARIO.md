@@ -22,7 +22,7 @@
 | Feature flags ligáveis (`FEATURE_FLAG`) | 24 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1059 |
+| Arquivos de teste (`*.test.js(x)`) | 1060 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 66 |
 
@@ -123,10 +123,14 @@ Pastas de componentes V2: `admin`, `arenas`, `avatar`, `career`, `chat`, `clubs`
 
 ## 4. Rotas
 
-### Raiz (`src/App.jsx`) — públicas, telão, impressão e redirecionamentos (23)
+### Raiz (`src/App.jsx`) — públicas, telão, impressão e redirecionamentos (27)
 
 | Caminho | Tela |
 |---|---|
+| `(índice)` | `Landing` |
+| `carreira/convite/:token` | `CareerInvite` |
+| `convite/evento/:token` | `EventInvite` |
+| `*` | `ParaOLogin` |
 | `/login` | `Login` |
 | `/p/:tournamentId` | `PublicTournament` |
 | `/torneios/:tournamentId/imprimir` | `PrintTournament` |

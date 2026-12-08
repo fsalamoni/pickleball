@@ -115,3 +115,32 @@ export function destinoDeAviso(link) {
   if (/[\u0000-\u001f\u007f]/.test(t)) return null;
   return t;
 }
+
+/**
+ * O caminho do LOGIN que volta ao link de onde a pessoa veio (`?next=`).
+ *
+ * 🐞 Quem abria um link sem estar logado (convite de clube
+ * `/clubes/X?invite=…`, dia de jogo, torneio) ia ao login e, depois de
+ * entrar, caía no INÍCIO: a entrada guardava o destino num `state` que o
+ * login nunca lia, e jogava fora o `?invite=`. O convite se perdia.
+ *
+ * @param {{ pathname?: string, search?: string, hash?: string }} [loc]
+ * @returns {string}
+ */
+export function loginComVolta({ pathname = '/', search = '', hash = '' } = {}) {
+  const volta = destinoDeAviso(`${pathname}${search}${hash}`);
+  if (!volta || volta === '/' || volta.startsWith('/login')) return '/login';
+  return `/login?next=${encodeURIComponent(volta)}`;
+}
+
+/**
+ * Para onde o login leva depois de entrar: o `next` (ou o `state.from`
+ * antigo) se for caminho interno seguro; senão o início.
+ *
+ * @param {unknown} next
+ * @returns {string}
+ */
+export function destinoDoLogin(next) {
+  const d = destinoDeAviso(next);
+  return d && !d.startsWith('/login') ? d : '/';
+}
