@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { loginComVolta } from '@/core/domain/internalLink';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import V2Layout from '@/v2/components/V2Layout';
 import GamificationErrorBoundary from '@/v2/components/GamificationErrorBoundary';
@@ -179,9 +180,10 @@ function V2Spinner({ full = true }) {
 export default function V2App() {
   const { isAuthenticated, isLoadingAuth, isAuthAvailable } = useAuth();
   const allowLocalPreview = import.meta.env.DEV && !isAuthAvailable;
+  const location = useLocation();
 
   if (isLoadingAuth) return <V2Spinner />;
-  if (!isAuthenticated && !allowLocalPreview) return <Navigate to="/login" replace />;
+  if (!isAuthenticated && !allowLocalPreview) return <Navigate to={loginComVolta(location)} replace />;
 
   return (
     <V2Layout>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LogoImg } from '@/v2/ui/BrandMark';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { destinoDoLogin } from '@/core/domain/internalLink';
 import { toast } from 'sonner';
 import { ArrowRight, Mail, Lock, User as UserIcon, Sparkles, Trophy } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
@@ -38,9 +39,11 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  // Só caminho INTERNO (uma barra, sem `//` nem `\`): o `next` vem da URL, e redirecionamento aberto é defeito real.
-  const next = params.get('next') || '';
-  const destino = /^\/(?![/\\])/.test(next) ? next : '/';
+  const location = useLocation();
+  // Só caminho INTERNO (uma barra, sem `//` nem `\`): o `next` vem da URL, e
+  // redirecionamento aberto é defeito real. O `state.from` é o jeito antigo de
+  // algumas telas pedirem a volta — vale também.
+  const destino = destinoDoLogin(params.get('next') || location.state?.from);
 
   useEffect(() => {
     if (isAuthenticated) navigate(destino, { replace: true });

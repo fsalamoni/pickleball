@@ -9,6 +9,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { recordPageView } from '@/core/services/observabilityService';
 import { reportWebVitals } from '@/core/services/webVitals';
 import V2RouteBoundary from '@/v2/components/V2RouteBoundary';
+import { loginComVolta } from '@/core/domain/internalLink';
 
 // Páginas públicas (sem autenticação) — precisam funcionar fora do app autenticado.
 // V2 é a camada de apresentação oficial e integral; a landing e o login moram
@@ -68,14 +69,20 @@ function ProtectedRoute({ children }) {
     && LOCAL_PREVIEW_PROTECTED_PATHS.has(location.pathname);
 
   if (isLoadingAuth) return <FullScreenSpinner />;
-  if (!isAuthenticated && !isLocalPreviewRoute) return <Navigate to="/login" replace />;
+  if (!isAuthenticated && !isLocalPreviewRoute) return <ParaOLogin />;
   return children;
+}
+
+/** Vai ao login levando o link de onde veio (`?next=`): depois de entrar, volta a ele. */
+function ParaOLogin() {
+  const location = useLocation();
+  return <Navigate to={loginComVolta(location)} replace />;
 }
 
 function AdminRoute({ children }) {
   const { isAuthenticated, isLoadingAuth, isPlatformAdmin } = useAuth();
   if (isLoadingAuth) return <FullScreenSpinner />;
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!isAuthenticated) return <ParaOLogin />;
   if (!isPlatformAdmin) return <Navigate to="/" replace />;
   return children;
 }
@@ -92,19 +99,26 @@ function FullScreenSpinner() {
  * Entrada principal da plataforma. Usuários autenticados entram no V2App;
  * visitantes veem a landing na raiz e são levados ao login nas demais rotas.
  */
-function MainEntry() {
-  const location = useLocation();
+export function MainEntry() {
   const { isAuthenticated, isLoadingAuth, isAuthAvailable } = useAuth();
   const allowLocalPreview = import.meta.env.DEV && !isAuthAvailable;
 
   if (isLoadingAuth) return <FullScreenSpinner />;
   if (!isAuthenticated && !allowLocalPreview) {
-    if (location.pathname === '/') return <Landing />;
-    // O convite da dupla sem conta (Carreira): explica e leva ao login voltando ao link.
-    if (location.pathname.startsWith('/carreira/convite/')) return <CareerInvite />;
-    // O convite do evento (docs/59 §4): mostra o evento e leva ao login voltando ao link.
-    if (location.pathname.startsWith('/convite/evento/')) return <EventInvite />;
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    // 🐞 Rotas DE VERDADE (com `:token`): antes eram `startsWith` sobre o
+    // caminho, e a página do convite chamava `useParams()` sob o `/*` — o
+    // token vinha vazio e quem abria o link sem conta via um "carregando"
+    // eterno. Todo o resto vai ao login levando o link (`?next=`).
+    return (
+      <Routes>
+        <Route index element={<Landing />} />
+        {/* O convite da dupla sem conta (Carreira): explica e leva ao login voltando ao link. */}
+        <Route path="carreira/convite/:token" element={<CareerInvite />} />
+        {/* O convite do evento (docs/59 §4): mostra o evento e leva ao login voltando ao link. */}
+        <Route path="convite/evento/:token" element={<EventInvite />} />
+        <Route path="*" element={<ParaOLogin />} />
+      </Routes>
+    );
   }
   return <V2App />;
 }
