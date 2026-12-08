@@ -22,7 +22,7 @@
 | Feature flags ligáveis (`FEATURE_FLAG`) | 24 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1060 |
+| Arquivos de teste (`*.test.js(x)`) | 1061 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 66 |
 

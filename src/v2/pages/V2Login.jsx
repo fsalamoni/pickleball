@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { LogoImg } from '@/v2/ui/BrandMark';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { destinoDoLogin } from '@/core/domain/internalLink';
+import { isInAppBrowser } from '@/core/domain/inAppBrowser';
+import { useClipboard } from '@/core/lib/useClipboard';
 import { toast } from 'sonner';
 import { ArrowRight, Mail, Lock, User as UserIcon, Sparkles, Trophy } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
@@ -32,18 +34,23 @@ export default function Login() {
     isAppleAvailable,
     authUnavailableReason,
   } = useAuth();
+  const [params] = useSearchParams();
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
+  // `?modo=criar`: quem chega por um convite e ainda não tem conta abre já no cadastro.
+  const [mode, setMode] = useState(() => (params.get('modo') === 'criar' ? 'signup' : 'signin')); // 'signin' | 'signup'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const navigate = useNavigate();
-  const [params] = useSearchParams();
   const location = useLocation();
   // Só caminho INTERNO (uma barra, sem `//` nem `\`): o `next` vem da URL, e
   // redirecionamento aberto é defeito real. O `state.from` é o jeito antigo de
   // algumas telas pedirem a volta — vale também.
   const destino = destinoDoLogin(params.get('next') || location.state?.from);
+  const temVolta = destino !== '/';
+  // Dentro do Instagram/Facebook o Google recusa o login: o botão sai e a tela explica.
+  const [embutido] = useState(() => typeof navigator !== 'undefined' && isInAppBrowser(navigator.userAgent));
+  const { copy } = useClipboard();
 
   useEffect(() => {
     if (isAuthenticated) navigate(destino, { replace: true });
@@ -155,14 +162,33 @@ export default function Login() {
               <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-gray-500">
                 {t('Use e-mail e senha, sua conta Google ou Apple. O e-mail da sua conta vincula automaticamente as inscrições e resultados registrados provisoriamente com o mesmo e-mail.')}
               </p>
+              {temVolta && (
+                <p className="mx-auto mt-3 max-w-md rounded-2xl bg-acid/15 px-4 py-2.5 text-sm font-semibold leading-6 text-ink">
+                  {t('Depois de entrar (ou criar a conta), você volta direto para a página que abriu.')}
+                </p>
+              )}
             </div>
 
             <LanguageMenu variante="entrada" className="mt-4" />
 
             <div className="mt-8 space-y-5">
               {/* Provedores sociais */}
+              {embutido && isGoogleAvailable && (
+                <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
+                  <p>
+                    {t('Você abriu o link dentro de um aplicativo (Instagram, Facebook…), e ali o Google não deixa entrar. Use e-mail e senha abaixo — ou abra a página no navegador do celular (menu ⋯ → "Abrir no navegador").')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => copy(`${window.location.origin}${temVolta ? destino : '/login'}`, t('Link copiado. Cole no navegador do celular.'))}
+                    className="font-bold text-ink underline underline-offset-4"
+                  >
+                    {t('Copiar o link')}
+                  </button>
+                </div>
+              )}
               <div className="grid gap-3">
-                {isGoogleAvailable && (
+                {isGoogleAvailable && !embutido && (
                   <V2Button onClick={onGoogle} disabled={busy || !isAuthAvailable} variant="ghost" size="lg" className="w-full">
                     <GoogleIcon className="h-4 w-4" />
                     <span>{t('Continuar com Google')}</span>
@@ -176,7 +202,7 @@ export default function Login() {
                 )}
               </div>
 
-              {(isGoogleAvailable || isAppleAvailable) && isAuthAvailable && (
+              {((isGoogleAvailable && !embutido) || isAppleAvailable) && isAuthAvailable && (
                 <div className="flex items-center gap-3 text-xs font-medium uppercase tracking-widest text-gray-500">
                   <span className="h-px flex-1 bg-gray-100" />{t('ou')}<span className="h-px flex-1 bg-gray-100" />
                 </div>
