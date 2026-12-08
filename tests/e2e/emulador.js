@@ -41,6 +41,18 @@ export async function ler(caminho) {
   return Object.fromEntries(Object.entries(doc.fields || {}).map(([k, v]) => [k, Object.values(v)[0]]));
 }
 
+/** Chama uma função `onCall` no emulador, como o SDK chamaria; `token` = a conta. */
+export async function chamar(nome, data, token) {
+  const r = await fetch(`${FUNCOES}/${nome}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ data }),
+  });
+  const corpo = await r.json();
+  if (corpo.error) throw new Error(`${nome}: ${corpo.error.status} ${corpo.error.message}`);
+  return corpo.result;
+}
+
 /** Conta nova no emulador de Auth: `{ uid, email, senha, token }`. */
 export async function criarConta(prefixo = 'atleta') {
   const email = `${prefixo}.${Date.now()}.${Math.random().toString(36).slice(2, 7)}@teste.dev`;

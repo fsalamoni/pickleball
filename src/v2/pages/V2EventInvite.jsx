@@ -57,9 +57,12 @@ function ConviteMoldura({ children }) {
 function rotuloData(date, time) {
   const inicio = brtDateTime(date, time || '00:00');
   if (!inicio) return null;
+  // O horário é o de Brasília, onde o evento acontece — não o do aparelho de quem abre
+  // (com o celular em outro fuso, o "19:00" marcado aparecia como "22:00").
+  const fuso = { timeZone: 'America/Sao_Paulo' };
   return time
-    ? fmtData(inicio, { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
-    : fmtData(inicio, { weekday: 'short', day: '2-digit', month: 'short' });
+    ? fmtData(inicio, { ...fuso, weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : fmtData(inicio, { ...fuso, weekday: 'short', day: '2-digit', month: 'short' });
 }
 
 /** Baixa o .ics de uma data (o celular oferece pôr na agenda). */
@@ -119,7 +122,10 @@ function SemConta({ token }) {
         <Icone />
         <Cabecalho p={peek.data} />
         <p className="text-sm text-gray-600">{t('Crie a sua conta (ou entre, se já tem) para responder se vai. Você volta direto para este convite.')}</p>
-        <V2Button asChild className="w-full sm:w-auto"><Link to={login}>{t('Criar conta ou entrar')}</Link></V2Button>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <V2Button asChild className="w-full sm:w-auto"><Link to={`${login}&modo=criar`}>{t('Criar conta')}</Link></V2Button>
+          <V2Button asChild variant="secondary" className="w-full sm:w-auto"><Link to={login}>{t('Já tenho conta, entrar')}</Link></V2Button>
+        </div>
         <p className="text-xs text-gray-500">{t('O PickleRush é a plataforma de pickleball onde o evento é organizado. Criar a conta é grátis.')}</p>
       </div>
     );

@@ -110,7 +110,11 @@ Duas tabelas, e **a lista completa e atual está em `docs/46-INVENTARIO.md` §4*
   (`carreira/convite/:token`, `convite/evento/:token`); qualquer outro link vai
   ao login com `?next=` (`loginComVolta`, `core/domain/internalLink.js`) e,
   depois de entrar, `V2Login` volta a ele (`destinoDoLogin`) — com a busca
-  junto (`/clubes/:id?invite=…`).
+  junto (`/clubes/:id?invite=…`). Com destino, o login diz que a pessoa volta
+  à página que abriu; `?modo=criar` abre já no cadastro; dentro do
+  Instagram/Facebook/TikTok (`isInAppBrowser`, `core/domain/inAppBrowser.js`)
+  o "Continuar com Google" sai — o Google recusa o login ali — e a tela manda
+  usar e-mail e senha ou abrir no navegador, com "Copiar o link".
 - **Aplicativo (`V2App.jsx`)**: dentro do `V2Layout`, exige login
   (`ProtectedRoute`); `/admin/*` exige `platform_admin` (`AdminRoute`). Áreas:
   torneios, arenas (Central em `/arenas/:id/gerir?aba=`), dia de jogo, procura-jogo,

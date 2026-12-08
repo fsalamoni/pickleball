@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { FUNCOES, criarConta, gravar, ler } from './emulador.js';
+import { chamar, criarConta, gravar, ler } from './emulador.js';
 
 /**
  * ⭐ As funções de servidor de verdade, no emulador de funções (`npm run e2e`).
@@ -15,17 +15,6 @@ import { FUNCOES, criarConta, gravar, ler } from './emulador.js';
  * Não abre tela: roda uma vez só, fora do projeto de celular.
  */
 test.skip(({ isMobile }) => isMobile, 'sem tela: uma vez basta');
-
-async function chamar(nome, data, token) {
-  const r = await fetch(`${FUNCOES}/${nome}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ data }),
-  });
-  const corpo = await r.json();
-  if (corpo.error) throw new Error(`${nome}: ${corpo.error.status} ${corpo.error.message}`);
-  return corpo.result;
-}
 
 async function semear(caminho, dados, opcoes) {
   const r = await gravar(caminho, dados, opcoes);

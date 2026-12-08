@@ -548,6 +548,7 @@ nele (`Playwright does not support chromium on ubuntu26.04-x64`). Voltar a
 | `public-routes.spec.js` | o site abre, `/login` tem o formulário, rota fechada leva ao login. Também roda no **site no ar** depois de cada deploy |
 | `acessibilidade.spec.js` | axe (WCAG 2.1 AA) em `/` e `/login`: violação séria ou crítica reprova |
 | `logado.spec.js` (`@emuladores`) | cria uma conta no emulador (Auth REST + `users/{uid}` completo, para o assistente de cadastro não abrir), entra pelo formulário e abre as telas principais: cada uma tem de mostrar o título, sem a tela de erro e sem exceção na página |
+| `convite.spec.js` (`@emuladores`) | quem chega por um link de convite SEM conta (dia de jogo, evento de clube, clube com `?invite=`): abre o link, cria a conta pelo formulário, aceita os documentos, completa o cadastro inteiro e volta ao convite para entrar no dia / confirmar presença / entrar no clube — com o link gerado pela função `eventInvite` no emulador |
 | `funcoes.spec.js` (`@emuladores`, sem tela, só no projeto de computador) | o emulador de funções carrega **todas** as exportações de `functions/index.js`, e a filiação a uma federação vai de ponta a ponta (pedir, aprovar, "Já paguei" pela regra, confirmar, verificação pública) — ver `docs/47` §10.4 |
 
 Teste que precisa dos emuladores leva `@emuladores` no nome: o
