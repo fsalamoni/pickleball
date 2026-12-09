@@ -32,6 +32,7 @@ import {
   WITHDRAWAL_MODE_LABELS,
   describeWithdrawal,
   planSubstitutes,
+  reserveIds,
   withdrawalCandidates,
   withdrawalOf,
 } from '@/modules/tournament/domain/phaseExceptions';
@@ -65,9 +66,11 @@ export default function WithdrawalExceptionPanel({
   const chaveEscolhidos = escolhidosIds.join('|');
   const trocas = useMemo(
     () => (modo === WITHDRAWAL_MODE.SUBSTITUTE && matchesKnown
-      ? planSubstitutes(matches, chaveEscolhidos ? chaveEscolhidos.split('|') : [], escolhas)
+      ? planSubstitutes(matches, chaveEscolhidos ? chaveEscolhidos.split('|') : [], escolhas, {
+        reserves: reserveIds(matches, registrations),
+      })
       : []),
-    [modo, matchesKnown, matches, chaveEscolhidos, escolhas],
+    [modo, matchesKnown, matches, chaveEscolhidos, escolhas, registrations],
   );
 
   if (!fase || !WITHDRAWAL_STAGE_TYPES.includes(fase.type)) return null;
@@ -230,13 +233,17 @@ function WithdrawalModeField({ modos, valor, onChange, disabled }) {
  * de `planSubstitutes` (quem folga na rodada e menos substituiu); quem
  * organiza pode trocar. O substituto não pontua com esse jogo.
  */
-function SubstitutesField({ trocas, labelOf, disabled, onChange }) {
+export function SubstitutesField({ trocas, labelOf, disabled, onChange, emptyText, legend }) {
   if (trocas.length === 0) {
-    return <p className="text-xs text-gray-600">{t('Não há jogos por jogar com quem desistiu: ele só sai da classificação.')}</p>;
+    return (
+      <p className="text-xs text-gray-600">
+        {emptyText || t('Não há jogos por jogar com quem desistiu: ele só sai da classificação.')}
+      </p>
+    );
   }
   return (
     <fieldset className="space-y-2">
-      <legend className="text-xs font-semibold">{t('Substituto em cada jogo que falta')}</legend>
+      <legend className="text-xs font-semibold">{legend || t('Substituto em cada jogo que falta')}</legend>
       <p className="text-xs text-gray-600">
         {t('O jogo vale para os outros três. O substituto não pontua com ele na classificação; no rating o jogo vale normalmente.')}
       </p>
@@ -248,7 +255,7 @@ function SubstitutesField({ trocas, labelOf, disabled, onChange }) {
               : t('Rodada {r}: no lugar de {nome}', { r: s.round, nome: labelOf(s.out) })}
           </Label>
           {s.options.length === 0 ? (
-            <p className="text-xs font-semibold text-red-700">{t('Ninguém livre no grupo para este jogo.')}</p>
+            <p className="text-xs font-semibold text-red-700">{t('Ninguém livre para este jogo.')}</p>
           ) : (
             <V2Select
               id={`substituto-${s.key}`}

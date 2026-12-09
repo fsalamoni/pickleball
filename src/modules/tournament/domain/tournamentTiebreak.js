@@ -21,6 +21,7 @@
  */
 import { DEFAULT_TIEBREAK_ORDER, normalizeTiebreakOrder } from './tiebreak.js';
 import { BRACKET_FORMATS, normalizePhases } from './phases.js';
+import { lateArrivalOf } from './americanoExceptions.js';
 
 /** O torneio já tem a ordem nas regras gerais? */
 export function hasTournamentTiebreak(tournament) {
@@ -35,9 +36,20 @@ export function hasTournamentTiebreak(tournament) {
  * @returns {string[]} nunca vazia
  */
 export function effectiveTiebreakOrder(tournament, phase = null) {
-  if (hasTournamentTiebreak(tournament)) return normalizeTiebreakOrder(tournament.tiebreak_order);
   const daFase = phase?.tiebreak_order;
-  return normalizeTiebreakOrder(Array.isArray(daFase) && daFase.length ? daFase : DEFAULT_TIEBREAK_ORDER);
+  const ordem = hasTournamentTiebreak(tournament)
+    ? normalizeTiebreakOrder(tournament.tiebreak_order)
+    : normalizeTiebreakOrder(Array.isArray(daFase) && daFase.length ? daFase : DEFAULT_TIEBREAK_ORDER);
+  // Exceção de CHEGADA ATRASADA (docs/61 §7.2): nem todos jogam o mesmo
+  // número de jogos, então a fase compara por média — a mesma ordem do
+  // organizador, com as contas absolutas trocadas pelas por jogo.
+  return lateArrivalOf(phase) ? perGameOrder(ordem) : ordem;
+}
+
+/** A ordem com vitórias e saldo trocados por aproveitamento e saldo por partida. */
+export function perGameOrder(order) {
+  const troca = { wins: 'win_rate', balance: 'balance_rate' };
+  return [...new Set((order || []).map((k) => troca[k] || k))];
 }
 
 /** A modalidade classifica pelos critérios de equipes (não pela ordem do torneio). */

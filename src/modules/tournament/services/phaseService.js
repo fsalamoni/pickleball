@@ -50,12 +50,12 @@ import { getMatchResult, resolveStageScoringConfig } from '../domain/scoring.js'
 import { stageFormatCompatibility } from '../domain/formatExplain.js';
 import { etapasProgress } from '../domain/americanoEtapas.js';
 import {
-  americanoComplementOf, americanoMissingPairs, planComplementMatches, WITHDRAWAL_MODE,
-  WITHDRAWAL_STAGE_TYPES, withdrawalModesFor,
+  americanoComplementOf, americanoMissingPairs, COMPLEMENT_OPPONENTS, COMPLEMENT_STAGE_TYPES, EXCEPTION_KIND,
+  normalizeExceptions, planComplementMatches, WITHDRAWAL_MODE, WITHDRAWAL_STAGE_TYPES, withdrawalModesFor,
 } from '../domain/americanoExceptions.js';
 import {
-  phaseExceptionOptions, phaseSkip, planSubstitutes, planWithdrawal, sidesWithSubstitutes,
-  stagesWithWithdrawal, withdrawalCandidates, withdrawalOf,
+  phaseExceptionOptions, phaseSkip, planLateArrival, planSubstitutes, planWithdrawal, reserveIds,
+  sidesWithSubstitutes, stagesWithLateArrival, stagesWithWithdrawal, withdrawalCandidates, withdrawalOf,
 } from '../domain/phaseExceptions.js';
 import { phaseStandings } from '../domain/phaseStandings.js';
 import { assignSchedule } from '../domain/scheduling.js';
@@ -636,7 +636,12 @@ export async function createAmericanoComplement(params, actor) {
   if (matches.length === 0) throw new Error(t('Faça o sorteio antes de gerar o jogo de complemento.'));
   const storedGroups = await listPhaseGroups(modalityId, stageIndex);
   const { groups } = phaseStandings({ modality, tournament, stageIndex, matches, storedGroups });
+  // "Nível mais próximo": o mesmo `strength` que ordena os cabeças do sorteio.
+  const levels = excecao.opponents === COMPLEMENT_OPPONENTS.LEVEL
+    ? Object.fromEntries((await listRegistrations(modalityId)).map((r) => [String(r.id), registrationToEntrant(r, modality).strength]))
+    : {};
   const plano = planComplementMatches({
+    levels,
     matches,
     standings: groups.map((g) => g.ranked.map((e) => String(e.id))),
     rule: excecao.opponents,
@@ -761,9 +766,9 @@ export async function setWithdrawalException(params, actor) {
   if (mode === WITHDRAWAL_MODE.SUBSTITUTE) {
     // Americano: substituto (outro atleta do grupo, que não pontua) no lugar
     // de quem saiu, jogo a jogo. A escolha da tela é conferida de novo aqui.
-    const trocas = planSubstitutes(matches, ids, substitutes);
+    const trocas = planSubstitutes(matches, ids, substitutes, { reserves: reserveIds(matches, regs) });
     if (trocas.some((s) => !s.in)) {
-      throw new Error(t('Não há atleta livre no grupo para substituir em todos os jogos que faltam.'));
+      throw new Error(t('Não há atleta livre para substituir em todos os jogos que faltam.'));
     }
     const porJogo = new Map();
     trocas.forEach((s) => porJogo.set(s.matchId, [...(porJogo.get(s.matchId) || []), s]));
@@ -810,4 +815,71 @@ export async function setWithdrawalException(params, actor) {
   }, actor);
   await auditar({ mode, entrants: ids, walkovers: plano.walkovers.length, dropped: plano.drop });
   return { walkovers: plano.walkovers.length, dropped: plano.drop.length };
+}
+
+/**
+ * EXCEÇÃO DE CHEGADA ATRASADA no Americano (docs/61 §7.2): quem chega na
+ * rodada X tem substituto (que não pontua) nos jogos por jogar antes dela, e
+ * a fase passa a classificar por média por jogo. Refaz do zero a cada
+ * chamada (`planLateArrival`); `entrants` vazio tira a exceção e devolve ao
+ * dono os jogos ainda não jogados.
+ *
+ * @param {{ tournamentId: string, modalityId: string, stageIndex: number, entrants?: Array<{ id: string, from_round: number }>, substitutes?: Record<string, string> }} params
+ * @param {object} actor
+ * @returns {Promise<{ substituted: number, restored: number }>}
+ */
+export async function setLateArrivalException(params, actor) {
+  const { tournamentId, modalityId, substitutes = {} } = params || {};
+  const stageIndex = Number(params?.stageIndex) || 0;
+  const modality = await getModality(modalityId);
+  if (!modality) throw new Error(t('Modalidade não encontrada.'));
+  if (modality.tournament_id !== tournamentId) throw new Error(t('Modalidade não pertence ao torneio.'));
+  const tournament = await getTournament(tournamentId);
+  if (tournament?.results_locked) {
+    throw new Error(t('Torneio bloqueado: desbloqueie as alterações para registrar a chegada atrasada.'));
+  }
+  const phase = normalizePhases(modality.stages)[stageIndex];
+  if (!phase || !COMPLEMENT_STAGE_TYPES.includes(phase.type)) {
+    throw new Error(t('A chegada atrasada vale só no Americano.'));
+  }
+  const matches = await listMatches(modalityId, stageIndex);
+  if (matches.length === 0) throw new Error(t('Faça o sorteio antes de registrar a chegada atrasada.'));
+  const regs = await listRegistrations(modalityId);
+  const ativas = new Set(regs.filter(isActiveRegistration).map((r) => String(r.id)));
+  const ultimaRodada = Math.max(0, ...matches.map((m) => Number(m.round) || 0));
+  const entrants = normalizeExceptions([{ kind: EXCEPTION_KIND.LATE_ARRIVAL, entrants: params?.entrants || [] }])[0]?.entrants || [];
+  if (entrants.some((e) => !ativas.has(e.id) || e.from_round > ultimaRodada)) {
+    throw new Error(t('Escolha atletas inscritos nesta fase e uma rodada entre 2 e {n}.', { n: ultimaRodada }));
+  }
+
+  const { trocas, updates } = planLateArrival(matches, entrants, substitutes, reserveIds(matches, regs));
+  if (trocas.some((s) => !s.in)) {
+    throw new Error(t('Não há atleta livre para substituir em todos os jogos antes da chegada.'));
+  }
+  const lote = writeBatch(db);
+  updates.forEach((u) => lote.update(doc(db, 'tournament_matches', u.matchId), {
+    side_a_ids: u.side_a_ids,
+    side_b_ids: u.side_b_ids,
+    side_a: u.side_a_ids.join('+'),
+    side_b: u.side_b_ids.join('+'),
+    substitutes: u.substitutes,
+    updated_at: serverTimestamp(),
+  }));
+  if (updates.length > 0) await lote.commit();
+  await updateModality(modalityId, {
+    stages: stagesWithLateArrival(modality.stages || [], stageIndex, entrants.length ? { entrants } : null),
+  }, actor);
+  await createAuditLog({
+    action: 'format_exception_set',
+    actor,
+    details: {
+      tournament_id: tournamentId,
+      modality_id: modalityId,
+      stage_index: stageIndex,
+      kind: 'late_arrival',
+      entrants,
+      substitutes: trocas.map((s) => ({ match: s.matchId, out: s.out, in: s.in })),
+    },
+  });
+  return { substituted: trocas.length, restored: Math.max(0, updates.length - new Set(trocas.map((s) => s.matchId)).size) };
 }

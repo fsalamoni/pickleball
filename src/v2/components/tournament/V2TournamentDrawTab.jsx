@@ -50,6 +50,7 @@ import StageExplanation from '@/modules/tournament/components/StageExplanation';
 import DirectEntryPanel from '@/v2/components/tournament/DirectEntryPanel';
 import AmericanoExceptionPanel from '@/v2/components/tournament/AmericanoExceptionPanel';
 import WithdrawalExceptionPanel from '@/v2/components/tournament/WithdrawalExceptionPanel';
+import LateArrivalExceptionPanel from '@/v2/components/tournament/LateArrivalExceptionPanel';
 import ConsolationExceptionPanel from '@/v2/components/tournament/ConsolationExceptionPanel';
 import ExceptionBadge from '@/modules/tournament/components/ExceptionBadge';
 import { americanoComplementOf } from '@/modules/tournament/domain/americanoExceptions';
@@ -447,6 +448,16 @@ function ModalityDrawBlock({ tournament, modality, isAdmin }) {
         labelOf={(id) => labelById.get(id) || id}
       />
       <WithdrawalExceptionPanel
+        modality={modality}
+        stageIndex={0}
+        matches={falhouJogos ? [] : matches}
+        matchesKnown={!falhouJogos}
+        registrations={registrations}
+        isAdmin={isAdmin && !falhouJogos}
+        locked={locked}
+        labelOf={(id) => labelById.get(id) || id}
+      />
+      <LateArrivalExceptionPanel
         modality={modality}
         stageIndex={0}
         matches={falhouJogos ? [] : matches}

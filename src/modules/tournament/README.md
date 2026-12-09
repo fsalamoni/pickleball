@@ -254,7 +254,11 @@ contexto), `setWithdrawalException` em `services/phaseService.js` e a tela
 tudo por `PhaseExceptionNotes`. No Americano a desistência não vira W.O.: o modo
 é `substitute` (`withdrawalModesFor`), `planSubstitutes` escolhe quem do grupo
 entra em cada jogo que falta (`substitutes: [{out, in}]` no jogo) e
-`substituteSkip` tira o jogo só da conta do substituto (docs/61 §7.1).
+`substituteSkip` tira o jogo só da conta do substituto (docs/61 §7.1). A
+chegada atrasada (`late_arrival`, `planLateArrival`,
+`setLateArrivalException`, `LateArrivalExceptionPanel`) usa o mesmo
+substituto antes da rodada de chegada, e com ela `effectiveTiebreakOrder`
+classifica a fase por média por jogo (`perGameOrder`, docs/61 §7.2).
 
 O complemento também vale no Americano em etapas (`etapaGroupSizes` com
 `complement`, `etapaSizesOf`, `complementoPendente` em `etapasProgress`). O

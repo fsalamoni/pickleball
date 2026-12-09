@@ -35,6 +35,7 @@ import { computeGroupSizes } from '@/modules/tournament/domain/grouping';
 import { americanoComplementOf } from '@/modules/tournament/domain/americanoExceptions';
 import AmericanoExceptionPanel from '@/v2/components/tournament/AmericanoExceptionPanel';
 import WithdrawalExceptionPanel from '@/v2/components/tournament/WithdrawalExceptionPanel';
+import LateArrivalExceptionPanel from '@/v2/components/tournament/LateArrivalExceptionPanel';
 import ConsolationExceptionPanel from '@/v2/components/tournament/ConsolationExceptionPanel';
 import ExceptionBadge from './ExceptionBadge';
 import { stageSupportsAdvance } from '@/modules/tournament/domain/progression';
@@ -351,6 +352,16 @@ function PhaseSection({
           labelOf={(id) => labelById.get(id) || id}
         />
         <WithdrawalExceptionPanel
+          modality={modality}
+          stageIndex={stageIndex}
+          matches={falhouJogos ? [] : matches}
+          matchesKnown={!falhouJogos}
+          registrations={registrations}
+          isAdmin={isAdmin && !falhouJogos}
+          locked={Boolean(tournament?.results_locked)}
+          labelOf={(id) => labelById.get(id) || id}
+        />
+        <LateArrivalExceptionPanel
           modality={modality}
           stageIndex={stageIndex}
           matches={falhouJogos ? [] : matches}
