@@ -73,7 +73,7 @@ de gestão, cartões da lista e da criação saem de `src/v2/components/competit
 11. **Ranking e DUPR com as regras do torneio** (docs/57 §14): quem lê é o
     SERVIDOR (`functions/leagueRanking.js`, usado pelo recálculo e pelo envio
     ao DUPR); vale o jogo `done` de liga fora do rascunho e do cancelamento,
-    sem atleta sem conta, W.O. só no ranking. Nas equipes cada linha só conta
+    sem atleta sem conta, W.O. só no ranking (com o motivo `wo_reason` e a regra do admin, docs/18 §12). Nas equipes cada linha só conta
     com a escalação (`matches.lineups`, gravada só pela organização no
     `result`, conferida contra as inscrições). Nunca grave ranking pelo cliente.
 12. **Os jogos de liga nos números do atleta** (docs/57 §14.2): perfil, Meu

@@ -15,6 +15,7 @@
  * temporada) e, nas escadas, `session` (a próxima sessão).
  */
 const P = require('./leaguePolicy.js');
+const { normalizeWoReason } = require('./walkoverPolicy.js');
 const LD = require('./leagueLadder.js');
 const PO = require('./leaguePlayoff.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
@@ -458,7 +459,8 @@ async function result(ctx, actor, data) {
   const regras = jogo.data().phase === 'ladder' ? {} : P.resultRules(lg.format);
   const r = P.validateResult({ games: data.games, wo_winner: data.wo_winner, dreambreaker: data.dreambreaker }, regras);
   if (!r.ok) falha('invalid-argument', `Placar inválido (${r.error}).`);
-  const patch = { games: r.games, wo_winner: r.wo_winner, dreambreaker: r.dreambreaker, status: 'done', recorded_by: actor.uid, recorded_at: ts(ctx), report: null, dispute: null, updated_at: ts(ctx) };
+  // Motivo do W.O. (docs/18 §11): o fato; a regra do admin decide quanto vale no ranking.
+  const patch = { games: r.games, wo_winner: r.wo_winner, wo_reason: r.wo_winner ? normalizeWoReason(data.wo_reason) : null, dreambreaker: r.dreambreaker, status: 'done', recorded_by: actor.uid, recorded_at: ts(ctx), report: null, dispute: null, updated_at: ts(ctx) };
   // Equipes: quem jogou cada linha (é o que leva a linha ao ranking e ao DUPR).
   if (regras.lines) patch.lineups = r.wo_winner ? null : await escalacoes(ctx, lg, jogo.data(), data.lineups, regras.lines);
   if (P.isIsoDate(data.played_date)) patch.scheduled_date = data.played_date;

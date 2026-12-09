@@ -40,7 +40,7 @@ const onDocumentDeleted = ops.vigiar(firestoreGatilhos.onDocumentDeleted);
 const onSchedule = ops.vigiar(agenda.onSchedule);
 const { isEligible } = require('./ranking');
 const {
-  requestRankingRecompute, mudouResultado,
+  requestRankingRecompute, mudouResultado, regraDoWoMudou,
   CAMPOS_PARTIDA_TORNEIO, CAMPOS_INSCRICAO, CAMPOS_JOGO_EVENTO,
 } = require('./platformRankings');
 const { recuperarSeFaltou } = require('./rankingCatchUp');
@@ -170,6 +170,15 @@ exports.recomputeRankingOnLeagueChange = onDocumentWritten(
   async (event) => {
     if (isLeagueRankingEligible(antes(event)) === isLeagueRankingEligible(depois(event))) return;
     await pedirRecalculo('league-change', { leagueId: event.params.leagueId });
+  },
+);
+
+// (3d) O admin mudou a regra do W.O. no ranking (docs/18 §11): recalcula tudo.
+exports.recomputeRankingOnPolicyChange = onDocumentWritten(
+  { ...GATILHO_RANKING, document: 'platform_settings/ranking_policy' },
+  async (event) => {
+    if (!regraDoWoMudou(antes(event), depois(event))) return;
+    await pedirRecalculo('ranking-policy', {});
   },
 );
 

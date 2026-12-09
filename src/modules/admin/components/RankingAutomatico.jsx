@@ -124,8 +124,17 @@ function ForaDoRanking({ fora }) {
       )}
       <p className="mt-2 text-gray-500">
         {t('Jogo de dia de jogo que não foi PUBLICADO não aparece aqui: ele nem chega ao servidor. Quem organiza publica em “Resultados no ranking”, dentro do dia.')}
-        {fora.semPlacar > 0 ? ` ${tn(fora.semPlacar, '{n} partida sem placar (W.O.) conta no ranking nacional e no de duplas, mas não no 2.0–8.0, que mede pelo placar.', '{n} partidas sem placar (W.O.) contam no ranking nacional e no de duplas, mas não no 2.0–8.0, que mede pelo placar.')}` : ''}
+        {fora.semPlacar > 0 ? ` ${tn(fora.semPlacar, '{n} partida sem placar (W.O.) não entra no 2.0–8.0, que mede pelo placar.', '{n} partidas sem placar (W.O.) não entram no 2.0–8.0, que mede pelo placar.')}` : ''}
       </p>
+      {fora.wo.total > 0 && (
+        <p className="mt-1 text-gray-500">
+          {t('Pela regra do W.O.: {meio} pela metade e {fora} fora do ranking nacional; {duplas} fora do de duplas.', {
+            meio: fora.wo.eloMeio,
+            fora: fora.wo.eloFora,
+            duplas: fora.wo.duplasFora,
+          })}
+        </p>
+      )}
     </div>
   );
 }

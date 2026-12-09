@@ -88,6 +88,7 @@ servidor é o único escritor** (nem o admin da plataforma escreve pelo cliente)
 | `recomputeRankingOnClubEventGame` | `club_event_games/{gameId}` (written) | `mudouResultado(..., CAMPOS_JOGO_EVENTO)` — é por aqui que a **publicação do dia de jogo** chega ao ranking | `platformRankings.js` |
 | `recomputeRankingOnLeagueMatch` | `leagues/{leagueId}/matches/{matchId}` (written) | `leagueMatchChanged` — um lado é `done` e mudou um campo de resultado (`CAMPOS_JOGO_LIGA`, inclusive a escalação) | `index.js` + `leagueRanking.js` |
 | `recomputeRankingOnLeagueChange` | `leagues/{leagueId}` (written) | muda a elegibilidade (`isLeagueRankingEligible` antes ou depois: rascunho/cancelada ⇄ valendo) | `index.js` + `leagueRanking.js` |
+| `recomputeRankingOnPolicyChange` | `platform_settings/ranking_policy` (written) | `regraDoWoMudou` — o admin trocou a regra do W.O. (docs/18 §12) | `index.js` + `platformRankings.js` |
 | `catchUpPlatformRankings` | agendada, `every 30 minutes` | compara a **impressão** da última passada com o banco; só recalcula se faltou | `rankingCatchUp.js` |
 
 Os seis gatilhos têm `timeoutSeconds: 540`, `memory: 512MiB`, e chamam

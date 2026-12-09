@@ -167,5 +167,10 @@ a tentativa do cliente era recusada pela regra e morria num `catch`).
 - Os motores existem duas vezes (cliente e Functions, que é publicado isolado).
   `functions/engines/parity.test.js` prova que são idênticos sobre 400
   partidas — **mexeu num lado, mexa no outro**.
+- **W.O.** (docs/18 §12): quanto vale no nacional e no de duplas é a regra do
+  admin por motivo — `domain/walkoverPolicy.js` (cópia em
+  `functions/walkoverPolicy.js`, paridade), lida e salva por
+  `services/rankingPolicyService.js` + `hooks/useWalkoverPolicy.js`; "pela
+  metade" é `match.weight` 0,5 no ELO. Nunca entra no 2.0–8.0 nem no DUPR.
 
 Detalhes: `docs/18-RANKINGS.md`.

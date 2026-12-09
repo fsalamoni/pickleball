@@ -1270,4 +1270,7 @@ export default {
   "As partidas esperam; ao retomar, a varredura envia o que ficou.": "Los partidos esperan; al reanudar, el barrido envía lo pendiente.",
   "Ocorrência {gravidade} no servidor": "Incidencia {gravidade} en el servidor",
   "{origem}: {mensagem} ({vezes} vez(es) na última hora)": "{origem}: {mensagem} ({vezes} vez(es) en la última hora)",
+  "Pela regra do W.O.: {meio} pela metade e {fora} fora do ranking nacional; {duplas} fora do de duplas.": "Por la regla del W.O.: {meio} a la mitad y {fora} fuera del ranking nacional; {duplas} fuera del de parejas.",
+  "{n} partidas sem placar (W.O.) não entram no 2.0–8.0, que mede pelo placar.": "{n} partidos sin marcador (W.O.) no entran en el 2.0–8.0, que mide por el marcador.",
+  "{n} partida sem placar (W.O.) não entra no 2.0–8.0, que mede pelo placar.": "{n} partido sin marcador (W.O.) no entra en el 2.0–8.0, que mide por el marcador.",
 };

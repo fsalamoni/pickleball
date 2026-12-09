@@ -22,6 +22,7 @@ import { createAuditLog } from '@/core/services/auditService';
 import { MATCH_STATUS } from '../domain/constants.js';
 import { canDiscardStageMatches } from '../domain/drawSafety.js';
 import { getMatchResult } from '../domain/scoring.js';
+import { normalizeWoReason } from '@/modules/rating/domain/walkoverPolicy.js';
 import { assignSchedule } from '../domain/scheduling.js';
 import {
   computeStageAdvance, knockoutNextRound, luckyLoserPlan, stageSupportsAdvance,
@@ -493,6 +494,8 @@ export async function recordMatchResult(matchId, payload, scoringConfig, actor) 
   const updates = {
     games: payload.games || [],
     walkover: payload.walkover || null,
+    // Motivo do W.O. (docs/18 §11): o fato; a regra do admin decide quanto vale.
+    wo_reason: payload.walkover ? normalizeWoReason(payload.wo_reason) : null,
     updated_at: serverTimestamp(),
   };
   const result = getMatchResult({ games: updates.games, walkover: updates.walkover }, scoringConfig);

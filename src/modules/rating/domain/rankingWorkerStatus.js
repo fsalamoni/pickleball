@@ -145,5 +145,13 @@ export function describeRankingExclusions(worker) {
     linhas,
     torneios,
     semPlacar: n(ex.sem_placar),
+    // Regra do W.O. do admin (`platform_settings/ranking_policy`): quantos
+    // pesaram pela metade ou ficaram fora do nacional e do de duplas.
+    wo: {
+      total: n(ex.wo?.total),
+      eloMeio: n(ex.wo?.elo_meio),
+      eloFora: n(ex.wo?.elo_fora),
+      duplasFora: n(ex.wo?.duplas_fora),
+    },
   };
 }

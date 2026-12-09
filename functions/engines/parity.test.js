@@ -212,4 +212,15 @@ describe('paridade — motor ELO', () => {
     expect(doCliente.length).toBeGreaterThan(10);
     expect(doServidor).toEqual(doCliente);
   });
+
+  it('W.O. pela metade (peso 0,5) bate nos dois lados e mexe menos que o jogo cheio', () => {
+    const matches = partidasFicticias(400, 7).map((m, i) => (i % 5 === 0 ? { ...m, weight: 0.5 } : m));
+    const doServidor = servidorRanking.computeRatings(matches, {});
+    expect(doServidor).toEqual(clienteElo(matches, {}));
+    const um = [{ side_a: ['x'], side_b: ['y'], winner: 'a', at: 1 }];
+    const cheio = servidorRanking.computeRatings(um, {}).find((p) => p.player_id === 'x').rating;
+    const meio = servidorRanking.computeRatings([{ ...um[0], weight: 0.5 }], {}).find((p) => p.player_id === 'x').rating;
+    expect(cheio - 1000).toBeGreaterThan(meio - 1000);
+    expect(meio).toBeGreaterThan(1000);
+  });
 });

@@ -21,6 +21,7 @@ import { MAX_GAMES, RESULT_ERROR_LABELS, matchWinner, validateResult } from '@/m
 import { AUTO_CONFIRM_HOURS, formatMeta, resultRules, suggestedLineup, teamPairs } from '@/modules/leagues/domain/leagueFormats';
 import { DivisionChips } from './LeagueStandings';
 import { shortDate } from './leagueUi';
+import WoReasonSelect from '@/v2/components/rating/WoReasonSelect';
 
 export default function LeagueRounds({ league, divisions, entries, matches, canManage }) {
   const { user } = useAuth();
@@ -253,6 +254,7 @@ function ResultEditor({ league, match, nome, porId, linhas, modo = 'result', onD
   });
   const [db, setDb] = useState(() => paraTexto(base.dreambreaker));
   const [wo, setWo] = useState(match.wo_winner || '');
+  const [woReason, setWoReason] = useState(match.wo_reason || 'no_show');
   const [data, setData] = useState(match.scheduled_date || '');
   // Equipes: quem jogou cada linha. Parte do que está gravado ou da ordem da equipe.
   const atletas = atletasDoJogo(match, porId);
@@ -290,7 +292,7 @@ function ResultEditor({ league, match, nome, porId, linhas, modo = 'result', onD
       await acao.mutateAsync(clear
         ? { action: 'result', leagueId: league.id, matchId: match.id, clear: true }
         : {
-          action: lancar ? 'report' : 'result', leagueId: league.id, matchId: match.id, games: r.games, wo_winner: lancar ? undefined : r.wo_winner, dreambreaker: r.dreambreaker, played_date: data || undefined,
+          action: lancar ? 'report' : 'result', leagueId: league.id, matchId: match.id, games: r.games, wo_winner: lancar ? undefined : r.wo_winner, wo_reason: !lancar && r.wo_winner ? woReason : undefined, dreambreaker: r.dreambreaker, played_date: data || undefined,
           ...(pedeEscalacao && !r.wo_winner ? { lineups: lineups.some(Boolean) ? lineups : null } : {}),
         });
       toast.success(clear ? t('Placar apagado.') : lancar ? t('Placar enviado: o outro lado confirma.') : t('Placar lançado.'));
@@ -315,6 +317,7 @@ function ResultEditor({ league, match, nome, porId, linhas, modo = 'result', onD
           ]}
         />
       </V2Field>}
+      {!lancar && wo && <WoReasonSelect id={`wo-reason-${match.id}`} value={woReason} onChange={setWoReason} />}
       {!wo && (
         <div className="space-y-2">
           {games.map((g, i) => (

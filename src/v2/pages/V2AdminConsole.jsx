@@ -79,6 +79,7 @@ import { FEATURE_FLAG_META, countFlags } from '@/core/featureFlags';
 import { setFeatureFlag, setHomePromosEnabled } from '@/core/services/platformSettingsService';
 import { db, firebaseDisabledReason, firebaseServicesEnabled } from '@/core/config/firebase';
 import RankingAutomatico from '@/modules/admin/components/RankingAutomatico';
+import WalkoverPolicyCard from '@/v2/components/admin/WalkoverPolicyCard';
 import FunctionsHealthCard from '@/modules/admin/components/FunctionsHealthCard';
 const OpsIncidentsPanel = React.lazy(() => import('@/modules/admin/components/OpsIncidentsPanel'));
 import {
@@ -485,6 +486,9 @@ function OverviewTab({ inbox, onTab }) {
 
       <div className="mt-6">
         <RankingAutomatico />
+      </div>
+      <div className="mt-4">
+        <WalkoverPolicyCard />
       </div>
     </div>
   );

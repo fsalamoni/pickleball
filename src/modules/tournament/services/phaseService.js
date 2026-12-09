@@ -799,6 +799,7 @@ export async function setWithdrawalException(params, actor) {
     batch.update(doc(db, 'tournament_matches', id), {
       games: [],
       walkover: side,
+      wo_reason: 'withdrawal',
       status: MATCH_STATUS.WALKOVER,
       winner_side: side,
       sets_a: r.sets_a,

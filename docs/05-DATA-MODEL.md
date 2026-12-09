@@ -243,6 +243,10 @@ Jogo: modalidade, fase/rodada, duplas/jogadores, placar por set, status
 Opcional `exception` (só no jogo de complemento do Americano com exceção,
 flag `format_exceptions`): `{ kind: 'americano_complement', pair: [id, id],
 borrowed: [id, id], opponents, count }` — ver `docs/61-SUGESTAO-E-EXCECOES.md` §5.
+Opcional `wo_reason` (só com `status: 'walkover'`): `no_show | withdrawal |
+injury | other` — o motivo do W.O.; a regra do admin decide quanto ele vale no
+ranking (`docs/18` §12). Ausente = `other`. O mesmo campo existe nos jogos da
+liga (`leagues/{id}/matches/{id}.wo_reason`).
 Opcional `lucky_loser_out: [id…]` (mata-mata, flag `format_exceptions`): quem
 venceu o jogo e desistiu antes do seguinte; quem perdeu segue na chave. Só vale
 enquanto essa pessoa é o vencedor gravado (`docs/61` §10).
@@ -770,7 +774,10 @@ pelo servidor**, ação `config_save` da callable `avatarAi`),
 segredo: provedores, domínio, remetente, matriz área × canal, horários,
 limites, `push.vapid_public_key` — ver `docs/49`), `messaging_status` (estado
 do domínio e dos modelos, escrito pelo servidor), `ranking_worker` (este
-escrito pelo servidor) e `functions_health` (escrito pela vigilância e pelo
+escrito pelo servidor), `ranking_policy` (a regra do W.O. no ranking:
+`walkover.{no_show|withdrawal|injury|other} = { elo: full|half|none, doubles:
+count|none }`, `walkover_preset`, `updated_at`, `updated_by` — escrito pelo
+admin; ausente = "como sempre foi"; docs/18 §12) e `functions_health` (escrito pela vigilância e pelo
 deploy das funções, `scripts/functions-health.cjs`: `check` com esperadas,
 publicadas, os nomes que faltam e os que sobram (`extra`); `deploy` com `ok`,
 erro, as funções que não subiram (`failed`), commit e `last_ok_at` — o cartão "Funções no ar" do painel admin lê) e `ops`
