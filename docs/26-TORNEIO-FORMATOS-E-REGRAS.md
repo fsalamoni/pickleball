@@ -699,5 +699,6 @@ classificação. Ver `docs/61` §7–§8.
 Ainda na mesma flag: o **Americano em etapas** com número que não fecha (6, 7,
 11…) usa grupos de 6 ou 7 com o jogo de complemento em cada etapa, e o
 **mata-mata** ganha o **lucky loser** (o vencedor que desiste antes do jogo
-seguinte dá a vaga a quem perdeu, gravado em `lucky_loser_out`). Ver
-`docs/61` §9–§10.
+seguinte dá a vaga a quem perdeu, gravado em `lucky_loser_out`) e a **chave
+de consolação** (quem perde o primeiro jogo disputa uma segunda chave, jogos
+com `bracket: 'cons'`, fora do pódio). Ver `docs/61` §9–§11.

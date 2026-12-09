@@ -44,6 +44,7 @@ function formatPublicMatchTime(iso) {
 
 function roundLabel(m) {
   if (m.third_place) return t('3º lugar');
+  if (m.bracket === 'cons') return t('Consol. R{round}', { round: m.round });
   if (m.bracket === 'gf') return m.round === 2 ? t('Final (reset)') : t('Grande final');
   if (m.bracket === 'wb') return t('Venc. R{round}', { round: m.round });
   if (m.bracket === 'lb') return t('Repesc. R{round}', { round: m.round });

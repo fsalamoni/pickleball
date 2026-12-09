@@ -23,11 +23,17 @@ import { MATCH_STATUS } from '../domain/constants.js';
 import { canDiscardStageMatches } from '../domain/drawSafety.js';
 import { getMatchResult } from '../domain/scoring.js';
 import { assignSchedule } from '../domain/scheduling.js';
-import { computeStageAdvance, luckyLoserPlan, stageSupportsAdvance } from '../domain/progression.js';
+import {
+  computeStageAdvance, knockoutNextRound, luckyLoserPlan, stageSupportsAdvance,
+} from '../domain/progression.js';
+import { isConsolationMatch } from '../domain/luckyLoser.js';
 import { recommendedSwissRounds } from '../domain/swiss.js';
 import { recommendedMexicanoRounds } from '../domain/mexicano.js';
-import { matchesWithStaleSingleGroup, groupDocsInSingleGroupStages, normalizePhase } from '../domain/phases.js';
+import {
+  matchesWithStaleSingleGroup, groupDocsInSingleGroupStages, normalizePhase, normalizePhases,
+} from '../domain/phases.js';
 import { isActiveRegistration } from '../domain/checkin.js';
+import { consolationOf, stagesWithConsolation } from '../domain/americanoExceptions.js';
 import { listRegistrations } from './registrationService.js';
 import { getModality } from './modalityService.js';
 import { logger } from '@/core/lib/logger';
@@ -256,6 +262,8 @@ async function applyStageAdvance(tournamentId, modalityId, stageIndex, modality,
   const ctx = {};
   // Disputa de 3º lugar (opcional) em fases de mata-mata.
   if (stageType === 'knockout' && stage?.third_place) ctx.thirdPlace = true;
+  // Chave de consolação (exceção à regra, docs/61).
+  if (stageType === 'knockout' && consolationOf(normalizePhase(stage || {}))) ctx.consolation = true;
   if (stageType === 'swiss' || stageType === 'mexicano') {
     // Participantes ativos = ids presentes nos jogos da fase (cobre inscrições
     // diretas e entrants formados em fases posteriores).
@@ -550,6 +558,56 @@ export async function setLuckyLoser(params, actor) {
     },
   });
   await autoAdvanceBracket({ tournamentId, modalityId, stageIndex, stageType: 'knockout' }, actor);
+  return { ok: true };
+}
+
+/**
+ * Liga ou desliga a CHAVE DE CONSOLAÇÃO de uma fase de mata-mata (exceção à
+ * regra, docs/61). Ligar só enquanto a final principal não terminou; a
+ * consolação nasce sozinha quando todos os primeiros jogos acabam (aqui mesmo,
+ * se já acabaram). Desligar só enquanto nenhum jogo dela foi disputado — os
+ * jogos ainda não disputados dela são apagados.
+ *
+ * @param {{ tournamentId: string, modalityId: string, stageIndex: number, on: boolean }} params
+ * @param {object} actor
+ */
+export async function setConsolationException(params, actor) {
+  const { tournamentId, modalityId, on = false } = params || {};
+  const stageIndex = Number(params?.stageIndex) || 0;
+  const modality = await getModality(modalityId);
+  if (!modality || modality.tournament_id !== tournamentId) throw new Error(t('Modalidade não encontrada.'));
+  if (normalizePhase(modality.stages?.[stageIndex] || {}).type !== 'knockout') {
+    throw new Error(t('A chave de consolação vale só no mata-mata.'));
+  }
+  const tSnap = await getDoc(doc(db, 'tournaments', tournamentId));
+  if (tSnap.exists() && tSnap.data()?.results_locked) {
+    throw new Error(t('Torneio bloqueado: desbloqueie as alterações para mudar a chave.'));
+  }
+  const matches = await listMatches(modalityId, stageIndex);
+  const cons = matches.filter(isConsolationMatch);
+  const batch = writeBatch(db);
+  if (on) {
+    const avanco = knockoutNextRound(matches.filter((m) => !isConsolationMatch(m)));
+    if (avanco.complete) throw new Error(t('A chave principal já terminou: não dá mais para criar a consolação.'));
+  } else {
+    const jogado = cons.some((m) => m.status === MATCH_STATUS.FINISHED || m.status === MATCH_STATUS.IN_PROGRESS);
+    if (jogado) throw new Error(t('A chave de consolação já tem jogo disputado: ela segue até o fim.'));
+    cons.forEach((m) => batch.delete(doc(db, COL, m.id)));
+  }
+  batch.update(doc(db, 'tournament_modalities', modalityId), {
+    stages: normalizePhases(stagesWithConsolation(modality.stages || [], stageIndex, on)),
+    updated_at: serverTimestamp(),
+  });
+  await batch.commit();
+  await createAuditLog({
+    action: 'format_exception_set',
+    actor,
+    details: {
+      tournament_id: tournamentId, modality_id: modalityId, stage_index: stageIndex,
+      kind: 'consolation', removed: !on, deleted: on ? 0 : cons.length,
+    },
+  });
+  if (on) await autoAdvanceBracket({ tournamentId, modalityId, stageIndex, stageType: 'knockout' }, actor);
   return { ok: true };
 }
 

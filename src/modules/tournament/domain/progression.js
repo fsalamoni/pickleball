@@ -12,11 +12,11 @@
 
 import { MATCH_STATUS } from './constants.js';
 import { tk } from '@/core/i18n';
-import { nextPowerOfTwo } from './draw.js';
+import { nextPowerOfTwo, buildKnockoutBracket, bracketSeedOrder } from './draw.js';
 import { pairSwissRound, recommendedSwissRounds } from './swiss.js';
 import { mexicanoNextRound } from './mexicano.js';
 import { nextEtapa } from './americanoEtapas.js';
-import { isLuckyLoserMatch } from './luckyLoser.js';
+import { isLuckyLoserMatch, isConsolationMatch, CONSOLATION_BRACKET } from './luckyLoser.js';
 
 /* ------------------------------ helpers --------------------------------- */
 
@@ -123,23 +123,18 @@ function isUntouched(m) {
  */
 export function knockoutNextRound(matches, options = {}) {
   if (!matches || matches.length === 0) return { pending: true };
-  const main = matches.filter((m) => !m.third_place);
+  const main = matches.filter((m) => !m.third_place && !isConsolationMatch(m));
   if (main.length === 0) return { pending: true };
-  const rounds = groupByRound(main);
-  const firstRound = Math.min(...rounds.keys());
-  const firstMatches = rounds.get(firstRound);
-  // Posições da 1ª rodada (os byes também são jogos gravados, como W.O.).
-  const firstSize = Math.max(firstMatches.length, ...firstMatches.map((m) => m.position || 0));
-  const finalRound = firstRound + Math.ceil(Math.log2(Math.max(1, firstSize)));
-  const at = (r, p) => (rounds.get(r) || []).find((m) => (m.position || 0) === p) || null;
+  const arvore = arvoreDe(main);
+  const { firstRound, finalRound, at } = arvore;
 
   const toCreate = [];
   const updates = [];
   // Confronto que deve existir na posição (r, p) com os lados a/b.
-  const ensure = (round, position, a, b, extra = {}) => {
+  const ensure = (round, position, a, b, extra = {}, arv = arvore) => {
     const existing = extra.third_place
       ? matches.find((m) => m.third_place) || null
-      : at(round, position);
+      : arv.at(round, position);
     if (!existing) {
       toCreate.push({
         round,
@@ -157,19 +152,23 @@ export function knockoutNextRound(matches, options = {}) {
     }
   };
 
-  for (let r = firstRound; r < finalRound; r += 1) {
-    const count = Math.ceil(firstSize / 2 ** (r - firstRound));
-    for (let p = 1; p <= Math.ceil(count / 2); p += 1) {
-      const fa = at(r, 2 * p - 1);
-      const fb = 2 * p <= count ? at(r, 2 * p) : null;
-      if (!fa || !isMatchDecided(fa)) continue;
-      if (2 * p <= count && (!fb || !isMatchDecided(fb))) continue;
-      const a = advancingIds(fa);
-      const b = fb ? advancingIds(fb) : [];
-      if (!a.length && !b.length) continue;
-      ensure(r + 1, p, a, b);
+  // A árvore anda confronto a confronto (vale para a principal e a consolação).
+  const avancar = (arv, extra = {}) => {
+    for (let r = arv.firstRound; r < arv.finalRound; r += 1) {
+      const count = Math.ceil(arv.firstSize / 2 ** (r - arv.firstRound));
+      for (let p = 1; p <= Math.ceil(count / 2); p += 1) {
+        const fa = arv.at(r, 2 * p - 1);
+        const fb = 2 * p <= count ? arv.at(r, 2 * p) : null;
+        if (!fa || !isMatchDecided(fa)) continue;
+        if (2 * p <= count && (!fb || !isMatchDecided(fb))) continue;
+        const a = advancingIds(fa);
+        const b = fb ? advancingIds(fb) : [];
+        if (!a.length && !b.length) continue;
+        ensure(r + 1, p, a, b, extra, arv);
+      }
     }
-  }
+  };
+  avancar(arvore);
 
   // Disputa de 3º lugar: os perdedores das duas semifinais.
   if (options.thirdPlace && finalRound - 1 >= firstRound) {
@@ -184,13 +183,115 @@ export function knockoutNextRound(matches, options = {}) {
     }
   }
 
+  // CHAVE DE CONSOLAÇÃO (exceção, docs/61): nasce de uma vez quando todos os
+  // primeiros jogos terminam; depois anda como a principal. Enquanto ela não
+  // tem campeão, a fase não está concluída.
+  let consolacaoAberta = false;
+  if (options.consolation) {
+    const cons = matches.filter(isConsolationMatch);
+    if (cons.length === 0) {
+      const entrants = consolationEntrants(arvore);
+      if (entrants === null) consolacaoAberta = true;
+      else if (entrants.length >= 2) toCreate.push(...consolationFirstRound(entrants));
+    } else {
+      const arvCons = arvoreDe(cons);
+      avancar(arvCons, { bracket: CONSOLATION_BRACKET });
+      const finalCons = arvCons.at(arvCons.finalRound, 1);
+      consolacaoAberta = !finalCons || !isMatchDecided(finalCons);
+    }
+  }
+
   if (toCreate.length || updates.length) {
     const nextRound = toCreate.length ? Math.max(...toCreate.map((m) => m.round)) : finalRound;
     return { matches: toCreate, updates, nextRound };
   }
   const final = at(finalRound, 1);
-  if (final && isMatchDecided(final)) return { complete: true, championIds: matchWinnerIds(final) };
+  if (final && isMatchDecided(final) && !consolacaoAberta) {
+    return { complete: true, championIds: matchWinnerIds(final) };
+  }
   return { pending: true };
+}
+
+/** A estrutura de uma árvore de mata-mata a partir dos jogos gravados. */
+function arvoreDe(lista) {
+  const rounds = groupByRound(lista);
+  const firstRound = Math.min(...rounds.keys());
+  const firstMatches = rounds.get(firstRound);
+  // Posições da 1ª rodada (os byes também são jogos gravados, como W.O.).
+  const firstSize = Math.max(firstMatches.length, ...firstMatches.map((m) => m.position || 0));
+  const finalRound = firstRound + Math.ceil(Math.log2(Math.max(1, firstSize)));
+  const at = (r, p) => (rounds.get(r) || []).find((m) => (m.position || 0) === p) || null;
+  return { firstRound, firstSize, finalRound, at };
+}
+
+/** Perdeu JOGANDO: jogo disputado, com placar — não W.O. nem lucky loser. */
+function perdeuJogando(m) {
+  return isMatchDecided(m) && m.status === MATCH_STATUS.FINISHED && !m.walkover
+    && (m.side_a_ids || []).length > 0 && (m.side_b_ids || []).length > 0
+    && !isLuckyLoserMatch(m);
+}
+
+/**
+ * Quem entra na CHAVE DE CONSOLAÇÃO: quem perdeu o PRIMEIRO jogo que disputou
+ * na chave principal — o jogo da 1ª rodada ou, para quem passou direto (bye),
+ * o da 2ª. Perder por W.O. (ou como quem desistiu) não dá vaga.
+ *
+ * Cada um leva o NÚMERO DE CABEÇA da posição que ocupava na chave principal
+ * (ordem canônica), e a lista sai nessa ordem: na consolação os byes vão aos
+ * melhores, como na principal.
+ *
+ * @returns {Array<{ ids: string[], seed: number }>|null} `null` enquanto algum
+ *   primeiro jogo não terminou; `[]` numa chave pequena demais (até 4 vagas,
+ *   em que a consolação repetiria a disputa de 3º).
+ */
+export function consolationEntrants(arvore) {
+  const { firstRound, firstSize, at } = arvore;
+  if (firstSize < 4) return [];
+  const ordem = bracketSeedOrder(nextPowerOfTwo(firstSize * 2));
+  const out = [];
+  for (let q = 1; q <= firstSize; q += 1) {
+    const m = at(firstRound, q);
+    if (!m) continue;
+    const a = m.side_a_ids || [];
+    const b = m.side_b_ids || [];
+    const seedDe = (lado) => ordem[2 * (q - 1) + (lado === 'a' ? 0 : 1)] || 0;
+    if (a.length && b.length) {
+      if (!isMatchDecided(m)) return null;
+      if (perdeuJogando(m)) {
+        const lado = m.winner_side === 'a' ? 'b' : 'a';
+        out.push({ ids: (lado === 'a' ? a : b).map(String), seed: seedDe(lado) });
+      }
+    } else if (a.length || b.length) {
+      // Passou direto: o primeiro jogo dele é o da 2ª rodada.
+      const lado = a.length ? 'a' : 'b';
+      const quem = (a.length ? a : b).map(String);
+      const r2 = at(firstRound + 1, Math.ceil(q / 2));
+      if (!r2 || !isMatchDecided(r2)) return null;
+      if (perdeuJogando(r2) && sameIds((matchLoserIds(r2) || []).map(String), quem)) {
+        out.push({ ids: quem, seed: seedDe(lado) });
+      }
+    }
+  }
+  return out.sort((x, y) => x.seed - y.seed);
+}
+
+/** A 1ª rodada da consolação: uma chave nova, cabeças pela ordem da principal. */
+function consolationFirstRound(entrants) {
+  const chaves = entrants.map((_, i) => String(i));
+  const { matches } = buildKnockoutBracket(chaves, { seedCount: chaves.length });
+  const ladoDe = (k) => (k == null ? [] : entrants[Number(k)].ids);
+  return matches.map((m) => {
+    const a = ladoDe(m.side_a);
+    const b = ladoDe(m.side_b);
+    return {
+      bracket: CONSOLATION_BRACKET,
+      round: 1,
+      position: m.position,
+      side_a: sideFromIds(a),
+      side_b: sideFromIds(b),
+      bye: !a.length || !b.length,
+    };
+  });
 }
 
 /**
@@ -212,13 +313,29 @@ export function luckyLoserPlan(matches, matchId, opts = {}) {
   const lista = matches || [];
   const m = lista.find((x) => x.id === matchId);
   if (!m) return { error: tk('Jogo não encontrado.') };
-  const principais = lista.filter((x) => !x.third_place);
+  const principais = lista.filter((x) => !x.third_place && !isConsolationMatch(x));
   if (m.third_place) return { error: tk('A disputa de 3º lugar não tem jogo seguinte.') };
-  const rounds = groupByRound(principais);
-  const firstRound = Math.min(...rounds.keys());
-  const firstMatches = rounds.get(firstRound);
-  const firstSize = Math.max(firstMatches.length, ...firstMatches.map((x) => x.position || 0));
-  const finalRound = firstRound + Math.ceil(Math.log2(Math.max(1, firstSize)));
+  if (isConsolationMatch(m)) return { error: tk('Na chave de consolação quem desiste leva W.O. no jogo seguinte.') };
+  // Com a consolação já sorteada, quem perdeu o 1º jogo já tem lugar nela:
+  // trocar o perdedor agora deixaria alguém nas duas chaves (ou em nenhuma).
+  const consolacao = lista.filter(isConsolationMatch);
+  if (consolacao.length > 0) {
+    const naConsolacao = new Set(consolacao.flatMap((x) => [...(x.side_a_ids || []), ...(x.side_b_ids || [])]).map(String));
+    const lados = [...(m.side_a_ids || []), ...(m.side_b_ids || [])].map(String);
+    if (lados.some((id) => naConsolacao.has(id))) {
+      return { error: tk('A chave de consolação já foi sorteada com quem perdeu este jogo.') };
+    }
+    // Desfazer devolveria ao 1º jogo perdido alguém que ficou fora da consolação.
+    const perdedor = String((matchLoserIds(m) || [])[0] || '');
+    const primeiro = principais
+      .filter((x) => (x.side_a_ids || []).length && (x.side_b_ids || []).length
+        && [...x.side_a_ids, ...x.side_b_ids].map(String).includes(perdedor))
+      .sort((x, y) => (x.round || 1) - (y.round || 1))[0];
+    if (opts.undo && perdedor && primeiro?.id === m.id) {
+      return { error: tk('A chave de consolação já foi sorteada: desfazer deixaria quem perdeu fora dela.') };
+    }
+  }
+  const { finalRound } = arvoreDe(principais);
   const r = m.round || 1;
   if (r >= finalRound) return { error: tk('Na final não há jogo seguinte.') };
   const proximo = principais.find((x) => (x.round || 1) === r + 1 && (x.position || 0) === Math.ceil((m.position || 1) / 2));
@@ -555,7 +672,9 @@ export function doubleEliminationNextMatches(matches, participantCount) {
  * @param {{ participantIds?: string[], participantCount?: number, seed?: string, totalRounds?: number }} ctx
  */
 export function computeStageAdvance(stageType, matches, ctx = {}) {
-  if (stageType === 'knockout') return knockoutNextRound(matches, { thirdPlace: ctx.thirdPlace });
+  if (stageType === 'knockout') {
+    return knockoutNextRound(matches, { thirdPlace: ctx.thirdPlace, consolation: ctx.consolation });
+  }
   if (stageType === 'swiss') {
     return swissNextRound(matches, ctx.participantIds || [], {
       seed: ctx.seed,

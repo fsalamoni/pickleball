@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describeAmericanoComplement, isComplementMatch } from '../domain/americanoExceptions.js';
-import { isLuckyLoserMatch } from '../domain/luckyLoser.js';
+import { isConsolationMatch, isLuckyLoserMatch } from '../domain/luckyLoser.js';
 import { describePhaseExceptions } from '../domain/phaseExceptions.js';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -21,6 +21,9 @@ export default function ExceptionBadge({ match, className = '' }) {
   } else if (isLuckyLoserMatch(match)) {
     rotulo = t('Exceção à regra · lucky loser');
     titulo = t('O vencedor deste jogo desistiu antes do próximo, e quem perdeu seguiu na chave no lugar dele.');
+  } else if (isConsolationMatch(match)) {
+    rotulo = t('Exceção à regra · consolação');
+    titulo = t('Jogo da chave de consolação: quem perdeu o primeiro jogo na chave principal joga de novo. Não muda o pódio.');
   } else {
     return null;
   }

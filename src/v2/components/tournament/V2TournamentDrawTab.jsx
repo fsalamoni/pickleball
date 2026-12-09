@@ -50,6 +50,7 @@ import StageExplanation from '@/modules/tournament/components/StageExplanation';
 import DirectEntryPanel from '@/v2/components/tournament/DirectEntryPanel';
 import AmericanoExceptionPanel from '@/v2/components/tournament/AmericanoExceptionPanel';
 import WithdrawalExceptionPanel from '@/v2/components/tournament/WithdrawalExceptionPanel';
+import ConsolationExceptionPanel from '@/v2/components/tournament/ConsolationExceptionPanel';
 import ExceptionBadge from '@/modules/tournament/components/ExceptionBadge';
 import { americanoComplementOf } from '@/modules/tournament/domain/americanoExceptions';
 import { t, fmtData, fmtLista } from '@/core/i18n';
@@ -63,6 +64,7 @@ function formatMatchTime(iso) {
 
 function roundLabel(m) {
   if (m.third_place) return t('Disputa de 3º lugar');
+  if (m.bracket === 'cons') return t('Consolação R{round}', { round: m.round });
   if (m.bracket === 'gf') return m.round === 2 ? t('Final (reset)') : t('Grande final');
   if (m.bracket === 'wb') return t('Vencedores R{round}', { round: m.round });
   if (m.bracket === 'lb') return t('Repescagem R{round}', { round: m.round });
@@ -453,6 +455,14 @@ function ModalityDrawBlock({ tournament, modality, isAdmin }) {
         isAdmin={isAdmin && !falhouJogos}
         locked={locked}
         labelOf={(id) => labelById.get(id) || id}
+      />
+      <ConsolationExceptionPanel
+        modality={modality}
+        stageIndex={0}
+        matches={falhouJogos ? [] : matches}
+        matchesKnown={!falhouJogos}
+        isAdmin={isAdmin && !falhouJogos}
+        locked={locked}
       />
 
         {/* ⚠️ Os jogos não carregaram: a tela NÃO sabe se a fase foi sorteada.

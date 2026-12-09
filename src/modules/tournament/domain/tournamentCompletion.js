@@ -24,6 +24,7 @@ import { recommendedSwissRounds } from './swiss.js';
 import { recommendedMexicanoRounds } from './mexicano.js';
 import { etapasProgress } from './americanoEtapas.js';
 import { normalizePhase } from './phases.js';
+import { consolationOf } from './americanoExceptions.js';
 
 const PENDING_STATUSES = new Set([MATCH_STATUS.SCHEDULED, MATCH_STATUS.IN_PROGRESS]);
 
@@ -51,7 +52,11 @@ export function isModalityFinalStageReached(modality, modalityMatches = []) {
 /** Deriva o contexto de avanço a partir dos jogos da fase final (como o serviço). */
 function deriveAdvanceCtx(stageType, stage, stageMatches) {
   if (stageType === 'knockout') {
-    return { thirdPlace: Boolean(stage?.third_place) };
+    return {
+      thirdPlace: Boolean(stage?.third_place),
+      // Com a chave de consolação, a modalidade só termina quando ela termina.
+      consolation: Boolean(consolationOf(normalizePhase(stage || {}))),
+    };
   }
   if (stageType === 'swiss' || stageType === 'mexicano') {
     const ids = new Set();

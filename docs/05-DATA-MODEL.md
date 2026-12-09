@@ -246,6 +246,9 @@ borrowed: [id, id], opponents, count }` — ver `docs/61-SUGESTAO-E-EXCECOES.md`
 Opcional `lucky_loser_out: [id…]` (mata-mata, flag `format_exceptions`): quem
 venceu o jogo e desistiu antes do seguinte; quem perdeu segue na chave. Só vale
 enquanto essa pessoa é o vencedor gravado (`docs/61` §10).
+`bracket: 'cons'` (mata-mata com a exceção `{ kind: 'consolation' }` na fase,
+flag `format_exceptions`): jogo da chave de consolação, fora do pódio e da
+classificação da chave principal (`docs/61` §11). Valor gravado: nunca renomeie.
 
 ### `tournament_groups/{id}`
 Grupos da fase de grupos (composição e classificação por grupo).

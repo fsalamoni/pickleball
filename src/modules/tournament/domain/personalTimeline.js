@@ -112,6 +112,7 @@ function placarDe(m) {
 
 function rotuloDaRodada(m, colunas) {
   if (m.third_place) return t('Disputa de 3º lugar');
+  if (m.bracket === 'cons') return t('Consolação · rodada {r}', { r: m.round });
   if (m.bracket === 'gf') return Number(m.round) === 2 ? t('Grande final · desempate') : t('Grande final');
   if (m.bracket === 'lb') return t('Repescagem · rodada {r}', { r: m.round });
   if (m.group) return t('{grupo} · rodada {r}', { grupo: /grupo|etapa/i.test(m.group) ? m.group : t('Grupo {g}', { g: m.group }), r: m.round || 1 });
@@ -353,6 +354,10 @@ function projecaoNaChave(lista, regId, temTerceiro, nomeDoLado) {
       return { kind: 'third_place', roundLabel: t('Disputa de 3º lugar'), text: t('Contra o outro semifinalista que perder.') };
     }
     if (tp && ci === cols.length - 2) return null; // o jogo de 3º já existe: aparece na lista
+    // Segue na chave de consolação (docs/61): os jogos dela aparecem na lista.
+    if (lista.some((m) => m?.bracket === 'cons' && (ladoIds(m, 'a').includes(regId) || ladoIds(m, 'b').includes(regId)))) {
+      return null;
+    }
     return { kind: 'eliminated', roundLabel: cols[ci].label, text: t('Parou em: {rodada}.', { rodada: cols[ci].label }) };
   }
   if (ci === cols.length - 1) {
