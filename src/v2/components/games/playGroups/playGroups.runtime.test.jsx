@@ -28,7 +28,8 @@ const dia = { participants: [], games: [], ctx: null };
 
 vi.mock('sonner', () => ({ toast: { success: (...a) => toast.success(...a), error: (...a) => toast.error(...a) } }));
 vi.mock('@/core/lib/FirebaseAuthContext', () => ({ useAuth: () => auth }));
-vi.mock('@/core/lib/FeatureFlagsContext', () => ({ useFeatureFlag: () => false }));
+const flagsTeste = {};
+vi.mock('@/core/lib/FeatureFlagsContext', () => ({ useFeatureFlag: (k) => Boolean(flagsTeste[k]) }));
 vi.mock('@/modules/athletes/hooks/useAthletes', () => ({ useAthletes: () => ({ data: [] }) }));
 vi.mock('@/modules/games/hooks/usePlayGroupMutations', () => ({
   useSetPlayGroups: () => ({ ...semMutacao, mutateAsync: mut.salvarGrupos }),
@@ -171,6 +172,31 @@ describe('cartão Grupos', () => {
     const { groups, policy } = mut.salvarGrupos.mock.calls[0][0];
     expect(groups.map((g) => g.name)).toEqual(['Iniciante', 'Intermediário', 'Avançado']);
     expect(policy).toBe('queue');
+  });
+
+  it('⭐ com format_planner, a turma grande ganha a sugestão por nível — grupos, quadras e cada pessoa no seu', async () => {
+    const turma = Array.from({ length: 16 }, (_, i) => P(`p${i}`, `P${i}`, { level_value: 2.5 + i * 0.15 }));
+    turma.push(P('x', 'Sem nível'));
+    await renderCard({ participants: turma, courts: 4 }, { grupos: [] });
+    expect(container.textContent).not.toContain('Sugestão para a turma de hoje');
+
+    flagsTeste.format_planner = true;
+    try {
+      await renderCard({ participants: turma, courts: 4 }, { grupos: [] });
+      expect(container.textContent).toContain('Sugestão para a turma de hoje');
+      expect(container.textContent).toMatch(/Nível até \d,\d\d/);
+      expect(container.textContent).toContain('1 pessoa sem nível conhecido entra no grupo do meio.');
+      await click(botao('Usar esta sugestão'));
+      await act(async () => {});
+      const { groups } = mut.salvarGrupos.mock.calls[0][0];
+      expect(groups).toHaveLength(2);
+      expect(groups.flatMap((g) => g.courts)).toEqual([1, 2, 3, 4]);
+      const distribuidos = mut.distribuir.mock.calls[0][0];
+      expect(distribuidos).toHaveLength(17);
+      expect(new Set(distribuidos.map((a) => a.groupId))).toEqual(new Set(groups.map((g) => g.id)));
+    } finally {
+      delete flagsTeste.format_planner;
+    }
   });
 
   it('criar do zero abre o editor inline, sem modal', async () => {

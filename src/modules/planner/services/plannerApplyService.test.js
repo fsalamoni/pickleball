@@ -58,6 +58,15 @@ describe('aplicar um cenário', () => {
     ]);
   });
 
+  it('torneio avulso: cria no torneio dado, sem abrir torneio de evento; dia de jogo é recusado', async () => {
+    const vazia = { ...actions[0], people: [] };
+    await applyPlannerActions({ tournamentId: 'TX', actions: [vazia], progress: {}, actor });
+    expect(m.openEventTournament).not.toHaveBeenCalled();
+    expect(m.createModality).toHaveBeenCalledWith('TX', { name: 'x' }, actor);
+    expect(m.createRegistration).not.toHaveBeenCalled();
+    await expect(applyPlannerActions({ tournamentId: 'TX', actions, progress: {}, actor })).rejects.toThrow('evento');
+  });
+
   it('continuar depois de uma falha não repete o que já foi feito', async () => {
     m.createRegistration.mockResolvedValueOnce('R').mockRejectedValueOnce(new Error('rede'));
     const progress = {};

@@ -22,7 +22,7 @@ import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Info, LayoutGrid, Pencil, PauseCircle, PlayCircle,
-  Plus, Trash2, UsersRound, Users, Wand2,
+  Plus, Sparkles, Trash2, UsersRound, Users, Wand2,
 } from 'lucide-react';
 
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -40,7 +40,10 @@ import { useAssignPlayGroups, useSetPlayGroups } from '@/modules/games/hooks/use
 import { PlayGroupBadge, NoGroupBadge } from './PlayGroupBadge';
 import GroupEditor from './GroupEditor';
 import DistributePanel from './DistributePanel';
-import { t, tn } from '@/core/i18n';
+import { fmtLista, t, tn } from '@/core/i18n';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { rosterGroupAssignments, suggestRosterGroups } from '@/modules/planner/domain/rosterGroups';
 
 const NOVO = '__novo__';
 
@@ -158,7 +161,45 @@ function LinhaDoGrupo({
   );
 }
 
-function Convite({ podeConfigurar, salvando, onModelo, onZero }) {
+/**
+ * "Sugestão para a turma de hoje" (docs/61 §14, flag `format_planner`): os
+ * grupos por nível de QUEM VEIO, com as quadras já repartidas. Só aparece com
+ * gente suficiente para dois grupos (`suggestRosterGroups` devolve `null`).
+ */
+function SugestaoDaTurma({ sugestao, salvando, onUsar }) {
+  return (
+    <div className="space-y-3 rounded-lg border border-gray-100 bg-gray-50 p-3" data-dica="dia-sugerir-organizacao">
+      <div>
+        <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
+          <Sparkles className="h-4 w-4" aria-hidden="true" /> {t('Sugestão para a turma de hoje')}
+        </p>
+        <p className="mt-1 text-xs leading-5 text-gray-500">
+          {t('Grupos pelo nível de quem está no dia, com as quadras repartidas pelo tamanho de cada um. Cada pessoa já entra no seu grupo.')}
+        </p>
+      </div>
+      <ul className="space-y-1">
+        {sugestao.groups.map((g, i) => (
+          <li key={g.id} className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-semibold text-ink">{g.name}</span>
+            <span className="text-gray-500">
+              {tn(sugestao.sizes[i], '{n} pessoa', '{n} pessoas')} · {tn(g.courts.length, '{n} quadra', '{n} quadras')} ({fmtLista(g.courts.map(String))})
+            </span>
+          </li>
+        ))}
+      </ul>
+      {sugestao.unknown > 0 && (
+        <p className="text-xs leading-5 text-gray-500">
+          {tn(sugestao.unknown, '{n} pessoa sem nível conhecido entra no grupo do meio.', '{n} pessoas sem nível conhecido entram no grupo do meio.')}
+        </p>
+      )}
+      <V2Button type="button" size="sm" onClick={onUsar} disabled={salvando}>
+        {t('Usar esta sugestão')}
+      </V2Button>
+    </div>
+  );
+}
+
+function Convite({ podeConfigurar, salvando, onModelo, onZero, sugestao = null, onSugestao }) {
   if (!podeConfigurar) return null;
   return (
     <div className="space-y-4">
@@ -168,6 +209,7 @@ function Convite({ podeConfigurar, salvando, onModelo, onZero }) {
           {t('Cada grupo tem a sua fila e joga entre si — por nível, por tipo de dupla ou só uma turma. As quadras, a ordem e as regras de cada um você ajusta depois.')}
         </p>
       </div>
+      {sugestao && <SugestaoDaTurma sugestao={sugestao} salvando={salvando} onUsar={onSugestao} />}
       <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100 bg-white">
         {PLAY_GROUP_TEMPLATES.map((modelo) => (
           <li key={modelo.id} className="flex flex-wrap items-center gap-3 p-3">
@@ -254,6 +296,11 @@ export default function PlayGroupsCard({
     () => groupsConfigWarnings(config, { courts, participants }),
     [config, courts, participants],
   );
+  const sugerirOn = useFeatureFlag(FEATURE_FLAG.FORMAT_PLANNER);
+  const sugestao = useMemo(
+    () => (sugerirOn && podeConfigurar && !temGrupos ? suggestRosterGroups({ participants, courts }) : null),
+    [sugerirOn, podeConfigurar, temGrupos, participants, courts],
+  );
 
   if (!grupos.configuravel) return null;
   if (!podeConfigurar && !temGrupos) return null;
@@ -298,6 +345,15 @@ export default function PlayGroupsCard({
     } catch (err) {
       toast.error(err?.message || t('Não foi possível distribuir.'));
     }
+  };
+
+  // Grava os grupos e, para quem conduz, já põe cada pessoa no seu — pelos
+  // mesmos dois caminhos de "Usar este" e "Distribuir por nível".
+  const usarSugestao = async () => {
+    const s = sugestao;
+    if (!s) return;
+    const ok = await salvar(s.groups, config.policy, canManage ? null : t('Grupos criados — ajuste o que precisar.'));
+    if (ok && canManage) await aplicarDistribuicao(rosterGroupAssignments(participants, s.groups));
   };
 
   const confirmarRemocao = async () => {
@@ -357,6 +413,8 @@ export default function PlayGroupsCard({
             salvando={salvando}
             onModelo={(id) => salvar(buildTemplateGroups(id), config.policy, t('Grupos criados — ajuste o que precisar.'))}
             onZero={() => setEditando(NOVO)}
+            sugestao={sugestao}
+            onSugestao={usarSugestao}
           />
         )}
 

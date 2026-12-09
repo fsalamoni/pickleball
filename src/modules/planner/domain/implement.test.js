@@ -28,6 +28,15 @@ describe('implementar um cenário', () => {
     expect(a.modality.name).toBe('Todos · Americano');
   });
 
+  it('no torneio avulso (register: false) a modalidade nasce vazia e ninguém fica de fora', () => {
+    const people = gente(0, 8);
+    const scenario = { turns: [{ turnId: 'noite', segments: [{ format: PLAN_FORMAT.AMERICANO, gender: null, people: [...people.keys()], courts: 2, exception: null }] }] };
+    const [a] = scenarioActions(scenario, { turns, date: '2026-12-20', matchMinutes: 20, people, register: false });
+    expect(a.people).toEqual([]);
+    expect(a.skipped).toEqual([]);
+    expect(a.modality.max_entries).toBe(8);
+  });
+
   it('o complemento do Americano e a consolação viram exceções das fases', () => {
     const americano = normalizePhases(stagesFor({ format: PLAN_FORMAT.AMERICANO, exception: PLAN_EXCEPTION.COMPLEMENT }));
     expect(americano[0].exceptions.map((e) => e.kind)).toEqual(['americano_complement']);

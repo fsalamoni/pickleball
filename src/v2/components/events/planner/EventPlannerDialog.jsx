@@ -6,19 +6,18 @@
  *
  * As pessoas vêm dos participantes do evento; categoria e turno de cada uma
  * podem ser ajustados aqui só para a simulação, e dá para acrescentar quem
- * ainda não está na lista.
+ * ainda não está na lista. Turnos, preferências e cenários são as MESMAS peças
+ * do torneio avulso (`v2/components/planner/PlannerParts`).
  */
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowDown, ArrowUp, Plus, Save, Sparkles, Trash2, Users, Wand2 } from 'lucide-react';
+import { Plus, Save, Sparkles, Trash2, Users } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import {
-  V2Badge, V2Button, V2EmptyState, V2ErrorState, V2FilterChip, V2Field, V2Input, V2Select, V2Skeleton, V2Surface,
+  V2Badge, V2Button, V2ErrorState, V2Field, V2Input, V2Select, V2Skeleton, V2Surface,
 } from '@/v2/ui/primitives';
-import { V2NumberInput } from '@/v2/ui/V2NumberInput';
 import {
-  ALL_TURNS, DEFAULT_TURNS, MATCH_PACES, OUT_REASON, PLAN_FORMAT_META, PLAN_FORMATS, PLAN_PRIORITY,
-  PLAN_PRIORITY_LABEL, PLAN_STRATEGY_META, suggestScenarios,
+  ALL_TURNS, DEFAULT_TURNS, MATCH_PACES, PLAN_FORMATS, suggestScenarios,
 } from '@/modules/planner/domain/planner';
 import { draftFromState, personTurn, stateFromDraft } from '@/modules/planner/domain/draft';
 import { usePlannerDraft, useSavePlannerDraft } from '@/modules/planner/hooks/usePlannerDraft';
@@ -28,48 +27,12 @@ import { playGenderOf } from '@/modules/athletes/domain/profileMeta';
 import { formatDuprRating } from '@/core/domain/duprRating';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
-import { t, tk } from '@/core/i18n';
+import { t } from '@/core/i18n';
+import {
+  DEFAULT_PRIORITIES, GENDER_OPTIONS, PreferencesEditor, ScenarioList, TurnsEditor, paceMinutes,
+} from '@/v2/components/planner/PlannerParts';
 
 const ImplementScenarioPanel = lazy(() => import('./ImplementScenarioPanel'));
-
-const MAX_TURNS = 3;
-const GENDER_OPTIONS = [
-  { value: '', label: tk('Sem categoria') },
-  { value: 'female', label: tk('Feminina') },
-  { value: 'male', label: tk('Masculina') },
-];
-const OUT_LABEL = {
-  [OUT_REASON.FEW]: tk('menos de 4 pessoas no turno'),
-  [OUT_REASON.UNPAIRED]: tk('sobrou sem dupla'),
-  [OUT_REASON.NO_TURN]: tk('sem turno'),
-  [OUT_REASON.NO_FIT]: tk('nenhum formato coube no horário e nas quadras'),
-};
-const DEFAULT_PRIORITIES = [PLAN_PRIORITY.MAX_GAMES, PLAN_PRIORITY.EQUAL_GAMES];
-
-const novoTurno = (n) => ({ id: `t${Date.now()}${n}`, label: `${t('Turno')} ${n}`, start: '18:00', end: '22:00', courts: 4 });
-
-function segmentTitle(g) {
-  const cat = g.gender === 'female' ? t('Feminina') : g.gender === 'male' ? t('Masculina') : t('Todos');
-  if (g.levelMin == null && g.levelMax == null) return cat;
-  const nivel = g.levelMin == null
-    ? t('até {max}', { max: formatDuprRating(g.levelMax) })
-    : g.levelMax == null
-      ? t('{min} ou mais', { min: formatDuprRating(g.levelMin) })
-      : t('{min} a {max}', { min: formatDuprRating(g.levelMin), max: formatDuprRating(g.levelMax) });
-  return `${cat} · ${nivel}`;
-}
-
-function segmentDetail(g) {
-  const partes = [];
-  if (g.pairs) partes.push(t('{n} duplas', { n: g.pairs }));
-  if (Array.isArray(g.groups) && g.groups.length) partes.push(t('grupos de {sizes}', { sizes: g.groups.join(', ') }));
-  if (g.etapas) partes.push(t('{n} etapas', { n: g.etapas }));
-  if (g.rounds) partes.push(t('{n} rodadas', { n: g.rounds }));
-  partes.push(t('{n} jogos', { n: g.matches }));
-  return partes.join(' · ');
-}
-
-const gamesText = (g) => (g.min === g.max ? t('{n} jogos por pessoa', { n: g.min }) : t('{min} a {max} jogos por pessoa', { min: g.min, max: g.max }));
 
 export default function EventPlannerDialog({ event, open, onOpenChange }) {
   const allowExceptions = useFeatureFlag(FEATURE_FLAG.FORMAT_EXCEPTIONS);
@@ -87,7 +50,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
   const [extraName, setExtraName] = useState('');
   const [extraGender, setExtraGender] = useState('');
   const [result, setResult] = useState(null);
-  const [aberto, setAberto] = useState(null); // segmento com os nomes à mostra
+  const [rodada, setRodada] = useState(0); // cada sugestão nova recolhe os nomes abertos
   const [implementar, setImplementar] = useState(null); // id do cenário sendo criado
   // O rascunho guardado no servidor (docs/61 §12.5): sem ele carregado, nada
   // se guarda — gravar por cima de um rascunho que não se viu apagaria o dele.
@@ -113,9 +76,8 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
   const answers = useMemo(() => rascunho.data?.answers || {}, [rascunho.data]);
   const respostas = Object.keys(answers).length;
 
-  const matchMinutes = pace === 'custom'
-    ? Number(customMinutes) || 20
-    : MATCH_PACES.find((p) => p.id === pace)?.minutes || 20;
+  const matchMinutes = paceMinutes(pace, customMinutes);
+  const limpar = () => setResult(null);
 
   const pessoas = useMemo(() => [
     ...pool.people.map((p) => {
@@ -142,32 +104,21 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
   const mudarPessoa = (id, campo, valor) => {
     if (extras.some((x) => x.id === id)) setExtras((xs) => xs.map((x) => (x.id === id ? { ...x, [campo]: valor } : x)));
     else setOverrides((o) => ({ ...o, [id]: { ...o[id], [campo]: valor } }));
-    setResult(null);
+    limpar();
   };
   const todosNoTurno = (turn) => {
     if (!turn) return;
     setOverrides(Object.fromEntries(pool.people.map((p) => [p.uid, { ...overrides[p.uid], turn }])));
     setExtras((xs) => xs.map((x) => ({ ...x, turn })));
-    setResult(null);
+    limpar();
   };
   const acrescentar = () => {
     const name = extraName.trim();
     if (!name) return;
     setExtras((xs) => [...xs, { id: `sim-${Date.now()}`, name, status: 'sim', include: true, gender: extraGender, level: null, turn: ALL_TURNS, extra: true }]);
     setExtraName('');
-    setResult(null);
+    limpar();
   };
-
-  const mudarTurno = (i, campo, valor) => { setTurns((ts) => ts.map((x, j) => (j === i ? { ...x, [campo]: valor } : x))); setResult(null); };
-  const moverPrioridade = (i, d) => {
-    setPriorities((ps) => {
-      const out = [...ps];
-      [out[i], out[i + d]] = [out[i + d], out[i]];
-      return out;
-    });
-    setResult(null);
-  };
-  const alternar = (setter, lista, id) => { setter(lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id]); setResult(null); };
 
   const salvarRascunho = async ({ ask = askTurn, aviso = true } = {}) => {
     if (!rascunho.isSuccess) return;
@@ -183,7 +134,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
   const sugerir = () => {
     // Quem sugere guarda junto o que preencheu (sem aviso: não é o que pediu).
     salvarRascunho({ aviso: false });
-    setAberto(null);
+    setRodada((n) => n + 1);
     setImplementar(null);
     setResult(suggestScenarios({
       people: incluidas.map((p) => ({ id: p.id, gender: p.gender || null, level: p.level, turns: [p.turn] })),
@@ -211,47 +162,15 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
         )}
         {rascunho.isLoading ? <V2Skeleton className="h-64 rounded-3xl" /> : (
         <div className="space-y-5">
-          <V2Surface className="space-y-3">
-            <h3 className="font-display text-base font-bold text-ink">{t('Turnos e quadras')}</h3>
-            {turns.map((x, i) => (
-              <div key={x.id} className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_7rem_7rem_9rem_auto] sm:items-end">
-                <V2Field label={t('Nome')} htmlFor={`turno-${i}-nome`} className="col-span-2 sm:col-span-1">
-                  <V2Input id={`turno-${i}-nome`} value={x.label} onChange={(e) => mudarTurno(i, 'label', e.target.value)} />
-                </V2Field>
-                <V2Field label={t('Início')} htmlFor={`turno-${i}-inicio`}>
-                  <V2Input id={`turno-${i}-inicio`} type="time" value={x.start} onChange={(e) => mudarTurno(i, 'start', e.target.value)} />
-                </V2Field>
-                <V2Field label={t('Fim')} htmlFor={`turno-${i}-fim`}>
-                  <V2Input id={`turno-${i}-fim`} type="time" value={x.end} onChange={(e) => mudarTurno(i, 'end', e.target.value)} />
-                </V2Field>
-                <V2Field label={t('Quadras')} htmlFor={`turno-${i}-quadras`}>
-                  <V2NumberInput id={`turno-${i}-quadras`} rotulo={t('Quadras')} min={1} max={30} value={x.courts} onChange={(e) => mudarTurno(i, 'courts', e.target.value)} />
-                </V2Field>
-                <V2Button type="button" size="sm" variant="ghost" disabled={turns.length < 2} onClick={() => { setTurns((ts) => ts.filter((_, j) => j !== i)); setResult(null); }} aria-label={t('Tirar o turno {nome}', { nome: x.label })}>
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </V2Button>
-              </div>
-            ))}
-            {turns.length < MAX_TURNS && (
-              <V2Button type="button" size="sm" variant="ghost" onClick={() => { setTurns((ts) => [...ts, novoTurno(ts.length + 1)]); setResult(null); }}>
-                <Plus className="h-4 w-4" aria-hidden="true" /> {t('Acrescentar turno')}
-              </V2Button>
-            )}
-            <div className="grid gap-2 sm:grid-cols-2">
-              <V2Field label={t('Ritmo de jogo')} htmlFor="planner-ritmo" hint={t('A duração estimada já conta a troca de quadra.')}>
-                <V2Select
-                  id="planner-ritmo"
-                  value={pace}
-                  onChange={(e) => { setPace(e.target.value); setResult(null); }}
-                  options={[...MATCH_PACES.map((p) => ({ value: p.id, label: `${t(p.label)} (${t('{n} min', { n: p.minutes })})` })), { value: 'custom', label: t('Outro') }]}
-                />
-              </V2Field>
-              {pace === 'custom' && (
-                <V2Field label={t('Minutos por jogo')} htmlFor="planner-minutos">
-                  <V2NumberInput id="planner-minutos" rotulo={t('Minutos por jogo')} min={5} max={120} step={5} value={customMinutes} onChange={(e) => { setCustomMinutes(e.target.value); setResult(null); }} />
-                </V2Field>
-              )}
-            </div>
+          <TurnsEditor
+            turns={turns}
+            setTurns={setTurns}
+            pace={pace}
+            setPace={setPace}
+            customMinutes={customMinutes}
+            setCustomMinutes={setCustomMinutes}
+            onChange={limpar}
+          >
             {rascunho.isSuccess && (
               <div className="space-y-1 border-t border-gray-100 pt-3" data-dica="evento-perguntar-turno">
                 <label className="flex items-center gap-2 text-sm font-semibold text-ink">
@@ -265,7 +184,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
                 </p>
               </div>
             )}
-          </V2Surface>
+          </TurnsEditor>
 
           <V2Surface className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -302,7 +221,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
                     <V2Select aria-label={t('Categoria de {nome}', { nome: p.name })} value={p.gender} onChange={(e) => mudarPessoa(p.id, 'gender', e.target.value)} options={GENDER_OPTIONS.map((g) => ({ ...g, label: t(g.label) }))} className="w-36" />
                     <V2Select aria-label={t('Turno de {nome}', { nome: p.name })} value={p.turn} onChange={(e) => mudarPessoa(p.id, 'turn', e.target.value)} options={turnOptions} className="w-36" />
                     {p.extra && (
-                      <V2Button type="button" size="sm" variant="ghost" onClick={() => { setExtras((xs) => xs.filter((x) => x.id !== p.id)); setResult(null); }} aria-label={t('Tirar {nome} da simulação', { nome: p.name })}>
+                      <V2Button type="button" size="sm" variant="ghost" onClick={() => { setExtras((xs) => xs.filter((x) => x.id !== p.id)); limpar(); }} aria-label={t('Tirar {nome} da simulação', { nome: p.name })}>
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </V2Button>
                     )}
@@ -320,35 +239,14 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
             </form>
           </V2Surface>
 
-          <V2Surface className="space-y-3">
-            <h3 className="font-display text-base font-bold text-ink">{t('O que importa')}</h3>
-            <p className="text-xs text-gray-500">{t('Marque o que vale para este evento. O primeiro da lista pesa mais.')}</p>
-            <ol className="space-y-1">
-              {priorities.map((id, i) => (
-                <li key={id} className="flex items-center gap-2 text-sm text-ink">
-                  <span className="w-5 text-xs font-bold text-gray-500">{i + 1}.</span>
-                  <span className="flex-1">{t(PLAN_PRIORITY_LABEL[id])}</span>
-                  <V2Button type="button" size="sm" variant="ghost" disabled={i === 0} onClick={() => moverPrioridade(i, -1)} aria-label={t('Subir')}><ArrowUp className="h-4 w-4" aria-hidden="true" /></V2Button>
-                  <V2Button type="button" size="sm" variant="ghost" disabled={i === priorities.length - 1} onClick={() => moverPrioridade(i, 1)} aria-label={t('Descer')}><ArrowDown className="h-4 w-4" aria-hidden="true" /></V2Button>
-                  <V2Button type="button" size="sm" variant="ghost" onClick={() => alternar(setPriorities, priorities, id)} aria-label={t('Tirar')}><Trash2 className="h-4 w-4" aria-hidden="true" /></V2Button>
-                </li>
-              ))}
-            </ol>
-            <div className="flex flex-wrap gap-2">
-              {Object.values(PLAN_PRIORITY).filter((id) => !priorities.includes(id)).map((id) => (
-                <V2FilterChip key={id} onClick={() => alternar(setPriorities, priorities, id)}>+ {t(PLAN_PRIORITY_LABEL[id])}</V2FilterChip>
-              ))}
-            </div>
-            <h3 className="pt-2 font-display text-base font-bold text-ink">{t('Formatos que podem entrar')}</h3>
-            <div className="flex flex-wrap gap-2">
-              {PLAN_FORMATS.map((f) => (
-                <V2FilterChip key={f} active={formats.includes(f)} onClick={() => alternar(setFormats, formats, f)}>{t(PLAN_FORMAT_META[f].label)}</V2FilterChip>
-              ))}
-            </div>
-            {!allowExceptions && (
-              <p className="text-xs text-gray-500">{t('As exceções de formato (jogo de complemento, chave de consolação, folga no Mexicano) estão desligadas na plataforma e não entram nas sugestões.')}</p>
-            )}
-          </V2Surface>
+          <PreferencesEditor
+            priorities={priorities}
+            setPriorities={setPriorities}
+            formats={formats}
+            setFormats={setFormats}
+            allowExceptions={allowExceptions}
+            onChange={limpar}
+          />
 
           <div className="flex flex-wrap justify-end gap-2">
             {rascunho.isSuccess && (
@@ -375,72 +273,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
           )}
 
           {result && !implementar && (
-            <section className="space-y-3" aria-label={t('Sugestões')}>
-              <p className="text-sm text-gray-500">
-                {result.capacity.map((c) => t('{turno}: {pessoas} pessoas, {jogos} jogos possíveis (até {porPessoa} por pessoa)', {
-                  turno: turnLabel(c.turnId), pessoas: c.present, jogos: c.matches, porPessoa: c.perPerson,
-                })).join(' · ')}
-              </p>
-              {!result.scenarios.length ? (
-                <V2EmptyState title={t('Nenhuma sugestão coube')} description={t('Com estas pessoas, quadras e horários nenhum formato fecha. Tente mais tempo, mais quadras ou outros formatos.')} />
-              ) : result.scenarios.map((s) => (
-                <V2Surface key={s.id} className="space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-display text-lg font-bold text-ink">{t(PLAN_STRATEGY_META[s.strategy].label)}</h3>
-                      <p className="text-sm text-gray-500">{t(PLAN_STRATEGY_META[s.strategy].body)}</p>
-                    </div>
-                    <div className="flex flex-wrap gap-1">
-                      <V2Badge tone="acid">{gamesText(s.games)}</V2Badge>
-                      {s.exceptions.length > 0 && <V2Badge tone="amber">{t('Exceção à regra')}</V2Badge>}
-                    </div>
-                  </div>
-                  {s.turns.map((tr) => (
-                    <div key={tr.turnId} className="space-y-2">
-                      <p className="text-xs font-bold uppercase tracking-wide text-gray-500">{turnLabel(tr.turnId)} · {t('{n} pessoas', { n: tr.present })}</p>
-                      {tr.segments.map((g, gi) => {
-                        const chave = `${s.id}-${tr.turnId}-${gi}`;
-                        return (
-                          <div key={chave} className="rounded-2xl border border-gray-100 p-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <p className="text-sm font-bold text-ink">{segmentTitle(g)} · {t(PLAN_FORMAT_META[g.format].label)}</p>
-                              {g.exception && <V2Badge tone="amber">{t('Exceção à regra')}</V2Badge>}
-                            </div>
-                            <p className="text-xs text-gray-500">
-                              {t('{n} pessoas', { n: g.people.length })} · {t('{n} quadras', { n: g.courts })} · {gamesText(g.games)} · {segmentDetail(g)}
-                            </p>
-                            <button type="button" className="mt-1 text-xs font-semibold text-ink underline" aria-expanded={aberto === chave} onClick={() => setAberto(aberto === chave ? null : chave)}>
-                              {aberto === chave ? t('Esconder nomes') : t('Ver nomes')}
-                            </button>
-                            {aberto === chave && <p className="mt-1 text-xs text-gray-600">{g.people.map((id) => nomes.get(id) || id).join(', ')}</p>}
-                          </div>
-                        );
-                      })}
-                      {tr.freeCourts > 0 && <p className="text-xs text-gray-500">{t('{n} quadras livres para jogo livre', { n: tr.freeCourts })}</p>}
-                    </div>
-                  ))}
-                  <div className="flex justify-end">
-                    <V2Button type="button" size="sm" onClick={() => setImplementar(s.id)} data-dica="evento-implementar-cenario">
-                      <Wand2 className="h-4 w-4" aria-hidden="true" /> {t('Implementar este cenário')}
-                    </V2Button>
-                  </div>
-                  {s.out.length > 0 && (
-                    <div className="rounded-2xl bg-amber-50 p-3 text-xs text-amber-800">
-                      {s.out.map((o, i) => (
-                        <p key={i}>
-                          {o.turnId ? `${turnLabel(o.turnId)}: ` : ''}
-                          {t('{n} de fora', { n: o.count })} ({t(OUT_LABEL[o.reason] || OUT_LABEL[OUT_REASON.NO_FIT])})
-                          {o.ids?.length ? ` — ${o.ids.map((id) => nomes.get(id) || id).join(', ')}` : ''}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                </V2Surface>
-              ))}
-              <p className="text-xs text-gray-500">
-                {t('Os números são estimativas pelo ritmo escolhido. "Implementar este cenário" mostra o que será criado antes de criar.')}
-              </p>
-            </section>
+            <ScenarioList key={rodada} result={result} turnLabel={turnLabel} nomes={nomes} onImplement={setImplementar} />
           )}
         </div>
         )}

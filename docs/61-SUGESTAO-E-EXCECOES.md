@@ -479,3 +479,67 @@ domínio reconfere (`describePairs`), e a dupla que deixou de caber no tipo ou
 juntou quem foi marcado para não ficar junto aparece com o aviso. Nada é
 gravado sem **Confirmar**, que mostra quantas duplas vão valer e quantas têm
 aviso. **Zero regra nova, zero campo novo, zero índice.**
+
+### 12.6 Torneio avulso: sugerir pela contagem
+
+Num torneio que **não** é de evento de clube (sem `club_event_id`), a aba
+**Modalidades** ganha **"Sugerir modalidades"** ao lado de "Nova modalidade"
+(`TournamentPlannerDialog`, `src/v2/components/planner/`, lazy; só a equipe do
+torneio e só com `format_planner`). O torneio de um evento segue usando o
+planejador do evento, em Gerir evento → Jogos.
+
+Ainda não há inscritos, então quem organiza diz **quantas pessoas espera**:
+uma linha por grupo parecido — categoria, faixa oficial de nível (ou "não
+sei"), turno e quantas pessoas (até 200 por linha, 400 no total,
+`COUNT_LIMITS`). `peopleFromCounts` (`planner/domain/counts.js`, puro)
+transforma as linhas em pessoas de mentira com o nível do meio da faixa
+(`bandMidpoint`), e o **mesmo** `suggestScenarios` faz o resto. O formato
+**Play** não é oferecido (é dia de jogo, que mora no evento), e as pessoas
+de mentira não têm "Ver nomes".
+
+Turnos, preferências e a lista de cenários são as **mesmas** peças do evento
+(`PlannerParts.jsx`: `TurnsEditor`, `PreferencesEditor`, `ScenarioList`).
+**"Implementar este cenário"** é o mesmo `ImplementScenarioPanel`, agora com
+`tournament` no lugar de `event`: `scenarioActions(…, { register: false })`
+devolve só as modalidades, **vazias** (as inscrições abrem como sempre), e
+`applyPlannerActions({ tournamentId })` as cria no torneio pelo
+`createModality` de sempre; dia de jogo fora de um evento é recusado.
+"Desfazer" apaga as que ainda não têm jogo. **Zero banco novo.**
+
+## 14. Dia de jogo grande: sugestão de grupos (flag `format_planner`)
+
+No **Play** sem grupos (flag `play_groups`), quem configura o dia vê, no
+convite do cartão **Grupos** e acima dos modelos, **"Sugestão para a turma de
+hoje"** quando há gente com nível para ao menos dois grupos de 8 e quadras
+para ao menos dois (`suggestRosterGroups`, `planner/domain/rosterGroups.js`,
+puro; até 3 grupos):
+
+- os **cortes saem dos níveis de quem veio** (fatias do mesmo tamanho; o
+  corte é o meio entre fatias vizinhas, e o primeiro e o último grupo ficam
+  abertos para cobrir a régua inteira) — nomes como "Nível até 3,25", "Nível
+  3,25 a 3,80", "Nível 3,80 ou mais";
+- as **quadras do dia são repartidas** pelo tamanho de cada grupo (maior
+  resto, ao menos uma cada, numeradas em sequência);
+- a tela mostra pessoas e quadras de cada grupo e quantos estão **sem nível
+  conhecido** — esses vão para o grupo do meio.
+
+"Usar esta sugestão" grava pelos caminhos de sempre dos grupos (docs/39): a
+lista (`setPlayGroups`) e, para quem conduz as partidas, o grupo de cada
+pessoa (`assignPlayGroups`), com a MESMA conta do "Distribuir por nível"
+(`rosterGroupAssignments` sobre `suggestPlayGroupAssignments`; dupla vinculada
+vai junta). Os ids dos grupos são novos, para nenhum id antigo gravado em
+alguém parecer "já distribuído". **Zero regra nova, zero campo novo.**
+
+## 15. Ajuda e dicas
+
+Artigos da Central de Ajuda atrás das flags: **"Exceções à regra: quando o
+formato não fecha"** (`excecoes-de-formato`, `format_exceptions`), **"Sugerir
+modalidades"** (`sugerir-modalidades`) e **"Sugerir duplas e grupos"**
+(`sugerir-duplas`), ambos `format_planner` e nas pistas de rota da gestão do
+torneio, da gestão do evento e do dia de jogo. Guias na tela (flag
+`format_planner`): `sugerir-modalidades-evento`, `sugerir-modalidades-torneio`
+e `sugerir-duplas-e-grupos`, sobre as âncoras `evento-sugerir-modalidades`,
+`evento-implementar-cenario`, `evento-perguntar-turno`,
+`torneio-sugerir-modalidades`, `torneio-sugerir-contagem`, `dia-sugerir-duplas`
+e `dia-sugerir-organizacao`. Inglês e espanhol nos catálogos `planner` e
+`help`.

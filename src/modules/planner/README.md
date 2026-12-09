@@ -1,6 +1,6 @@
 # planner — sugerir e implementar modalidades e duplas
 
-Flag `format_planner` (default OFF). Doc: `docs/61-SUGESTAO-E-EXCECOES.md` §12 e §13.
+Flag `format_planner` (default OFF). Doc: `docs/61-SUGESTAO-E-EXCECOES.md` §12 a §15.
 
 Dadas as pessoas (nível 2.0–8.0, categoria, turno), os turnos (horário e
 quadras) e o ritmo de jogo, sugere até três cenários de modalidades: **Mais
@@ -18,6 +18,8 @@ jogo no evento pelos caminhos de sempre (§12.4).
 | `domain/draft.js` | O planejamento guardado (§12.5): `draftFromState`/`stateFromDraft` e `personTurn` (a marca de quem organiza vence a resposta do convite). `PLANNER_DRAFT_LIMITS` tem cópia em `functions/eventPlanner.js` (paridade). |
 | `hooks/usePlannerDraft.js` | O planejamento e a pergunta do turno, pelo servidor (`eventManage`, ações `planner_*`; `event_planner` não tem regra). |
 | `domain/pairs.js` | Sugerir duplas (§13): `suggestPairs` (aberta/mista/feminina/masculina; parelhas, nível parecido ou forte com iniciante; combinadas e "não pôr juntos"), `describePairs` (reconfere depois de uma troca à mão) e `swapPeople`. Puro. |
+| `domain/counts.js` | Torneio avulso (§12.6): `peopleFromCounts` transforma "quantas pessoas espero" (categoria, faixa, turno) em pessoas de mentira para o motor; `COUNT_LIMITS`, `bandMidpoint`. Puro. |
+| `domain/rosterGroups.js` | Dia de jogo grande (§14): `suggestRosterGroups` (grupos do Play pelo nível de quem veio, quadras repartidas) e `rosterGroupAssignments` (a conta do "Distribuir por nível"; sem nível vai ao grupo do meio). Puro. |
 | `i18n/locales/` | Inglês e espanhol dos rótulos do motor e da tela. |
 
 Telas: `src/v2/components/events/planner/EventPlannerDialog.jsx` (Gerir
@@ -28,6 +30,11 @@ evento e no convite por link, só quando quem organiza ligou a pergunta).
 por `ModalityPairsSuggest` (aba Inscrições de uma modalidade de duplas do
 torneio, cria inscrições pelo `createRegistration`) e por `GameDayPairsCard`
 (dentro do `GameDayModule`, grava `partner_id` por `setPlayParticipantPartners`).
+No torneio avulso, `src/v2/components/planner/TournamentPlannerDialog.jsx`
+(aba Modalidades) usa as mesmas peças (`PlannerParts.jsx`: turnos,
+preferências, cenários) e o mesmo `ImplementScenarioPanel` com `tournament`
+(`scenarioActions(…, { register: false })`, `applyPlannerActions({ tournamentId })`).
+A sugestão de grupos mora no convite do `PlayGroupsCard`.
 
 Ao mexer:
 

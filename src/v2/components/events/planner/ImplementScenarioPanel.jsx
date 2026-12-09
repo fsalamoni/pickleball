@@ -3,6 +3,9 @@
  * evento, pede a data e cria passo a passo — com "Continuar" se a rede cair
  * no meio e "Desfazer" para apagar o que esta aplicação criou (menos o que
  * já tem jogo).
+ *
+ * No torneio avulso (`tournament`, sem `event`; docs/61 §12.6) cria só as
+ * modalidades, vazias: as pessoas eram contagens.
  */
 import React, { useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Undo2, Wand2 } from 'lucide-react';
@@ -15,10 +18,11 @@ import { splitEventDateTime } from '@/modules/games/domain/clubGameDay';
 import { todayISO } from '@/modules/arenas/domain/calendar';
 import { t } from '@/core/i18n';
 
-export default function ImplementScenarioPanel({ event, scenario, turns, matchMinutes, people, onBack }) {
-  const { data: club = null } = useClub(event.club_id);
-  const { apply, undo } = usePlannerApply(event, club || { id: event.club_id });
-  const [date, setDate] = useState(() => splitEventDateTime(event.starts_at).date || todayISO());
+export default function ImplementScenarioPanel({ event = null, tournament = null, scenario, turns, matchMinutes, people, onBack }) {
+  const avulso = !event && Boolean(tournament);
+  const { data: club = null } = useClub(event?.club_id);
+  const { apply, undo } = usePlannerApply(event, event ? (club || { id: event.club_id }) : null, avulso ? tournament.id : null);
+  const [date, setDate] = useState(() => splitEventDateTime((event || tournament)?.starts_at).date || todayISO());
   const [fase, setFase] = useState('review'); // review | running | done | error | undoing | undone
   const [feitos, setFeitos] = useState(0);
   const [erro, setErro] = useState('');
@@ -27,8 +31,8 @@ export default function ImplementScenarioPanel({ event, scenario, turns, matchMi
   const progress = useRef({});
 
   const actions = useMemo(
-    () => scenarioActions(scenario, { turns, date, matchMinutes, people }),
-    [scenario, turns, date, matchMinutes, people],
+    () => scenarioActions(scenario, { turns, date, matchMinutes, people, register: !avulso }),
+    [scenario, turns, date, matchMinutes, people, avulso],
   );
   const resumo = actionsSummary(actions);
   const total = stepsOf(actions);
@@ -67,7 +71,9 @@ export default function ImplementScenarioPanel({ event, scenario, turns, matchMi
       {fase === 'review' && (
         <>
           <p className="text-sm text-gray-500">
-            {t('A plataforma cria no evento o que está abaixo, pelos mesmos caminhos de "Novo jogo". Você pode mudar tudo depois, ou desfazer logo ao terminar.')}
+            {avulso
+              ? t('A plataforma cria no torneio as modalidades abaixo, como em "Nova modalidade", vazias: as inscrições abrem como sempre. Você pode mudar tudo depois, ou desfazer logo ao terminar.')
+              : t('A plataforma cria no evento o que está abaixo, pelos mesmos caminhos de "Novo jogo". Você pode mudar tudo depois, ou desfazer logo ao terminar.')}
           </p>
           <V2Field label={t('Data dos jogos')} htmlFor="planner-data" hint={t('Os turnos começam nesta data, nos horários escolhidos.')} className="max-w-xs">
             <V2Input id="planner-data" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -86,7 +92,9 @@ export default function ImplementScenarioPanel({ event, scenario, turns, matchMi
                   {nomesDoTurno(a.turnId) ? `${nomesDoTurno(a.turnId)} · ` : ''}
                   {a.kind === PLAN_ACTION.GAME_DAY
                     ? t('{n} pessoas entram no dia de jogo', { n: a.people.length })
-                    : a.pairsLater
+                    : avulso
+                      ? t('Nasce vazia: as inscrições abrem como sempre')
+                      : a.pairsLater
                       ? t('Nasce sem duplas: as duplas se inscrevem como sempre')
                       : t('{n} pessoas inscritas', { n: a.people.length })}
                 </p>
@@ -104,7 +112,7 @@ export default function ImplementScenarioPanel({ event, scenario, turns, matchMi
           <div className="flex flex-wrap justify-end gap-2">
             <V2Button type="button" variant="ghost" onClick={onBack}>{t('Voltar às sugestões')}</V2Button>
             <V2Button type="button" onClick={criar} disabled={!date || !actions.length}>
-              <Wand2 className="h-4 w-4" aria-hidden="true" /> {t('Criar no evento')}
+              <Wand2 className="h-4 w-4" aria-hidden="true" /> {avulso ? t('Criar no torneio') : t('Criar no evento')}
             </V2Button>
           </div>
         </>
@@ -126,7 +134,7 @@ export default function ImplementScenarioPanel({ event, scenario, turns, matchMi
       {fase === 'error' && (
         <div className="space-y-3">
           <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-700" role="alert">
-            {t('Parou no meio: {erro}', { erro })} {t('O que já foi criado continua no evento.')}
+            {t('Parou no meio: {erro}', { erro })} {avulso ? t('O que já foi criado continua no torneio.') : t('O que já foi criado continua no evento.')}
           </p>
           <div className="flex flex-wrap justify-end gap-2">
             <V2Button type="button" variant="ghost" onClick={desfazer}><Undo2 className="h-4 w-4" aria-hidden="true" /> {t('Desfazer o que foi criado')}</V2Button>
@@ -141,7 +149,7 @@ export default function ImplementScenarioPanel({ event, scenario, turns, matchMi
             <CheckCircle2 className="h-5 w-5 text-green-600" aria-hidden="true" />
             {t('Pronto: {modalidades} modalidades e {dias} dias de jogo criados.', { modalidades: resumo.modalities, dias: resumo.gameDays })}
           </p>
-          {resumo.pairsLater > 0 && (
+          {resumo.pairsLater > 0 && !avulso && (
             <p className="text-xs text-gray-500">{t('Nas modalidades de duplas, inscreva as duplas na aba de inscrições do torneio.')}</p>
           )}
           <div className="flex flex-wrap justify-end gap-2">
