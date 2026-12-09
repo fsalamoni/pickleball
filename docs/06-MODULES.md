@@ -86,6 +86,16 @@ pública, impressão e telão.
 - **Coleções**: `leagues` (+ `divisions`, `entries`, `matches`), escritas só
   pela função `leagues`.
 
+### planner/ — sugerir modalidades (flag `format_planner`)
+
+- **O quê**: dadas as pessoas, os turnos, as quadras e o ritmo, sugere até
+  três cenários de modalidades (formato, divisão por categoria e nível,
+  quadras, jogos por pessoa). Só sugere. `docs/61-SUGESTAO-E-EXCECOES.md` §12.
+- **Domínio**: `formats.js` (`evaluateFormat`), `planner.js`
+  (`suggestScenarios`). Lê regras do `tournament/domain` (Americano, etapas,
+  grupos); nada importa daqui além da tela.
+- **Tela**: `EventPlannerDialog` em Gerir evento → Jogos. **Coleções**: nenhuma.
+
 ### games/ — dia de jogo, jogo aberto e procura-jogo
 O dia de jogo é **um módulo só** para as três origens (atleta, arena, clube):
 formatos Play, Americano, Americano aprimorado, Mexicano e Rei da Quadra;

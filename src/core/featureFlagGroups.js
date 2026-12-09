@@ -31,7 +31,7 @@ export const FLAG_GROUPS = Object.freeze([
   {
     id: 'tournament',
     label: tk('Torneios'),
-    keys: [FEATURE_FLAG.TOURNAMENT_PERSONAL_VIEW, FEATURE_FLAG.FORMAT_EXCEPTIONS],
+    keys: [FEATURE_FLAG.TOURNAMENT_PERSONAL_VIEW, FEATURE_FLAG.FORMAT_EXCEPTIONS, FEATURE_FLAG.FORMAT_PLANNER],
   },
   {
     // Uma flag por grupo de quem cria; qualquer uma ligada mostra a área Ligas.
