@@ -50,10 +50,12 @@ import { getMatchResult, resolveStageScoringConfig } from '../domain/scoring.js'
 import { stageFormatCompatibility } from '../domain/formatExplain.js';
 import { etapasProgress } from '../domain/americanoEtapas.js';
 import {
-  americanoComplementOf, americanoMissingPairs, planComplementMatches, WITHDRAWAL_STAGE_TYPES,
+  americanoComplementOf, americanoMissingPairs, planComplementMatches, WITHDRAWAL_MODE,
+  WITHDRAWAL_STAGE_TYPES, withdrawalModesFor,
 } from '../domain/americanoExceptions.js';
 import {
-  phaseExceptionOptions, phaseSkip, planWithdrawal, stagesWithWithdrawal, withdrawalCandidates,
+  phaseExceptionOptions, phaseSkip, planSubstitutes, planWithdrawal, sidesWithSubstitutes,
+  stagesWithWithdrawal, withdrawalCandidates, withdrawalOf,
 } from '../domain/phaseExceptions.js';
 import { phaseStandings } from '../domain/phaseStandings.js';
 import { assignSchedule } from '../domain/scheduling.js';
@@ -478,7 +480,8 @@ export async function advanceToNextPhase(params, actor) {
   // Americano com a exceção do complemento: a dupla que ficou de fora ainda
   // não jogou o jogo dela. Avançar agora a deixaria com um jogo a menos.
   const complemento = americanoComplementOf(prevPhase);
-  if (complemento && americanoMissingPairs(matches).some((f) => !f.covered)) {
+  const desistiram = withdrawalOf(prevPhase)?.entrants || [];
+  if (complemento && americanoMissingPairs(matches, { withdrawn: desistiram }).some((f) => !f.covered)) {
     throw new Error(t('Gere e jogue o jogo de complemento (a exceção do Americano) antes de gerar a próxima fase.'));
   }
 
@@ -639,6 +642,7 @@ export async function createAmericanoComplement(params, actor) {
     rule: excecao.opponents,
     manual: manualIds,
     seed: `${modalityId}_${stageIndex}_complemento`,
+    withdrawn: withdrawalOf(phase)?.entrants || [],
   });
   if (plano.error) throw new Error(t(plano.error));
 
@@ -717,7 +721,7 @@ export async function createAmericanoComplement(params, actor) {
  * @returns {Promise<{ walkovers: number, dropped: number }>}
  */
 export async function setWithdrawalException(params, actor) {
-  const { tournamentId, modalityId, entrantIds = [], mode = null } = params || {};
+  const { tournamentId, modalityId, entrantIds = [], mode = null, substitutes = {} } = params || {};
   const stageIndex = Number(params?.stageIndex) || 0;
   const modality = await getModality(modalityId);
   if (!modality) throw new Error(t('Modalidade não encontrada.'));
@@ -728,7 +732,10 @@ export async function setWithdrawalException(params, actor) {
   }
   const phase = normalizePhases(modality.stages)[stageIndex];
   if (!phase || !WITHDRAWAL_STAGE_TYPES.includes(phase.type)) {
-    throw new Error(t('A exceção de desistência vale só em pontos corridos e fase de grupos.'));
+    throw new Error(t('A exceção de desistência vale só em pontos corridos, fase de grupos e Americano.'));
+  }
+  if (mode && !withdrawalModesFor(phase.type).includes(mode)) {
+    throw new Error(t('Este jeito de tratar a desistência não vale neste formato.'));
   }
   const auditar = (details) => createAuditLog({
     action: 'format_exception_set',
@@ -749,6 +756,34 @@ export async function setWithdrawalException(params, actor) {
   if (ids.length === 0) throw new Error(t('Escolha quem desistiu.'));
   if (ids.some((id) => !candidatos.has(id))) {
     throw new Error(t('Só entra na exceção quem está nos jogos desta fase com a inscrição cancelada ou em desistência.'));
+  }
+
+  if (mode === WITHDRAWAL_MODE.SUBSTITUTE) {
+    // Americano: substituto (outro atleta do grupo, que não pontua) no lugar
+    // de quem saiu, jogo a jogo. A escolha da tela é conferida de novo aqui.
+    const trocas = planSubstitutes(matches, ids, substitutes);
+    if (trocas.some((s) => !s.in)) {
+      throw new Error(t('Não há atleta livre no grupo para substituir em todos os jogos que faltam.'));
+    }
+    const porJogo = new Map();
+    trocas.forEach((s) => porJogo.set(s.matchId, [...(porJogo.get(s.matchId) || []), s]));
+    const lote = writeBatch(db);
+    porJogo.forEach((subs, matchId) => {
+      const m = matches.find((x) => x.id === matchId);
+      const lados = sidesWithSubstitutes(m, subs);
+      lote.update(doc(db, 'tournament_matches', matchId), {
+        ...lados,
+        side_a: lados.side_a_ids.join('+'),
+        side_b: lados.side_b_ids.join('+'),
+        updated_at: serverTimestamp(),
+      });
+    });
+    if (porJogo.size > 0) await lote.commit();
+    await updateModality(modalityId, {
+      stages: stagesWithWithdrawal(modality.stages || [], stageIndex, { mode, entrants: ids }),
+    }, actor);
+    await auditar({ mode, entrants: ids, substitutes: trocas.map((s) => ({ match: s.matchId, out: s.out, in: s.in })) });
+    return { walkovers: 0, dropped: 0, substituted: trocas.length };
   }
 
   const plano = planWithdrawal(matches, ids);

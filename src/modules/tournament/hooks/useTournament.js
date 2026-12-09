@@ -922,8 +922,8 @@ export function useSetWithdrawalException(modalityId, tournamentId) {
   const { user } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ stageIndex = 0, entrantIds, mode }) =>
-      setWithdrawalException({ tournamentId, modalityId, stageIndex, entrantIds, mode }, user),
+    mutationFn: ({ stageIndex = 0, entrantIds, mode, substitutes }) =>
+      setWithdrawalException({ tournamentId, modalityId, stageIndex, entrantIds, mode, substitutes }, user),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['modalities', tournamentId] });
       qc.invalidateQueries({ queryKey: ['matches', modalityId] });

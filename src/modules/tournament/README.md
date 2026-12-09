@@ -251,7 +251,10 @@ A desistência no meio de pontos corridos e grupos usa a mesma flag:
 que junta as duas exceções, e `describePhaseExceptions`, com os avisos de
 contexto), `setWithdrawalException` em `services/phaseService.js` e a tela
 `WithdrawalExceptionPanel.jsx`, também nos dois ramos. A classificação mostra
-tudo por `PhaseExceptionNotes`.
+tudo por `PhaseExceptionNotes`. No Americano a desistência não vira W.O.: o modo
+é `substitute` (`withdrawalModesFor`), `planSubstitutes` escolhe quem do grupo
+entra em cada jogo que falta (`substitutes: [{out, in}]` no jogo) e
+`substituteSkip` tira o jogo só da conta do substituto (docs/61 §7.1).
 
 O complemento também vale no Americano em etapas (`etapaGroupSizes` com
 `complement`, `etapaSizesOf`, `complementoPendente` em `etapasProgress`). O

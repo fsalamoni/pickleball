@@ -32,8 +32,10 @@ import {
   consolationOf,
   describeAmericanoComplement,
   describeConsolation,
+  exceptionsForType,
   idsDoLado,
   normalizeExceptions,
+  substitutesOf,
 } from './americanoExceptions.js';
 import { CROSS_GROUP_METHOD, CROSS_GROUP_METHOD_LABELS } from './crossGroup.js';
 import { MATCH_STATUS, REGISTRATION_STATUS, TOURNAMENT_STAGE_TYPE } from './constants.js';
@@ -41,6 +43,7 @@ import { MATCH_STATUS, REGISTRATION_STATUS, TOURNAMENT_STAGE_TYPE } from './cons
 export const WITHDRAWAL_MODE_LABELS = Object.freeze({
   [WITHDRAWAL_MODE.REMOVE_RESULTS]: tk('Tirar os jogos de quem desistiu da classificação (regra da USA Pickleball)'),
   [WITHDRAWAL_MODE.KEEP_PLAYED]: tk('Manter os jogos já disputados'),
+  [WITHDRAWAL_MODE.SUBSTITUTE]: tk('Substituto nos jogos que faltam (não pontua)'),
 });
 
 const decidido = (m) => m?.status === MATCH_STATUS.FINISHED || m?.status === MATCH_STATUS.WALKOVER;
@@ -50,7 +53,7 @@ const INATIVAS = new Set([REGISTRATION_STATUS.CANCELLED, REGISTRATION_STATUS.WIT
 /** A exceção de desistência da fase (pontos corridos / grupos); senão `null`. */
 export function withdrawalOf(phase) {
   if (!phase || !WITHDRAWAL_STAGE_TYPES.includes(phase.type)) return null;
-  return normalizeExceptions(phase.exceptions).find((e) => e.kind === EXCEPTION_KIND.WITHDRAWAL) || null;
+  return exceptionsForType(phase.type, phase.exceptions).find((e) => e.kind === EXCEPTION_KIND.WITHDRAWAL) || null;
 }
 
 /**
@@ -81,11 +84,97 @@ export function withdrawalSkip(matches, withdrawal) {
  * só. `options` é a saída de `phaseExceptionOptions`.
  */
 export function phaseSkip(matches, scoringConfig, options = {}) {
-  const complemento = complementSkip(matches, scoringConfig, options.complementCount);
-  const desistencia = withdrawalSkip(matches, options.withdrawal);
-  if (!complemento) return desistencia;
-  if (!desistencia) return complemento;
-  return (m, id) => complemento(m, id) || desistencia(m, id);
+  const regras = [
+    complementSkip(matches, scoringConfig, options.complementCount),
+    withdrawalSkip(matches, options.withdrawal),
+    substituteSkip(matches),
+  ].filter(Boolean);
+  if (regras.length === 0) return null;
+  if (regras.length === 1) return regras[0];
+  return (m, id) => regras.some((r) => r(m, id));
+}
+
+/**
+ * Substituto não pontua: o jogo em que ele entrou no lugar de quem desistiu
+ * não conta na classificação DELE (vale para os outros três). Lido do próprio
+ * jogo, então vale mesmo depois de a exceção ser retirada da fase.
+ */
+export function substituteSkip(matches) {
+  const pular = new Map();
+  (matches || []).forEach((m) => {
+    const ins = substitutesOf(m).map((s) => s.in);
+    if (ins.length > 0) pular.set(m, new Set(ins));
+  });
+  if (pular.size === 0) return null;
+  return (m, id) => Boolean(pular.get(m)?.has(String(id)));
+}
+
+/**
+ * Americano: quem entra no lugar de quem desistiu, jogo a jogo. O substituto é
+ * outro atleta do MESMO grupo, fora deste jogo e fora de quem desistiu, de
+ * preferência quem não joga naquela rodada e quem menos substituiu até ali
+ * (desempate: menos jogos na fase, depois o id — a escolha é estável).
+ *
+ * @param {object[]} matches jogos da fase
+ * @param {string[]} withdrawnIds quem desistiu
+ * @param {Record<string, string>} [chosen] escolha de quem organiza, por `${matchId}:${saiu}`
+ * @returns {Array<{ key: string, matchId: string, round: number, group: string|null, out: string, in: string|null, options: string[] }>}
+ */
+export function planSubstitutes(matches, withdrawnIds, chosen = {}) {
+  const saiu = new Set((withdrawnIds || []).map(String));
+  const lista = matches || [];
+  const jogadoresDoGrupo = new Map();
+  const jogosDe = new Map();
+  lista.forEach((m) => {
+    const g = m?.group || '';
+    if (!jogadoresDoGrupo.has(g)) jogadoresDoGrupo.set(g, new Set());
+    idsDoJogo(m).forEach((id) => {
+      jogadoresDoGrupo.get(g).add(id);
+      jogosDe.set(id, (jogosDe.get(id) || 0) + 1);
+    });
+  });
+  const substituicoes = new Map();
+  const naRodada = (g, round, id) => lista.some((m) => (m?.group || '') === g
+    && Number(m?.round) === Number(round) && idsDoJogo(m).includes(id));
+
+  const out = [];
+  lista
+    .filter((m) => m?.id && !decidido(m) && idsDoJogo(m).some((id) => saiu.has(id)))
+    .sort((a, b) => (Number(a.round) || 0) - (Number(b.round) || 0) || String(a.id).localeCompare(String(b.id)))
+    .forEach((m) => {
+      const g = m.group || '';
+      const usados = new Set(idsDoJogo(m));
+      idsDoJogo(m).filter((id) => saiu.has(id)).forEach((quem) => {
+        const options = [...(jogadoresDoGrupo.get(g) || [])]
+          .filter((id) => !saiu.has(id) && !usados.has(id))
+          .sort((x, y) => (
+            Number(naRodada(g, m.round, x)) - Number(naRodada(g, m.round, y))
+            || (substituicoes.get(x) || 0) - (substituicoes.get(y) || 0)
+            || (jogosDe.get(x) || 0) - (jogosDe.get(y) || 0)
+            || x.localeCompare(y)
+          ));
+        const key = `${m.id}:${quem}`;
+        const pedido = chosen?.[key] ? String(chosen[key]) : null;
+        const entra = pedido && options.includes(pedido) ? pedido : (options[0] || null);
+        if (entra) {
+          usados.add(entra);
+          substituicoes.set(entra, (substituicoes.get(entra) || 0) + 1);
+        }
+        out.push({ key, matchId: m.id, round: Number(m.round) || 0, group: m.group || null, out: quem, in: entra, options });
+      });
+    });
+  return out;
+}
+
+/** Os lados do jogo com os substitutos no lugar de quem saiu. */
+export function sidesWithSubstitutes(m, subs) {
+  const troca = new Map((subs || []).filter((s) => s.in).map((s) => [s.out, s.in]));
+  const lado = (l) => idsDoLado(m, l).map((id) => troca.get(id) || id);
+  return {
+    side_a_ids: lado('a'),
+    side_b_ids: lado('b'),
+    substitutes: [...substitutesOf(m), ...(subs || []).filter((s) => s.in).map((s) => ({ out: s.out, in: s.in }))],
+  };
 }
 
 /** Tira da tabela quem desistiu (pelo id ou por qualquer membro). */
@@ -159,13 +248,20 @@ export function describeWithdrawal(exception, nameOf = (id) => id) {
   const nomes = fmtLista(exception.entrants.map((id) => nameOf(id) || id));
   return {
     title: t('Desistência no meio da fase'),
-    lines: [
-      t('Desistiu: {nomes}. Sai da classificação e não avança para a próxima fase.', { nomes }),
-      exception.mode === WITHDRAWAL_MODE.KEEP_PLAYED
-        ? t('Os jogos já disputados com quem desistiu continuam valendo na classificação dos adversários; os que faltavam viraram W.O.')
-        : t('Pela regra da USA Pickleball, os jogos com quem desistiu não contam na classificação de ninguém; os que faltavam viraram W.O.'),
-      t('No rating os jogos que aconteceram valem normalmente.'),
-    ],
+    lines: exception.mode === WITHDRAWAL_MODE.SUBSTITUTE
+      ? [
+        t('Desistiu: {nomes}. Sai da classificação e não avança para a próxima fase.', { nomes }),
+        t('Os jogos que ele já disputou continuam valendo para os parceiros e adversários.'),
+        t('Nos jogos que faltavam entrou um substituto, outro atleta do grupo: o jogo vale para os outros três, e o substituto não pontua com ele na classificação.'),
+        t('No rating os jogos que aconteceram valem normalmente.'),
+      ]
+      : [
+        t('Desistiu: {nomes}. Sai da classificação e não avança para a próxima fase.', { nomes }),
+        exception.mode === WITHDRAWAL_MODE.KEEP_PLAYED
+          ? t('Os jogos já disputados com quem desistiu continuam valendo na classificação dos adversários; os que faltavam viraram W.O.')
+          : t('Pela regra da USA Pickleball, os jogos com quem desistiu não contam na classificação de ninguém; os que faltavam viraram W.O.'),
+        t('No rating os jogos que aconteceram valem normalmente.'),
+      ],
   };
 }
 

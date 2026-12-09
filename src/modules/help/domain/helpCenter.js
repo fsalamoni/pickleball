@@ -1932,6 +1932,7 @@ const ATLETA = {
         list(
           tk('JOGO DE COMPLEMENTO — no Americano que não fecha, a dupla que sobrou joga mais uma partida (contra os dois últimos, dois sorteados ou dois escolhidos). Você escolhe se esse jogo descarta o pior resultado, conta para todos ou conta só para a dupla.'),
           tk('DESISTÊNCIA NO MEIO — em pontos corridos ou grupos, os jogos que faltavam viram W.O., quem desistiu sai da tabela e, por padrão, os jogos com ele não contam para ninguém (regra 12.C.4.a da USA Pickleball).'),
+          tk('DESISTÊNCIA NO AMERICANO — como o parceiro muda a cada jogo, não há W.O.: outro atleta do grupo entra como substituto nos jogos que faltam. O jogo vale para os outros três e o substituto não pontua com ele.'),
           tk('SUBSTITUTO NA CHAVE (LUCKY LOSER) — quem não pode seguir no mata-mata é trocado por quem perdeu na rodada anterior, e a chave continua.'),
           tk('CHAVE DE CONSOLAÇÃO — quem perde o primeiro jogo disputa uma segunda chave, criada quando todos os primeiros jogos terminam. Ela não muda o pódio da chave principal.'),
         ),

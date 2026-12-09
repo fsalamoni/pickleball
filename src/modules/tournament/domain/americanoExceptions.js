@@ -43,6 +43,10 @@ export const WITHDRAWAL_MODE = Object.freeze({
   REMOVE_RESULTS: 'remove_results',
   // Os jogos já disputados valem; os que faltavam são W.O. para o adversário.
   KEEP_PLAYED: 'keep_played',
+  // Americano: nos jogos que faltavam entra um SUBSTITUTO (outro atleta do
+  // grupo) que não pontua na classificação; o jogo vale para os outros três.
+  // W.O. não serve no Americano: o parceiro de quem saiu perderia sem jogar.
+  SUBSTITUTE: 'substitute',
 });
 
 /** Teto de inscrições numa exceção de desistência (uma fase nunca chega perto). */
@@ -139,12 +143,6 @@ export function normalizeExceptions(raw) {
   return out;
 }
 
-/** Formatos de inscrição FIXA, em que cada um joga contra cada outro. */
-export const WITHDRAWAL_STAGE_TYPES = Object.freeze([
-  TOURNAMENT_STAGE_TYPE.ROUND_ROBIN,
-  TOURNAMENT_STAGE_TYPE.GROUPS,
-]);
-
 /**
  * Formatos com o jogo de complemento: o Americano e o Americano em etapas
  * (grupos de 6 ou 7 quando o número não fecha grupos de 4, 5, 8 ou 9).
@@ -153,6 +151,23 @@ export const COMPLEMENT_STAGE_TYPES = Object.freeze([
   TOURNAMENT_STAGE_TYPE.AMERICANO,
   TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS,
 ]);
+
+/**
+ * Formatos com a exceção de desistência: os de inscrição FIXA (cada um contra
+ * cada outro) e o Americano, onde a desistência tem saída própria (substituto).
+ */
+export const WITHDRAWAL_STAGE_TYPES = Object.freeze([
+  TOURNAMENT_STAGE_TYPE.ROUND_ROBIN,
+  TOURNAMENT_STAGE_TYPE.GROUPS,
+  ...COMPLEMENT_STAGE_TYPES,
+]);
+
+/** Os modos de desistência que valem neste formato (o primeiro é o padrão). */
+export function withdrawalModesFor(type) {
+  return COMPLEMENT_STAGE_TYPES.includes(type)
+    ? [WITHDRAWAL_MODE.SUBSTITUTE]
+    : [WITHDRAWAL_MODE.REMOVE_RESULTS, WITHDRAWAL_MODE.KEEP_PLAYED];
+}
 
 /**
  * As exceções que valem NESTE formato: o complemento só no Americano (e no
@@ -165,7 +180,22 @@ export function exceptionsForType(type, raw) {
     if (e.kind === EXCEPTION_KIND.AMERICANO_COMPLEMENT) return COMPLEMENT_STAGE_TYPES.includes(type);
     if (e.kind === EXCEPTION_KIND.CONSOLATION) return type === TOURNAMENT_STAGE_TYPE.KNOCKOUT;
     return WITHDRAWAL_STAGE_TYPES.includes(type);
+  }).map((e) => {
+    if (e.kind !== EXCEPTION_KIND.WITHDRAWAL) return e;
+    // Modo que não vale no formato (a fase trocou de tipo) cai no padrão dele.
+    const modos = withdrawalModesFor(type);
+    return modos.includes(e.mode) ? e : { ...e, mode: modos[0] };
   });
+}
+
+/**
+ * Os substitutos gravados num jogo (`tournament_matches.substitutes`):
+ * `[{ out, in }]` — quem saiu e quem entrou no lugar dele.
+ */
+export function substitutesOf(m) {
+  return (Array.isArray(m?.substitutes) ? m.substitutes : [])
+    .map((s) => ({ out: String(s?.out || ''), in: String(s?.in || '') }))
+    .filter((s) => s.out && s.in);
 }
 
 /** A chave de consolação, se a fase (mata-mata) a tem; senão `null`. */
@@ -242,7 +272,9 @@ const encerrado = (m) => m?.status === MATCH_STATUS.FINISHED || m?.status === MA
  * @param {Array<object>} matches jogos da fase
  * @returns {Array<{ group: string|null, pair: [string, string], covered: boolean, players: string[], regularDone: boolean }>}
  */
-export function americanoMissingPairs(matches) {
+export function americanoMissingPairs(matches, { withdrawn = [] } = {}) {
+  // Dupla com quem desistiu não tem complemento: quem saiu não joga mais.
+  const saiu = new Set((withdrawn || []).map(String));
   const grupos = new Map();
   const grupoDe = (m) => {
     const k = m?.group || '';
@@ -257,8 +289,11 @@ export function americanoMissingPairs(matches) {
       return;
     }
     if (!encerrado(m)) g.pendentes += 1;
+    // Num jogo com substituto, a escala é a ORIGINAL: a dupla de quem saiu
+    // continua "jogada" (o substituto não forma dupla nova na conta).
+    const original = new Map(substitutesOf(m).map((s) => [s.in, s.out]));
     ['a', 'b'].forEach((lado) => {
-      const ids = idsDoLado(m, lado);
+      const ids = idsDoLado(m, lado).map((id) => original.get(id) || id);
       ids.forEach((id) => g.jogadores.add(id));
       if (ids.length === 2) g.duplas.add(chaveDupla(ids[0], ids[1]));
     });
@@ -270,11 +305,12 @@ export function americanoMissingPairs(matches) {
       for (let j = i + 1; j < jogadores.length; j += 1) {
         const chave = chaveDupla(jogadores[i], jogadores[j]);
         if (g.duplas.has(chave)) continue;
+        if (saiu.has(jogadores[i]) || saiu.has(jogadores[j])) continue;
         out.push({
           group: k || null,
           pair: [jogadores[i], jogadores[j]],
           covered: g.cobertas.has(chave),
-          players: jogadores,
+          players: jogadores.filter((id) => !saiu.has(id)),
           regularDone: g.pendentes === 0,
         });
       }
@@ -320,8 +356,8 @@ export function pickComplementOpponents({ ranked = [], pair = [], rule, manual =
  * }} p
  * @returns {{ matches: object[], error?: string }}
  */
-export function planComplementMatches({ matches = [], standings = [], rule, manual = [], seed = 'complemento' } = {}) {
-  const faltando = americanoMissingPairs(matches).filter((f) => !f.covered);
+export function planComplementMatches({ matches = [], standings = [], rule, manual = [], seed = 'complemento', withdrawn = [] } = {}) {
+  const faltando = americanoMissingPairs(matches, { withdrawn }).filter((f) => !f.covered);
   if (faltando.length === 0) return { matches: [], error: tk('Nenhuma dupla ficou de fora: não há jogo de complemento a gerar.') };
   if (rule === COMPLEMENT_OPPONENTS.MANUAL && faltando.length > 1) {
     return { matches: [], error: tk('A escolha manual vale para um jogo de complemento por vez.') };
