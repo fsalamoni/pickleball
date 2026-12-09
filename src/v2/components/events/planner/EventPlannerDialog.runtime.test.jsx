@@ -22,6 +22,11 @@ vi.mock('@/modules/rating/hooks/useMyUnifiedLevel', () => ({
   useUnifiedLevels: () => ({ levels: { u0: 3.2, u1: 3.6 }, isLoading: false }),
 }));
 
+const apply = vi.fn(async ({ actions, onStep }) => { onStep(1); return actions.map((a) => ({ kind: a.kind, id: a.key, name: a.name })); });
+const undo = vi.fn(async (created) => ({ removed: created, kept: [] }));
+vi.mock('@/modules/planner/hooks/usePlannerApply', () => ({ usePlannerApply: () => ({ apply, undo }) }));
+vi.mock('@/modules/clubs/hooks/useClubs', () => ({ useClub: () => ({ data: { id: 'c1', name: 'Clube' } }) }));
+
 const { default: EventPlannerDialog } = await import('./EventPlannerDialog');
 
 let container, root;
@@ -54,5 +59,24 @@ describe('EventPlannerDialog', () => {
     expect(document.body.textContent).toContain('Zeca');
     expect(document.body.textContent).toContain('só na simulação');
     expect(botao('Ver sugestões')).toBeTruthy();
+  });
+
+  it('implementar: mostra o que será criado, cria na data escolhida e deixa desfazer', async () => {
+    await act(async () => { root.render(<EventPlannerDialog event={{ id: 'ev1', club_id: 'c1', starts_at: '2026-12-20T19:00' }} open onOpenChange={() => {}} />); });
+    await act(async () => { botao('Ver sugestões').click(); });
+    await act(async () => { botao('Implementar este cenário').click(); });
+    // O painel é preguiçoso (lazy): espera ele chegar.
+    for (let i = 0; i < 50 && !document.body.querySelector('#planner-data'); i += 1) {
+      await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    }
+    expect(document.body.querySelector('#planner-data').value).toBe('2026-12-20');
+    expect(document.body.textContent).toMatch(/Modalidade de torneio|Dia de jogo/);
+    await act(async () => { botao('Criar no evento').click(); });
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply.mock.calls[0][0].actions.length).toBeGreaterThan(0);
+    expect(document.body.textContent).toContain('Pronto:');
+    await act(async () => { botao('Desfazer').click(); });
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).toContain('Desfeito:');
   });
 });

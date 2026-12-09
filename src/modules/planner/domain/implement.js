@@ -1,0 +1,158 @@
+/**
+ * "Implementar" (docs/61 §12.4): de um cenário sugerido, o que criar no
+ * evento — a mesma coisa que a organização faria à mão em "Novo jogo".
+ *
+ *  · Americano, Americano em etapas e Mexicano → modalidade de SIMPLES no
+ *    torneio do evento, com cada pessoa inscrita individualmente.
+ *  · Duplas (pontos corridos, grupos e chave, chave com consolação) →
+ *    modalidade de DUPLAS, vazia: as duplas entram pela inscrição de sempre.
+ *  · Dia de jogo → um dia de jogo (Americano aprimorado) na data e no início
+ *    do turno, com as pessoas dentro.
+ *
+ * Puro: devolve as AÇÕES; quem grava é `services/plannerApplyService.js`. Os
+ * nomes vão ao banco e por isso são em português (como todo dado gravado).
+ * Pessoa acrescentada só na simulação (`extra`) não tem conta: fica de fora e
+ * a tela diz quem.
+ */
+import { TOURNAMENT_STAGE_TYPE, PHASE_DIVISION_MODE, MODALITY_FORMAT, GENDER_CATEGORY, SKILL_LEVEL } from '@/modules/tournament/domain/constants';
+import { EXCEPTION_KIND } from '@/modules/tournament/domain/americanoExceptions';
+import { LEVEL_BRACKETS, bracketRange } from '@/core/domain/levelBrackets';
+import { GAME_DAY_FORMAT } from '@/modules/clubs/domain/gameDayFormats';
+import { PLAN_EXCEPTION, PLAN_FORMAT } from './formats';
+
+export const PLAN_ACTION = Object.freeze({ MODALITY: 'modality', GAME_DAY: 'game_day' });
+
+const NOME_DO_FORMATO = Object.freeze({
+  [PLAN_FORMAT.AMERICANO]: 'Americano',
+  [PLAN_FORMAT.AMERICANO_ETAPAS]: 'Americano em etapas',
+  [PLAN_FORMAT.MEXICANO]: 'Mexicano',
+  [PLAN_FORMAT.ROUND_ROBIN_PAIRS]: 'Duplas em pontos corridos',
+  [PLAN_FORMAT.GROUPS_KNOCKOUT]: 'Duplas: grupos e chave',
+  [PLAN_FORMAT.KNOCKOUT_CONSOLATION]: 'Duplas: chave com consolação',
+  [PLAN_FORMAT.PLAY]: 'Dia de jogo',
+});
+
+const SIMPLES = new Set([PLAN_FORMAT.AMERICANO, PLAN_FORMAT.AMERICANO_ETAPAS, PLAN_FORMAT.MEXICANO]);
+const nivelPt = (n) => Number(n).toFixed(3).replace('.', ',');
+
+/** "Feminina · 3,500 a 3,999" — o nome do grupo de pessoas, em português. */
+export function segmentNamePt(seg) {
+  const cat = seg.gender === 'female' ? 'Feminina' : seg.gender === 'male' ? 'Masculina' : 'Todos';
+  if (seg.levelMin == null && seg.levelMax == null) return cat;
+  if (seg.levelMin == null) return `${cat} · até ${nivelPt(seg.levelMax)}`;
+  if (seg.levelMax == null) return `${cat} · ${nivelPt(seg.levelMin)} ou mais`;
+  return `${cat} · ${nivelPt(seg.levelMin)} a ${nivelPt(seg.levelMax)}`;
+}
+
+/** A faixa oficial quando o grupo é exatamente uma; senão "aberta". */
+function skillLevelOf(seg) {
+  // Sem piso no grupo = a régua começa em 2,000.
+  const faixa = LEVEL_BRACKETS.find((b) => {
+    const r = bracketRange(b);
+    return r && r.min === (seg.levelMin ?? 2) && (r.max ?? null) === (seg.levelMax ?? null);
+  });
+  return seg.levelMin == null && seg.levelMax == null ? SKILL_LEVEL.OPEN : (faixa || SKILL_LEVEL.OPEN);
+}
+
+const complemento = (seg) => (seg.exception === PLAN_EXCEPTION.COMPLEMENT ? [{ kind: EXCEPTION_KIND.AMERICANO_COMPLEMENT }] : []);
+
+/** As fases do torneio para o formato (o que o motor do torneio já sabe jogar). */
+export function stagesFor(seg) {
+  switch (seg.format) {
+    case PLAN_FORMAT.AMERICANO:
+      return [{ type: TOURNAMENT_STAGE_TYPE.AMERICANO, division_mode: PHASE_DIVISION_MODE.SINGLE, exceptions: complemento(seg) }];
+    case PLAN_FORMAT.AMERICANO_ETAPAS:
+      return [{ type: TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS, max_per_group: 4, etapa_count: seg.etapas || 2, exceptions: complemento(seg) }];
+    case PLAN_FORMAT.MEXICANO:
+      return [{ type: TOURNAMENT_STAGE_TYPE.MEXICANO }];
+    case PLAN_FORMAT.ROUND_ROBIN_PAIRS:
+      return [{ type: TOURNAMENT_STAGE_TYPE.ROUND_ROBIN, division_mode: PHASE_DIVISION_MODE.SINGLE }];
+    case PLAN_FORMAT.GROUPS_KNOCKOUT:
+      return [
+        {
+          type: TOURNAMENT_STAGE_TYPE.GROUPS,
+          division_mode: PHASE_DIVISION_MODE.GROUP_COUNT,
+          group_count: (seg.groups || []).length || 2,
+          custom_group_sizes: seg.groups || [],
+          qualifiers_per_group: 2,
+        },
+        { type: TOURNAMENT_STAGE_TYPE.KNOCKOUT },
+      ];
+    case PLAN_FORMAT.KNOCKOUT_CONSOLATION:
+      return [{ type: TOURNAMENT_STAGE_TYPE.KNOCKOUT, exceptions: [{ kind: EXCEPTION_KIND.CONSOLATION }] }];
+    default:
+      return [];
+  }
+}
+
+/**
+ * As ações para criar o cenário.
+ *
+ * @param {object} scenario um cenário de `suggestScenarios`
+ * @param {{
+ *   turns: Array<{ id: string, label?: string, start: string, end: string }>,
+ *   date: string,            // 'AAAA-MM-DD'
+ *   matchMinutes: number,
+ *   people: Map<string, { name: string, photo_url?: string, levelCode?: string|null, gender?: string|null, extra?: boolean }>,
+ * }} ctx
+ */
+export function scenarioActions(scenario, { turns = [], date, matchMinutes, people = new Map() } = {}) {
+  const acoes = [];
+  const variosTurnos = (scenario?.turns || []).filter((t) => t.segments.length).length > 1;
+  (scenario?.turns || []).forEach((tr) => {
+    const turno = turns.find((t) => t.id === tr.turnId) || {};
+    tr.segments.forEach((seg, i) => {
+      const nome = [variosTurnos ? turno.label : null, segmentNamePt(seg), NOME_DO_FORMATO[seg.format]].filter(Boolean).join(' · ');
+      const comConta = seg.people.filter((id) => people.get(id) && !people.get(id).extra);
+      const semConta = seg.people.filter((id) => !comConta.includes(id)).map((id) => people.get(id)?.name || id);
+      const pessoa = (id) => {
+        const p = people.get(id);
+        return { user_id: id, name: p.name, photo_url: p.photo_url || null, levelCode: p.levelCode || null, gender: p.gender || null };
+      };
+      const base = { key: `${tr.turnId}-${i}`, turnId: tr.turnId, name: nome, format: seg.format, exception: seg.exception || null, skipped: semConta };
+      if (seg.format === PLAN_FORMAT.PLAY) {
+        acoes.push({
+          ...base,
+          kind: PLAN_ACTION.GAME_DAY,
+          gameDay: { date_time: `${date}T${turno.start}`, format: GAME_DAY_FORMAT.AMERICANO_LIVE, play_courts: seg.courts, note: nome },
+          people: comConta.map(pessoa),
+        });
+        return;
+      }
+      const simples = SIMPLES.has(seg.format);
+      acoes.push({
+        ...base,
+        kind: PLAN_ACTION.MODALITY,
+        modality: {
+          name: nome.slice(0, 80),
+          format: simples ? MODALITY_FORMAT.SINGLES : MODALITY_FORMAT.DOUBLES,
+          gender_category: seg.gender === 'female' ? GENDER_CATEGORY.FEMALE : seg.gender === 'male' ? GENDER_CATEGORY.MALE : GENDER_CATEGORY.OPEN,
+          skill_level: skillLevelOf(seg),
+          max_entries: simples ? seg.people.length : (seg.pairs || Math.floor(seg.people.length / 2)),
+          stages: stagesFor(seg),
+          court_count: seg.courts,
+          match_duration_minutes: matchMinutes,
+          play_date: date,
+          play_start_time: turno.start,
+          play_end_time: turno.end,
+          notes: 'Criada por "Sugerir modalidades".',
+        },
+        // Duplas: a modalidade nasce vazia — quem joga com quem é a inscrição (ou "Sugerir duplas").
+        people: simples ? comConta.map(pessoa) : [],
+        pairsLater: !simples,
+      });
+    });
+  });
+  return acoes;
+}
+
+/** Quantas coisas o cenário cria — o resumo antes de confirmar. */
+export function actionsSummary(actions = []) {
+  return {
+    modalities: actions.filter((a) => a.kind === PLAN_ACTION.MODALITY).length,
+    gameDays: actions.filter((a) => a.kind === PLAN_ACTION.GAME_DAY).length,
+    registrations: actions.filter((a) => a.kind === PLAN_ACTION.MODALITY).reduce((s, a) => s + a.people.length, 0),
+    pairsLater: actions.filter((a) => a.pairsLater).length,
+    skipped: [...new Set(actions.flatMap((a) => a.skipped))],
+  };
+}

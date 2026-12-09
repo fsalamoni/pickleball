@@ -1,15 +1,15 @@
 /**
  * "Sugerir modalidades" (docs/61 §12, flag `format_planner`): quem organiza o
  * evento diz os turnos, as quadras, o ritmo e o que importa; o motor
- * (`modules/planner`) devolve até três cenários. Esta tela SÓ sugere — nada
- * é gravado. Criar as modalidades a partir de um cenário é o passo seguinte.
+ * (`modules/planner`) devolve até três cenários. Nada é gravado até a pessoa
+ * escolher "Implementar este cenário" e confirmar (`ImplementScenarioPanel`).
  *
  * As pessoas vêm dos participantes do evento; categoria e turno de cada uma
  * podem ser ajustados aqui só para a simulação, e dá para acrescentar quem
  * ainda não está na lista.
  */
-import React, { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Sparkles, Trash2, Users } from 'lucide-react';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, Plus, Sparkles, Trash2, Users, Wand2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import {
   V2Badge, V2Button, V2EmptyState, V2ErrorState, V2FilterChip, V2Field, V2Input, V2Select, V2Skeleton, V2Surface,
@@ -26,6 +26,8 @@ import { formatDuprRating } from '@/core/domain/duprRating';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { t, tk } from '@/core/i18n';
+
+const ImplementScenarioPanel = lazy(() => import('./ImplementScenarioPanel'));
 
 const MAX_TURNS = 3;
 const GENDER_OPTIONS = [
@@ -83,6 +85,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
   const [extraGender, setExtraGender] = useState('');
   const [result, setResult] = useState(null);
   const [aberto, setAberto] = useState(null); // segmento com os nomes à mostra
+  const [implementar, setImplementar] = useState(null); // id do cenário sendo criado
 
   const matchMinutes = pace === 'custom'
     ? Number(customMinutes) || 20
@@ -98,12 +101,15 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
         include: o.include ?? p.status !== 'invited',
         gender: o.gender ?? (playGenderOf(p) || ''),
         level: levels[p.uid] ?? null,
+        photo_url: p.photo_url || null,
+        levelCode: p.leveling_level || null,
         turn: o.turn ?? ALL_TURNS,
       };
     }),
     ...extras,
   ], [pool.people, overrides, levels, extras]);
   const nomes = useMemo(() => new Map(pessoas.map((p) => [p.id, p.name])), [pessoas]);
+  const porId = useMemo(() => new Map(pessoas.map((p) => [p.id, p])), [pessoas]);
   const incluidas = pessoas.filter((p) => p.include);
 
   const mudarPessoa = (id, campo, valor) => {
@@ -138,6 +144,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
 
   const sugerir = () => {
     setAberto(null);
+    setImplementar(null);
     setResult(suggestScenarios({
       people: incluidas.map((p) => ({ id: p.id, gender: p.gender || null, level: p.level, turns: [p.turn] })),
       turns: turns.map((x) => ({ ...x, courts: Number(x.courts) || 0 })),
@@ -156,7 +163,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
       <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto">
         <DialogTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5" aria-hidden="true" /> {t('Sugerir modalidades')}</DialogTitle>
         <DialogDescription>
-          {t('Diga os turnos, as quadras e o que importa. A plataforma monta até três formas de organizar o evento. Nada é criado: é uma sugestão para você decidir.')}
+          {t('Diga os turnos, as quadras e o que importa. A plataforma monta até três formas de organizar o evento. Nada é criado até você escolher um cenário e confirmar.')}
         </DialogDescription>
 
         <div className="space-y-5">
@@ -291,7 +298,20 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
             </V2Button>
           </div>
 
-          {result && (
+          {result && implementar && (
+            <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}>
+              <ImplementScenarioPanel
+                event={event}
+                scenario={result.scenarios.find((s) => s.id === implementar)}
+                turns={turns}
+                matchMinutes={matchMinutes}
+                people={porId}
+                onBack={() => setImplementar(null)}
+              />
+            </Suspense>
+          )}
+
+          {result && !implementar && (
             <section className="space-y-3" aria-label={t('Sugestões')}>
               <p className="text-sm text-gray-500">
                 {result.capacity.map((c) => t('{turno}: {pessoas} pessoas, {jogos} jogos possíveis (até {porPessoa} por pessoa)', {
@@ -336,6 +356,11 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
                       {tr.freeCourts > 0 && <p className="text-xs text-gray-500">{t('{n} quadras livres para jogo livre', { n: tr.freeCourts })}</p>}
                     </div>
                   ))}
+                  <div className="flex justify-end">
+                    <V2Button type="button" size="sm" onClick={() => setImplementar(s.id)} data-dica="evento-implementar-cenario">
+                      <Wand2 className="h-4 w-4" aria-hidden="true" /> {t('Implementar este cenário')}
+                    </V2Button>
+                  </div>
                   {s.out.length > 0 && (
                     <div className="rounded-2xl bg-amber-50 p-3 text-xs text-amber-800">
                       {s.out.map((o, i) => (
@@ -350,7 +375,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
                 </V2Surface>
               ))}
               <p className="text-xs text-gray-500">
-                {t('Os números são estimativas pelo ritmo escolhido. Criar as modalidades a partir de um cenário chega numa próxima etapa; por enquanto, use "Novo jogo".')}
+                {t('Os números são estimativas pelo ritmo escolhido. "Implementar este cenário" mostra o que será criado antes de criar.')}
               </p>
             </section>
           )}

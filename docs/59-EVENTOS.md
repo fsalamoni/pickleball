@@ -776,8 +776,11 @@ um dia de jogo.
 
 Com a flag `format_planner`, o cabeçalho da aba Jogos ganha **"Sugerir
 modalidades"**: turnos, quadras, ritmo, quem joga e o que importa viram até
-três cenários de modalidades. Só sugere, nada é gravado. Ver
-`docs/61-SUGESTAO-E-EXCECOES.md` §12.
+três cenários de modalidades. Sugerir não grava nada; **"Implementar este
+cenário"** cria as modalidades (com as inscrições, nos formatos de simples) e
+os dias de jogo no evento pelos mesmos caminhos de "Novo jogo", passo a
+passo, com "Continuar" e "Desfazer". Ver `docs/61-SUGESTAO-E-EXCECOES.md` §12
+e §12.4.
 
 ### 12.5 Desligada
 
