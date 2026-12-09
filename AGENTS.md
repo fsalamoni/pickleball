@@ -19,6 +19,12 @@ atualize o doc do assunto (mapa em `docs/00-INDEX.md` §8), o README do módulo 
 `npm run docs:inventario`. O CI reprova inventário desatualizado e PR que muda código sem
 tocar em documento (isenção só com `Docs: não se aplica — <motivo>` no corpo do PR).
 
+**Como o dono pede o trabalho** (CLAUDE.md §2, princípio 13): compreender o pedido inteiro e
+pesquisar; antecipar as necessidades do admin master e de todos os perfis; não prejudicar
+nada; entregar completo e integrado; frente nova com plano aprovado e, depois, ir até o fim
+com merge e deploy; exceção à regra sempre avisada na tela; relatório final com verificações,
+banco, documentos, pendências do dono e fontes.
+
 # (Conteúdo do guia-mestre — abre [`CLAUDE.md`](./CLAUDE.md))
 
 Para evitar duplicação e drift entre dois arquivos enormes, o conteúdo

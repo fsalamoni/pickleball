@@ -68,6 +68,16 @@ Estes princípios vieram de bugs reais que custaram horas pra arrumar. São ineg
 
 12. **Documentação é parte da entrega — a cada implementação, sem exceção.** Todo PR que muda comportamento, tela, rota, dado, regra, função, flag ou padrão atualiza, **no mesmo PR**, o doc do assunto, o README do módulo e (se mudou o mapa ou um princípio) este arquivo, e roda `npm run docs:inventario` (gera `docs/46-INVENTARIO.md`). Documentar o que **existe**, conferido no código — nunca o que se pretendia. O CI cobra: `docs:inventario:check` reprova inventário desatualizado e o job `docs-obrigatorios` reprova PR que muda código sem tocar em documento; quando nada muda para quem lê, o corpo do PR traz `Docs: não se aplica — <motivo>`. Tabela "mudei X → atualizo Y" em `docs/00-INDEX.md` §8.
 
+13. **Como o dono pede o trabalho — vale para todo pedido, mesmo quando não é repetido.** O Flavio (admin master) repete estas regras nos pedidos; elas são regra do projeto (guarda em `src/core/guards/regrasDoDono.test.js`):
+    - **Compreender antes de fazer**: o pedido inteiro, com as nuances e particularidades; pensar, analisar e **pesquisar** (regras oficiais, práticas reais) e citar as fontes no relatório.
+    - **Antecipar, prevenir e prever** as necessidades do admin master **e de todos os perfis** (atleta, organizador, professor, arena, clube, federação, convidado sem conta): quem cria, quem configura, quem joga, quem só acompanha, no celular e no computador. O que um perfil vai precisar logo depois do pedido entra no plano sem ele ter de pedir.
+    - **Atenção e foco**: não prejudicar nada (princípio 1), preservar os dados e não migrar nada sem o dono.
+    - **Completo e integrado**: tela, servidor, regra, dados, ajuda, dicas, idiomas, estados de carregando/vazio/erro e documentação — "funciona" não basta.
+    - **Organizado e planejado**: frente nova começa com plano estruturado (ideias, alternativas, recomendação) e o OK do dono; aprovado o plano, seguir até o fim — PR verde é mergeado e publicado sem esperar (princípio 4).
+    - **Exceção à regra é sempre avisada**: quando a plataforma sai da regra normal (formato, prazo, regra oficial), a tela diz que é exceção e qual (`ExceptionBadge`/`ExceptionNote`).
+    - **Decisão aberta**: fazer o logicamente adequado e dizer o que foi escolhido; só perguntar o que muda o objetivo, mexe no banco ou não tem volta.
+    - **Relatório ao terminar**: o que foi feito, para quem, verificações com resultado, banco, documentos, o que o dono precisa fazer (ligar flag, testar no celular) e as fontes.
+
 **Se uma tarefa pedir para violar qualquer um desses, PARE e pergunte.**
 
 ---
