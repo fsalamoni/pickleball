@@ -46,16 +46,19 @@ import { buildPhaseDraw } from '../domain/phaseDraw.js';
 import { rankEntrantsInGroup } from '../domain/phaseProgression.js';
 import { effectiveTiebreakOrder } from '../domain/tournamentTiebreak.js';
 import { phaseDrawIssues, previewPhaseAdvance } from '../domain/phaseAdvancePreview.js';
-import { resolveStageScoringConfig } from '../domain/scoring.js';
+import { getMatchResult, resolveStageScoringConfig } from '../domain/scoring.js';
 import { stageFormatCompatibility } from '../domain/formatExplain.js';
 import { etapasProgress } from '../domain/americanoEtapas.js';
 import {
-  americanoComplementOf, americanoMissingPairs, complementSkip, planComplementMatches,
+  americanoComplementOf, americanoMissingPairs, planComplementMatches, WITHDRAWAL_STAGE_TYPES,
 } from '../domain/americanoExceptions.js';
+import {
+  phaseExceptionOptions, phaseSkip, planWithdrawal, stagesWithWithdrawal, withdrawalCandidates,
+} from '../domain/phaseExceptions.js';
 import { phaseStandings } from '../domain/phaseStandings.js';
 import { assignSchedule } from '../domain/scheduling.js';
 import { listRegistrations } from './registrationService.js';
-import { getModality } from './modalityService.js';
+import { getModality, updateModality } from './modalityService.js';
 import { getTournament } from './tournamentService.js';
 import {
   persistMatches, listMatches, listAllMatchesForModality, assertCanDiscardStageMatches,
@@ -487,6 +490,7 @@ export async function advanceToNextPhase(params, actor) {
   if (complemento && americanoMissingPairs(matches).some((f) => !f.covered)) {
     throw new Error(t('Gere e jogue o jogo de complemento (a exceção do Americano) antes de gerar a próxima fase.'));
   }
+  const opcoesExcecao = phaseExceptionOptions(prevPhase);
 
   // Reconstrói os grupos da fase atual (ou um grupo único, se não houver subdivisão).
   // Americano em etapas: a classificação é UMA só, somando todas as etapas —
@@ -531,13 +535,14 @@ export async function advanceToNextPhase(params, actor) {
         teamConfig: modality.team_config || null,
         // A ordem dos critérios é a do TORNEIO (regras gerais), a mesma da tabela.
         tiebreakOrder: effectiveTiebreakOrder(tournament, prevPhase),
-        complementCount: complemento?.count,
+        // Exceções da fase: complemento do Americano e desistência (docs/61).
+        ...opcoesExcecao,
       }),
       // O índice de confronto direto do grupo acompanha a classificação: é o
       // que permite o método "descartar o jogo contra o último" comparar
       // grupos de tamanhos diferentes sobre o mesmo número de partidas.
       headToHead: headToHeadFromMatches(groupMatches, scoringConfig, {
-        skip: complementSkip(groupMatches, scoringConfig, complemento?.count),
+        skip: phaseSkip(groupMatches, scoringConfig, opcoesExcecao),
       }),
     };
   });
@@ -696,4 +701,78 @@ export async function createAmericanoComplement(params, actor) {
     },
   });
   return { created: payloads.length, scheduleWarnings: warnings || [] };
+}
+
+/**
+ * EXCEÇÃO DE DESISTÊNCIA (docs/61) — quem desistiu no meio de pontos corridos
+ * ou de grupos. Grava a exceção na fase e resolve os jogos que faltavam:
+ * W.O. para quem ficou; o jogo entre dois que desistiram é apagado (nunca
+ * aconteceu e ninguém vai jogá-lo). Só entra quem está nos jogos da fase com
+ * a inscrição cancelada ou em desistência — o serviço confere de novo.
+ *
+ * `mode: null` tira a exceção (os W.O. já gravados ficam: são resultados).
+ *
+ * @param {{ tournamentId: string, modalityId: string, stageIndex: number, entrantIds?: string[], mode?: string|null }} params
+ * @param {object} actor
+ * @returns {Promise<{ walkovers: number, dropped: number }>}
+ */
+export async function setWithdrawalException(params, actor) {
+  const { tournamentId, modalityId, entrantIds = [], mode = null } = params || {};
+  const stageIndex = Number(params?.stageIndex) || 0;
+  const modality = await getModality(modalityId);
+  if (!modality) throw new Error(t('Modalidade não encontrada.'));
+  if (modality.tournament_id !== tournamentId) throw new Error(t('Modalidade não pertence ao torneio.'));
+  const tournament = await getTournament(tournamentId);
+  if (tournament?.results_locked) {
+    throw new Error(t('Torneio bloqueado: desbloqueie as alterações para registrar a desistência.'));
+  }
+  const phase = normalizePhases(modality.stages)[stageIndex];
+  if (!phase || !WITHDRAWAL_STAGE_TYPES.includes(phase.type)) {
+    throw new Error(t('A exceção de desistência vale só em pontos corridos e fase de grupos.'));
+  }
+  const auditar = (details) => createAuditLog({
+    action: 'format_exception_set',
+    actor,
+    details: { tournament_id: tournamentId, modality_id: modalityId, stage_index: stageIndex, kind: 'withdrawal', ...details },
+  });
+
+  if (!mode) {
+    await updateModality(modalityId, { stages: stagesWithWithdrawal(modality.stages || [], stageIndex, null) }, actor);
+    await auditar({ removed: true });
+    return { walkovers: 0, dropped: 0 };
+  }
+
+  const matches = await listMatches(modalityId, stageIndex);
+  const regs = await listRegistrations(modalityId);
+  const candidatos = new Set(withdrawalCandidates(matches, regs).map((c) => c.id));
+  const ids = [...new Set(entrantIds.map(String))];
+  if (ids.length === 0) throw new Error(t('Escolha quem desistiu.'));
+  if (ids.some((id) => !candidatos.has(id))) {
+    throw new Error(t('Só entra na exceção quem está nos jogos desta fase com a inscrição cancelada ou em desistência.'));
+  }
+
+  const plano = planWithdrawal(matches, ids);
+  const scoringConfig = resolveStageScoringConfig(modality, tournament, stageIndex);
+  const batch = writeBatch(db);
+  plano.walkovers.forEach(({ id, side }) => {
+    const r = getMatchResult({ games: [], walkover: side }, scoringConfig);
+    batch.update(doc(db, 'tournament_matches', id), {
+      games: [],
+      walkover: side,
+      status: MATCH_STATUS.WALKOVER,
+      winner_side: side,
+      sets_a: r.sets_a,
+      sets_b: r.sets_b,
+      result_recorded_at: serverTimestamp(),
+      updated_at: serverTimestamp(),
+    });
+  });
+  plano.drop.forEach((id) => batch.delete(doc(db, 'tournament_matches', id)));
+  if (plano.walkovers.length + plano.drop.length > 0) await batch.commit();
+
+  await updateModality(modalityId, {
+    stages: stagesWithWithdrawal(modality.stages || [], stageIndex, { mode, entrants: ids }),
+  }, actor);
+  await auditar({ mode, entrants: ids, walkovers: plano.walkovers.length, dropped: plano.drop });
+  return { walkovers: plano.walkovers.length, dropped: plano.drop.length };
 }

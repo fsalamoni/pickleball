@@ -15,7 +15,7 @@
  */
 
 import { buildStandings, headToHeadFromMatches } from './ranking.js';
-import { complementSkip } from './americanoExceptions.js';
+import { phaseSkip, withdrawalSkip, withoutWithdrawn } from './phaseExceptions.js';
 import { rankByOfficialCriteria } from './tiebreak.js';
 import { groupLetter, computeGroupSizes, assignBalancedGroups } from './grouping.js';
 import {
@@ -62,14 +62,19 @@ export function rankEntrantsInGroup(entrants, matches, scoringConfig, options = 
   // Modalidade de EQUIPES: a classificação segue os critérios do formato de
   // equipes (vitórias de confronto → saldo de etapas → saldo de pontos →
   // confronto direto), e não os critérios de jogo individual.
+  // Exceção de DESISTÊNCIA (`phaseExceptions.js`): quem desistiu sai da
+  // tabela e não avança, nos dois modos.
+  entrants = withoutWithdrawn(entrants, options.withdrawal);
   if (options.teamConfig) {
-    return rankTeamEntrantsInGroup(entrants, matches, options.teamConfig);
+    const fora = withdrawalSkip(matches, options.withdrawal);
+    return rankTeamEntrantsInGroup(entrants, fora ? matches.filter((m) => !fora(m)) : matches, options.teamConfig);
   }
   const memberIds = entrants.flatMap((e) => e.members || []);
-  // Exceção do Americano (jogo de complemento): o jogo que não conta para
-  // quem foi chamado sai da conta DELE. `options.complementCount` é o modo da
-  // fase; ausente, vale o gravado no jogo. Sem complemento, `null`.
-  const skip = complementSkip(matches, scoringConfig, options.complementCount);
+  // Exceções da fase: o jogo de complemento do Americano que não conta para
+  // quem foi chamado (`options.complementCount` é o modo da fase; ausente,
+  // vale o gravado no jogo) e os jogos de quem desistiu, na regra da USA
+  // Pickleball. Sem exceção, `null`.
+  const skip = phaseSkip(matches, scoringConfig, options);
   const standings = buildStandings(matches, memberIds, scoringConfig, { skip });
   const byId = new Map(standings.map((s) => [String(s.participant_id), s]));
 

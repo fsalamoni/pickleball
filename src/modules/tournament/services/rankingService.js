@@ -12,7 +12,7 @@ import { getTournament } from './tournamentService.js';
 import { phaseStandings } from '../domain/phaseStandings.js';
 import { normalizePhase, normalizePhases, supportsGroups } from '../domain/phases.js';
 import { TOURNAMENT_STAGE_TYPE, TOURNAMENT_STAGE_TYPE_LABELS, PHASE_DIVISION_MODE } from '../domain/constants.js';
-import { americanoComplementOf } from '../domain/americanoExceptions.js';
+import { withdrawalOf } from '../domain/phaseExceptions.js';
 
 /* --------------------- Ranking estruturado (por fase/grupo) -------------- */
 
@@ -151,7 +151,15 @@ export async function computeModalityRankingStructured(modalityId) {
       groups,
       played: true,
       // Exceção à regra da fase (docs/61): as telas mostram o aviso inteiro.
-      exception: americanoComplementOf(phase),
+      // O texto sai na tela (`PhaseExceptionNotes` → `describePhaseExceptions`),
+      // no idioma de quem lê; aqui vai só o que ele precisa.
+      exceptionInfo: {
+        phase,
+        groupSizes: groups.map((g) => g.rows.length),
+        isLast: i >= phases.length - 1,
+        names: Object.fromEntries((withdrawalOf(phase)?.entrants || [])
+          .map((id) => [id, describeEntrant({ id }, regById).label])),
+      },
     });
   }
 

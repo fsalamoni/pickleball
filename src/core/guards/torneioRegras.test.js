@@ -166,7 +166,7 @@ describe('⭐ os dois ramos da aba de sorteio oferecem as mesmas ferramentas', (
   const UMA_FASE = 'src/v2/components/tournament/V2TournamentDrawTab.jsx';
   const VARIAS_FASES = 'src/modules/tournament/components/MultiPhaseDrawBlock.jsx';
 
-  ['StageExplanation', 'DirectEntryPanel', 'AmericanoExceptionPanel', 'ExceptionBadge'].forEach((painel) => {
+  ['StageExplanation', 'DirectEntryPanel', 'AmericanoExceptionPanel', 'WithdrawalExceptionPanel', 'ExceptionBadge'].forEach((painel) => {
     it(`⭐ ${painel} é montado nos DOIS ramos`, () => {
       expect(semComentarios(ler(UMA_FASE)), `${painel} sumiu do ramo de fase única`)
         .toContain(`<${painel}`);

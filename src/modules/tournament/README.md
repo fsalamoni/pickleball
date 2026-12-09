@@ -246,5 +246,12 @@ jogo de complemento. As peças são:
 - a tela `v2/components/tournament/AmericanoExceptionPanel.jsx`, montada nos
   dois ramos da aba de sorteio.
 
+A desistência no meio de pontos corridos e grupos usa a mesma flag:
+`domain/phaseExceptions.js` (`planWithdrawal`, `withdrawalSkip`, `phaseSkip`,
+que junta as duas exceções, e `describePhaseExceptions`, com os avisos de
+contexto), `setWithdrawalException` em `services/phaseService.js` e a tela
+`WithdrawalExceptionPanel.jsx`, também nos dois ramos. A classificação mostra
+tudo por `PhaseExceptionNotes`.
+
 Ver `docs/61-SUGESTAO-E-EXCECOES.md`.
 
