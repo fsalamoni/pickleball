@@ -17,6 +17,13 @@
 - [ ] Rodei `npm run docs:inventario` e comitei `docs/46-INVENTARIO.md`
 - [ ] Ou: nada muda para quem lê a documentação — escrevi no corpo `Docs: não se aplica — <motivo>`
 
+## Para quem é (obrigatória — CLAUDE.md princípio 13)
+
+- [ ] Pensei no admin master e em cada perfil afetado (atleta, organizador, professor, arena, clube, federação, convidado sem conta) e no que cada um vai precisar logo depois
+- [ ] Ajuda, dicas e idiomas acompanham a mudança; telas têm carregando, vazio e erro
+- [ ] Se sai da regra normal, a tela avisa que é exceção e qual
+- [ ] O relatório ao dono diz o que ele precisa fazer (ligar flag, testar no celular) e cita as fontes pesquisadas
+
 ## Segurança e dados
 
 - [ ] Não adiciona segredos, chaves privadas, dumps ou exports de banco ao Git
