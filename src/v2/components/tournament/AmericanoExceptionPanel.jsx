@@ -36,6 +36,7 @@ import {
   normalizeExceptions,
   stagesWithComplement,
 } from '@/modules/tournament/domain/americanoExceptions';
+import { etapaNeedsComplement, numerosQueFecham } from '@/modules/tournament/domain/americanoEtapas';
 import { useCreateAmericanoComplement } from '@/modules/tournament/hooks/useTournament';
 import { t } from '@/core/i18n';
 
@@ -62,15 +63,19 @@ export default function AmericanoExceptionPanel({
 
   const faltas = useMemo(() => (excecao ? americanoMissingPairs(matches) : []), [excecao, matches]);
 
-  if (!fase || fase.type !== TOURNAMENT_STAGE_TYPE.AMERICANO) return null;
+  const ehEtapas = fase?.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS;
+  if (!fase || (fase.type !== TOURNAMENT_STAGE_TYPE.AMERICANO && !ehEtapas)) return null;
   const sorteado = matches.length > 0;
   const podeEditar = isAdmin && !locked && typeof onSave === 'function';
   // `playerCount`: um número (uma tabela) ou a lista dos tamanhos dos grupos;
-  // `null` nas fases cujo número ainda não se sabe.
-  const tamanhos = (Array.isArray(playerCount) ? playerCount : [playerCount])
+  // `null` nas fases cujo número ainda não se sabe. No Americano em etapas
+  // os grupos são do formato: vale o TOTAL de atletas.
+  const lidos = (Array.isArray(playerCount) ? playerCount : [playerCount])
     .map(Number).filter((v) => Number.isFinite(v) && v > 0);
+  const tamanhos = ehEtapas && lidos.length > 0 ? [lidos.reduce((s, v) => s + v, 0)] : lidos;
   const nConhecido = tamanhos.length > 0;
-  const n = tamanhos.find((v) => americanoNeedsComplement(v)) ?? tamanhos[0];
+  const precisa = (v) => (ehEtapas ? etapaNeedsComplement(v, fase.max_per_group) : americanoNeedsComplement(v));
+  const n = tamanhos.find(precisa) ?? tamanhos[0];
   const idaEVolta = Number(fase.round_robin_legs) === 2;
 
   const salvar = (nova) => onSave(stagesWithComplement(modality.stages || [], stageIndex, nova));
@@ -79,8 +84,12 @@ export default function AmericanoExceptionPanel({
   // não é conhecido ainda, nas fases seguintes).
   if (!excecao) {
     if (!flagOn || !podeEditar || sorteado) return null;
-    if (nConhecido && !tamanhos.some((v) => americanoNeedsComplement(v))) return null;
-    const perto = nConhecido ? nearestAmericanoSizes(n) : null;
+    if (nConhecido && !tamanhos.some(precisa)) return null;
+    // No Americano em etapas sem o número conhecido não há o que oferecer.
+    if (ehEtapas && !nConhecido) return null;
+    const perto = !nConhecido ? null : ehEtapas
+      ? (({ abaixo, acima }) => ({ below: abaixo, above: acima }))(numerosQueFecham(n, fase.max_per_group))
+      : nearestAmericanoSizes(n);
     return (
       <div className="mb-3 space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-ink">
         <div className="flex items-start gap-2">
@@ -88,7 +97,9 @@ export default function AmericanoExceptionPanel({
           <div className="space-y-1">
             <p className="font-semibold">{t('Exceção à regra disponível: Americano com jogo de complemento')}</p>
             <p className="text-xs text-gray-600">
-              {nConhecido
+              {ehEtapas
+                ? t('Com {n} atletas os grupos do Americano em etapas não fecham (fecham com {below} ou {above}). Com a exceção, entram grupos de 6 ou 7: neles sobra uma dupla em cada etapa, que faz um jogo de complemento antes da etapa seguinte.', { n, below: perto.below ?? '—', above: perto.above ?? '—' })
+                : nConhecido
                 ? t('Com {n} atletas o Americano não fecha (fecha com {below} ou {above}): uma dupla nunca jogaria junta e dois atletas fariam um jogo a menos.', { n, below: perto.below, above: perto.above })
                 : t('Se o número de atletas desta fase não fechar o Americano, uma dupla nunca jogaria junta e dois atletas fariam um jogo a menos.')}
               {' '}
@@ -110,11 +121,13 @@ export default function AmericanoExceptionPanel({
   }
 
   // 2. AVISO — sempre que a exceção estiver configurada.
-  const d = describeAmericanoComplement(excecao);
+  const d = describeAmericanoComplement(excecao, { etapas: ehEtapas });
   const pendentes = faltas.filter((f) => !f.covered);
   const algumGerado = faltas.some((f) => f.covered);
   const editavel = podeEditar && !algumGerado;
   const manual = excecao.opponents === COMPLEMENT_OPPONENTS.MANUAL;
+  // Nas etapas cada etapa tem a sua dupla de fora: mostra só as que faltam.
+  const visiveis = ehEtapas ? pendentes : faltas;
 
   async function gerarComplemento() {
     try {
@@ -163,9 +176,9 @@ export default function AmericanoExceptionPanel({
         </div>
       )}
 
-      {sorteado && matchesKnown && faltas.length > 0 && (
+      {sorteado && matchesKnown && visiveis.length > 0 && (
         <div className="space-y-2 border-t border-amber-200 pt-2 text-xs">
-          {faltas.map((f) => (
+          {visiveis.map((f) => (
             <p key={`${f.group || ''}:${f.pair.join('|')}`} className="flex flex-wrap items-center gap-1">
               {f.group ? <strong>{f.group}:</strong> : null}
               {t('dupla que ficou de fora: {a} e {b}', { a: labelOf(f.pair[0]), b: labelOf(f.pair[1]) })}

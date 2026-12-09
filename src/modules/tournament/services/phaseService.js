@@ -475,6 +475,13 @@ export async function advanceToNextPhase(params, actor) {
   if (undecided.length > 0) {
     throw new Error(t('Conclua todos os jogos da fase atual ({n} pendente(s)).', { n: undecided.length }));
   }
+  // Americano com a exceção do complemento: a dupla que ficou de fora ainda
+  // não jogou o jogo dela. Avançar agora a deixaria com um jogo a menos.
+  const complemento = americanoComplementOf(prevPhase);
+  if (complemento && americanoMissingPairs(matches).some((f) => !f.covered)) {
+    throw new Error(t('Gere e jogue o jogo de complemento (a exceção do Americano) antes de gerar a próxima fase.'));
+  }
+
   // Americano em etapas: entre uma etapa e a próxima não há jogo pendente, e
   // a fase ainda não acabou. A próxima fase só sai depois da ÚLTIMA etapa.
   if (prevPhase.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS) {
@@ -482,13 +489,6 @@ export async function advanceToNextPhase(params, actor) {
     if (!prog.completa) {
       throw new Error(t('Jogue as {total} etapas antes de gerar a próxima fase (a fase está na etapa {atual}).', { total: prog.total, atual: prog.atual }));
     }
-  }
-
-  // Americano com a exceção do complemento: a dupla que ficou de fora ainda
-  // não jogou o jogo dela. Avançar agora a deixaria com um jogo a menos.
-  const complemento = americanoComplementOf(prevPhase);
-  if (complemento && americanoMissingPairs(matches).some((f) => !f.covered)) {
-    throw new Error(t('Gere e jogue o jogo de complemento (a exceção do Americano) antes de gerar a próxima fase.'));
   }
   const opcoesExcecao = phaseExceptionOptions(prevPhase);
 

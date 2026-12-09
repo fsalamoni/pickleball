@@ -23,7 +23,7 @@ import { MATCH_STATUS } from '../domain/constants.js';
 import { canDiscardStageMatches } from '../domain/drawSafety.js';
 import { getMatchResult } from '../domain/scoring.js';
 import { assignSchedule } from '../domain/scheduling.js';
-import { computeStageAdvance, stageSupportsAdvance } from '../domain/progression.js';
+import { computeStageAdvance, luckyLoserPlan, stageSupportsAdvance } from '../domain/progression.js';
 import { recommendedSwissRounds } from '../domain/swiss.js';
 import { recommendedMexicanoRounds } from '../domain/mexicano.js';
 import { matchesWithStaleSingleGroup, groupDocsInSingleGroupStages, normalizePhase } from '../domain/phases.js';
@@ -506,6 +506,51 @@ export async function recordMatchResult(matchId, payload, scoringConfig, actor) 
   });
   if (result.finished) await advanceBracketAfterResult(matchId, actor);
   return updates;
+}
+
+/**
+ * LUCKY LOSER (exceção à regra, docs/61): o vencedor de um jogo de mata-mata
+ * desistiu antes do jogo seguinte e quem perdeu segue na chave no lugar dele.
+ * Grava `lucky_loser_out` (quem desistiu) no jogo; a chave anda sozinha com o
+ * novo nome (`advancingIds`). Com `undo`, tira a marca e a chave volta. O
+ * resultado do jogo não muda: no rating ele vale como foi jogado.
+ *
+ * @param {{ tournamentId: string, modalityId: string, stageIndex: number, matchId: string, undo?: boolean }} params
+ * @param {object} actor
+ */
+export async function setLuckyLoser(params, actor) {
+  const { tournamentId, modalityId, matchId, undo = false } = params || {};
+  const stageIndex = Number(params?.stageIndex) || 0;
+  const modality = await getModality(modalityId);
+  if (!modality || modality.tournament_id !== tournamentId) throw new Error(t('Modalidade não encontrada.'));
+  if (normalizePhase(modality.stages?.[stageIndex] || {}).type !== 'knockout') {
+    throw new Error(t('O lucky loser vale só no mata-mata.'));
+  }
+  const tSnap = await getDoc(doc(db, 'tournaments', tournamentId));
+  if (tSnap.exists() && tSnap.data()?.results_locked) {
+    throw new Error(t('Torneio bloqueado: desbloqueie as alterações para mudar a chave.'));
+  }
+  const matches = await listMatches(modalityId, stageIndex);
+  const plano = luckyLoserPlan(matches, matchId, { undo });
+  if (plano.error) throw new Error(t(plano.error));
+
+  const batch = writeBatch(db);
+  batch.update(doc(db, COL, matchId), {
+    lucky_loser_out: undo ? null : plano.out,
+    updated_at: serverTimestamp(),
+  });
+  plano.dropIds.forEach((id) => batch.delete(doc(db, COL, id)));
+  await batch.commit();
+  await createAuditLog({
+    action: undo ? 'lucky_loser_removed' : 'lucky_loser_set',
+    actor,
+    details: {
+      tournament_id: tournamentId, modality_id: modalityId, stage_index: stageIndex, match_id: matchId,
+      out: plano.out, in: plano.in, dropped: plano.dropIds,
+    },
+  });
+  await autoAdvanceBracket({ tournamentId, modalityId, stageIndex, stageType: 'knockout' }, actor);
+  return { ok: true };
 }
 
 export async function deleteMatch(id, actor) {

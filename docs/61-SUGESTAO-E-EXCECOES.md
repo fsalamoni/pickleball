@@ -115,12 +115,14 @@ de `tournament_matches` não fecham a lista de campos para quem administra o
 torneio. Os campos são opcionais e aditivos:
 
 - `tournament_modalities.stages[].exceptions[]`: só quando não está vazio.
-  Em fase `americano`, `{ kind: 'americano_complement', opponents, count }`;
+  Em fase `americano` e `americano_etapas` (§9), `{ kind: 'americano_complement', opponents, count }`;
   em `round_robin` e `groups`, `{ kind: 'withdrawal', mode, entrants }` (§7).
   `exceptionsForType` descarta o tipo que não cabe na fase.
 - `tournament_matches.exception`: só no jogo de complemento, como
   `{ kind: 'americano_complement', pair: [id, id], borrowed: [id, id],
   opponents, count }`.
+- `tournament_matches.lucky_loser_out`: só no jogo com lucky loser (§10),
+  com a lista de quem venceu e desistiu.
 
 Os valores de `kind`, `opponents` e `count` ficam gravados, então nunca os
 renomeie. Torneio antigo não tem nenhum dos dois campos e se comporta como
@@ -192,3 +194,41 @@ calculados da fase, sem nada gravado:
 
 As exceções GRAVADAS (complemento e desistência) aparecem sempre, com a flag
 ligada ou não. Os avisos de contexto só aparecem com a flag ligada.
+
+## 9. Americano em etapas que não fecha (6, 7, 11…)
+
+O Americano em etapas monta, a cada etapa, grupos de 4, 5, 8 ou 9 (os que
+fecham). Com a exceção do complemento ligada na fase (o mesmo painel da §2,
+agora também no tipo `americano_etapas`), o número que não fecha entra com
+grupos de 6 ou 7 (`etapaGroupSizes(n, alvo, { complement: true })`, que só
+usa os tamanhos que não fecham quando os que fecham não dão conta). Em cada
+etapa sobra uma dupla no grupo de 6 ou 7, e ela faz o jogo de complemento
+DENTRO do grupo da etapa (o jogo leva o nome do grupo, `Etapa N · Grupo X`).
+A etapa seguinte só sai depois dele: `etapasProgress` devolve
+`complementoPendente`, e `nextEtapa` recusa dizendo o motivo. A conta da
+tabela é a da §4 (`complementSkip` sobre a fase inteira). Com ida e volta
+(`round_robin_legs: 2`) todas as duplas jogam, e a exceção não se aplica.
+
+## 10. Lucky loser no mata-mata
+
+Na chave simples (`knockout`), quando quem venceu um jogo desiste antes do
+jogo seguinte, a organização toca no jogo e escolhe "O vencedor desistiu:
+chamar o lucky loser". Quem perdeu segue na chave no lugar dele. O placar
+fica como foi jogado e quem desistiu não recebe colocação. Fica gravado
+`tournament_matches.lucky_loser_out: [id…]` (quem desistiu). A marca só vale
+enquanto essa pessoa é o vencedor gravado, então, se o resultado for
+corrigido, ela deixa de valer sozinha (`isLuckyLoserMatch`, em
+`domain/luckyLoser.js`, um arquivo-folha para o selo das telas públicas). O
+avanço da chave usa `advancingIds` (o vencedor ou o lucky loser), e o jogo
+seguinte ainda intocado é corrigido pela mesma conta (`knockoutNextRound`).
+
+Quando vale (`luckyLoserPlan`): só num jogo disputado (W.O. não tem perdedor
+que jogou), fora da final e da disputa de 3º, e só enquanto o jogo seguinte
+não começou. Depois disso, quem desistiu leva W.O. nele. Numa semifinal, a
+disputa de 3º ainda intocada é apagada (quem perdeu está na final e quem
+venceu desistiu), e o outro semifinalista fica com o 3º pelo pódio de sempre.
+Desfazer devolve a vaga ao vencedor. O serviço (`setLuckyLoser`, em
+`services/matchService.js`) grava num lote, registra `lucky_loser_set` ou
+`lucky_loser_removed` na auditoria e avança a chave. O botão só aparece com a
+flag `format_exceptions` e fora de torneio por equipes. O selo "Exceção à
+regra · lucky loser" aparece em toda tela que mostra o jogo.

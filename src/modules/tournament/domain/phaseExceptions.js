@@ -180,7 +180,9 @@ export function describeWithdrawal(exception, nameOf = (id) => id) {
 export function describePhaseExceptions(phase, ctx = {}) {
   if (!phase) return [];
   const out = [];
-  const complemento = describeAmericanoComplement(americanoComplementOf(phase));
+  const complemento = describeAmericanoComplement(americanoComplementOf(phase), {
+    etapas: phase.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS,
+  });
   if (complemento) out.push({ kind: EXCEPTION_KIND.AMERICANO_COMPLEMENT, ...complemento });
   const desistencia = describeWithdrawal(withdrawalOf(phase), ctx.nameOf);
   if (desistencia) out.push({ kind: EXCEPTION_KIND.WITHDRAWAL, ...desistencia });

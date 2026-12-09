@@ -243,6 +243,9 @@ Jogo: modalidade, fase/rodada, duplas/jogadores, placar por set, status
 Opcional `exception` (só no jogo de complemento do Americano com exceção,
 flag `format_exceptions`): `{ kind: 'americano_complement', pair: [id, id],
 borrowed: [id, id], opponents, count }` — ver `docs/61-SUGESTAO-E-EXCECOES.md` §5.
+Opcional `lucky_loser_out: [id…]` (mata-mata, flag `format_exceptions`): quem
+venceu o jogo e desistiu antes do seguinte; quem perdeu segue na chave. Só vale
+enquanto essa pessoa é o vencedor gravado (`docs/61` §10).
 
 ### `tournament_groups/{id}`
 Grupos da fase de grupos (composição e classificação por grupo).

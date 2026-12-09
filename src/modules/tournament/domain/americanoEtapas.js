@@ -56,7 +56,8 @@ import {
   normalizeEtapaCount, normalizeEtapaGroupSize,
 } from './americanoEtapasConfig.js';
 import { t, tn, fmtLista } from '@/core/i18n';
-import { americanoFecha, americanoGroupSizes } from '@/core/domain/americanoGroups.js';
+import { americanoFecha, americanoGroupSizes, splitIntoGroups } from '@/core/domain/americanoGroups.js';
+import { americanoComplementOf, americanoMissingPairs } from './americanoExceptions.js';
 
 export const AMERICANO_ETAPAS = TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS;
 
@@ -84,8 +85,34 @@ export function jogosNoGrupo(tamanho, legs = 1) {
  * @param {number} [alvo]
  * @returns {number[]|null}
  */
-export function etapaGroupSizes(n, alvo = TAMANHO_PADRAO) {
-  return americanoGroupSizes(n, normalizeEtapaGroupSize(alvo));
+export function etapaGroupSizes(n, alvo = TAMANHO_PADRAO, { complement = false } = {}) {
+  const target = normalizeEtapaGroupSize(alvo);
+  const exatos = americanoGroupSizes(n, target);
+  if (exatos || !complement) return exatos;
+  // EXCEÇÃO À REGRA (o jogo de complemento, docs/61): só quando os tamanhos
+  // que fecham não dão conta, entram também os que não fecham (6, 7…) — neles
+  // a escala deixa uma dupla de fora, que faz o jogo de complemento.
+  if (Math.floor(Number(n)) < 4) return null;
+  const sizes = [];
+  for (let s = 4; s <= 2 * target + 1; s += 1) sizes.push(s);
+  return splitIntoGroups(n, { sizes, target });
+}
+
+/** A fase usa a exceção do complemento (só num turno: com ida e volta, não). */
+function comComplemento(phase) {
+  // `complement: true` é o atalho da explicação da tela (que não tem a fase inteira).
+  return (Boolean(phase?.complement) || Boolean(americanoComplementOf(phase)))
+    && Number(phase?.round_robin_legs) !== 2;
+}
+
+/** Os tamanhos dos grupos de uma etapa para `n` atletas NESTA fase (com a exceção, se houver). */
+export function etapaSizesOf(n, phase = {}) {
+  return etapaGroupSizes(n, phase?.max_per_group, { complement: comComplemento(phase) });
+}
+
+/** O número não fecha os grupos, mas fecharia com a exceção do complemento? */
+export function etapaNeedsComplement(n, alvo = TAMANHO_PADRAO) {
+  return !etapaGroupSizes(n, alvo) && Boolean(etapaGroupSizes(n, alvo, { complement: true }));
 }
 
 /** Os números de atletas mais próximos (abaixo e acima) que fecham os grupos. */
@@ -440,7 +467,12 @@ export function buildEtapaMatches(grupos, opts = {}) {
       ? Object.fromEntries(membros.map((id) => [id, opts.playerMeta[id] || {}]))
       : null;
     const rotacao = withReturnLeg(
-      buildAmericanoRotation(membros, { seed: `${opts.seed || 'etapas'}:E${etapa}:${g}`, playerMeta: meta }),
+      buildAmericanoRotation(membros, {
+        seed: `${opts.seed || 'etapas'}:E${etapa}:${g}`,
+        playerMeta: meta,
+        // Grupo de 6 ou 7 (exceção do complemento): todas as duplas menos uma.
+        allowIncomplete: Boolean(opts.complement),
+      }),
       opts.legs,
     );
     rotacao.forEach((m, k) => {
@@ -474,11 +506,17 @@ export function etapasProgress(matches = [], phase = {}) {
   const atual = etapaAtual(matches);
   const daAtual = (matches || []).filter((m) => etapaOfMatch(m) === atual);
   const pendentes = daAtual.filter((m) => !decidido(m)).length;
-  const etapaFechada = atual > 0 && pendentes === 0;
+  // Exceção do complemento: a dupla que a escala deixou de fora num grupo de
+  // 6 ou 7 joga o jogo dela ANTES da etapa seguinte (os grupos são refeitos).
+  const complementoPendente = americanoComplementOf(phase)
+    ? americanoMissingPairs(daAtual).filter((f) => !f.covered).length
+    : 0;
+  const etapaFechada = atual > 0 && pendentes === 0 && complementoPendente === 0;
   return {
     total,
     atual,
     pendentes,
+    complementoPendente,
     completa: etapaFechada && atual >= total,
     podeGerar: etapaFechada && atual < total,
     proxima: atual < total ? atual + 1 : null,
@@ -510,14 +548,14 @@ export function mensagemSemDivisao(n, alvo) {
  * @returns {{ matches: object[], groups: string[][] }}
  */
 export function firstEtapaDraw(ids, phase = {}, opts = {}) {
-  const sizes = etapaGroupSizes(ids.length, phase.max_per_group);
+  const sizes = etapaSizesOf(ids.length, phase);
   if (!sizes) throw new Error(mensagemSemDivisao(ids.length, phase.max_per_group));
   // Sem histórico, qualquer divisão é igualmente boa: é o sorteio da etapa 1.
   const groups = planEtapaGroups(ids, { sizes, seed: `${opts.seed || 'etapas'}:E1`, legs: phase.round_robin_legs });
   return {
     groups,
     matches: buildEtapaMatches(groups, {
-      etapa: 1, roundOffset: 0, seed: opts.seed, playerMeta: opts.playerMeta || null, legs: phase.round_robin_legs,
+      etapa: 1, roundOffset: 0, seed: opts.seed, playerMeta: opts.playerMeta || null, legs: phase.round_robin_legs, complement: comComplemento(phase),
     }),
   };
 }
@@ -538,10 +576,13 @@ export function nextEtapa(matches = [], phase = {}, ctx = {}) {
   if (!matches || matches.length === 0) return { pending: true };
   const prog = etapasProgress(matches, phase);
   if (prog.pendentes > 0) return { pending: true };
+  if (prog.complementoPendente > 0) {
+    return { error: t('Gere e jogue o jogo de complemento da etapa {atual} (a exceção à regra) antes de seguir.', { atual: prog.atual }) };
+  }
   if (prog.completa) return { complete: true };
 
   const ids = etapaParticipants(matches, { excluir: ctx.excluir });
-  const sizes = etapaGroupSizes(ids.length, phase.max_per_group);
+  const sizes = etapaSizesOf(ids.length, phase);
   if (!sizes) return { error: mensagemSemDivisao(ids.length, phase.max_per_group) };
 
   const etapa = prog.atual + 1;
@@ -559,7 +600,7 @@ export function nextEtapa(matches = [], phase = {}, ctx = {}) {
     etapa,
     groups,
     matches: buildEtapaMatches(groups, {
-      etapa, roundOffset: ultimaRodada, seed: ctx.seed, playerMeta: ctx.playerMeta || null, legs: phase.round_robin_legs,
+      etapa, roundOffset: ultimaRodada, seed: ctx.seed, playerMeta: ctx.playerMeta || null, legs: phase.round_robin_legs, complement: comComplemento(phase),
     }),
   };
 }
@@ -579,7 +620,7 @@ export function nextEtapa(matches = [], phase = {}, ctx = {}) {
  * }}
  */
 export function simulateEtapas(n, phase = {}) {
-  const sizes = etapaGroupSizes(n, phase.max_per_group);
+  const sizes = etapaSizesOf(n, phase);
   if (!sizes) return null;
   const etapas = normalizeEtapaCount(phase.etapa_count);
   const legs = phase.round_robin_legs === 2 ? 2 : 1;
@@ -617,7 +658,9 @@ export function simulateEtapas(n, phase = {}) {
     sizes,
     etapas,
     jogosPorAtleta: { min: Math.min(...porAtleta), max: Math.max(...porAtleta) },
-    totalJogos: sizes.reduce((s, tt) => s + (tt * (tt - 1)) / 4, 0) * legs * etapas,
+    // Grupo que não fecha (6, 7 — só com a exceção): as duplas menos uma, mais
+    // o jogo de complemento.
+    totalJogos: sizes.reduce((s, tt) => s + (americanoFecha(tt) ? (tt * (tt - 1)) / 4 : Math.floor((tt * (tt - 1)) / 4) + 1), 0) * legs * etapas,
     encontrosPossiveis: totalPares,
     encontrosIneditos: juntos.size,
     reencontros: coGrupos.filter((v) => v > 1).length,
@@ -633,7 +676,7 @@ export function explainAmericanoEtapas(n, phase = {}) {
   const legs = phase.round_robin_legs === 2 ? 2 : 1;
   const etapas = normalizeEtapaCount(phase.etapa_count);
   const alvo = normalizeEtapaGroupSize(phase.max_per_group);
-  const sizes = etapaGroupSizes(n, alvo);
+  const sizes = etapaSizesOf(n, { ...phase, max_per_group: alvo });
   if (!sizes) {
     return {
       status: 'error',
@@ -664,6 +707,11 @@ export function explainAmericanoEtapas(n, phase = {}) {
       ? t('Previsão da mistura: cada atleta encontra, em média, {conhecidos} dos outros {outros}{v3}.', { conhecidos: Math.min(conhecidos, outros), outros, v3: sim.conheceTodos ? t(' — todos se encontram até a etapa {conheceTodos}', { conheceTodos: sim.conheceTodos }) : '' })
       : t('Com um grupo só, todas as etapas reúnem as mesmas pessoas: é como jogar o mesmo Americano várias vezes.'),
   ];
+  if (sizes.some((tt) => !americanoFecha(tt))) {
+    lines.push(t('Exceção à regra: no grupo de {tam} sobra uma dupla em cada etapa, e ela faz um jogo de complemento antes da etapa seguinte.', {
+      tam: fmtLista([...new Set(sizes.filter((tt) => !americanoFecha(tt)))].map(String)),
+    }));
+  }
   let status = 'ok';
   let recommendation;
   if (new Set(sizes).size > 1) {
@@ -694,6 +742,9 @@ export function etapasResumo(prog) {
   const jogos = (n) => tn(n, '{n} jogo', '{n} jogos');
   if (prog.completa) {
     return tn(prog.total, 'A {n} etapa foi jogada — a classificação final está valendo.', 'As {n} etapas foram jogadas — a classificação final está valendo.');
+  }
+  if (prog.pendentes === 0 && prog.complementoPendente > 0) {
+    return t('Etapa {atual} de {total}: falta o jogo de complemento (a exceção à regra) — gere-o no aviso "Exceção à regra" desta fase.', { atual: prog.atual, total: prog.total });
   }
   if (prog.pendentes > 0) {
     return prog.atual < prog.total

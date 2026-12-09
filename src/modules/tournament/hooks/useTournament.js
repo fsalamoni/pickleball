@@ -66,6 +66,7 @@ import {
   rescheduleMatches,
   advanceStage,
   clearStaleSingleGroupMarkers,
+  setLuckyLoser,
 } from '../services/matchService';
 import {
   runDraw,
@@ -883,6 +884,23 @@ export function useAdvanceStage(modalityId) {
 }
 
 /** Exceção de desistência (pontos corridos / grupos): grava e resolve os jogos. */
+/** Lucky loser num jogo de mata-mata (docs/61): chamar ou desfazer. */
+export function useSetLuckyLoser(modalityId) {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tournamentId, stageIndex = 0, matchId, undo = false }) =>
+      setLuckyLoser({ tournamentId, modalityId, stageIndex, matchId, undo }, user),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['matches', modalityId] });
+      qc.invalidateQueries({ queryKey: ['all-matches', modalityId] });
+      qc.invalidateQueries({ queryKey: ['matches-tournament'] });
+      qc.invalidateQueries({ queryKey: ['ranking', modalityId] });
+      qc.invalidateQueries({ queryKey: ['ranking-structured', modalityId] });
+    },
+  });
+}
+
 export function useSetWithdrawalException(modalityId, tournamentId) {
   const { user } = useAuth();
   const qc = useQueryClient();

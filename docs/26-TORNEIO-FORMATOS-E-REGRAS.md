@@ -695,3 +695,9 @@ organização pode manter os já disputados). As saídas que os formatos já
 tinham (grupos desiguais, grupo de 3 com ida e volta, repescagem, suíço ímpar,
 Mexicano com folga) passam a aparecer com o aviso "Exceção à regra" na
 classificação. Ver `docs/61` §7–§8.
+
+Ainda na mesma flag: o **Americano em etapas** com número que não fecha (6, 7,
+11…) usa grupos de 6 ou 7 com o jogo de complemento em cada etapa, e o
+**mata-mata** ganha o **lucky loser** (o vencedor que desiste antes do jogo
+seguinte dá a vaga a quem perdeu, gravado em `lucky_loser_out`). Ver
+`docs/61` §9–§10.
