@@ -13,7 +13,7 @@ import { normalizePhases } from '@/modules/tournament/domain/phases';
 import V2BracketTree from '@/v2/components/tournament/V2BracketTree';
 import TiebreakCaption from '@/v2/components/tournament/TiebreakCaption';
 import { t, fmtData } from '@/core/i18n';
-import ExceptionBadge, { ExceptionNote } from '@/modules/tournament/components/ExceptionBadge';
+import ExceptionBadge, { PhaseExceptionNotes } from '@/modules/tournament/components/ExceptionBadge';
 
 /**
  * Versão para impressão (A4) das chaves, grupos e ranking de um torneio.
@@ -238,7 +238,7 @@ function PrintModality({ tournament, modality }) {
                   {t('Fase')} {phase.stageIndex + 1}{phase.typeLabel ? ` · ${phase.typeLabel}` : ''}
                 </div>
               )}
-              <ExceptionNote exception={phase.exception} />
+              <PhaseExceptionNotes info={phase.exceptionInfo} />
               {phase.groups.filter((g) => (g.rows || []).length > 0).map((group, gi) => (
                 <div key={group.name || gi}>
                   {group.name && <div className="text-[11px] font-semibold mb-0.5">{group.name}</div>}

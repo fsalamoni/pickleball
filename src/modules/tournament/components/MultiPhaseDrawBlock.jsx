@@ -34,6 +34,7 @@ import { normalizePhases } from '@/modules/tournament/domain/phases';
 import { computeGroupSizes } from '@/modules/tournament/domain/grouping';
 import { americanoComplementOf } from '@/modules/tournament/domain/americanoExceptions';
 import AmericanoExceptionPanel from '@/v2/components/tournament/AmericanoExceptionPanel';
+import WithdrawalExceptionPanel from '@/v2/components/tournament/WithdrawalExceptionPanel';
 import ExceptionBadge from './ExceptionBadge';
 import { stageSupportsAdvance } from '@/modules/tournament/domain/progression';
 import { etapasProgress, etapasResumo, etapaBotaoTexto } from '@/modules/tournament/domain/americanoEtapas';
@@ -141,6 +142,7 @@ export default function MultiPhaseDrawBlock({ tournament, modality, isAdmin }) {
             isAdmin={isAdmin}
             labelById={labelById}
             activeRegistrations={activeRegistrations}
+            registrations={registrations}
             savingStages={savingStages}
             onSaveStages={handleSaveStages}
           />
@@ -152,7 +154,7 @@ export default function MultiPhaseDrawBlock({ tournament, modality, isAdmin }) {
 
 function PhaseSection({
   tournament, modality, phase, stageIndex, isFirst, isLast, isAdmin,
-  labelById, activeRegistrations, savingStages = false, onSaveStages,
+  labelById, activeRegistrations, registrations = [], savingStages = false, onSaveStages,
 }) {
   // Modalidade de EQUIPES: o participante é a equipe — não há substituição de
   // jogador por aqui (o elenco é editado na inscrição da equipe).
@@ -344,6 +346,16 @@ function PhaseSection({
           locked={Boolean(tournament?.results_locked)}
           saving={savingStages}
           onSave={onSaveStages}
+          labelOf={(id) => labelById.get(id) || id}
+        />
+        <WithdrawalExceptionPanel
+          modality={modality}
+          stageIndex={stageIndex}
+          matches={falhouJogos ? [] : matches}
+          matchesKnown={!falhouJogos}
+          registrations={registrations}
+          isAdmin={isAdmin && !falhouJogos}
+          locked={Boolean(tournament?.results_locked)}
           labelOf={(id) => labelById.get(id) || id}
         />
 

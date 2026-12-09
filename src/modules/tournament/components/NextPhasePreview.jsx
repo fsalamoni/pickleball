@@ -10,7 +10,7 @@ import { planDirectEntries } from '@/modules/tournament/domain/directEntry';
 import { registrationsToEntrants } from '@/modules/tournament/domain/registrationEntrant';
 import { previewPhaseAdvance, describePhaseAdvance } from '@/modules/tournament/domain/phaseAdvancePreview';
 import { etapasProgress } from '@/modules/tournament/domain/americanoEtapas';
-import { americanoComplementOf, complementSkip } from '@/modules/tournament/domain/americanoExceptions';
+import { phaseExceptionOptions, phaseSkip } from '@/modules/tournament/domain/phaseExceptions';
 import { MATCH_STATUS, TOURNAMENT_STAGE_TYPE } from '@/modules/tournament/domain/constants';
 import { t } from '@/core/i18n';
 
@@ -101,10 +101,10 @@ export default function NextPhasePreview({
         ranked: rankEntrantsInGroup(g.entrants, groupMatches, scoringConfig, {
           teamConfig: modality.team_config || null,
           tiebreakOrder: effectiveTiebreakOrder(tournament, prevPhase),
-          complementCount: americanoComplementOf(prevPhase)?.count,
+          ...phaseExceptionOptions(prevPhase),
         }),
         headToHead: headToHeadFromMatches(groupMatches, scoringConfig, {
-          skip: complementSkip(groupMatches, scoringConfig, americanoComplementOf(prevPhase)?.count),
+          skip: phaseSkip(groupMatches, scoringConfig, phaseExceptionOptions(prevPhase)),
         }),
       };
     });

@@ -23,7 +23,7 @@ import { useDocumentMeta } from '@/core/seo/useDocumentMeta';
 import ShareCardButton from '@/modules/sharing/components/ShareCardButton';
 import PodiumBlock from '@/v2/components/trophies/PodiumBlock';
 import TournamentGallery from '@/modules/tournament/components/TournamentGallery';
-import ExceptionBadge, { ExceptionNote } from '@/modules/tournament/components/ExceptionBadge';
+import ExceptionBadge, { PhaseExceptionNotes } from '@/modules/tournament/components/ExceptionBadge';
 import { V2ErrorState } from '@/v2/ui/primitives';
 import BrandMark from '@/v2/ui/BrandMark';
 import V2BracketTree from '@/v2/components/tournament/V2BracketTree';
@@ -469,7 +469,7 @@ function PublicModalityBlock({ tournament, modality }) {
                     {t('Fase')} {phase.stageIndex + 1}{phase.typeLabel ? ` · ${phase.typeLabel}` : ''}
                   </div>
                 )}
-                <ExceptionNote exception={phase.exception} />
+                <PhaseExceptionNotes info={phase.exceptionInfo} />
                 {phase.groups.filter((g) => (g.rows || []).length > 0).map((group, gi) => (
                   <div key={group.name || gi} className="space-y-2">
                     {group.name && (

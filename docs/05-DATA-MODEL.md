@@ -205,7 +205,7 @@ Configuração avançada do admin do torneio (**todos opcionais**, Onda AT):
 | `cross_group_method` | `rate` | `rate` \| `absolute` \| `drop_last` |
 | `direct_entry` | `{mode:'none'}` | quem **entra direto** nesta fase, pulando as anteriores |
 | `etapa_count` | 3 | **só** em `type: 'americano_etapas'` (Americano aprimorado em etapas): quantas etapas (1–12). O tamanho do grupo é o `max_per_group` de sempre (4, 5, 8 ou 9) |
-| `exceptions` | ausente | **só** em `type: 'americano'`, e só quando não vazio: `[{ kind: 'americano_complement', opponents: 'worst'\|'random'\|'manual', count: 'drop_worst'\|'count_all'\|'only_pair' }]` — exceção à regra para N que não fecha o Americano (`docs/61-SUGESTAO-E-EXCECOES.md`) |
+| `exceptions` | ausente | só quando não vazio. Em `type: 'americano'`: `[{ kind: 'americano_complement', opponents: 'worst'\|'random'\|'manual', count: 'drop_worst'\|'count_all'\|'only_pair' }]` — exceção à regra para N que não fecha o Americano. Em `round_robin`/`groups`: `[{ kind: 'withdrawal', mode: 'remove_results'\|'keep_played', entrants: [id…] }]` — desistência no meio da fase (`docs/61-SUGESTAO-E-EXCECOES.md`) |
 
 Americano aprimorado em etapas (`type: 'americano_etapas'`, flag
 `tournament_americano_etapas`): a ETAPA de cada jogo mora no nome do grupo

@@ -49,6 +49,7 @@ import MultiPhaseDrawBlock from '@/modules/tournament/components/MultiPhaseDrawB
 import StageExplanation from '@/modules/tournament/components/StageExplanation';
 import DirectEntryPanel from '@/v2/components/tournament/DirectEntryPanel';
 import AmericanoExceptionPanel from '@/v2/components/tournament/AmericanoExceptionPanel';
+import WithdrawalExceptionPanel from '@/v2/components/tournament/WithdrawalExceptionPanel';
 import ExceptionBadge from '@/modules/tournament/components/ExceptionBadge';
 import { americanoComplementOf } from '@/modules/tournament/domain/americanoExceptions';
 import { t, fmtData, fmtLista } from '@/core/i18n';
@@ -441,6 +442,16 @@ function ModalityDrawBlock({ tournament, modality, isAdmin }) {
         locked={locked}
         saving={savingStages}
         onSave={handleSaveStages}
+        labelOf={(id) => labelById.get(id) || id}
+      />
+      <WithdrawalExceptionPanel
+        modality={modality}
+        stageIndex={0}
+        matches={falhouJogos ? [] : matches}
+        matchesKnown={!falhouJogos}
+        registrations={registrations}
+        isAdmin={isAdmin && !falhouJogos}
+        locked={locked}
         labelOf={(id) => labelById.get(id) || id}
       />
 

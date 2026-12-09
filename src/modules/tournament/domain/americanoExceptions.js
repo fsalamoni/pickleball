@@ -30,7 +30,21 @@ import { MATCH_STATUS, TOURNAMENT_STAGE_TYPE } from './constants.js';
 
 export const EXCEPTION_KIND = Object.freeze({
   AMERICANO_COMPLEMENT: 'americano_complement',
+  // Desistência no meio de pontos corridos / grupos (`phaseExceptions.js`).
+  WITHDRAWAL: 'withdrawal',
 });
+
+/** Desistência: o que acontece com os jogos de quem saiu. Valores gravados. */
+export const WITHDRAWAL_MODE = Object.freeze({
+  // Regra da USA Pickleball (12.C.4.a / 15.B.4.a): os resultados de quem
+  // desistiu não contam na classificação, e ele não avança.
+  REMOVE_RESULTS: 'remove_results',
+  // Os jogos já disputados valem; os que faltavam são W.O. para o adversário.
+  KEEP_PLAYED: 'keep_played',
+});
+
+/** Teto de inscrições numa exceção de desistência (uma fase nunca chega perto). */
+const MAX_WITHDRAWN = 64;
 
 /** Quem joga contra a dupla que faltou. Valores gravados: nunca renomeie. */
 export const COMPLEMENT_OPPONENTS = Object.freeze({
@@ -84,7 +98,8 @@ export function nearestAmericanoSizes(n) {
 
 /**
  * Lista de exceções gravada numa fase, normalizada. Só os tipos conhecidos
- * ficam; um por tipo.
+ * ficam; um por tipo. Qual tipo vale em qual formato é `phases.js` quem
+ * decide (o complemento só no Americano; a desistência nos pontos corridos).
  * @param {any} raw
  * @returns {Array<object>}
  */
@@ -93,7 +108,20 @@ export function normalizeExceptions(raw) {
   const out = [];
   const vistos = new Set();
   raw.forEach((e) => {
-    if (!e || e.kind !== EXCEPTION_KIND.AMERICANO_COMPLEMENT || vistos.has(e.kind)) return;
+    if (!e || vistos.has(e.kind)) return;
+    if (e.kind === EXCEPTION_KIND.WITHDRAWAL) {
+      const entrants = [...new Set((Array.isArray(e.entrants) ? e.entrants : [])
+        .map((id) => String(id || '').trim()).filter(Boolean))].slice(0, MAX_WITHDRAWN);
+      if (entrants.length === 0) return;
+      vistos.add(e.kind);
+      out.push({
+        kind: e.kind,
+        mode: valido(WITHDRAWAL_MODE, e.mode, WITHDRAWAL_MODE.REMOVE_RESULTS),
+        entrants,
+      });
+      return;
+    }
+    if (e.kind !== EXCEPTION_KIND.AMERICANO_COMPLEMENT) return;
     vistos.add(e.kind);
     out.push({
       kind: e.kind,
@@ -102,6 +130,25 @@ export function normalizeExceptions(raw) {
     });
   });
   return out;
+}
+
+/** Formatos de inscrição FIXA, em que cada um joga contra cada outro. */
+export const WITHDRAWAL_STAGE_TYPES = Object.freeze([
+  TOURNAMENT_STAGE_TYPE.ROUND_ROBIN,
+  TOURNAMENT_STAGE_TYPE.GROUPS,
+]);
+
+/**
+ * As exceções que valem NESTE formato: o complemento só no Americano; a
+ * desistência só em pontos corridos e grupos. O resto é descartado — trocar o
+ * formato da fase não deixa uma exceção órfã valendo.
+ */
+export function exceptionsForType(type, raw) {
+  return normalizeExceptions(raw).filter((e) => (
+    e.kind === EXCEPTION_KIND.AMERICANO_COMPLEMENT
+      ? type === TOURNAMENT_STAGE_TYPE.AMERICANO
+      : WITHDRAWAL_STAGE_TYPES.includes(type)
+  ));
 }
 
 /** A exceção do complemento, se a fase (Americano) a tem; senão `null`. */
@@ -130,7 +177,7 @@ export function isComplementMatch(m) {
   return m?.exception?.kind === EXCEPTION_KIND.AMERICANO_COMPLEMENT;
 }
 
-const idsDoLado = (m, lado) => {
+export const idsDoLado = (m, lado) => {
   const ids = m?.[lado === 'a' ? 'side_a_ids' : 'side_b_ids'];
   if (Array.isArray(ids) && ids.length) return ids.map(String);
   const bruto = m?.[lado === 'a' ? 'side_a' : 'side_b'];

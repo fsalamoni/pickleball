@@ -5,10 +5,12 @@
 > número de inscritos não fecha o formato, ela oferece uma **exceção à regra**,
 > e essa exceção aparece sempre com um aviso.
 >
-> **O que existe hoje** é a primeira parte: o **Americano com jogo de
-> complemento** (flag `format_exceptions`, desligada por padrão). A sugestão de
-> modalidades e duplas, as exceções dos outros formatos e o botão "Implementar"
-> **ainda não existem**: são as próximas entregas, e este documento passa a
+> **O que existe hoje** (flag `format_exceptions`, desligada por padrão):
+> o **Americano com jogo de complemento** (§1–§6), a **desistência no meio
+> de pontos corridos e grupos** (§7) e o aviso nas exceções que os formatos
+> já faziam (§8). Consolação, lucky loser, o Americano em etapas que não
+> fecha, a sugestão de modalidades e duplas e o botão "Implementar" **ainda
+> não existem**: são as próximas entregas, e este documento passa a
 > descrevê-las quando o código delas entrar.
 
 ## 1. O problema: o Americano com 7
@@ -72,8 +74,9 @@ a tela avisa e o sorteio recusa.
   - o selo `ExceptionBadge` (`modules/tournament/components/`) em cada jogo de
     complemento, na lista de jogos (`V2MatchesBlock`), na aba de sorteio, na
     página pública `/p/:id`, no telão e na impressão;
-  - a nota `ExceptionNote` na classificação (`V2RankingBlock`, pública e
-    impressão).
+  - a nota `PhaseExceptionNotes` na classificação (`V2RankingBlock`, pública
+    e impressão), que também mostra a desistência (§7) e os avisos de
+    contexto (§8).
 - **Próxima fase**: não é gerada enquanto houver dupla sem jogo de complemento
   jogado: o serviço da próxima fase (`phaseService.js`) recusa e diz o motivo.
 
@@ -111,9 +114,10 @@ Nenhuma coleção, índice ou regra nova. A regra de `tournament_modalities` e a
 de `tournament_matches` não fecham a lista de campos para quem administra o
 torneio. Os campos são opcionais e aditivos:
 
-- `tournament_modalities.stages[].exceptions[]`: só em fase `americano`, e
-  só quando não está vazio, como
-  `{ kind: 'americano_complement', opponents, count }`.
+- `tournament_modalities.stages[].exceptions[]`: só quando não está vazio.
+  Em fase `americano`, `{ kind: 'americano_complement', opponents, count }`;
+  em `round_robin` e `groups`, `{ kind: 'withdrawal', mode, entrants }` (§7).
+  `exceptionsForType` descarta o tipo que não cabe na fase.
 - `tournament_matches.exception`: só no jogo de complemento, como
   `{ kind: 'americano_complement', pair: [id, id], borrowed: [id, id],
   opponents, count }`.
@@ -133,3 +137,58 @@ antes.
   publicadas.
 - Texto novo da exceção entra nos catálogos en/es do torneio
   (`modules/tournament/i18n/locales/`).
+- Toda conta que filtra jogo de exceção passa por `phaseSkip`
+  (`domain/phaseExceptions.js`), que junta o complemento e a desistência.
+  `rankEntrantsInGroup` recebe as opções por `phaseExceptionOptions(fase)`;
+  quem chama sem elas conta como antes.
+
+## 7. Desistência no meio da fase (pontos corridos e grupos)
+
+Quem desistia depois do sorteio deixava jogos pendentes, e a fase não
+avançava. Com a flag ligada, o painel `WithdrawalExceptionPanel` (nos dois
+ramos da aba de sorteio, como o do Americano) oferece a exceção sempre que
+uma inscrição **cancelada ou em desistência** aparece nos jogos de uma fase de
+**pontos corridos** ou **grupos**.
+
+- **Quem entra:** só quem está nos jogos desta fase com a inscrição cancelada
+  ou em desistência (`withdrawalCandidates`). O serviço confere de novo.
+- **O que acontece com os jogos** (`planWithdrawal`, gravado num lote só por
+  `setWithdrawalException` em `services/phaseService.js`, hook
+  `useSetWithdrawalException`):
+  - jogo por jogar vira **W.O.** para o adversário;
+  - jogo em que os DOIS lados desistiram é apagado, porque não há a quem dar o
+    W.O.
+- **Como conta na tabela.** O padrão segue a regra da USA Pickleball
+  (12.C.4.a / 15.B.4.a):
+  - `remove_results` (padrão): os jogos com quem desistiu, disputados ou W.O.,
+    não contam na classificação de ninguém;
+  - `keep_played`: os jogos já disputados continuam valendo para os
+    adversários.
+  - Nos dois modos quem desistiu sai da classificação e não avança. Rating e
+    DUPR contam normalmente os jogos que aconteceram.
+- **Depois de aplicada** dá para trocar o modo, incluir outra pessoa que
+  também desistiu ou "Voltar à regra normal". Voltar tira a exceção da fase,
+  mas os W.O. já lançados continuam valendo.
+- Torneio bloqueado (`results_locked`) recusa. A auditoria é
+  `format_exception_set` com `kind: 'withdrawal'`.
+- O registro fica em `stages[].exceptions[]` como
+  `{ kind: 'withdrawal', mode, entrants: [id…] }` (até 64 ids).
+
+## 8. O aviso nas exceções que a plataforma já fazia
+
+Alguns formatos já tinham saídas próprias para números que não fecham. Com a
+flag ligada, a classificação passa a mostrá-las com o mesmo aviso "Exceção à
+regra" (`describePhaseExceptions`, desenhado por `PhaseExceptionNotes` no
+`V2RankingBlock`, na página pública e na impressão). São avisos de CONTEXTO,
+calculados da fase, sem nada gravado:
+
+| Aviso | Quando aparece |
+|---|---|
+| Grupos de tamanhos diferentes | grupos desiguais, fora da última fase; diz o método de comparação entre grupos |
+| Grupo de 3 com ida e volta | `round_robin_legs: 2` |
+| Repescagem | `wildcard_slots`, fora da última fase |
+| Número ímpar no sistema suíço | total ímpar |
+| Mexicano com folga | total que não é múltiplo de 4 |
+
+As exceções GRAVADAS (complemento e desistência) aparecem sempre, com a flag
+ligada ou não. Os avisos de contexto só aparecem com a flag ligada.

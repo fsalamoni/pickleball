@@ -79,6 +79,7 @@ import {
   listPhaseGroups,
   movePhaseEntrantBetweenGroups,
   createAmericanoComplement,
+  setWithdrawalException,
 } from '../services/phaseService';
 import { computeModalityRankingStructured } from '../services/rankingService';
 import { getMyTournamentHistory } from '../services/participationService';
@@ -872,6 +873,24 @@ export function useAdvanceStage(modalityId) {
     mutationFn: ({ tournamentId, stageIndex = 0, modality, tournament }) =>
       advanceStage(tournamentId, modalityId, stageIndex, modality, tournament, user),
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['matches', modalityId] });
+      qc.invalidateQueries({ queryKey: ['all-matches', modalityId] });
+      qc.invalidateQueries({ queryKey: ['matches-tournament'] });
+      qc.invalidateQueries({ queryKey: ['ranking', modalityId] });
+      qc.invalidateQueries({ queryKey: ['ranking-structured', modalityId] });
+    },
+  });
+}
+
+/** Exceção de desistência (pontos corridos / grupos): grava e resolve os jogos. */
+export function useSetWithdrawalException(modalityId, tournamentId) {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ stageIndex = 0, entrantIds, mode }) =>
+      setWithdrawalException({ tournamentId, modalityId, stageIndex, entrantIds, mode }, user),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['modalities', tournamentId] });
       qc.invalidateQueries({ queryKey: ['matches', modalityId] });
       qc.invalidateQueries({ queryKey: ['all-matches', modalityId] });
       qc.invalidateQueries({ queryKey: ['matches-tournament'] });

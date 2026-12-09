@@ -686,3 +686,12 @@ Rating e DUPR seguem contando todos os jogos. O aviso "Exceção à regra"
 aparece em toda tela que mostra a fase. A descrição completa está em
 `docs/61-SUGESTAO-E-EXCECOES.md`. O campo novo é `stages[].exceptions`, e a
 regra continua sem lista fechada (§9).
+
+Na mesma flag, em **pontos corridos e grupos**, quem desiste no meio da fase
+pode entrar na exceção de **desistência**: os jogos que faltavam viram W.O.,
+quem desistiu sai da classificação e não avança, e por padrão os jogos com ele
+não contam na tabela de ninguém (regra da USA Pickleball 12.C.4.a; a
+organização pode manter os já disputados). As saídas que os formatos já
+tinham (grupos desiguais, grupo de 3 com ida e volta, repescagem, suíço ímpar,
+Mexicano com folga) passam a aparecer com o aviso "Exceção à regra" na
+classificação. Ver `docs/61` §7–§8.
