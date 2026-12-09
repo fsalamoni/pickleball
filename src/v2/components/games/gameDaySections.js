@@ -15,6 +15,8 @@ export const GAME_DAY_SECTION = Object.freeze({
   SETTINGS: 'gameday:settings',
   /* Controle de linhas por câmera (flag `line_control`), também do `GameDayModule`. */
   LINE_CONTROL: 'gameday:line-control',
+  /* Sugerir duplas (flag `format_planner`, docs/61 §13), também do `GameDayModule`. */
+  PAIRS: 'gameday:pairs',
   /* Mural do dia de jogo (flag `event_wall`, docs/59 §3), também do `GameDayModule`. */
   WALL: 'gameday:wall',
   /* Convite por link do dia de jogo do atleta (flag `event_invite_links`, docs/59 §4). */

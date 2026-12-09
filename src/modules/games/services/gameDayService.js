@@ -1605,6 +1605,46 @@ export async function setPlayParticipantPartner(gdId, pid, partnerId, actor) {
   });
 }
 
+/**
+ * Vincula VÁRIAS duplas de uma vez (Sugerir duplas, docs/61 §13): o mesmo
+ * `partner_id` mútuo de `setPlayParticipantPartner`, num lote só. Quem perde o
+ * parceiro porque ele entrou noutra dupla fica sem vínculo; o resto do dia não
+ * é tocado. Só grava o que muda.
+ *
+ * @param {string} gdId
+ * @param {Array<[string, string]>} pairs ids de participante
+ */
+export async function setPlayParticipantPartners(gdId, pairs, actor) {
+  const participants = await listGameDayParticipants(gdId);
+  const byId = new Map(participants.map((p) => [p.id, p]));
+  const novo = new Map();
+  for (const [x, y] of pairs || []) {
+    if (!x || !y || x === y) throw new Error(t('Escolha outro participante.'));
+    if (!byId.has(x) || !byId.has(y)) throw new Error(t('Participante não encontrado.'));
+    if (novo.has(x) || novo.has(y)) throw new Error(t('A mesma pessoa está em duas duplas.'));
+    novo.set(x, y);
+    novo.set(y, x);
+  }
+  const batch = writeBatch(db);
+  let mudou = 0;
+  for (const p of participants) {
+    const atual = p.partner_id || null;
+    // Perde o vínculo quem tinha parceiro que agora está em outra dupla.
+    const quero = novo.has(p.id) ? novo.get(p.id) : (atual && novo.has(atual) ? null : atual);
+    if (quero !== atual) {
+      batch.update(doc(db, COL, gdId, SUB_PARTICIPANTS, p.id), { partner_id: quero, updated_at: serverTimestamp() });
+      mudou += 1;
+    }
+  }
+  if (mudou === 0) return { changed: 0 };
+  await batch.commit();
+  await createAuditLog({
+    action: 'game_day_play_partners_set', actor,
+    details: { game_day_id: gdId, pairs: (pairs || []).length, changed: mudou },
+  });
+  return { changed: mudou };
+}
+
 /* --------------------------- Grupos do Play ------------------------------ */
 
 /**

@@ -13,7 +13,7 @@ import {
   joinPublicGameDay, leaveGameDay, publishGameDayToRanking, unpublishGameDayFromRanking,
   getGameDayRankingMeta, getMyGameDayGames,
   createNextPlayGame, createManualPlayGame, finishPlayGame, cancelPlayGame,
-  noShowSwapPlayGame, setPlayParticipantSkip, setPlayParticipantPartner,
+  noShowSwapPlayGame, setPlayParticipantSkip, setPlayParticipantPartner, setPlayParticipantPartners,
   createNextAmericanoLiveGame, submitAmericanoLiveResult, updateAmericanoLiveResult,
   createManualAmericanoLiveGame,
   createPlayRoundForFreeCourts, createAmericanoLiveRoundForFreeCourts,
@@ -436,6 +436,16 @@ export function useSetPlayParticipantPartner(gdId) {
   const invalidate = usePlayInvalidate(gdId);
   return useMutation({
     mutationFn: ({ pid, partnerId }) => setPlayParticipantPartner(gdId, pid, partnerId, user),
+    onSuccess: invalidate,
+  });
+}
+
+/** Várias duplas vinculadas num lote só (Sugerir duplas). */
+export function useSetPlayParticipantPartners(gdId) {
+  const { user } = useAuth();
+  const invalidate = usePlayInvalidate(gdId);
+  return useMutation({
+    mutationFn: ({ pairs }) => setPlayParticipantPartners(gdId, pairs, user),
     onSuccess: invalidate,
   });
 }

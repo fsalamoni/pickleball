@@ -50,6 +50,7 @@ import { useAthletes } from '@/modules/athletes/hooks/useAthletes';
 import ModalityRegistrationDialog from '@/modules/tournament/components/ModalityRegistrationDialog';
 import PersonPicker from '@/v2/components/people/PersonPicker';
 import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat';
+import ModalityPairsSuggest from '@/v2/components/tournament/ModalityPairsSuggest';
 import TeamRegistrationDialog from '@/v2/components/tournament/TeamRegistrationDialog';
 import PixPaymentDialog from '@/modules/tournament/components/PixPaymentDialog';
 import { tournamentHasPixConfig } from '@/modules/tournament/domain/payment';
@@ -196,7 +197,8 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdm
         ? t('{confirmed} confirmados · vagas abertas', { confirmed })
         : t('{confirmed}/{max_entries} confirmados', { confirmed, max_entries: modality.max_entries })}${checkinOn && checkedInCount > 0 ? t(' · {checkedInCount} com check-in', { checkedInCount }) : ''}`}
     >
-      <div className="mb-3 flex justify-end">
+      <div className="mb-3 flex flex-wrap justify-end gap-2">
+        <ModalityPairsSuggest tournament={tournament} modality={modality} registrations={registrations} isAdmin={isAdmin} />
         {canJoin ? (
           <V2Button size="sm" onClick={() => onJoin(modality)} disabled={slotsFull && !alreadyRegistered}>
             <Plus className="w-4 h-4 mr-1" /> {slotsFull && !alreadyRegistered ? t('Modalidade lotada') : isAdmin ? t('Inscrever jogador') : t('Inscrever-se')}

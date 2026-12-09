@@ -64,6 +64,7 @@ vi.mock('@/v2/components/games/AthleteAmericanoLiveOrganizer', () => ({ default:
 // As CONFIGURAÇÕES do dia (formato, quadras, quem organiza e os organizadores)
 // vêm do MÓDULO, num cartão só — não da página e não de cada organizador.
 vi.mock('@/v2/components/games/GameDaySettingsCard', () => ({ default: () => <div>CONFIGURACOES</div> }));
+vi.mock('@/v2/components/games/GameDayPairsCard', () => ({ default: () => null }));
 vi.mock('@/v2/components/tutorial/V2TutorialLauncher', () => ({ default: () => null }));
 
 const { default: V2ArenaGameDays } = await import('./V2ArenaGameDays.jsx');
