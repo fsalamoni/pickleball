@@ -189,6 +189,14 @@ export const FEATURE_FLAG = Object.freeze({
   FORMAT_EXCEPTIONS: 'format_exceptions',
 
   /**
+   * "Sugerir modalidades" (docs/61 §12): em "Gerir evento" → Jogos, quem
+   * organiza diz turnos, quadras, ritmo e o que importa, e o motor
+   * (`modules/planner`) devolve até três cenários. Só sugere: nada é gravado.
+   * Zero coleção, zero índice, zero regra. Desligada, o botão some.
+   */
+  FORMAT_PLANNER: 'format_planner',
+
+  /**
    * LIGAS (`docs/57-LIGAS.md`) — a competição de longa duração: temporada com
    * rodadas no calendário, divisões, classificação acumulada e playoff
    * opcional, nos formatos do DUPR (duplas fixas, flexível, escadas, equipes
@@ -689,6 +697,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.TOURNAMENT_PERSONAL_VIEW]: {
     label: tk('Torneio — Minha participação e Acompanhar'),
     description: tk('Dentro de cada torneio, quem está inscrito ganha a aba "Minha participação": todos os seus jogos, de todas as categorias, em ordem de dia e horário, com fase, quadra, placar, colocação e o próximo confronto possível na chave. A aba "Acompanhar" mostra o mesmo para outros inscritos escolhidos na lista do torneio. Só usa o que o quadro do torneio já mostra; nada é gravado. Desligada, as duas abas somem.'),
+  },
+  [FEATURE_FLAG.FORMAT_PLANNER]: {
+    label: tk('Evento — sugerir modalidades'),
+    description: tk('Em "Gerir evento" → Jogos aparece "Sugerir modalidades": quem organiza informa os turnos, as quadras, o ritmo de jogo, quem joga em cada turno e o que importa (mais jogos, separar por nível ou categoria, ter campeão…), e a plataforma monta até três cenários com as modalidades, os formatos, as quadras e quantos jogos cada pessoa faz. Só sugere: nada é criado. Desligada, o botão some.'),
   },
   [FEATURE_FLAG.FORMAT_EXCEPTIONS]: {
     label: tk('Torneio — exceções de formato'),

@@ -772,6 +772,13 @@ Americano aprimorado, telão próprio em `/dia-de-jogo/:id/telao`). Com a flag,
 qualquer evento (não só "dia de jogo"/"torneio") mostra os jogos da data que é
 um dia de jogo.
 
+### 12.4a Sugerir modalidades (flag `format_planner`)
+
+Com a flag `format_planner`, o cabeçalho da aba Jogos ganha **"Sugerir
+modalidades"**: turnos, quadras, ritmo, quem joga e o que importa viram até
+três cenários de modalidades. Só sugere, nada é gravado. Ver
+`docs/61-SUGESTAO-E-EXCECOES.md` §12.
+
 ### 12.5 Desligada
 
 Nada é criado (a ação recusa `create`), a aba volta a ser **Datas** e a página

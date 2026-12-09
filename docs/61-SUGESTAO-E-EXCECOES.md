@@ -5,13 +5,15 @@
 > número de inscritos não fecha o formato, ela oferece uma **exceção à regra**,
 > e essa exceção aparece sempre com um aviso.
 >
-> **O que existe hoje** (flag `format_exceptions`, desligada por padrão):
+> **O que existe hoje.** Na flag `format_exceptions` (desligada por padrão):
 > o **Americano com jogo de complemento** (§1–§6), a **desistência no meio
-> de pontos corridos e grupos** (§7) e o aviso nas exceções que os formatos
-> já faziam (§8). Consolação, lucky loser, o Americano em etapas que não
-> fecha, a sugestão de modalidades e duplas e o botão "Implementar" **ainda
-> não existem**: são as próximas entregas, e este documento passa a
-> descrevê-las quando o código delas entrar.
+> de pontos corridos e grupos** (§7), o aviso nas exceções que os formatos
+> já faziam (§8), o **Americano em etapas que não fecha** (§9), o **lucky
+> loser** (§10) e a **chave de consolação** (§11). Na flag `format_planner`
+> (desligada por padrão): **sugerir modalidades** num evento de clube (§12),
+> que só sugere. O botão "Implementar" (criar as modalidades a partir de um
+> cenário) e a sugestão de duplas **ainda não existem**: são as próximas
+> entregas, e este documento passa a descrevê-las quando o código entrar.
 
 ## 1. O problema: o Americano com 7
 
@@ -282,3 +284,66 @@ Limites conhecidos:
 - Corrigir o resultado de um primeiro jogo depois do sorteio da consolação não
   o refaz. A organização troca o atleta no jogo da consolação (substituir
   jogador), como em qualquer chave.
+
+## 12. Sugerir modalidades (flag `format_planner`, default OFF)
+
+Em **Gerir evento → Jogos** (`EventGamesPanel` com `gerir`), quem organiza o
+evento ganha o botão **"Sugerir modalidades"**, que abre `EventPlannerDialog`
+(`src/v2/components/events/planner/`, carregado sob demanda). A tela **só
+sugere**: nada é gravado, e as únicas leituras são as que a aba Jogos já usa
+(participantes do evento por `useEventPlayerPool` e o nível 2.0–8.0 por
+`useUnifiedLevels`). Zero coleção, zero índice, zero regra.
+
+O que se informa:
+
+- **Turnos** (até 3): nome, início, fim e quantas quadras. Padrão: manhã
+  08–12 e tarde 14–18, 4 quadras.
+- **Ritmo de jogo**: 1 set até 11 (20 min), até 15 (25 min), melhor de 3
+  (45 min) ou outro número de minutos. A duração já conta a troca de quadra.
+- **Quem joga**: os participantes do evento, com quem só foi convidado
+  desmarcado. Para a simulação dá para trocar a categoria (feminina,
+  masculina, sem) e o turno de cada pessoa ("O dia todo" = todos os turnos),
+  marcar todos num turno e acrescentar pessoas que não estão na lista. Nada
+  disso muda o cadastro de ninguém.
+- **O que importa**, em ordem (o primeiro pesa mais): máximo de jogos, todos
+  com o mesmo número, separar por nível, separar por categoria, ter campeão,
+  simples de conduzir, deixar quadra livre.
+- **Formatos que podem entrar**: Americano, Americano em etapas, Mexicano,
+  duplas em pontos corridos, duplas em grupos e chave, duplas em chave com
+  consolação e dia de jogo (Americano aprimorado).
+
+O motor é o módulo `src/modules/planner/` (domínio puro, com teste):
+
+- `formats.js` — `evaluateFormat(formato, n, { allowExceptions })` diz se o
+  formato serve para `n` pessoas e quanto ocupa (jogos, horários de quadra,
+  quadras que aproveita, jogos por pessoa, rodadas/etapas/grupos). As exceções
+  (jogo de complemento, consolação, folga no Mexicano) só entram com
+  `allowExceptions`, que a tela liga pela flag `format_exceptions`.
+- `planner.js` — `suggestScenarios({ people, turns, matchMinutes, priorities,
+  formats, allowExceptions })`. Para cada turno, testa as divisões possíveis
+  (todos juntos, por categoria, por nível em 2 ou 3 faixas das faixas
+  oficiais, por categoria e nível; todo grupo com ao menos 4 pessoas; nível
+  desconhecido entra no grupo menor) e todas as combinações de formato, com e
+  sem uma quadra reservada para jogo livre. Cada combinação recebe medidas
+  (quem fica de fora, mínimo e média de jogos, igualdade, separação por nível
+  e categoria, campeão, simplicidade, quadra livre, exceções) e três linhas de
+  peso escolhem a melhor: **Mais jogos**, **Mais competitivo** e **Mais
+  simples de rodar**; as prioridades da tela somam peso às três. Saem até 3
+  cenários **diferentes na estrutura** (não só no número de quadras), e um
+  cenário só deixa alguém de fora quando nenhum consegue evitar.
+
+Cada cenário mostra, por turno, as modalidades (categoria e faixa de nível,
+formato, pessoas, quadras, jogos por pessoa, grupos/rodadas/etapas e os nomes
+sob "Ver nomes"), as quadras livres e quem ficou de fora e por quê (menos de 4
+no turno, sobrou sem dupla, sem turno, nenhum formato coube). Cenário que usa
+exceção leva o selo **"Exceção à regra"**. Os números são estimativas pelo
+ritmo escolhido.
+
+Testes: `planner.test.js` (formatos, turnos, divisões, cenários) e
+`planner.scenarios.test.js`, que gera 300 eventos sintéticos com semente fixa
+e confere as invariantes (ninguém some, quadras somam certo, horários cabem no
+turno, grupos com 4+, exceção só com a flag, cenários distintos) e o tempo
+(150 pessoas em menos de 1 s). A tela tem `EventPlannerDialog.runtime.test.jsx`.
+
+Desligada, o botão some. Ainda não há "Implementar": para criar as modalidades
+sugeridas, use "Novo jogo".

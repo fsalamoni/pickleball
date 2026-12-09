@@ -70,7 +70,7 @@ Tabela "mudei X → atualizo Y" em [§8](#8-mudei-x--atualizo-y).
 
 **Dia de jogo:** [`14` telão](./14-DIA-DE-JOGO-TELAO.md) · [`15` permissões](./15-DIA-DE-JOGO-PERMISSOES.md) · [`16` rodízio do Play](./16-DIA-DE-JOGO-RODIZIO.md) · [`17` Americano aprimorado](./17-DIA-DE-JOGO-AMERICANO-APRIMORADO.md) · [`22` dia de jogo da arena](./22-DIA-DE-JOGO-DA-ARENA.md) · [`25` como módulo](./25-DIA-DE-JOGO-COMO-MODULO.md) · [`39` grupos do Play](./39-PLAY-GRUPOS.md) · [`35` jogar, entrar e sair](./35-JOGAR-ENTRAR-E-SAIR.md) · [`53` controle de linhas por câmera](./53-CONTROLE-DE-LINHAS.md).
 
-**Torneio:** [`12` equipes](./12-TEAM-TOURNAMENTS.md) · [`26` formatos e regras](./26-TORNEIO-FORMATOS-E-REGRAS.md) · [`37` etapas, turnos e check-in](./37-TORNEIO-ETAPAS-TURNOS-E-CHECKIN.md) · [`55` Minha participação e Acompanhar](./55-TORNEIO-MINHA-PARTICIPACAO.md) · [`56` rascunho, publicação e prazos](./56-TORNEIO-RASCUNHO-E-PRAZOS.md) · [`43` troféus e cartões](./43-TROFEUS-E-CARTOES.md) · [`61` exceções de formato (Americano com jogo de complemento)](./61-SUGESTAO-E-EXCECOES.md).
+**Torneio:** [`12` equipes](./12-TEAM-TOURNAMENTS.md) · [`26` formatos e regras](./26-TORNEIO-FORMATOS-E-REGRAS.md) · [`37` etapas, turnos e check-in](./37-TORNEIO-ETAPAS-TURNOS-E-CHECKIN.md) · [`55` Minha participação e Acompanhar](./55-TORNEIO-MINHA-PARTICIPACAO.md) · [`56` rascunho, publicação e prazos](./56-TORNEIO-RASCUNHO-E-PRAZOS.md) · [`43` troféus e cartões](./43-TROFEUS-E-CARTOES.md) · [`61` exceções de formato e sugerir modalidades](./61-SUGESTAO-E-EXCECOES.md).
 
 **Liga (ao lado do torneio, sem misturar):** [`57` ligas](./57-LIGAS.md) — temporada com rodadas no calendário, divisões por DUPR e classificação; cinco flags `leagues_*`.
 
@@ -121,6 +121,7 @@ Tabela "mudei X → atualizo Y" em [§8](#8-mudei-x--atualizo-y).
 | Evento de clube / dia de jogo: descrição formatada, mural, convite por link, financeiro | `59-EVENTOS.md` + `src/modules/events/README.md`; texto formatado só por `MarkdownContent` (nunca HTML) |
 | Liga (formato, divisão, rodada, placar, quem cria) | `57-LIGAS.md` + `src/modules/leagues/README.md`; a regra do domínio nos DOIS lados (`functions/leaguePolicy.js`, paridade); coleção nova debaixo de `leagues/` também na exclusão (`coletarLigas`) e na exportação |
 | Exceção de formato do torneio (Americano com jogo de complemento) | `61-SUGESTAO-E-EXCECOES.md` + `26` §16; a classificação só por `complementSkip`, o aviso por `ExceptionBadge`/`ExceptionNote` |
+| Sugestão de modalidades (motor `modules/planner`, tela do evento) | `61-SUGESTAO-E-EXCECOES.md` §12 + `src/modules/planner/README.md` + `59` §12.4a |
 | Padrão de código, fluxo de trabalho, deploy | `02-STANDARDS.md` / `03-WORKFLOW.md` e `CLAUDE.md` |
 | Fronteira entre camadas ou módulos (imports) | `04-ARCHITECTURE.md` §1.1a; o guarda `fronteirasDeModulos` reprova o que cruzar |
 | Entrega que vale registrar como história | uma entrada em `HISTORICO-POR-ONDA.md` |

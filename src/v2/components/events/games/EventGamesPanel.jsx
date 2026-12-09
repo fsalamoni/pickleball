@@ -15,7 +15,7 @@
 import React, { lazy, Suspense, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Camera, CalendarDays, ExternalLink, MonitorPlay, Plus, Swords, Trophy } from 'lucide-react';
+import { Camera, CalendarDays, ExternalLink, MonitorPlay, Plus, Sparkles, Swords, Trophy } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import V2EventDatesPanel from '@/v2/components/clubs/V2EventDatesPanel';
 import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
@@ -37,6 +37,7 @@ import { t, tk } from '@/core/i18n';
 // O painel do torneio e as visões das modalidades são pesados: só baixam
 // quando o evento TEM torneio.
 const V2TournamentAdminPanel = lazy(() => import('@/v2/components/tournament/V2TournamentAdminPanel'));
+const EventPlannerDialog = lazy(() => import('@/v2/components/events/planner/EventPlannerDialog'));
 const EventModalityView = lazy(() => import('@/v2/components/events/games/EventModalityView'));
 
 const OPCOES = [
@@ -174,6 +175,8 @@ export default function EventGamesPanel({ event, clubId, gerir = false }) {
   const vivo = useTournament(torneio.tournament?.id);
   const criar = useCreateEventTournament(event.id);
   const linhasOn = useFeatureFlag(FEATURE_FLAG.LINE_CONTROL);
+  const plannerOn = useFeatureFlag(FEATURE_FLAG.FORMAT_PLANNER);
+  const [sugerir, setSugerir] = useState(false);
   const [escolher, setEscolher] = useState(false);
   const [novaData, setNovaData] = useState(null);
   const [novaModalidade, setNovaModalidade] = useState(0);
@@ -224,11 +227,21 @@ export default function EventGamesPanel({ event, clubId, gerir = false }) {
             <V2Button asChild size="sm" variant="ghost">
               <a href={telao} target="_blank" rel="noopener noreferrer" data-dica="evento-telao"><MonitorPlay className="h-4 w-4" aria-hidden="true" /> {t('Telão do evento')}</a>
             </V2Button>
+            {plannerOn && (
+              <V2Button type="button" size="sm" variant="ghost" onClick={() => setSugerir(true)} data-dica="evento-sugerir-modalidades">
+                <Sparkles className="h-4 w-4" aria-hidden="true" /> {t('Sugerir modalidades')}
+              </V2Button>
+            )}
             <V2Button type="button" size="sm" onClick={() => setEscolher(true)} data-dica="evento-novo-jogo">
               <Plus className="h-4 w-4" aria-hidden="true" /> {t('Novo jogo')}
             </V2Button>
           </div>
         </V2Surface>
+      )}
+      {gerir && plannerOn && sugerir && (
+        <Suspense fallback={null}>
+          <EventPlannerDialog event={event} open={sugerir} onOpenChange={setSugerir} />
+        </Suspense>
       )}
 
       <section className="space-y-3" aria-label={t('Dias de jogo e datas')}>
