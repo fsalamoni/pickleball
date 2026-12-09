@@ -349,6 +349,7 @@ const STAGE_EXPLAINERS = {
   [TOURNAMENT_STAGE_TYPE.MEXICANO]: (n) => explainMexicano(n),
   [TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS]: (n, opts) => explainAmericanoEtapas(n, {
     etapa_count: opts.etapaCount, max_per_group: opts.maxPerGroup, round_robin_legs: opts.legs,
+    complement: Boolean(opts.americanoComplement),
   }),
 };
 

@@ -5,20 +5,31 @@
  */
 import React from 'react';
 import { describeAmericanoComplement, isComplementMatch } from '../domain/americanoExceptions.js';
+import { isLuckyLoserMatch } from '../domain/luckyLoser.js';
 import { describePhaseExceptions } from '../domain/phaseExceptions.js';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { t } from '@/core/i18n';
 
 export default function ExceptionBadge({ match, className = '' }) {
-  if (!isComplementMatch(match)) return null;
-  const d = describeAmericanoComplement(match.exception);
+  let rotulo;
+  let titulo;
+  if (isComplementMatch(match)) {
+    const d = describeAmericanoComplement(match.exception);
+    rotulo = t('Exceção à regra · jogo de complemento');
+    titulo = d ? d.lines.join(' ') : undefined;
+  } else if (isLuckyLoserMatch(match)) {
+    rotulo = t('Exceção à regra · lucky loser');
+    titulo = t('O vencedor deste jogo desistiu antes do próximo, e quem perdeu seguiu na chave no lugar dele.');
+  } else {
+    return null;
+  }
   return (
     <span
-      title={d ? d.lines.join(' ') : undefined}
+      title={titulo}
       className={`inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-2xs font-bold text-amber-800 print:border-black print:bg-white print:text-black ${className}`}
     >
-      {t('Exceção à regra · jogo de complemento')}
+      {rotulo}
     </span>
   );
 }

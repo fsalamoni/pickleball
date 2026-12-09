@@ -29,7 +29,7 @@
 
 import { TOURNAMENT_STAGE_TYPE, TOURNAMENT_STAGE_TYPE_LABELS } from './constants.js';
 import { americanoMatchCount } from './draw.js';
-import { etapaGroupSizes } from './americanoEtapas.js';
+import { etapaSizesOf } from './americanoEtapas.js';
 import { americanoComplementOf } from './americanoExceptions.js';
 import { buildNextPhaseEntrants } from './phaseProgression.js';
 import { t, tn } from '@/core/i18n';
@@ -53,7 +53,7 @@ export function phaseDrawIssues(phase, groups, { isTeam = false } = {}) {
     if (todos.some((e) => (e.members || [e.id]).length !== 1)) {
       issues.push(t('o Americano em etapas é individual: cada participante precisa ser um atleta, não uma dupla formada'));
     }
-    if (!etapaGroupSizes(todos.length, phase.max_per_group)) {
+    if (!etapaSizesOf(todos.length, phase)) {
       issues.push(t('com {n} atleta(s) os grupos do Americano não fecham (eles fecham com 4, 5, 8, 9, 12, 13… atletas)', { n: todos.length }));
     }
     return issues;

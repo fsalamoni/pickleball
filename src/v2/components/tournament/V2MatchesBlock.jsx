@@ -19,7 +19,11 @@ import {
   useRecordMatchResult,
   useMarkMatchInProgress,
   useRevertMatchToScheduled,
+  useSetLuckyLoser,
 } from '@/modules/tournament/hooks/useTournament';
+import { isLuckyLoserMatch } from '@/modules/tournament/domain/luckyLoser';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
 import {
   MATCH_STATUS,
   MATCH_STATUS_LABELS,
@@ -164,6 +168,23 @@ function MatchesTable({
   const markInProgress = useMarkMatchInProgress(modalityId);
   const revertInProgress = useRevertMatchToScheduled(modalityId);
   const courtsideOn = true;
+  // Lucky loser (exceção à regra, docs/61): só no mata-mata simples, com a flag.
+  const excecoesOn = useFeatureFlag(FEATURE_FLAG.FORMAT_EXCEPTIONS);
+  const luckyLoser = useSetLuckyLoser(modalityId);
+  const luckyLoserOn = excecoesOn && phase?.type === 'knockout' && !team;
+
+  function aplicarLuckyLoser(m, undo) {
+    luckyLoser.mutate(
+      { tournamentId: m.tournament_id, stageIndex: m.stage_index ?? 0, matchId: m.id, undo },
+      {
+        onSuccess: () => {
+          toast.success(undo ? t('Lucky loser desfeito: a chave voltou ao vencedor do jogo.') : t('Lucky loser chamado: quem perdeu segue na chave.'));
+          setAcoesMatch(null);
+        },
+        onError: (err) => toast.error(err?.message || t('Não foi possível mudar a chave.')),
+      },
+    );
+  }
 
   function undoStart(id) {
     revertInProgress.mutate(id, {
@@ -366,6 +387,10 @@ function MatchesTable({
           onEdit={() => { setEditMatch(acoesMatch); setAcoesMatch(null); }}
           onLineup={() => { setLineupMatch(acoesMatch); setAcoesMatch(null); }}
           onResult={() => { setResultMatch(acoesMatch); setAcoesMatch(null); }}
+          luckyLoser={luckyLoserOn ? {
+            busy: luckyLoser.isPending,
+            onApply: (undo) => aplicarLuckyLoser(acoesMatch, undo),
+          } : null}
         />
       )}
 
@@ -419,10 +444,19 @@ function MatchesTable({
 
 /** As ações de um jogo tocado na chave: as mesmas da lista, num diálogo. */
 function MatchActionsDialog({
-  match, labelById, team, onClose, onStart, onUndoStart, onCourtside, onEdit, onLineup, onResult,
+  match, labelById, team, onClose, onStart, onUndoStart, onCourtside, onEdit, onLineup, onResult, luckyLoser = null,
 }) {
   const nome = (ids, raw) => (ids || []).map((id) => labelById.get(id) || id).join(' + ') || raw || t('A definir');
   const finished = match.status === MATCH_STATUS.FINISHED || match.status === MATCH_STATUS.WALKOVER;
+  const [confirmandoLL, setConfirmandoLL] = useState(false);
+  const temLL = isLuckyLoserMatch(match);
+  // Só num jogo DISPUTADO, fora da disputa de 3º; o serviço confere o resto
+  // (a final, o jogo seguinte já começado).
+  const podeLL = luckyLoser && !match.third_place
+    && match.status === MATCH_STATUS.FINISHED && match.winner_side
+    && (match.side_a_ids || []).length > 0 && (match.side_b_ids || []).length > 0;
+  const perdedor = match.winner_side === 'a' ? match.side_b_ids : match.side_a_ids;
+  const vencedor = match.winner_side === 'a' ? match.side_a_ids : match.side_b_ids;
   const ladoVazio = !match.side_a_ids?.length || !match.side_b_ids?.length;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -453,6 +487,37 @@ function MatchActionsDialog({
             )}
             <V2Button variant="ghost" onClick={onCourtside}><Monitor className="mr-1 h-4 w-4" /> {t('Placar ao vivo')}</V2Button>
           </div>
+        )}
+        {luckyLoser && temLL && (
+          <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm">
+            <ExceptionBadge match={match} />
+            <p className="text-gray-700">
+              {t('{nome} desistiu depois de vencer e {outro} (quem perdeu) segue na chave.', { nome: nome(vencedor), outro: nome(perdedor) })}
+            </p>
+            <V2Button type="button" size="sm" variant="secondary" disabled={luckyLoser.busy} onClick={() => luckyLoser.onApply(true)}>
+              <Undo2 className="mr-1 h-4 w-4" /> {t('Desfazer o lucky loser')}
+            </V2Button>
+          </div>
+        )}
+        {podeLL && !temLL && (
+          confirmandoLL ? (
+            <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm">
+              <p className="font-semibold text-ink">{t('Exceção à regra: lucky loser')}</p>
+              <p className="text-gray-700">
+                {t('{nome} venceu e desistiu antes do próximo jogo. {outro}, que perdeu, entra no lugar e segue na chave. O placar fica como foi jogado; quem desistiu não recebe colocação.', { nome: nome(vencedor), outro: nome(perdedor) })}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <V2Button type="button" size="sm" disabled={luckyLoser.busy} onClick={() => luckyLoser.onApply(false)}>
+                  {t('Chamar o lucky loser')}
+                </V2Button>
+                <V2Button type="button" size="sm" variant="ghost" onClick={() => setConfirmandoLL(false)}>{t('Cancelar')}</V2Button>
+              </div>
+            </div>
+          ) : (
+            <V2Button type="button" variant="ghost" onClick={() => setConfirmandoLL(true)}>
+              {t('O vencedor desistiu: chamar o lucky loser')}
+            </V2Button>
+          )
         )}
       </DialogContent>
     </Dialog>

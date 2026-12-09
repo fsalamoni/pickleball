@@ -253,5 +253,12 @@ contexto), `setWithdrawalException` em `services/phaseService.js` e a tela
 `WithdrawalExceptionPanel.jsx`, também nos dois ramos. A classificação mostra
 tudo por `PhaseExceptionNotes`.
 
+O complemento também vale no Americano em etapas (`etapaGroupSizes` com
+`complement`, `etapaSizesOf`, `complementoPendente` em `etapasProgress`). O
+lucky loser do mata-mata mora em `domain/luckyLoser.js` (`isLuckyLoserMatch`,
+leve) e em `domain/progression.js` (`advancingIds`, `luckyLoserPlan`); o
+serviço é `setLuckyLoser` (`services/matchService.js`, hook `useSetLuckyLoser`)
+e o botão fica no diálogo do jogo da chave (`V2MatchesBlock`).
+
 Ver `docs/61-SUGESTAO-E-EXCECOES.md`.
 

@@ -139,21 +139,31 @@ export const WITHDRAWAL_STAGE_TYPES = Object.freeze([
 ]);
 
 /**
- * As exceções que valem NESTE formato: o complemento só no Americano; a
+ * Formatos com o jogo de complemento: o Americano e o Americano em etapas
+ * (grupos de 6 ou 7 quando o número não fecha grupos de 4, 5, 8 ou 9).
+ */
+export const COMPLEMENT_STAGE_TYPES = Object.freeze([
+  TOURNAMENT_STAGE_TYPE.AMERICANO,
+  TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS,
+]);
+
+/**
+ * As exceções que valem NESTE formato: o complemento só no Americano (e no
+ * Americano em etapas); a
  * desistência só em pontos corridos e grupos. O resto é descartado — trocar o
  * formato da fase não deixa uma exceção órfã valendo.
  */
 export function exceptionsForType(type, raw) {
   return normalizeExceptions(raw).filter((e) => (
     e.kind === EXCEPTION_KIND.AMERICANO_COMPLEMENT
-      ? type === TOURNAMENT_STAGE_TYPE.AMERICANO
+      ? COMPLEMENT_STAGE_TYPES.includes(type)
       : WITHDRAWAL_STAGE_TYPES.includes(type)
   ));
 }
 
 /** A exceção do complemento, se a fase (Americano) a tem; senão `null`. */
 export function americanoComplementOf(phase) {
-  if (!phase || phase.type !== TOURNAMENT_STAGE_TYPE.AMERICANO) return null;
+  if (!phase || !COMPLEMENT_STAGE_TYPES.includes(phase.type)) return null;
   return normalizeExceptions(phase.exceptions)
     .find((e) => e.kind === EXCEPTION_KIND.AMERICANO_COMPLEMENT) || null;
 }
@@ -284,7 +294,10 @@ export function planComplementMatches({ matches = [], standings = [], rule, manu
     if (rule === COMPLEMENT_OPPONENTS.WORST && !f.regularDone) {
       return { matches: [], error: tk('Os dois últimos colocados só são conhecidos quando todos os jogos do grupo terminarem.') };
     }
-    const tabela = standings.find((ids) => ids.map(String).includes(f.pair[0])) || f.players;
+    // Só quem está no grupo da dupla: no Americano em etapas a tabela é a da
+    // fase inteira, e o complemento é jogado dentro do grupo da etapa.
+    const tabela = (standings.find((ids) => ids.map(String).includes(f.pair[0])) || f.players)
+      .map(String).filter((id) => f.players.includes(id));
     const { borrowed, error } = pickComplementOpponents({
       ranked: tabela, pair: f.pair, rule, manual, seed: `${seed}:${f.group || ''}`,
     });
@@ -372,7 +385,7 @@ export function complementSkip(matches, scoringConfig, countMode) {
  * @param {object|null} exception a de `americanoComplementOf`
  * @returns {{ title: string, lines: string[] }|null}
  */
-export function describeAmericanoComplement(exception) {
+export function describeAmericanoComplement(exception, { etapas = false } = {}) {
   if (!exception) return null;
   const adversarios = {
     [COMPLEMENT_OPPONENTS.WORST]: t('os dois últimos colocados, depois de todos os critérios de desempate'),
@@ -387,7 +400,9 @@ export function describeAmericanoComplement(exception) {
   return {
     title: t('Americano com jogo de complemento'),
     lines: [
-      t('O número de atletas não permite que todas as duplas joguem exatamente uma vez: sempre sobra uma dupla, e os dois atletas dela fazem um jogo a menos.'),
+      etapas
+        ? t('O número de atletas não fecha grupos de 4, 5, 8 ou 9: nas etapas com um grupo de 6 ou 7, sobra nele uma dupla, e os dois atletas dela fazem um jogo a menos.')
+        : t('O número de atletas não permite que todas as duplas joguem exatamente uma vez: sempre sobra uma dupla, e os dois atletas dela fazem um jogo a menos.'),
       t('Para compensar, essa dupla faz um jogo de complemento contra {adversarios}.', { adversarios }),
       contagem,
       t('No rating e no DUPR todos os jogos valem normalmente.'),

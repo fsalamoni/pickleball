@@ -11,10 +11,12 @@
  */
 
 import { MATCH_STATUS } from './constants.js';
+import { tk } from '@/core/i18n';
 import { nextPowerOfTwo } from './draw.js';
 import { pairSwissRound, recommendedSwissRounds } from './swiss.js';
 import { mexicanoNextRound } from './mexicano.js';
 import { nextEtapa } from './americanoEtapas.js';
+import { isLuckyLoserMatch } from './luckyLoser.js';
 
 /* ------------------------------ helpers --------------------------------- */
 
@@ -45,6 +47,19 @@ export function matchLoserIds(m) {
 export function isMatchDecided(m) {
   if (matchWinnerIds(m) == null) return false;
   return m.status === MATCH_STATUS.FINISHED || m.status === MATCH_STATUS.WALKOVER;
+}
+
+/**
+ * LUCKY LOSER (exceção à regra, docs/61): o vencedor deste jogo desistiu antes
+ * do jogo seguinte e quem perdeu segue na chave no lugar dele. Vale enquanto
+ * quem desistiu (`lucky_loser_out`) ainda é o vencedor gravado — se o
+ * resultado for corrigido e o vencedor mudar, a marca deixa de valer sozinha.
+ */
+export { isLuckyLoserMatch };
+
+/** Quem segue na chave a partir deste jogo decidido: o vencedor, ou o lucky loser. */
+export function advancingIds(m) {
+  return (isLuckyLoserMatch(m) ? matchLoserIds(m) : matchWinnerIds(m)) || [];
 }
 
 /** Converte uma lista de ids no formato de "lado" aceito pela persistência. */
@@ -149,8 +164,8 @@ export function knockoutNextRound(matches, options = {}) {
       const fb = 2 * p <= count ? at(r, 2 * p) : null;
       if (!fa || !isMatchDecided(fa)) continue;
       if (2 * p <= count && (!fb || !isMatchDecided(fb))) continue;
-      const a = matchWinnerIds(fa) || [];
-      const b = fb ? matchWinnerIds(fb) || [] : [];
+      const a = advancingIds(fa);
+      const b = fb ? advancingIds(fb) : [];
       if (!a.length && !b.length) continue;
       ensure(r + 1, p, a, b);
     }
@@ -161,8 +176,10 @@ export function knockoutNextRound(matches, options = {}) {
     const s1 = at(finalRound - 1, 1);
     const s2 = at(finalRound - 1, 2);
     if (s1 && s2 && isMatchDecided(s1) && isMatchDecided(s2)) {
-      const l1 = matchLoserIds(s1) || [];
-      const l2 = matchLoserIds(s2) || [];
+      // Semifinal com lucky loser: quem perdeu está na final e quem venceu
+      // desistiu — não há disputa de 3º; o outro semifinalista fica com o 3º.
+      const l1 = isLuckyLoserMatch(s1) ? [] : matchLoserIds(s1) || [];
+      const l2 = isLuckyLoserMatch(s2) ? [] : matchLoserIds(s2) || [];
       if (l1.length && l2.length) ensure(finalRound, 2, l1, l2, { third_place: true });
     }
   }
@@ -174,6 +191,58 @@ export function knockoutNextRound(matches, options = {}) {
   const final = at(finalRound, 1);
   if (final && isMatchDecided(final)) return { complete: true, championIds: matchWinnerIds(final) };
   return { pending: true };
+}
+
+/**
+ * O que muda ao chamar (ou desfazer) o LUCKY LOSER num jogo de mata-mata: o
+ * vencedor desistiu antes do jogo seguinte e quem perdeu entra no lugar dele.
+ * Só num jogo DISPUTADO (W.O. não tem "perdedor que jogou"), fora da final e
+ * da disputa de 3º, e só enquanto o jogo seguinte não começou — depois disso
+ * quem desistiu leva W.O. naquele jogo, como sempre.
+ *
+ * Numa semifinal, a disputa de 3º ainda intocada é apagada (`dropIds`): quem
+ * perdeu a semifinal está na final, e o 3º fica com o outro semifinalista.
+ *
+ * @param {object[]} matches jogos da fase (mata-mata)
+ * @param {string} matchId
+ * @param {{ undo?: boolean }} [opts]
+ * @returns {{ error: string } | { match: object, out: string[], in: string[], dropIds: string[] }}
+ */
+export function luckyLoserPlan(matches, matchId, opts = {}) {
+  const lista = matches || [];
+  const m = lista.find((x) => x.id === matchId);
+  if (!m) return { error: tk('Jogo não encontrado.') };
+  const principais = lista.filter((x) => !x.third_place);
+  if (m.third_place) return { error: tk('A disputa de 3º lugar não tem jogo seguinte.') };
+  const rounds = groupByRound(principais);
+  const firstRound = Math.min(...rounds.keys());
+  const firstMatches = rounds.get(firstRound);
+  const firstSize = Math.max(firstMatches.length, ...firstMatches.map((x) => x.position || 0));
+  const finalRound = firstRound + Math.ceil(Math.log2(Math.max(1, firstSize)));
+  const r = m.round || 1;
+  if (r >= finalRound) return { error: tk('Na final não há jogo seguinte.') };
+  const proximo = principais.find((x) => (x.round || 1) === r + 1 && (x.position || 0) === Math.ceil((m.position || 1) / 2));
+  if (proximo && !isUntouched(proximo)) {
+    return { error: tk('O jogo seguinte já começou: quem desistiu leva W.O. nele.') };
+  }
+  const terceiro = r === finalRound - 1 ? lista.find((x) => x.third_place) : null;
+  if (terceiro && !isUntouched(terceiro)) {
+    return { error: tk('A disputa de 3º lugar já começou.') };
+  }
+  if (opts.undo) {
+    if (!isLuckyLoserMatch(m)) return { error: tk('Este jogo não tem lucky loser.') };
+    return { match: m, out: [], in: [], dropIds: [] };
+  }
+  const disputado = m.status === MATCH_STATUS.FINISHED && !m.walkover
+    && (m.side_a_ids || []).length > 0 && (m.side_b_ids || []).length > 0 && isMatchDecided(m);
+  if (!disputado) return { error: tk('O lucky loser só vale para um jogo disputado, com vencedor.') };
+  if (isLuckyLoserMatch(m)) return { error: tk('Este jogo já tem lucky loser.') };
+  return {
+    match: m,
+    out: (matchWinnerIds(m) || []).map(String),
+    in: (matchLoserIds(m) || []).map(String),
+    dropIds: terceiro?.id ? [terceiro.id] : [],
+  };
 }
 
 /* ------------------------------ Swiss ----------------------------------- */
