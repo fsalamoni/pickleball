@@ -11,7 +11,8 @@
 > já faziam (§8), o **Americano em etapas que não fecha** (§9), o **lucky
 > loser** (§10) e a **chave de consolação** (§11). Na flag `format_planner`
 > (desligada por padrão): **sugerir modalidades** num evento de clube (§12)
-> e **implementar** o cenário escolhido no evento, com desfazer (§12.4). A
+> e **implementar** o cenário escolhido no evento, com desfazer (§12.4); o
+> planejamento fica guardado e o convite pode perguntar o turno (§12.5). A
 > sugestão de duplas **ainda não existe**: é a próxima entrega, e este
 > documento passa a descrevê-la quando o código entrar.
 
@@ -387,3 +388,39 @@ modalidade; dia de jogo e a data do evento, na ordem de "Gerir evento"),
 fica, e a tela diz qual. O desfazer vale enquanto o painel está aberto;
 depois disso, apaga-se pela tela de sempre. Auditoria: `planner_applied` e
 `planner_undone` (com os ids).
+
+### 12.5 Planejamento guardado e a pergunta do turno
+
+O que se preenche no "Sugerir modalidades" — turnos, quadras, ritmo, o que
+importa, formatos, a categoria/turno/inclusão de cada pessoa e quem foi
+acrescentado só para a simulação — é **guardado no servidor**, em
+`event_planner/club_event_{id}` (**sem regra**: só a callable `eventManage`,
+ações de `functions/eventPlanner.js`, lê e grava). Guarda-se ao tocar em
+**"Guardar planejamento"**, em silêncio ao pedir as sugestões e ao ligar ou
+desligar a pergunta do turno; ao abrir de novo, o diálogo volta como ficou
+(`planner/domain/draft.js`: `draftFromState`/`stateFromDraft`). Se o
+planejamento guardado não carregou, o diálogo diz e **não guarda nada** —
+gravar por cima de um rascunho que não se viu o apagaria.
+
+Com **"Perguntar o turno a quem vai ao evento"** ligado (precisa de ao menos
+um turno), quem respondeu "Vou" ou "Talvez" vê **"Em que turno você joga?"**
+(`EventTurnQuestion`) na aba Participantes do evento e na página do convite
+por link: um botão por turno ("Manhã · 08:00–12:00") e "O dia todo". A
+resposta vai ao servidor (`planner_turn_set`, só quem participa, só por si e
+só um turno que existe) e **só quem organiza a vê** (`planner_get` devolve
+`answers`, uid → turno; `planner_turns` devolve a quem participa só a
+própria). No diálogo, a resposta preenche o turno da pessoa com o selo
+"turno pelo convite"; o turno marcado por quem organiza **vence** a resposta
+(`personTurn`). Turno apagado depois que alguém respondeu vira "sem turno" na
+simulação, como qualquer turno que não existe.
+
+| Ação (`eventManage`) | Quem | O que faz |
+|---|---|---|
+| `planner_get` | quem organiza | o rascunho, se a pergunta está ligada e as respostas |
+| `planner_save` | quem organiza | grava o rascunho limpo (o que o servidor não reconhece, descarta: até 3 turnos, 600 pessoas, 60 da simulação) e a pergunta; as respostas ficam |
+| `planner_turns` | quem participa | se a pergunta está ligada, os turnos e a própria resposta |
+| `planner_turn_set` | quem participa | a própria resposta (transação) |
+
+Tudo com a flag `format_planner`; desligada, o servidor recusa e a pergunta
+some. Apagar o evento apaga o planejamento; na exclusão de conta, a marca e a
+resposta da pessoa saem (`person_uids`). **Zero regra nova, zero índice.**

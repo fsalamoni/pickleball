@@ -15,10 +15,14 @@ jogo no evento pelos caminhos de sempre (§12.4).
 | `domain/implement.js` | `scenarioActions(cenário, { turns, date, matchMinutes, people })`: o cenário vira ações (modalidade de simples com inscrições, modalidade de duplas vazia, dia de jogo com as pessoas); `stagesFor` dá as fases do torneio de cada formato. |
 | `services/plannerApplyService.js` | `applyPlannerActions` (passo a passo, retomável pelo `progress`) e `undoPlannerActions` (apaga o que foi criado, menos o que já tem jogo). Usa `openEventTournament`, `createModality`, `createRegistration`, `createClubGameDay`, `addEventDate`, `addGameDayParticipant`. |
 | `hooks/usePlannerApply.js` | Liga o serviço à tela e atualiza as listas do evento e do torneio. |
+| `domain/draft.js` | O planejamento guardado (§12.5): `draftFromState`/`stateFromDraft` e `personTurn` (a marca de quem organiza vence a resposta do convite). `PLANNER_DRAFT_LIMITS` tem cópia em `functions/eventPlanner.js` (paridade). |
+| `hooks/usePlannerDraft.js` | O planejamento e a pergunta do turno, pelo servidor (`eventManage`, ações `planner_*`; `event_planner` não tem regra). |
 | `i18n/locales/` | Inglês e espanhol dos rótulos do motor e da tela. |
 
 Telas: `src/v2/components/events/planner/EventPlannerDialog.jsx` (Gerir
-evento → Jogos) e `ImplementScenarioPanel.jsx` (o "Implementar").
+evento → Jogos), `ImplementScenarioPanel.jsx` (o "Implementar") e
+`EventTurnQuestion.jsx` ("Em que turno você joga?", na aba Participantes do
+evento e no convite por link, só quando quem organiza ligou a pergunta).
 
 Ao mexer:
 

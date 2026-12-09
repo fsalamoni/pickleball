@@ -1668,6 +1668,8 @@ const PSEUDO_SPECS = Object.freeze([
       return { checkins, checkin_uids: d.checkin_uids.filter((u) => u !== uid) };
     },
   },
+  // Planejamento do evento (docs/61 §12.5): a categoria/turno marcados e a resposta de turno da pessoa saem.
+  { label: 'Planejamento de eventos de clube', col: 'event_planner', wheres: [['person_uids', 'array-contains']], patch: (d, uid) => require('./eventPlanner.js').patchPlanner(d, uid) },
   // o que é social (fica, com "Usuário removido")
   { label: 'Conversas e mensagens', collect: coletarConversas },
   { label: 'Fórum de clube', collect: coletarForum, deleteLabel: 'Votos em enquete de fórum' },

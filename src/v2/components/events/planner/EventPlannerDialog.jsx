@@ -8,8 +8,9 @@
  * podem ser ajustados aqui só para a simulação, e dá para acrescentar quem
  * ainda não está na lista.
  */
-import React, { lazy, Suspense, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Sparkles, Trash2, Users, Wand2 } from 'lucide-react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { ArrowDown, ArrowUp, Plus, Save, Sparkles, Trash2, Users, Wand2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import {
   V2Badge, V2Button, V2EmptyState, V2ErrorState, V2FilterChip, V2Field, V2Input, V2Select, V2Skeleton, V2Surface,
@@ -19,6 +20,8 @@ import {
   ALL_TURNS, DEFAULT_TURNS, MATCH_PACES, OUT_REASON, PLAN_FORMAT_META, PLAN_FORMATS, PLAN_PRIORITY,
   PLAN_PRIORITY_LABEL, PLAN_STRATEGY_META, suggestScenarios,
 } from '@/modules/planner/domain/planner';
+import { draftFromState, personTurn, stateFromDraft } from '@/modules/planner/domain/draft';
+import { usePlannerDraft, useSavePlannerDraft } from '@/modules/planner/hooks/usePlannerDraft';
 import { useEventPlayerPool } from '@/modules/events/hooks/useEventGames';
 import { useUnifiedLevels } from '@/modules/rating/hooks/useMyUnifiedLevel';
 import { playGenderOf } from '@/modules/athletes/domain/profileMeta';
@@ -86,6 +89,29 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
   const [result, setResult] = useState(null);
   const [aberto, setAberto] = useState(null); // segmento com os nomes à mostra
   const [implementar, setImplementar] = useState(null); // id do cenário sendo criado
+  // O rascunho guardado no servidor (docs/61 §12.5): sem ele carregado, nada
+  // se guarda — gravar por cima de um rascunho que não se viu apagaria o dele.
+  const rascunho = usePlannerDraft(event.id, { enabled: open });
+  const guardar = useSavePlannerDraft(event.id);
+  const [askTurn, setAskTurn] = useState(false);
+  const [restaurado, setRestaurado] = useState(false);
+  useEffect(() => {
+    if (restaurado || !rascunho.isSuccess) return;
+    const s = stateFromDraft(rascunho.data?.draft);
+    if (s) {
+      setTurns(s.turns);
+      setPace(s.pace);
+      setCustomMinutes(s.customMinutes);
+      if (s.priorities.length) setPriorities(s.priorities);
+      if (s.formats.length) setFormats(s.formats);
+      setOverrides(s.overrides);
+      setExtras(s.extras);
+    }
+    setAskTurn(rascunho.data?.ask_turn === true);
+    setRestaurado(true);
+  }, [restaurado, rascunho.isSuccess, rascunho.data]);
+  const answers = useMemo(() => rascunho.data?.answers || {}, [rascunho.data]);
+  const respostas = Object.keys(answers).length;
 
   const matchMinutes = pace === 'custom'
     ? Number(customMinutes) || 20
@@ -103,11 +129,12 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
         level: levels[p.uid] ?? null,
         photo_url: p.photo_url || null,
         levelCode: p.leveling_level || null,
-        turn: o.turn ?? ALL_TURNS,
+        turn: personTurn(o, answers[p.uid]),
+        fromInvite: o.turn == null && answers[p.uid] != null,
       };
     }),
     ...extras,
-  ], [pool.people, overrides, levels, extras]);
+  ], [pool.people, overrides, levels, extras, answers]);
   const nomes = useMemo(() => new Map(pessoas.map((p) => [p.id, p.name])), [pessoas]);
   const porId = useMemo(() => new Map(pessoas.map((p) => [p.id, p])), [pessoas]);
   const incluidas = pessoas.filter((p) => p.include);
@@ -142,7 +169,20 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
   };
   const alternar = (setter, lista, id) => { setter(lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id]); setResult(null); };
 
+  const salvarRascunho = async ({ ask = askTurn, aviso = true } = {}) => {
+    if (!rascunho.isSuccess) return;
+    try {
+      await guardar.mutateAsync({ draft: draftFromState({ turns, pace, customMinutes, priorities, formats, overrides, extras }), askTurn: ask });
+      if (aviso) toast.success(t('Planejamento guardado.'));
+    } catch (err) {
+      toast.error(t(err?.message || 'Não foi possível guardar o planejamento.'));
+    }
+  };
+  const perguntar = (ask) => { setAskTurn(ask); salvarRascunho({ ask }); };
+
   const sugerir = () => {
+    // Quem sugere guarda junto o que preencheu (sem aviso: não é o que pediu).
+    salvarRascunho({ aviso: false });
     setAberto(null);
     setImplementar(null);
     setResult(suggestScenarios({
@@ -166,6 +206,10 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
           {t('Diga os turnos, as quadras e o que importa. A plataforma monta até três formas de organizar o evento. Nada é criado até você escolher um cenário e confirmar.')}
         </DialogDescription>
 
+        {rascunho.isError && (
+          <V2ErrorState inline title={t('Não foi possível carregar o planejamento guardado. Dá para simular, mas nada é guardado até ele carregar.')} onRetry={() => rascunho.refetch()} />
+        )}
+        {rascunho.isLoading ? <V2Skeleton className="h-64 rounded-3xl" /> : (
         <div className="space-y-5">
           <V2Surface className="space-y-3">
             <h3 className="font-display text-base font-bold text-ink">{t('Turnos e quadras')}</h3>
@@ -208,6 +252,19 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
                 </V2Field>
               )}
             </div>
+            {rascunho.isSuccess && (
+              <div className="space-y-1 border-t border-gray-100 pt-3" data-dica="evento-perguntar-turno">
+                <label className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <input type="checkbox" className="h-4 w-4 accent-ink" checked={askTurn} disabled={guardar.isPending} onChange={(e) => perguntar(e.target.checked)} />
+                  {t('Perguntar o turno a quem vai ao evento')}
+                </label>
+                <p className="text-xs text-gray-500">
+                  {askTurn
+                    ? t('Quem confirmou presença vê a pergunta na página do evento e no convite por link. {n} já responderam; só você vê as respostas.', { n: respostas })
+                    : t('Ligado, quem confirmou presença escolhe entre estes turnos. A resposta preenche o turno de cada pessoa aqui, e você ainda pode mudar.')}
+                </p>
+              </div>
+            )}
           </V2Surface>
 
           <V2Surface className="space-y-3">
@@ -240,6 +297,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
                         {p.level != null ? formatDuprRating(p.level) : levelsLoading && !p.extra ? '…' : t('nível ?')}
                       </span>
                       {p.extra && <V2Badge tone="purple">{t('só na simulação')}</V2Badge>}
+                      {p.fromInvite && <V2Badge tone="blue">{t('turno pelo convite')}</V2Badge>}
                     </label>
                     <V2Select aria-label={t('Categoria de {nome}', { nome: p.name })} value={p.gender} onChange={(e) => mudarPessoa(p.id, 'gender', e.target.value)} options={GENDER_OPTIONS.map((g) => ({ ...g, label: t(g.label) }))} className="w-36" />
                     <V2Select aria-label={t('Turno de {nome}', { nome: p.name })} value={p.turn} onChange={(e) => mudarPessoa(p.id, 'turn', e.target.value)} options={turnOptions} className="w-36" />
@@ -292,7 +350,12 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
             )}
           </V2Surface>
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap justify-end gap-2">
+            {rascunho.isSuccess && (
+              <V2Button type="button" variant="ghost" onClick={() => salvarRascunho()} disabled={guardar.isPending}>
+                <Save className="h-4 w-4" aria-hidden="true" /> {t('Guardar planejamento')}
+              </V2Button>
+            )}
             <V2Button type="button" onClick={sugerir} disabled={!incluidas.length || !formats.length || !turns.length}>
               <Sparkles className="h-4 w-4" aria-hidden="true" /> {result ? t('Sugerir de novo') : t('Ver sugestões')}
             </V2Button>
@@ -380,6 +443,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
             </section>
           )}
         </div>
+        )}
       </DialogContent>
     </Dialog>
   );

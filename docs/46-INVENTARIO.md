@@ -22,7 +22,7 @@
 | Feature flags ligáveis (`FEATURE_FLAG`) | 26 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1071 |
+| Arquivos de teste (`*.test.js(x)`) | 1074 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 67 |
 
@@ -64,7 +64,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | `notifications` | 2 | · | 1 | · | · | 2 | sim |
 | `partners` | 1 | 1 | 1 | · | · | · | sim |
 | `performance` | 2 | · | 1 | · | · | · | sim |
-| `planner` | 3 | 1 | 1 | · | · | 2 | sim |
+| `planner` | 4 | 1 | 2 | · | · | 2 | sim |
 | `progression` | 37 | 21 | 27 | 14 | · | 2 | sim |
 | `promo` | 2 | 1 | 1 | · | · | · | sim |
 | `rating` | 18 | 8 | 9 | 2 | · | 2 | sim |

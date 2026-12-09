@@ -2365,6 +2365,11 @@ const limparMural = (prefixo, param) => async (event) => {
     } catch (err) {
       logger.error('limpeza da operação do evento falhou', { id, err });
     }
+    try {
+      await require('./eventPlanner').cleanupPlanner(fedCtx(), id);
+    } catch (err) {
+      logger.error('limpeza do planejamento do evento falhou', { id, err });
+    }
   }
 };
 
