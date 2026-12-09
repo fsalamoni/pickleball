@@ -42,6 +42,7 @@ ninguém joga duas vezes na mesma rodada. Depois, a **dupla que sobrou** faz
 | `worst` (padrão) | os dois últimos colocados do grupo, depois de todos os critérios de desempate; só depois de todos os jogos do grupo terminarem |
 | `random` | dois atletas sorteados do grupo |
 | `manual` | dois atletas escolhidos pela organização |
+| `level` | os dois de nível mais próximo da média da dupla, pelo mesmo `strength` da inscrição que ordena os cabeças do sorteio (`createAmericanoComplement` monta o mapa). Nível desconhecido vai para o fim da fila (nunca barra); sem nível na dupla, valem os dois últimos da tabela daquele momento. Não espera o grupo terminar |
 
 **Como o jogo conta na classificação** (`count`):
 
@@ -190,11 +191,14 @@ parceiro de quem saiu perderia sem jogar. Por isso, no **Americano** e no
 (`withdrawalModesFor(type)`; um modo gravado que não vale no formato cai no
 padrão dele em `exceptionsForType`).
 
-- **Quem entra no lugar:** outro atleta do MESMO grupo, fora daquele jogo e
+- **Quem entra no lugar:** qualquer atleta da fase ou uma inscrição ativa
+  que não está em jogo nenhum (a reserva, `reserveIds`), fora daquele jogo e
   fora de quem desistiu. A sugestão (`planSubstitutes` em
-  `domain/phaseExceptions.js`) prefere quem folga naquela rodada, depois quem
-  menos substituiu até ali, depois quem jogou menos na fase. Quem organiza
-  troca jogo a jogo no painel; o serviço confere de novo e recusa se não houver
+  `domain/phaseExceptions.js`) prefere quem não joga naquela rodada (em grupo
+  nenhum), depois quem é do mesmo grupo, depois quem menos substituiu até
+  ali, depois quem jogou menos na fase. Num grupo de 4 todos jogam toda
+  rodada: o substituto vem da reserva ou de outro grupo. Quem organiza troca
+  jogo a jogo no painel; o serviço confere de novo e recusa se não houver
   ninguém livre.
 - **O que é gravado:** no jogo, o lado com o substituto no lugar de quem saiu
   e `tournament_matches.substitutes: [{ out, in }]` (campo opcional; a regra de
@@ -213,6 +217,30 @@ padrão dele em `exceptionsForType`).
 - O selo do jogo é "Exceção à regra · substituto" (`ExceptionBadge`), em
   todas as telas que já mostravam o selo; a classificação explica no aviso da
   fase (`describeWithdrawal`).
+
+### 7.2 Chegada atrasada no Americano (turno da tarde)
+
+Quem só chega na rodada X (`LateArrivalExceptionPanel`, nos dois ramos da aba
+de sorteio, com a flag `format_exceptions`):
+
+- **Substituto antes da chegada:** os jogos por jogar ANTES da rodada X
+  recebem substituto pela mesma `planSubstitutes` (com `fromRound`), gravado
+  como `substitutes: [{ out, in, late: true }]`. O jogo vale para os outros
+  três; o substituto não pontua com ele (`substituteSkip`). Selo "Exceção à
+  regra · substituto", com o texto do atraso.
+- **Média por jogo:** com a exceção, `effectiveTiebreakOrder(tournament, phase)`
+  troca, na ordem do organizador, `wins` por `win_rate` e `balance` por
+  `balance_rate` (`perGameOrder`) — tabela, prévia do avanço, avanço e pódio
+  passam pela mesma função. Quem venceu 2 de 2 fica à frente de quem venceu
+  3 de 4.
+- **Refaz do zero:** `setLateArrivalException` → `planLateArrival` devolve
+  ao dono as substituições de atraso ainda não jogadas e planeja de novo;
+  mudar a rodada ou tirar alguém da lista ajusta os jogos, e "Voltar à regra
+  normal" devolve tudo o que não foi jogado. Jogo já disputado não muda.
+- **Gravado:** na fase, `{ kind: 'late_arrival', entrants: [{ id, from_round }] }`
+  (rodada ≥ 2; só no Americano e no Americano em etapas). Zero regra nova.
+- Quem ainda não estava no sorteio não entra por aqui: a inscrição precisa
+  existir antes do sorteio (ou entra como reserva, para substituir).
 
 ## 8. O aviso nas exceções que a plataforma já fazia
 

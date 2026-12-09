@@ -249,6 +249,11 @@ enquanto essa pessoa é o vencedor gravado (`docs/61` §10).
 `bracket: 'cons'` (mata-mata com a exceção `{ kind: 'consolation' }` na fase,
 flag `format_exceptions`): jogo da chave de consolação, fora do pódio e da
 classificação da chave principal (`docs/61` §11). Valor gravado: nunca renomeie.
+Opcional `substitutes: [{ out, in, late? }]` (Americano, flag `format_exceptions`):
+quem saiu do jogo (desistência, ou `late: true` na chegada atrasada) e quem
+entrou no lugar; o jogo não conta na classificação do substituto (`docs/61`
+§7.1–§7.2). Na fase, `stages[].exceptions[]` ganha `{ kind: 'late_arrival',
+entrants: [{ id, from_round }] }` e o modo de desistência `substitute`.
 
 ### `tournament_groups/{id}`
 Grupos da fase de grupos (composição e classificação por grupo).

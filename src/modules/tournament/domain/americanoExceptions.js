@@ -34,6 +34,9 @@ export const EXCEPTION_KIND = Object.freeze({
   WITHDRAWAL: 'withdrawal',
   // Chave de consolação no mata-mata: quem perde o 1º jogo joga de novo.
   CONSOLATION: 'consolation',
+  // Americano: quem chega depois (turno da tarde) tem substituto nas rodadas
+  // em que não estava e a fase classifica por média por jogo.
+  LATE_ARRIVAL: 'late_arrival',
 });
 
 /** Desistência: o que acontece com os jogos de quem saiu. Valores gravados. */
@@ -57,6 +60,8 @@ export const COMPLEMENT_OPPONENTS = Object.freeze({
   WORST: 'worst',
   RANDOM: 'random',
   MANUAL: 'manual',
+  // Os dois de nível mais próximo da dupla (o `strength` da inscrição).
+  LEVEL: 'level',
 });
 
 /** Como o complemento conta para os emprestados. Valores gravados. */
@@ -70,6 +75,7 @@ export const COMPLEMENT_OPPONENTS_LABELS = Object.freeze({
   [COMPLEMENT_OPPONENTS.WORST]: tk('Os dois últimos colocados'),
   [COMPLEMENT_OPPONENTS.RANDOM]: tk('Dois atletas sorteados'),
   [COMPLEMENT_OPPONENTS.MANUAL]: tk('Dois atletas escolhidos pela organização'),
+  [COMPLEMENT_OPPONENTS.LEVEL]: tk('Os dois de nível mais próximo da dupla'),
 });
 
 export const COMPLEMENT_COUNT_LABELS = Object.freeze({
@@ -132,6 +138,18 @@ export function normalizeExceptions(raw) {
       out.push({ kind: e.kind });
       return;
     }
+    if (e.kind === EXCEPTION_KIND.LATE_ARRIVAL) {
+      const porId = new Map();
+      (Array.isArray(e.entrants) ? e.entrants : []).forEach((x) => {
+        const id = String(x?.id || '').trim();
+        const from = Math.floor(Number(x?.from_round));
+        if (id && from >= 2 && !porId.has(id)) porId.set(id, { id, from_round: from });
+      });
+      if (porId.size === 0) return;
+      vistos.add(e.kind);
+      out.push({ kind: e.kind, entrants: [...porId.values()].slice(0, MAX_WITHDRAWN) });
+      return;
+    }
     if (e.kind !== EXCEPTION_KIND.AMERICANO_COMPLEMENT) return;
     vistos.add(e.kind);
     out.push({
@@ -177,7 +195,9 @@ export function withdrawalModesFor(type) {
  */
 export function exceptionsForType(type, raw) {
   return normalizeExceptions(raw).filter((e) => {
-    if (e.kind === EXCEPTION_KIND.AMERICANO_COMPLEMENT) return COMPLEMENT_STAGE_TYPES.includes(type);
+    if (e.kind === EXCEPTION_KIND.AMERICANO_COMPLEMENT || e.kind === EXCEPTION_KIND.LATE_ARRIVAL) {
+      return COMPLEMENT_STAGE_TYPES.includes(type);
+    }
     if (e.kind === EXCEPTION_KIND.CONSOLATION) return type === TOURNAMENT_STAGE_TYPE.KNOCKOUT;
     return WITHDRAWAL_STAGE_TYPES.includes(type);
   }).map((e) => {
@@ -194,8 +214,14 @@ export function exceptionsForType(type, raw) {
  */
 export function substitutesOf(m) {
   return (Array.isArray(m?.substitutes) ? m.substitutes : [])
-    .map((s) => ({ out: String(s?.out || ''), in: String(s?.in || '') }))
+    .map((s) => ({ out: String(s?.out || ''), in: String(s?.in || ''), ...(s?.late ? { late: true } : {}) }))
     .filter((s) => s.out && s.in);
+}
+
+/** A chegada atrasada, se a fase (Americano) a tem; senão `null`. */
+export function lateArrivalOf(phase) {
+  if (!phase || !COMPLEMENT_STAGE_TYPES.includes(phase.type)) return null;
+  return normalizeExceptions(phase.exceptions).find((e) => e.kind === EXCEPTION_KIND.LATE_ARRIVAL) || null;
 }
 
 /** A chave de consolação, se a fase (mata-mata) a tem; senão `null`. */
@@ -327,7 +353,7 @@ export function americanoMissingPairs(matches, { withdrawn = [] } = {}) {
  *   critérios de desempate já aplicados.
  * @returns {{ borrowed?: [string, string], error?: string }}
  */
-export function pickComplementOpponents({ ranked = [], pair = [], rule, manual = [], seed = 'complemento' } = {}) {
+export function pickComplementOpponents({ ranked = [], pair = [], rule, manual = [], seed = 'complemento', levels = {} } = {}) {
   const fora = new Set(pair.map(String));
   const elegiveis = ranked.map(String).filter((id) => !fora.has(id));
   if (elegiveis.length < 2) return { error: tk('Não há atletas suficientes para o jogo de complemento.') };
@@ -341,6 +367,24 @@ export function pickComplementOpponents({ ranked = [], pair = [], rule, manual =
   if (rule === COMPLEMENT_OPPONENTS.RANDOM) {
     const sorteados = shuffle(elegiveis, seededRng(seed)).slice(0, 2);
     return { borrowed: sorteados };
+  }
+  if (rule === COMPLEMENT_OPPONENTS.LEVEL) {
+    // Nível desconhecido não barra ninguém: vai para o fim da fila (e, entre
+    // os de mesma distância, vem antes quem está mais abaixo na tabela). Sem
+    // o nível da dupla a régua não existe: valem os dois últimos da tabela
+    // daquele momento.
+    const nivel = (id) => {
+      const v = Number(levels?.[id]);
+      return Number.isFinite(v) && v >= 0 ? v : null;
+    };
+    const daDupla = pair.map((id) => nivel(String(id))).filter((v) => v != null);
+    if (daDupla.length > 0) {
+      const alvo = daDupla.reduce((s, v) => s + v, 0) / daDupla.length;
+      const pos = new Map(elegiveis.map((id, i) => [id, i]));
+      const dist = (id) => (nivel(id) == null ? Infinity : Math.abs(nivel(id) - alvo));
+      const ordem = [...elegiveis].sort((a, b) => dist(a) - dist(b) || pos.get(b) - pos.get(a));
+      return { borrowed: ordem.slice(0, 2) };
+    }
   }
   // Os dois últimos: o penúltimo e o último da tabela, fora a dupla.
   return { borrowed: elegiveis.slice(-2) };
@@ -356,7 +400,7 @@ export function pickComplementOpponents({ ranked = [], pair = [], rule, manual =
  * }} p
  * @returns {{ matches: object[], error?: string }}
  */
-export function planComplementMatches({ matches = [], standings = [], rule, manual = [], seed = 'complemento', withdrawn = [] } = {}) {
+export function planComplementMatches({ matches = [], standings = [], rule, manual = [], seed = 'complemento', withdrawn = [], levels = {} } = {}) {
   const faltando = americanoMissingPairs(matches, { withdrawn }).filter((f) => !f.covered);
   if (faltando.length === 0) return { matches: [], error: tk('Nenhuma dupla ficou de fora: não há jogo de complemento a gerar.') };
   if (rule === COMPLEMENT_OPPONENTS.MANUAL && faltando.length > 1) {
@@ -372,7 +416,7 @@ export function planComplementMatches({ matches = [], standings = [], rule, manu
     const tabela = (standings.find((ids) => ids.map(String).includes(f.pair[0])) || f.players)
       .map(String).filter((id) => f.players.includes(id));
     const { borrowed, error } = pickComplementOpponents({
-      ranked: tabela, pair: f.pair, rule, manual, seed: `${seed}:${f.group || ''}`,
+      ranked: tabela, pair: f.pair, rule, manual, levels, seed: `${seed}:${f.group || ''}`,
     });
     if (error) return { matches: [], error };
     const doGrupo = matches.filter((m) => (m.group || null) === f.group);
@@ -464,6 +508,7 @@ export function describeAmericanoComplement(exception, { etapas = false } = {}) 
     [COMPLEMENT_OPPONENTS.WORST]: t('os dois últimos colocados, depois de todos os critérios de desempate'),
     [COMPLEMENT_OPPONENTS.RANDOM]: t('dois atletas sorteados'),
     [COMPLEMENT_OPPONENTS.MANUAL]: t('dois atletas escolhidos pela organização'),
+    [COMPLEMENT_OPPONENTS.LEVEL]: t('os dois atletas de nível mais próximo do nível da dupla (sem nível cadastrado, os dois últimos colocados)'),
   }[exception.opponents];
   const contagem = {
     [COMPLEMENT_COUNT.DROP_WORST]: t('Para os dois chamados, o pior dos seus jogos é descartado na classificação: todos terminam com o mesmo número de jogos contados.'),

@@ -34,10 +34,12 @@ import {
   describeConsolation,
   exceptionsForType,
   idsDoLado,
+  lateArrivalOf,
   normalizeExceptions,
   substitutesOf,
 } from './americanoExceptions.js';
 import { CROSS_GROUP_METHOD, CROSS_GROUP_METHOD_LABELS } from './crossGroup.js';
+import { isActiveRegistration } from './checkin.js';
 import { MATCH_STATUS, REGISTRATION_STATUS, TOURNAMENT_STAGE_TYPE } from './constants.js';
 
 export const WITHDRAWAL_MODE_LABELS = Object.freeze({
@@ -110,45 +112,55 @@ export function substituteSkip(matches) {
 }
 
 /**
- * Americano: quem entra no lugar de quem desistiu, jogo a jogo. O substituto é
- * outro atleta do MESMO grupo, fora deste jogo e fora de quem desistiu, de
- * preferência quem não joga naquela rodada e quem menos substituiu até ali
- * (desempate: menos jogos na fase, depois o id — a escolha é estável).
+ * Americano: quem entra no lugar de quem saiu (desistiu ou ainda não chegou),
+ * jogo a jogo. O substituto é qualquer atleta da fase — ou uma inscrição
+ * reserva, que não está em jogo nenhum —, fora deste jogo e fora de quem saiu.
+ * Preferência, nesta ordem: quem não joga naquela rodada (em grupo nenhum),
+ * quem é do mesmo grupo, quem menos substituiu até ali, quem tem menos jogos
+ * na fase, e o id (a escolha é estável). Num grupo de 4 todos jogam toda
+ * rodada: o substituto vem de outro grupo ou da reserva.
  *
  * @param {object[]} matches jogos da fase
- * @param {string[]} withdrawnIds quem desistiu
+ * @param {string[]} outIds quem saiu
  * @param {Record<string, string>} [chosen] escolha de quem organiza, por `${matchId}:${saiu}`
+ * @param {{ fromRound?: Record<string, number>|null, reserves?: string[] }} [opts]
+ *   `fromRound`: chegada atrasada — por id, a rodada em que a pessoa chega;
+ *   só os jogos ANTES dela recebem substituto. Sem ele, todos os que faltam.
  * @returns {Array<{ key: string, matchId: string, round: number, group: string|null, out: string, in: string|null, options: string[] }>}
  */
-export function planSubstitutes(matches, withdrawnIds, chosen = {}) {
-  const saiu = new Set((withdrawnIds || []).map(String));
+export function planSubstitutes(matches, outIds, chosen = {}, { fromRound = null, reserves = [] } = {}) {
+  const saiu = new Set((outIds || []).map(String));
   const lista = matches || [];
-  const jogadoresDoGrupo = new Map();
+  const grupoDe = new Map();
   const jogosDe = new Map();
+  const ocupados = new Map();
   lista.forEach((m) => {
-    const g = m?.group || '';
-    if (!jogadoresDoGrupo.has(g)) jogadoresDoGrupo.set(g, new Set());
+    const round = Number(m?.round) || 0;
+    if (!ocupados.has(round)) ocupados.set(round, new Set());
     idsDoJogo(m).forEach((id) => {
-      jogadoresDoGrupo.get(g).add(id);
+      if (!grupoDe.has(id)) grupoDe.set(id, m?.group || '');
       jogosDe.set(id, (jogosDe.get(id) || 0) + 1);
+      ocupados.get(round).add(id);
     });
   });
+  (reserves || []).map(String).forEach((id) => { if (!grupoDe.has(id)) grupoDe.set(id, null); });
+  const antesDaChegada = (m, id) => !fromRound || (Number(m?.round) || 0) < (Number(fromRound[id]) || 0);
   const substituicoes = new Map();
-  const naRodada = (g, round, id) => lista.some((m) => (m?.group || '') === g
-    && Number(m?.round) === Number(round) && idsDoJogo(m).includes(id));
 
   const out = [];
   lista
-    .filter((m) => m?.id && !decidido(m) && idsDoJogo(m).some((id) => saiu.has(id)))
+    .filter((m) => m?.id && !decidido(m) && idsDoJogo(m).some((id) => saiu.has(id) && antesDaChegada(m, id)))
     .sort((a, b) => (Number(a.round) || 0) - (Number(b.round) || 0) || String(a.id).localeCompare(String(b.id)))
     .forEach((m) => {
       const g = m.group || '';
+      const naRodada = ocupados.get(Number(m.round) || 0) || new Set();
       const usados = new Set(idsDoJogo(m));
-      idsDoJogo(m).filter((id) => saiu.has(id)).forEach((quem) => {
-        const options = [...(jogadoresDoGrupo.get(g) || [])]
+      idsDoJogo(m).filter((id) => saiu.has(id) && antesDaChegada(m, id)).forEach((quem) => {
+        const options = [...grupoDe.keys()]
           .filter((id) => !saiu.has(id) && !usados.has(id))
           .sort((x, y) => (
-            Number(naRodada(g, m.round, x)) - Number(naRodada(g, m.round, y))
+            Number(naRodada.has(x)) - Number(naRodada.has(y))
+            || Number(grupoDe.get(x) !== g) - Number(grupoDe.get(y) !== g)
             || (substituicoes.get(x) || 0) - (substituicoes.get(y) || 0)
             || (jogosDe.get(x) || 0) - (jogosDe.get(y) || 0)
             || x.localeCompare(y)
@@ -158,6 +170,7 @@ export function planSubstitutes(matches, withdrawnIds, chosen = {}) {
         const entra = pedido && options.includes(pedido) ? pedido : (options[0] || null);
         if (entra) {
           usados.add(entra);
+          naRodada.add(entra);
           substituicoes.set(entra, (substituicoes.get(entra) || 0) + 1);
         }
         out.push({ key, matchId: m.id, round: Number(m.round) || 0, group: m.group || null, out: quem, in: entra, options });
@@ -173,7 +186,8 @@ export function sidesWithSubstitutes(m, subs) {
   return {
     side_a_ids: lado('a'),
     side_b_ids: lado('b'),
-    substitutes: [...substitutesOf(m), ...(subs || []).filter((s) => s.in).map((s) => ({ out: s.out, in: s.in }))],
+    substitutes: [...substitutesOf(m), ...(subs || []).filter((s) => s.in)
+      .map((s) => ({ out: s.out, in: s.in, ...(s.late ? { late: true } : {}) }))],
   };
 }
 
@@ -242,6 +256,104 @@ export function stagesWithWithdrawal(stages, stageIndex, exception) {
   });
 }
 
+/**
+ * Inscrições ativas da modalidade que não estão em jogo nenhum da fase — a
+ * reserva, que pode entrar como substituto.
+ */
+export function reserveIds(matches, registrations) {
+  const emJogo = new Set((matches || []).flatMap(idsDoJogo));
+  return (registrations || [])
+    .filter((r) => r?.id && isActiveRegistration(r) && !emJogo.has(String(r.id)))
+    .map((r) => String(r.id));
+}
+
+/**
+ * O jogo como era antes das substituições de chegada atrasada — só nos jogos
+ * por jogar (o que já aconteceu é resultado e não volta).
+ */
+function semAtraso(m) {
+  const tardias = substitutesOf(m).filter((s) => s.late);
+  if (decidido(m) || tardias.length === 0) return m;
+  const volta = new Map(tardias.map((s) => [s.in, s.out]));
+  const lado = (l) => idsDoLado(m, l).map((id) => volta.get(id) || id);
+  return {
+    ...m,
+    side_a_ids: lado('a'),
+    side_b_ids: lado('b'),
+    substitutes: substitutesOf(m).filter((s) => !s.late),
+  };
+}
+
+/**
+ * CHEGADA ATRASADA no Americano (docs/61 §7.2): os jogos a regravar para que
+ * quem chega na rodada X tenha substituto em todo jogo por jogar ANTES dela.
+ * Refaz do zero: as substituições de atraso que ainda não foram jogadas
+ * voltam ao dono e são planejadas de novo (mudar a rodada ou tirar alguém
+ * da lista devolve os jogos a ele). Sem `entrants`, só devolve.
+ *
+ * @param {object[]} matches jogos da fase
+ * @param {Array<{ id: string, from_round: number }>} entrants
+ * @param {Record<string, string>} [chosen] escolha de quem organiza (ver `planSubstitutes`)
+ * @param {string[]} [reserves] inscrições que podem substituir sem estar na fase
+ * @returns {{ trocas: Array<object>, updates: Array<{ matchId: string, side_a_ids: string[], side_b_ids: string[], substitutes: object[] }> }}
+ */
+export function planLateArrival(matches, entrants = [], chosen = {}, reserves = []) {
+  const base = (matches || []).map(semAtraso);
+  const fromRound = Object.fromEntries((entrants || []).map((e) => [String(e.id), Number(e.from_round) || 0]));
+  const trocas = Object.keys(fromRound).length
+    ? planSubstitutes(base, Object.keys(fromRound), chosen, { fromRound, reserves })
+    : [];
+  const porJogo = new Map();
+  trocas.filter((s) => s.in).forEach((s) => porJogo.set(s.matchId, [...(porJogo.get(s.matchId) || []), { ...s, late: true }]));
+  const updates = [];
+  base.forEach((m, i) => {
+    const novo = porJogo.has(m.id) ? { ...m, ...sidesWithSubstitutes(m, porJogo.get(m.id)) } : m;
+    const antes = matches[i];
+    const mesmo = JSON.stringify([idsDoLado(antes, 'a'), idsDoLado(antes, 'b'), substitutesOf(antes)])
+      === JSON.stringify([idsDoLado(novo, 'a'), idsDoLado(novo, 'b'), substitutesOf(novo)]);
+    if (!mesmo && m.id) {
+      updates.push({
+        matchId: m.id,
+        side_a_ids: idsDoLado(novo, 'a'),
+        side_b_ids: idsDoLado(novo, 'b'),
+        substitutes: substitutesOf(novo),
+      });
+    }
+  });
+  return { trocas, updates };
+}
+
+/** As fases com a chegada atrasada gravada (ou tirada, com `null`). */
+export function stagesWithLateArrival(stages, stageIndex, exception) {
+  return (Array.isArray(stages) ? stages : []).map((s, i) => {
+    if (i !== stageIndex) return s;
+    const outras = normalizeExceptions(s?.exceptions).filter((e) => e.kind !== EXCEPTION_KIND.LATE_ARRIVAL);
+    const nova = exception
+      ? normalizeExceptions([{ ...exception, kind: EXCEPTION_KIND.LATE_ARRIVAL }])[0]
+      : null;
+    const lista = nova ? [...outras, nova] : outras;
+    const { exceptions: _antigo, ...resto } = s || {};
+    return lista.length > 0 ? { ...resto, exceptions: lista } : resto;
+  });
+}
+
+/** O texto da chegada atrasada — o mesmo na aba de sorteio, na tabela e no papel. */
+export function describeLateArrival(exception, nameOf = (id) => id) {
+  if (!exception) return null;
+  const quem = fmtLista(exception.entrants.map((e) => t('{nome} (a partir da rodada {r})', {
+    nome: nameOf(e.id) || e.id, r: e.from_round,
+  })));
+  return {
+    title: t('Chegada atrasada'),
+    lines: [
+      t('Chegou depois: {quem}.', { quem }),
+      t('Nas rodadas antes da chegada entrou um substituto: o jogo vale para os outros três, e o substituto não pontua com ele na classificação.'),
+      t('Como nem todos jogam o mesmo número de jogos, esta fase classifica por média por jogo: aproveitamento (vitórias ÷ jogos) no lugar das vitórias e saldo por partida no lugar do saldo.'),
+      t('No rating os jogos que aconteceram valem normalmente.'),
+    ],
+  };
+}
+
 /** O texto da desistência — o mesmo na aba de sorteio, na tabela e no papel. */
 export function describeWithdrawal(exception, nameOf = (id) => id) {
   if (!exception) return null;
@@ -252,7 +364,7 @@ export function describeWithdrawal(exception, nameOf = (id) => id) {
       ? [
         t('Desistiu: {nomes}. Sai da classificação e não avança para a próxima fase.', { nomes }),
         t('Os jogos que ele já disputou continuam valendo para os parceiros e adversários.'),
-        t('Nos jogos que faltavam entrou um substituto, outro atleta do grupo: o jogo vale para os outros três, e o substituto não pontua com ele na classificação.'),
+        t('Nos jogos que faltavam entrou um substituto (outro atleta da fase ou uma inscrição reserva): o jogo vale para os outros três, e o substituto não pontua com ele na classificação.'),
         t('No rating os jogos que aconteceram valem normalmente.'),
       ]
       : [
@@ -284,6 +396,8 @@ export function describePhaseExceptions(phase, ctx = {}) {
   if (complemento) out.push({ kind: EXCEPTION_KIND.AMERICANO_COMPLEMENT, ...complemento });
   const desistencia = describeWithdrawal(withdrawalOf(phase), ctx.nameOf);
   if (desistencia) out.push({ kind: EXCEPTION_KIND.WITHDRAWAL, ...desistencia });
+  const atraso = describeLateArrival(lateArrivalOf(phase), ctx.nameOf);
+  if (atraso) out.push({ kind: EXCEPTION_KIND.LATE_ARRIVAL, ...atraso });
   const consolacao = describeConsolation(consolationOf(phase));
   if (consolacao) out.push({ kind: EXCEPTION_KIND.CONSOLATION, ...consolacao });
   if (!ctx.contextual) return out;

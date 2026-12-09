@@ -82,6 +82,7 @@ import {
   movePhaseEntrantBetweenGroups,
   createAmericanoComplement,
   setWithdrawalException,
+  setLateArrivalException,
 } from '../services/phaseService';
 import { computeModalityRankingStructured } from '../services/rankingService';
 import { getMyTournamentHistory } from '../services/participationService';
@@ -924,6 +925,24 @@ export function useSetWithdrawalException(modalityId, tournamentId) {
   return useMutation({
     mutationFn: ({ stageIndex = 0, entrantIds, mode, substitutes }) =>
       setWithdrawalException({ tournamentId, modalityId, stageIndex, entrantIds, mode, substitutes }, user),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['modalities', tournamentId] });
+      qc.invalidateQueries({ queryKey: ['matches', modalityId] });
+      qc.invalidateQueries({ queryKey: ['all-matches', modalityId] });
+      qc.invalidateQueries({ queryKey: ['matches-tournament'] });
+      qc.invalidateQueries({ queryKey: ['ranking', modalityId] });
+      qc.invalidateQueries({ queryKey: ['ranking-structured', modalityId] });
+    },
+  });
+}
+
+/** Exceção de chegada atrasada (Americano): substituto antes da chegada e média por jogo. */
+export function useSetLateArrivalException(modalityId, tournamentId) {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ stageIndex = 0, entrants, substitutes }) =>
+      setLateArrivalException({ tournamentId, modalityId, stageIndex, entrants, substitutes }, user),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['modalities', tournamentId] });
       qc.invalidateQueries({ queryKey: ['matches', modalityId] });

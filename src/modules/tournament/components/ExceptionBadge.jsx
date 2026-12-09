@@ -24,9 +24,12 @@ export default function ExceptionBadge({ match, className = '' }) {
   } else if (isConsolationMatch(match)) {
     rotulo = t('Exceção à regra · consolação');
     titulo = t('Jogo da chave de consolação: quem perdeu o primeiro jogo na chave principal joga de novo. Não muda o pódio.');
+  } else if (substitutesOf(match).some((s) => s.late)) {
+    rotulo = t('Exceção à regra · substituto');
+    titulo = t('Um atleta ainda não tinha chegado e outro entrou no lugar dele neste jogo. O jogo vale para os outros três; o substituto não pontua com ele na classificação.');
   } else if (substitutesOf(match).length > 0) {
     rotulo = t('Exceção à regra · substituto');
-    titulo = t('Um atleta desistiu e outro do grupo entrou no lugar dele neste jogo. O jogo vale para os outros três; o substituto não pontua com ele na classificação.');
+    titulo = t('Um atleta desistiu e outro entrou no lugar dele neste jogo. O jogo vale para os outros três; o substituto não pontua com ele na classificação.');
   } else {
     return null;
   }

@@ -1926,13 +1926,14 @@ const ATLETA = {
       flags: ['format_exceptions'],
       title: tk('Exceções à regra: quando o formato não fecha'),
       summary: tk('Americano com 7, alguém que desiste no meio, chave que precisa de um substituto e a chave de consolação.'),
-      keywords: ['exceção', 'exceção à regra', 'americano com 7', 'complemento', 'desistência', 'abandono', 'lucky loser', 'substituto', 'consolação', 'w.o.'],
+      keywords: ['exceção', 'exceção à regra', 'americano com 7', 'complemento', 'desistência', 'abandono', 'lucky loser', 'substituto', 'consolação', 'w.o.', 'atraso', 'chegada atrasada', 'turno', 'média por jogo', 'nível'],
       blocks: [
         p(tk('Alguns números não fecham o formato: um Americano com 7 inscritos, por exemplo, não dá a todos o mesmo número de jogos. Para esses casos a plataforma tem EXCEÇÕES À REGRA, que quem organiza escolhe na aba de sorteio. Sempre que uma fase usa uma exceção, o aviso "Exceção à regra" aparece na fase, na tabela e na página do torneio — ninguém é pego de surpresa.')),
         list(
-          tk('JOGO DE COMPLEMENTO — no Americano que não fecha, a dupla que sobrou joga mais uma partida (contra os dois últimos, dois sorteados ou dois escolhidos). Você escolhe se esse jogo descarta o pior resultado, conta para todos ou conta só para a dupla.'),
+          tk('JOGO DE COMPLEMENTO — no Americano que não fecha, a dupla que sobrou joga mais uma partida (contra os dois últimos, os dois de nível mais próximo, dois sorteados ou dois escolhidos). Você escolhe se esse jogo descarta o pior resultado, conta para todos ou conta só para a dupla.'),
           tk('DESISTÊNCIA NO MEIO — em pontos corridos ou grupos, os jogos que faltavam viram W.O., quem desistiu sai da tabela e, por padrão, os jogos com ele não contam para ninguém (regra 12.C.4.a da USA Pickleball).'),
           tk('DESISTÊNCIA NO AMERICANO — como o parceiro muda a cada jogo, não há W.O.: outro atleta do grupo entra como substituto nos jogos que faltam. O jogo vale para os outros três e o substituto não pontua com ele.'),
+          tk('CHEGADA ATRASADA NO AMERICANO — quem só chega no turno da tarde tem um substituto nas rodadas antes da chegada, e a fase passa a classificar por média por jogo (aproveitamento e saldo por partida), já que nem todos jogam o mesmo número de jogos.'),
           tk('SUBSTITUTO NA CHAVE (LUCKY LOSER) — quem não pode seguir no mata-mata é trocado por quem perdeu na rodada anterior, e a chave continua.'),
           tk('CHAVE DE CONSOLAÇÃO — quem perde o primeiro jogo disputa uma segunda chave, criada quando todos os primeiros jogos terminam. Ela não muda o pódio da chave principal.'),
         ),
