@@ -36,6 +36,7 @@ import {
   normalizeExceptions,
   stagesWithComplement,
 } from '@/modules/tournament/domain/americanoExceptions';
+import { withdrawalOf } from '@/modules/tournament/domain/phaseExceptions';
 import { etapaNeedsComplement, numerosQueFecham } from '@/modules/tournament/domain/americanoEtapas';
 import { useCreateAmericanoComplement } from '@/modules/tournament/hooks/useTournament';
 import { t } from '@/core/i18n';
@@ -61,7 +62,11 @@ export default function AmericanoExceptionPanel({
   const [escolha, setEscolha] = useState(['', '']);
   const gerar = useCreateAmericanoComplement(modality?.id);
 
-  const faltas = useMemo(() => (excecao ? americanoMissingPairs(matches) : []), [excecao, matches]);
+  const desistiram = useMemo(() => withdrawalOf(fase)?.entrants, [fase]);
+  const faltas = useMemo(
+    () => (excecao ? americanoMissingPairs(matches, { withdrawn: desistiram }) : []),
+    [excecao, matches, desistiram],
+  );
 
   const ehEtapas = fase?.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS;
   if (!fase || (fase.type !== TOURNAMENT_STAGE_TYPE.AMERICANO && !ehEtapas)) return null;

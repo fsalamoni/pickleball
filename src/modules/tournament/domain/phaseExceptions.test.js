@@ -43,11 +43,15 @@ describe('exceção de desistência — gravação', () => {
       .toEqual([{ kind: 'withdrawal', mode: WITHDRAWAL_MODE.REMOVE_RESULTS, entrants: ['D'] }]);
   });
 
-  it('só vale em pontos corridos e grupos: noutro formato a fase descarta', () => {
+  it('vale em pontos corridos, grupos e Americano: noutro formato a fase descarta', () => {
     expect(withdrawalOf(fase([DESISTENCIA()]))).not.toBeNull();
     expect(withdrawalOf(fase([DESISTENCIA()], 'groups'))).not.toBeNull();
     expect(fase([DESISTENCIA()], 'knockout').exceptions).toBeUndefined();
-    expect(fase([DESISTENCIA()], 'americano').exceptions).toBeUndefined();
+    // No Americano o modo é sempre o do substituto (W.O. puniria o parceiro).
+    expect(withdrawalOf(fase([DESISTENCIA(WITHDRAWAL_MODE.REMOVE_RESULTS)], 'americano')).mode)
+      .toBe(WITHDRAWAL_MODE.SUBSTITUTE);
+    expect(withdrawalOf(fase([DESISTENCIA(WITHDRAWAL_MODE.SUBSTITUTE)], 'round_robin')).mode)
+      .toBe(WITHDRAWAL_MODE.REMOVE_RESULTS);
   });
 
   it('stagesWithWithdrawal grava e tira sem mexer no complemento nem nas outras fases', () => {

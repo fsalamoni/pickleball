@@ -182,6 +182,38 @@ uma inscrição **cancelada ou em desistência** aparece nos jogos de uma fase d
 - O registro fica em `stages[].exceptions[]` como
   `{ kind: 'withdrawal', mode, entrants: [id…] }` (até 64 ids).
 
+### 7.1 Desistência no Americano: o substituto
+
+No Americano o parceiro muda a cada jogo, então W.O. seria injusto: o
+parceiro de quem saiu perderia sem jogar. Por isso, no **Americano** e no
+**Americano em etapas** o único modo é `substitute`
+(`withdrawalModesFor(type)`; um modo gravado que não vale no formato cai no
+padrão dele em `exceptionsForType`).
+
+- **Quem entra no lugar:** outro atleta do MESMO grupo, fora daquele jogo e
+  fora de quem desistiu. A sugestão (`planSubstitutes` em
+  `domain/phaseExceptions.js`) prefere quem folga naquela rodada, depois quem
+  menos substituiu até ali, depois quem jogou menos na fase. Quem organiza
+  troca jogo a jogo no painel; o serviço confere de novo e recusa se não houver
+  ninguém livre.
+- **O que é gravado:** no jogo, o lado com o substituto no lugar de quem saiu
+  e `tournament_matches.substitutes: [{ out, in }]` (campo opcional; a regra de
+  `tournament_matches` não tem lista fechada de campos — zero regra nova). Na
+  fase, `{ kind: 'withdrawal', mode: 'substitute', entrants }`.
+- **Como conta:** quem desistiu sai da tabela; os jogos que ele já disputou
+  continuam valendo para parceiros e adversários; o jogo com substituto vale
+  para os outros três, e o substituto **não pontua** com ele
+  (`substituteSkip`, dentro de `phaseSkip` — lido do próprio jogo, então vale
+  mesmo se a exceção for retirada da fase). No rating e no DUPR o jogo vale
+  com quem de fato jogou.
+- **Com o jogo de complemento:** a escala é contada com a dupla ORIGINAL nos
+  jogos com substituto, e dupla com quem desistiu não pede complemento
+  (`americanoMissingPairs(matches, { withdrawn })`, também na trava do
+  avanço de fase).
+- O selo do jogo é "Exceção à regra · substituto" (`ExceptionBadge`), em
+  todas as telas que já mostravam o selo; a classificação explica no aviso da
+  fase (`describeWithdrawal`).
+
 ## 8. O aviso nas exceções que a plataforma já fazia
 
 Alguns formatos já tinham saídas próprias para números que não fecham. Com a

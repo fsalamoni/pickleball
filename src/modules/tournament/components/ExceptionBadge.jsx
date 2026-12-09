@@ -4,7 +4,7 @@
  * depende do V2: as telas públicas V1 também o usam.
  */
 import React from 'react';
-import { describeAmericanoComplement, isComplementMatch } from '../domain/americanoExceptions.js';
+import { describeAmericanoComplement, isComplementMatch, substitutesOf } from '../domain/americanoExceptions.js';
 import { isConsolationMatch, isLuckyLoserMatch } from '../domain/luckyLoser.js';
 import { describePhaseExceptions } from '../domain/phaseExceptions.js';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
@@ -24,6 +24,9 @@ export default function ExceptionBadge({ match, className = '' }) {
   } else if (isConsolationMatch(match)) {
     rotulo = t('Exceção à regra · consolação');
     titulo = t('Jogo da chave de consolação: quem perdeu o primeiro jogo na chave principal joga de novo. Não muda o pódio.');
+  } else if (substitutesOf(match).length > 0) {
+    rotulo = t('Exceção à regra · substituto');
+    titulo = t('Um atleta desistiu e outro do grupo entrou no lugar dele neste jogo. O jogo vale para os outros três; o substituto não pontua com ele na classificação.');
   } else {
     return null;
   }
