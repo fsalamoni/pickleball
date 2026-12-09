@@ -34,6 +34,7 @@ import { normalizePhase, normalizePhases } from './phases.js';
 import { effectiveTiebreakOrder } from './tournamentTiebreak.js';
 import { PHASE_DIVISION_MODE, TOURNAMENT_STAGE_TYPE } from './constants.js';
 import { phaseExceptionOptions, phaseSkip } from './phaseExceptions.js';
+import { isConsolationMatch } from './luckyLoser.js';
 
 const ROTACAO = new Set([
   TOURNAMENT_STAGE_TYPE.AMERICANO,
@@ -105,7 +106,9 @@ export function entrantsFromMatches(matches, type) {
  */
 export function phaseStandings({ modality = null, tournament = null, stageIndex = 0, matches = [], storedGroups = [] } = {}) {
   const i = Number(stageIndex) || 0;
-  const daFase = sortMatchesStable((matches || []).filter((m) => (Number(m.stage_index ?? 0) || 0) === i));
+  // A chave de consolação (docs/61) nunca entra na classificação da fase.
+  const daFase = sortMatchesStable((matches || []).filter((m) => (Number(m.stage_index ?? 0) || 0) === i
+    && !isConsolationMatch(m)));
   const phase = normalizePhases(modality?.stages)[i] || normalizePhase({ type: daFase[0]?.stage_type });
   if (daFase.length === 0) return { phase, groups: [] };
 

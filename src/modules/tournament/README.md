@@ -260,5 +260,14 @@ leve) e em `domain/progression.js` (`advancingIds`, `luckyLoserPlan`); o
 serviço é `setLuckyLoser` (`services/matchService.js`, hook `useSetLuckyLoser`)
 e o botão fica no diálogo do jogo da chave (`V2MatchesBlock`).
 
+A chave de consolação marca os jogos com `bracket: 'cons'`
+(`CONSOLATION_BRACKET`, `isConsolationMatch` em `domain/luckyLoser.js`). Quem
+entra sai de `consolationEntrants` e a chave anda junto com a principal em
+`knockoutNextRound` (`domain/progression.js`); pódio, classificação e diagrama
+principal ignoram esses jogos, e o diagrama ganha a seção "Chave de
+consolação" (`bracketLayout.js`). O serviço é `setConsolationException`
+(`services/matchService.js`, hook `useSetConsolation`) e a tela
+`ConsolationExceptionPanel.jsx`, nos dois ramos da aba de sorteio.
+
 Ver `docs/61-SUGESTAO-E-EXCECOES.md`.
 

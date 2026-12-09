@@ -67,6 +67,7 @@ import {
   advanceStage,
   clearStaleSingleGroupMarkers,
   setLuckyLoser,
+  setConsolationException,
 } from '../services/matchService';
 import {
   runDraw,
@@ -897,6 +898,22 @@ export function useSetLuckyLoser(modalityId) {
       qc.invalidateQueries({ queryKey: ['matches-tournament'] });
       qc.invalidateQueries({ queryKey: ['ranking', modalityId] });
       qc.invalidateQueries({ queryKey: ['ranking-structured', modalityId] });
+    },
+  });
+}
+
+/** Chave de consolação num mata-mata (docs/61): ligar ou desligar. */
+export function useSetConsolation(modalityId, tournamentId) {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ stageIndex = 0, on }) =>
+      setConsolationException({ tournamentId, modalityId, stageIndex, on }, user),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['modalities', tournamentId] });
+      qc.invalidateQueries({ queryKey: ['matches', modalityId] });
+      qc.invalidateQueries({ queryKey: ['all-matches', modalityId] });
+      qc.invalidateQueries({ queryKey: ['matches-tournament'] });
     },
   });
 }

@@ -29,7 +29,9 @@ import {
   WITHDRAWAL_STAGE_TYPES,
   americanoComplementOf,
   complementSkip,
+  consolationOf,
   describeAmericanoComplement,
+  describeConsolation,
   idsDoLado,
   normalizeExceptions,
 } from './americanoExceptions.js';
@@ -186,6 +188,8 @@ export function describePhaseExceptions(phase, ctx = {}) {
   if (complemento) out.push({ kind: EXCEPTION_KIND.AMERICANO_COMPLEMENT, ...complemento });
   const desistencia = describeWithdrawal(withdrawalOf(phase), ctx.nameOf);
   if (desistencia) out.push({ kind: EXCEPTION_KIND.WITHDRAWAL, ...desistencia });
+  const consolacao = describeConsolation(consolationOf(phase));
+  if (consolacao) out.push({ kind: EXCEPTION_KIND.CONSOLATION, ...consolacao });
   if (!ctx.contextual) return out;
 
   const tamanhos = (ctx.groupSizes || []).map(Number).filter((n) => Number.isFinite(n) && n > 0);

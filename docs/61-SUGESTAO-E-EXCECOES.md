@@ -116,8 +116,11 @@ torneio. Os campos são opcionais e aditivos:
 
 - `tournament_modalities.stages[].exceptions[]`: só quando não está vazio.
   Em fase `americano` e `americano_etapas` (§9), `{ kind: 'americano_complement', opponents, count }`;
-  em `round_robin` e `groups`, `{ kind: 'withdrawal', mode, entrants }` (§7).
+  em `round_robin` e `groups`, `{ kind: 'withdrawal', mode, entrants }` (§7);
+  em `knockout`, `{ kind: 'consolation' }` (§11).
   `exceptionsForType` descarta o tipo que não cabe na fase.
+- `tournament_matches.bracket: 'cons'`: só nos jogos da chave de consolação
+  (§11). O campo `bracket` já existia (dupla eliminação usa `wb`/`lb`/`gf`).
 - `tournament_matches.exception`: só no jogo de complemento, como
   `{ kind: 'americano_complement', pair: [id, id], borrowed: [id, id],
   opponents, count }`.
@@ -232,3 +235,50 @@ Desfazer devolve a vaga ao vencedor. O serviço (`setLuckyLoser`, em
 `lucky_loser_removed` na auditoria e avança a chave. O botão só aparece com a
 flag `format_exceptions` e fora de torneio por equipes. O selo "Exceção à
 regra · lucky loser" aparece em toda tela que mostra o jogo.
+
+## 11. Chave de consolação no mata-mata
+
+No mata-mata simples (`knockout`) quem perde o primeiro jogo vai embora com um
+jogo só. Com a exceção `{ kind: 'consolation' }` na fase, quem perde o
+primeiro jogo disputa uma segunda chave, à parte, e todo mundo garante ao menos
+dois jogos. É o formato que os circuitos chamam de *consolation bracket*.
+
+Quem entra (`consolationEntrants`, em `domain/progression.js`):
+
+- quem perdeu jogando o jogo da 1ª rodada;
+- quem passou direto (bye) e perdeu o primeiro jogo que disputou, na 2ª rodada;
+- não entra quem perdeu por W.O. nem quem desistiu (inclusive o vencedor que
+  saiu pelo lucky loser).
+
+A consolação nasce quando todos os primeiros jogos terminam (enquanto algum
+falta, `consolationEntrants` devolve `null`). Os cabeças seguem a ordem da
+chave principal (`bracketSeedOrder`), e os byes da consolação vão para os
+melhores, pela regra de sempre (`buildKnockoutBracket`). Com menos de dois
+perdedores, ou numa chave com menos de 8 lugares (até 4 inscritos), ela não é
+criada. Os jogos
+levam `bracket: 'cons'` e andam pela mesma conta da chave principal
+(`knockoutNextRound`). A modalidade só fica completa quando a final da
+consolação também termina.
+
+A consolação **não muda** o pódio (`modalityPodium`), a classificação da fase
+(`phaseStandings`) nem o diagrama da chave principal: os três ignoram os jogos
+`cons`. O diagrama mostra a consolação numa seção própria, "Chave de
+consolação" (`buildKnockoutDiagram`). Rating e DUPR contam os jogos
+normalmente.
+
+Ligar e desligar fica na aba de sorteio, nos dois ramos
+(`ConsolationExceptionPanel`). O serviço `setConsolationException`
+(`services/matchService.js`) grava a fase e registra `format_exception_set` na
+auditoria. Ligar só é possível antes de a chave principal terminar, e logo em
+seguida o avanço roda (se os primeiros jogos já acabaram, a consolação nasce na
+hora). Desligar apaga os jogos da consolação ainda não disputados. Depois de
+um jogo disputado, ela segue até o fim.
+
+Limites conhecidos:
+
+- Na chave de consolação não há lucky loser: quem desiste leva W.O. no jogo
+  seguinte. O lucky loser da chave principal também é recusado depois que a
+  consolação foi sorteada com quem perdeu aquele jogo.
+- Corrigir o resultado de um primeiro jogo depois do sorteio da consolação não
+  o refaz. A organização troca o atleta no jogo da consolação (substituir
+  jogador), como em qualquer chave.

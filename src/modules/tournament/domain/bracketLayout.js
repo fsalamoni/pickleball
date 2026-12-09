@@ -17,6 +17,7 @@
 
 /** Tipos de fase eliminatória (só neles existem "fases finais"). */
 import { t } from '@/core/i18n';
+import { isConsolationMatch } from './luckyLoser.js';
 
 const KNOCKOUT_STAGE_TYPES = new Set(['knockout', 'double_knockout']);
 
@@ -252,6 +253,31 @@ export function buildKnockoutDiagram(matches = [], opts = {}) {
     thirdPlace = base.thirdPlace
       ? { ...base.thirdPlace, number: numero, refs }
       : { id: 'vaga-3', placeholder: true, third_place: true, number: numero, refs };
+  }
+
+  // CHAVE DE CONSOLAÇÃO (exceção, docs/61): desenhada embaixo, à parte, com a
+  // numeração seguindo a da principal. Aparece quando nasce (todos os
+  // primeiros jogos terminados) — antes, quem entra nela ainda não se sabe.
+  const consolacao = lista.filter(isConsolationMatch);
+  if (consolacao.length > 0) {
+    const cb = buildBracketColumns(consolacao.map((m) => ({ ...m, bracket: null })));
+    const real = new Map(consolacao.map((m) => [m.id, m]));
+    const off = numero;
+    const consCols = cb.columns.map((col, ci) => ({
+      round: `cons-${col.round}`,
+      label: ci === cb.columns.length - 1 ? t('Final da consolação') : t('Consolação · {fase}', { fase: col.label }),
+      cells: col.matches.map((m, i) => ({
+        ...(real.get(m.id) || { ...m, id: `cons-${m.id}` }),
+        number: m.number + off,
+        refs: m.from ? [vencedorDe(m.from[0] + off), vencedorDe(m.from[1] + off)] : null,
+        feeders: ci === 0 ? [] : [2 * i, 2 * i + 1].filter((k) => k < cb.columns[ci - 1].matches.length),
+      })),
+    }));
+    numero += consCols.reduce((s, c) => s + c.cells.length, 0);
+    if (consCols.length) {
+      sections[0].title = sections[0].title || t('Chave principal');
+      sections.push({ key: 'consolacao', title: t('Chave de consolação'), columns: consCols });
+    }
   }
 
   // Na dupla eliminação, perder a 1ª grande final não elimina quem veio da

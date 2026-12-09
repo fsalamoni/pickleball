@@ -22,6 +22,7 @@
  */
 import { normalizePhases } from './phases.js';
 import { isMatchDecided, matchLoserIds, matchWinnerIds } from './progression.js';
+import { isConsolationMatch } from './luckyLoser.js';
 import { MATCH_STATUS, TOURNAMENT_STAGE_TYPE, rotulos } from './constants.js';
 import { isModalityComplete } from './tournamentCompletion.js';
 import { phaseFinalOrder, phaseStandings, sideIds as idsDoLado } from './phaseStandings.js';
@@ -38,7 +39,8 @@ const rodada = (m) => Number(m.round) || 1;
 
 /** Mata-mata: as posições pela chave — só com a final decidida. */
 function colocacaoMataMata(jogos, coloca, allRounds) {
-  const principais = jogos.filter((m) => !m.third_place);
+  // A chave de consolação (docs/61) não entra no pódio.
+  const principais = jogos.filter((m) => !m.third_place && !isConsolationMatch(m));
   const ultimaRodada = Math.max(0, ...principais.map(rodada));
   const finais = principais.filter((m) => rodada(m) === ultimaRodada);
   // A final é o jogo único da última rodada, e só vale decidida: uma

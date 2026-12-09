@@ -53,6 +53,7 @@ function formatMatchTime(iso) {
 
 function roundLabel(m) {
   if (m.third_place) return t('3º lugar');
+  if (m.bracket === 'cons') return t('Consol. R{round}', { round: m.round });
   if (m.bracket === 'gf') return m.round === 2 ? t('Final (reset)') : t('Grande final');
   if (m.bracket === 'wb') return t('Venc. R{round}', { round: m.round });
   if (m.bracket === 'lb') return t('Repesc. R{round}', { round: m.round });
@@ -452,7 +453,7 @@ function MatchActionsDialog({
   const temLL = isLuckyLoserMatch(match);
   // Só num jogo DISPUTADO, fora da disputa de 3º; o serviço confere o resto
   // (a final, o jogo seguinte já começado).
-  const podeLL = luckyLoser && !match.third_place
+  const podeLL = luckyLoser && !match.third_place && match.bracket !== 'cons'
     && match.status === MATCH_STATUS.FINISHED && match.winner_side
     && (match.side_a_ids || []).length > 0 && (match.side_b_ids || []).length > 0;
   const perdedor = match.winner_side === 'a' ? match.side_b_ids : match.side_a_ids;

@@ -32,6 +32,8 @@ export const EXCEPTION_KIND = Object.freeze({
   AMERICANO_COMPLEMENT: 'americano_complement',
   // Desistência no meio de pontos corridos / grupos (`phaseExceptions.js`).
   WITHDRAWAL: 'withdrawal',
+  // Chave de consolação no mata-mata: quem perde o 1º jogo joga de novo.
+  CONSOLATION: 'consolation',
 });
 
 /** Desistência: o que acontece com os jogos de quem saiu. Valores gravados. */
@@ -121,6 +123,11 @@ export function normalizeExceptions(raw) {
       });
       return;
     }
+    if (e.kind === EXCEPTION_KIND.CONSOLATION) {
+      vistos.add(e.kind);
+      out.push({ kind: e.kind });
+      return;
+    }
     if (e.kind !== EXCEPTION_KIND.AMERICANO_COMPLEMENT) return;
     vistos.add(e.kind);
     out.push({
@@ -154,11 +161,41 @@ export const COMPLEMENT_STAGE_TYPES = Object.freeze([
  * formato da fase não deixa uma exceção órfã valendo.
  */
 export function exceptionsForType(type, raw) {
-  return normalizeExceptions(raw).filter((e) => (
-    e.kind === EXCEPTION_KIND.AMERICANO_COMPLEMENT
-      ? COMPLEMENT_STAGE_TYPES.includes(type)
-      : WITHDRAWAL_STAGE_TYPES.includes(type)
-  ));
+  return normalizeExceptions(raw).filter((e) => {
+    if (e.kind === EXCEPTION_KIND.AMERICANO_COMPLEMENT) return COMPLEMENT_STAGE_TYPES.includes(type);
+    if (e.kind === EXCEPTION_KIND.CONSOLATION) return type === TOURNAMENT_STAGE_TYPE.KNOCKOUT;
+    return WITHDRAWAL_STAGE_TYPES.includes(type);
+  });
+}
+
+/** A chave de consolação, se a fase (mata-mata) a tem; senão `null`. */
+export function consolationOf(phase) {
+  if (!phase || phase.type !== TOURNAMENT_STAGE_TYPE.KNOCKOUT) return null;
+  return normalizeExceptions(phase.exceptions).find((e) => e.kind === EXCEPTION_KIND.CONSOLATION) || null;
+}
+
+/** As fases com a chave de consolação ligada/desligada (para gravar em `stages`). */
+export function stagesWithConsolation(stages, stageIndex, on) {
+  return (Array.isArray(stages) ? stages : []).map((s, i) => {
+    if (i !== stageIndex) return s;
+    const outras = normalizeExceptions(s?.exceptions).filter((e) => e.kind !== EXCEPTION_KIND.CONSOLATION);
+    const lista = on ? [...outras, { kind: EXCEPTION_KIND.CONSOLATION }] : outras;
+    const { exceptions: _antigo, ...resto } = s || {};
+    return lista.length > 0 ? { ...resto, exceptions: lista } : resto;
+  });
+}
+
+/** O texto da chave de consolação — o mesmo em toda tela que mostra o aviso. */
+export function describeConsolation(exception) {
+  if (!exception) return null;
+  return {
+    title: t('Chave de consolação'),
+    lines: [
+      t('Quem perde o primeiro jogo na chave principal (quem passou direto, o primeiro jogo que disputou) joga uma segunda chave, à parte: todo mundo garante ao menos dois jogos.'),
+      t('A consolação nasce quando todos os primeiros jogos terminam. Quem perdeu por W.O. ou desistiu não entra nela.'),
+      t('Ela não muda o pódio nem a classificação da chave principal. No rating e no DUPR os jogos valem normalmente.'),
+    ],
+  };
 }
 
 /** A exceção do complemento, se a fase (Americano) a tem; senão `null`. */

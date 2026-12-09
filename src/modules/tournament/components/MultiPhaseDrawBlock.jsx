@@ -35,6 +35,7 @@ import { computeGroupSizes } from '@/modules/tournament/domain/grouping';
 import { americanoComplementOf } from '@/modules/tournament/domain/americanoExceptions';
 import AmericanoExceptionPanel from '@/v2/components/tournament/AmericanoExceptionPanel';
 import WithdrawalExceptionPanel from '@/v2/components/tournament/WithdrawalExceptionPanel';
+import ConsolationExceptionPanel from '@/v2/components/tournament/ConsolationExceptionPanel';
 import ExceptionBadge from './ExceptionBadge';
 import { stageSupportsAdvance } from '@/modules/tournament/domain/progression';
 import { etapasProgress, etapasResumo, etapaBotaoTexto } from '@/modules/tournament/domain/americanoEtapas';
@@ -55,6 +56,7 @@ function formatMatchTime(iso) {
 
 function roundLabel(m) {
   if (m.third_place) return t('Disputa de 3º lugar');
+  if (m.bracket === 'cons') return t('Consolação R{round}', { round: m.round });
   if (m.bracket === 'gf') return m.round === 2 ? t('Final (reset)') : t('Grande final');
   if (m.bracket === 'wb') return t('Vencedores R{round}', { round: m.round });
   if (m.bracket === 'lb') return t('Repescagem R{round}', { round: m.round });
@@ -357,6 +359,14 @@ function PhaseSection({
           isAdmin={isAdmin && !falhouJogos}
           locked={Boolean(tournament?.results_locked)}
           labelOf={(id) => labelById.get(id) || id}
+        />
+        <ConsolationExceptionPanel
+          modality={modality}
+          stageIndex={stageIndex}
+          matches={falhouJogos ? [] : matches}
+          matchesKnown={!falhouJogos}
+          isAdmin={isAdmin && !falhouJogos}
+          locked={Boolean(tournament?.results_locked)}
         />
 
         {ehEtapas && etapasResumo(progEtapas) && !falhouJogos && (

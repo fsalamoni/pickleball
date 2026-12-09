@@ -1343,7 +1343,9 @@ export function confrontationRoundLabel(ref, allMatches = []) {
   if (bracket === 'gf') return round === 2 ? t('Grande final (reset)') : t('Grande final');
   if (bracket === 'wb') return t('Chave dos vencedores — rodada {round}', { round });
   if (bracket === 'lb') return t('Repescagem — rodada {round}', { round });
-  const rounds = (allMatches || []).map((m) => Number(m.round) || 1);
+  if (bracket === 'cons') return t('Consolação — rodada {round}', { round });
+  // A consolação não conta para nomear as fases da chave principal.
+  const rounds = (allMatches || []).filter((m) => m?.bracket !== 'cons').map((m) => Number(m.round) || 1);
   const last = rounds.length ? Math.max(...rounds) : round;
   const fromEnd = last - round;
   const named = [t('Final'), t('Semifinais'), t('Quartas de final'), t('Oitavas de final')];
