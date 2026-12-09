@@ -39,6 +39,8 @@ const EventInviteLinkPanel = lazy(() => import('@/v2/components/events/EventInvi
 const EventGuestEmailInvites = lazy(() => import('@/v2/components/events/EventOutsidePeople'));
 const EventSeatsSettings = lazy(() => import('@/v2/components/events/EventSeatsSettings'));
 const EventAttendanceCard = lazy(() => import('@/v2/components/events/EventAttendanceCard'));
+// "Em que turno você joga?" — só quando a organização perguntou (docs/61 §12.5).
+const EventTurnQuestion = lazy(() => import('@/v2/components/events/planner/EventTurnQuestion'));
 
 /** A cor da resposta: vou (verde), talvez (âmbar), não vou (vermelho), sem resposta (neutro). */
 const TOM_DA_RESPOSTA = { [INVITE_STATUS.GOING]: 'green', [INVITE_STATUS.MAYBE]: 'amber', [INVITE_STATUS.NOT_GOING]: 'red', [INVITE_STATUS.WAITLIST]: 'amber' };
@@ -75,6 +77,10 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
 
   const amParticipant = !!myInvite && myStatus !== INVITE_STATUS.INVITED;
   const amInvited = myStatus === INVITE_STATUS.INVITED;
+  const vou = linkLigado ? [INVITE_STATUS.GOING, INVITE_STATUS.MAYBE].includes(myStatus) : amParticipant;
+  const perguntaTurno = vou && !semSaberQuemParticipa ? (
+    <Suspense fallback={null}><div className="mt-3"><EventTurnQuestion eventId={event.id} /></div></Suspense>
+  ) : null;
 
   const handleJoin = async () => {
     try {
@@ -168,6 +174,7 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
               <EventAttendanceCard seats={seats.data} myStatus={myStatus} myParty={myInvite?.party} pending={attend.isPending} onAnswer={handleAnswer} />
             </Suspense>
           )}
+          {perguntaTurno}
           <p className="mt-3 text-xs text-gray-500">{t('Confirme sua presença em cada dia de jogo na aba “Detalhes e dias de jogo”.')}</p>
         </V2Surface>
       ) : (
@@ -185,6 +192,7 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
             <V2Button size="sm" onClick={handleJoin} disabled={setResponse.isPending}>{amInvited ? t('Aceitar convite') : t('Participar')}</V2Button>
           )}
         </div>
+        {perguntaTurno}
       </V2Surface>
       )}
 

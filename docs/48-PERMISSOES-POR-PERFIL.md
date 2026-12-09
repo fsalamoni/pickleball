@@ -322,6 +322,13 @@ Operação do dia (flag `event_operations`, docs/59 §9), `event_ops` sem regra:
 | Marcar chegada, mandar aviso a um grupo, ligar lembretes, tarefas | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`eventManage`: `checkin`, `notify`, `reminders_set`, `task_*`) |
 | Duplicar o evento (copiar os ajustes para o evento novo) | ✖ | ✖ | ✔ (de um evento que organiza; vira dono do novo) | ✔ | ✔ | **Cloud Function** (`copy_from`) |
 
+Planejamento do evento (flag `format_planner`, docs/61 §12.5), `event_planner` sem regra:
+
+| Ação | Participante | Tesoureiro | Adm | Dono | Plat | Onde |
+|---|---|---|---|---|---|---|
+| Guardar e ler o planejamento (turnos, quadras, turno de cada pessoa) e ligar a pergunta do turno; ver as respostas | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`planner_get`, `planner_save`) |
+| Responder "Em que turno você joga?" e ver a própria resposta | ✔ (só por si, com a pergunta ligada) | ✔ | ✔ | ✔ | ✔ | **Cloud Function** (`planner_turns`, `planner_turn_set`) |
+
 Jogos do evento (flag `event_games`, docs/59 §12). O torneio do evento é um
 torneio comum: a escrita passa pelas regras de `tournaments` e filhos, pela
 equipe em `tournament_admins` que o servidor mantém igual a quem organiza o

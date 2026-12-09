@@ -437,6 +437,17 @@ texto), `last_notice_ms`, `reminders_on`, `updated_ms`. Apagado com o evento; a
 exclusão de conta tira a pessoa de `checkins`/`checkin_uids`. Os lembretes
 usam ids determinísticos em `notifications` (`evr_{evento}_…`).
 
+### `event_planner/club_event_{id}` (2026-12-09, flag `format_planner`)
+**Sem regra**: só a função `eventManage` (ações de `functions/eventPlanner.js`)
+lê e grava (docs/61 §12.5). O planejamento do "Sugerir modalidades": `kind`,
+`event_id`, `club_id`, `draft` (`turns[]` ≤ 3 com `id`, `label`, `start`, `end`,
+`courts`; `pace`; `custom_minutes`; `priorities[]`; `formats[]`; `overrides`
+— `{ uid: { include?, gender?, turn? } }`; `extras[]` — pessoas só da
+simulação, por nome), `ask_turn`, `answers` (`{ uid: { turn, ms } }`, a
+resposta de cada um a "Em que turno você joga?"), `person_uids` (quem aparece
+em `overrides` ou `answers`), `updated_ms`, `updated_by`. Apagado com o evento;
+a exclusão de conta tira a pessoa de `overrides`, `answers` e `person_uids`.
+
 ### `event_admins/club_event_{id}` (2026-11-30, flag `event_admins`)
 **Sem regra**: só a função `eventManage` grava (docs/59 §8). Os administradores
 extras do evento de clube: `kind`, `event_id`, `club_id`, `uids` (contas da

@@ -20,6 +20,8 @@
  *   - `admin_email_add`/`admin_email_remove`: a pessoa DE FORA da plataforma,
  *     por nome e e-mail (`eventEmailInvites.js`).
  *   - `games_tournament`: o torneio do evento, com as modalidades (`eventGames.js`).
+ *   - `planner_*`: o rascunho do "Sugerir modalidades" e a pergunta do turno
+ *     a quem participa (`eventPlanner.js`, flag `format_planner`).
  */
 const { resolveTarget } = require('./eventTargets.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
@@ -191,6 +193,8 @@ const ACOES = {
   ...require('./eventOps.js').ACOES,
   // Os jogos do evento: o torneio com as modalidades (`eventGames.js`, docs/59 §12).
   ...Games.ACOES,
+  // O rascunho do "Sugerir modalidades" e a pergunta do turno (`eventPlanner.js`, docs/61 §12.5).
+  ...require('./eventPlanner.js').ACOES,
 };
 
 async function manage(ctx, actor, data = {}) {

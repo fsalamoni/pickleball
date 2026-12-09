@@ -14,7 +14,7 @@
  * Link vencido, desligado, trocado ou de evento apagado recebe a MESMA
  * mensagem: a resposta não serve de sonda.
  */
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { CalendarDays, CalendarPlus, MapPin, PartyPopper, Swords } from 'lucide-react';
@@ -27,6 +27,9 @@ import { buildICS, brtDateTime, icsFilename } from '@/modules/tournament/domain/
 import { V2Badge, V2Button, V2ErrorState, V2Page, V2PageIntro, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
 import BrandMark from '@/v2/ui/BrandMark';
 import { fmtData, t } from '@/core/i18n';
+
+// "Em que turno você joga?" — só quando a organização perguntou (docs/61 §12.5).
+const EventTurnQuestion = lazy(() => import('@/v2/components/events/planner/EventTurnQuestion'));
 
 const NEUTRO = () => t('Este convite não vale mais. Peça um link novo a quem convidou.');
 
@@ -264,6 +267,7 @@ function ComConta({ token }) {
           <h3 id="convite-pergunta" className="font-display text-base font-bold text-ink">{t('Você vai?')}</h3>
           <EventAttendanceCard seats={p.seats} myStatus={status} myParty={p.my?.party} pending={responder.isPending} onAnswer={responderEvento} />
         </section>
+        {vai && p.event_id && <Suspense fallback={null}><EventTurnQuestion eventId={p.event_id} /></Suspense>}
         {vai && p.dates.length > 0 && (
           <section aria-labelledby="convite-datas">
             <h3 id="convite-datas" className="font-display text-base font-bold text-ink">
