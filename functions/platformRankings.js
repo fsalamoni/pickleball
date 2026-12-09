@@ -51,6 +51,7 @@ const { computeDuprRatings, seedFromProfile } = require('./engines/dupr');
 const { computeDoublesRanking } = require('./engines/doubles');
 const { impressaoDosResultados } = require('./rankingCatchUp');
 const { loadLeagueGames } = require('./leagueRanking');
+const { normalizeWalkoverPolicy, walkoverTreatment } = require('./walkoverPolicy');
 
 /* --------------------------------------------------------------- constantes */
 
@@ -70,6 +71,8 @@ const COMBINED_BATCH_ROWS = 200;
 
 const WORKER_DOC = 'ranking_worker';
 const SETTINGS_COLLECTION = 'platform_settings';
+/** A regra do admin para o W.O. no ranking (docs/18 §11). */
+const RANKING_POLICY_DOC = 'ranking_policy';
 /** Depois disto, um lease é considerado abandonado (instância morreu no meio). */
 const LEASE_TTL_MS = 9 * 60 * 1000;
 /** Teto de passadas extras por rajada — evita ping-pong infinito. */
@@ -128,6 +131,8 @@ function relatorioVazio() {
     liga: { lidas: 0, usadas: 0, por_motivo: {} },
     /** W.O. e jogo sem placar: contam no ELO e no de duplas, não no 2.0–8.0. */
     sem_placar: 0,
+    /** W.O. pela regra do admin (docs/18 §11): quantos, pela metade e fora de cada ranking. */
+    wo: { total: 0, elo_meio: 0, elo_fora: 0, duplas_fora: 0 },
     /** Torneios com partidas fora, os que mais perdem primeiro (até 10). */
     torneios: [],
   };
@@ -213,6 +218,9 @@ function normalizeMatches({
       points_a: pontosA,
       points_b: pontosB,
       tournament_id: m.tournament_id || null,
+      // W.O. e o motivo: a regra do admin decide quanto ele vale (`aplicarRegraDoWo`).
+      wo: m.status === 'walkover',
+      wo_reason: m.status === 'walkover' ? (m.wo_reason || null) : null,
       at: toMillis(m.result_recorded_at) || toMillis(m.updated_at) || toMillis(m.created_at),
     });
   });
@@ -274,6 +282,8 @@ function normalizeMatches({
         tournament_id: null,
         league_id: j.league.id,
         source: 'league',
+        wo: j.wo === true,
+        wo_reason: j.wo === true ? (j.wo_reason || null) : null,
         at: j.at || Date.now(),
       });
     });
@@ -298,6 +308,32 @@ function normalizeMatches({
   }
 
   return out;
+}
+
+/**
+ * A regra do W.O. do admin (`platform_settings/ranking_policy.walkover`,
+ * docs/18 §11): separa os jogos do ranking nacional (ELO, com `weight` 0,5 no
+ * W.O. pela metade) dos do ranking de duplas. O 2.0–8.0 recebe todos — ele já
+ * ignora jogo sem placar. Jogo que não é W.O. passa igual.
+ *
+ * @returns {{ elo: Array, duplas: Array }}
+ */
+function aplicarRegraDoWo(matches, regra, report = null) {
+  const elo = [];
+  const duplas = [];
+  matches.forEach((m) => {
+    if (!m.wo) { elo.push(m); duplas.push(m); return; }
+    const { eloWeight, doubles } = walkoverTreatment(regra, m.wo_reason);
+    if (report) {
+      report.wo.total += 1;
+      if (eloWeight === 0) report.wo.elo_fora += 1;
+      else if (eloWeight < 1) report.wo.elo_meio += 1;
+      if (!doubles) report.wo.duplas_fora += 1;
+    }
+    if (eloWeight > 0) elo.push(eloWeight === 1 ? m : { ...m, weight: eloWeight });
+    if (doubles) duplas.push(m);
+  });
+  return { elo, duplas };
 }
 
 function flattenSide(side) {
@@ -438,15 +474,17 @@ function semContasExcluidas(linhas, excluidas, { renumerar = false } = {}) {
 async function recomputeAllPlatformRankings(db) {
   // 1) Leitura — UMA vez, para os três rankings.
   const [
-    tournamentMatchesSnap, clubEventGamesSnap, regsSnap, profilesSnap, tournamentsSnap,
+    tournamentMatchesSnap, clubEventGamesSnap, regsSnap, profilesSnap, tournamentsSnap, regraSnap,
   ] = await Promise.all([
     db.collection('tournament_matches').where('status', 'in', FINISHED_STATUSES).get(),
     db.collection('club_event_games').where('status', '==', 'finished').get(),
     db.collection('tournament_registrations').get(),
     db.collection('athlete_profiles').get(),
     db.collection('tournaments').get(),
+    db.collection(SETTINGS_COLLECTION).doc(RANKING_POLICY_DOC).get(),
   ]);
   const ligas = await loadLeagueGames(db);
+  const regraDoWo = normalizeWalkoverPolicy(regraSnap.exists ? (regraSnap.data() || {}).walkover : null);
 
   const tournaments = tournamentsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
   const eligibleTournamentIds = new Set(tournaments.filter(isEligible).map((t) => t.id));
@@ -477,9 +515,10 @@ async function recomputeAllPlatformRankings(db) {
   });
 
   // 3) Os três rankings, dos mesmos jogos.
-  const elo = computeRatings(matches, eloSeeds);
+  const porRegra = aplicarRegraDoWo(matches, regraDoWo, foraDoRanking);
+  const elo = computeRatings(porRegra.elo, eloSeeds);
   const dupr = computeDuprRatings(matches, { seeds: duprSeeds });
-  const duplas = computeDoublesRanking(matches, { minGames: 1 });
+  const duplas = computeDoublesRanking(porRegra.duplas, { minGames: 1 });
 
   const snapshotAt = Date.now();
 
@@ -781,8 +820,15 @@ async function requestRankingRecompute(db, motivo, opts = {}) {
  */
 const CAMPOS_PARTIDA_TORNEIO = Object.freeze([
   'status', 'winner_side', 'games', 'side_a_ids', 'side_b_ids',
-  'tournament_id', 'team_confrontation',
+  'tournament_id', 'team_confrontation', 'wo_reason',
 ]);
+
+/** A regra do W.O. mudou? (só o campo `walkover` do documento da regra). */
+function regraDoWoMudou(antes, depois) {
+  const a = normalizeWalkoverPolicy(antes && antes.walkover);
+  const b = normalizeWalkoverPolicy(depois && depois.walkover);
+  return JSON.stringify(a) !== JSON.stringify(b);
+}
 
 /**
  * Campos da INSCRIÇÃO que mudam o ranking: quem é o atleta por trás dela, e o
@@ -827,6 +873,9 @@ module.exports = {
   recomputeAllPlatformRankings,
   requestRankingRecompute,
   normalizeMatches,
+  aplicarRegraDoWo,
+  regraDoWoMudou,
+  RANKING_POLICY_DOC,
   relatorioVazio,
   MOTIVO_FORA,
   contasExcluidas,

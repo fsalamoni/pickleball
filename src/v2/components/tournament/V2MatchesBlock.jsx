@@ -34,6 +34,7 @@ import { normalizePhases } from '@/modules/tournament/domain/phases';
 import ExceptionBadge from '@/modules/tournament/components/ExceptionBadge';
 import { V2Badge, V2Button, V2Surface, V2ErrorState, V2Select } from '@/v2/ui/primitives';
 import V2Collapsible from './V2Collapsible';
+import WoReasonSelect from '@/v2/components/rating/WoReasonSelect';
 import { cn } from '@/core/lib/utils';
 import V2BracketTree from '@/v2/components/tournament/V2BracketTree';
 import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
@@ -606,6 +607,7 @@ function V2ScoreEntryDialog({ match, modalityId, scoringConfig, labelById, onClo
     return initial.slice(0, setsCount).map((g) => ({ a: g.a ?? '', b: g.b ?? '' }));
   });
   const [walkover, setWalkover] = useState(match.walkover || '');
+  const [woReason, setWoReason] = useState(match.wo_reason || 'no_show');
   const recordMutation = useRecordMatchResult(modalityId, scoringConfig);
 
   const sideA = match.side_a_ids?.map((id) => labelById.get(id) || id).join(' + ') || match.side_a;
@@ -614,7 +616,7 @@ function V2ScoreEntryDialog({ match, modalityId, scoringConfig, labelById, onClo
   async function handleSave() {
     try {
       const payload = walkover
-        ? { walkover, games: [] }
+        ? { walkover, wo_reason: woReason, games: [] }
         : {
             walkover: null,
             games: games
@@ -701,6 +703,7 @@ function V2ScoreEntryDialog({ match, modalityId, scoringConfig, labelById, onClo
               <option value="b">{t('WO para {sideB}', { sideB })}</option>
             </V2Select>
           </div>
+          {walkover && <WoReasonSelect id={`wo-reason-${match.id}`} value={woReason} onChange={setWoReason} />}
         </div>
 
         <DialogFooter>
@@ -727,6 +730,7 @@ function CourtsideScoreDialog({ match, modalityId, scoringConfig, labelById, onC
     return initial.slice(0, setsCount).map((g) => ({ a: Number(g.a) || 0, b: Number(g.b) || 0 }));
   });
   const [walkover, setWalkover] = useState(match.walkover || '');
+  const [woReason, setWoReason] = useState(match.wo_reason || 'no_show');
   const recordMutation = useRecordMatchResult(modalityId, scoringConfig);
 
   const sideA = match.side_a_ids?.map((id) => labelById.get(id) || id).join(' + ') || match.side_a || t('Lado A');
@@ -739,7 +743,7 @@ function CourtsideScoreDialog({ match, modalityId, scoringConfig, labelById, onC
   async function handleSave() {
     try {
       const payload = walkover
-        ? { walkover, games: [] }
+        ? { walkover, wo_reason: woReason, games: [] }
         : { walkover: null, games: games.map((g) => ({ a: Number(g.a) || 0, b: Number(g.b) || 0 })) };
       await recordMutation.mutateAsync({ matchId: match.id, payload });
       toast.success(t('Resultado lançado.'));
@@ -783,10 +787,13 @@ function CourtsideScoreDialog({ match, modalityId, scoringConfig, labelById, onC
           <ScoreCol name={sideB} side="b" />
         </div>
       ) : (
-        <div className="flex flex-1 items-center justify-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-4">
           <p className="text-2xl font-bold text-white">
             {t('WO — vitória de')} {walkover === 'a' ? sideA : sideB}
           </p>
+          <div className="w-full max-w-xs">
+            <WoReasonSelect dark id={`wo-reason-quadra-${match.id}`} value={woReason} onChange={setWoReason} />
+          </div>
         </div>
       )}
 

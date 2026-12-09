@@ -106,7 +106,7 @@ export function leagueMatchGames(league, m, entryById) {
   const winner = wo ? m.wo_winner : vencedorDosGames(games);
   if (!winner) { out.fora.push(LEAGUE_FORA.SEM_VENCEDOR); return out; }
   if (!a.completo || !b.completo) { out.fora.push(LEAGUE_FORA.SEM_CONTA); return out; }
-  out.jogos.push({ key: m.id, side_a: a.uids, side_b: b.uids, winner, games, wo, line: null });
+  out.jogos.push({ key: m.id, side_a: a.uids, side_b: b.uids, winner, games, wo, wo_reason: wo ? (m.wo_reason || null) : null, line: null });
   return out;
 }
 

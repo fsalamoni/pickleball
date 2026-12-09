@@ -251,7 +251,10 @@ A desistência no meio de pontos corridos e grupos usa a mesma flag:
 que junta as duas exceções, e `describePhaseExceptions`, com os avisos de
 contexto), `setWithdrawalException` em `services/phaseService.js` e a tela
 `WithdrawalExceptionPanel.jsx`, também nos dois ramos. A classificação mostra
-tudo por `PhaseExceptionNotes`. No Americano a desistência não vira W.O.: o modo
+tudo por `PhaseExceptionNotes` (os W.O. da desistência gravam
+`wo_reason: 'withdrawal'`; no W.O. lançado à mão, quem organiza escolhe o
+motivo em `WoReasonSelect` e `recordMatchResult` o grava — quanto vale no
+ranking é a regra do admin, docs/18 §12). No Americano a desistência não vira W.O.: o modo
 é `substitute` (`withdrawalModesFor`), `planSubstitutes` escolhe quem do grupo
 entra em cada jogo que falta (`substitutes: [{out, in}]` no jogo) e
 `substituteSkip` tira o jogo só da conta do substituto (docs/61 §7.1). A

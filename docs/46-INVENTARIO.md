@@ -18,11 +18,11 @@
 | Coleções raiz no `firestore.rules` | 248 |
 | Blocos `match` (raiz + subcoleções) | 277 |
 | Índices compostos (`firestore.indexes.json`) | 38 |
-| Cloud Functions exportadas | 143 |
+| Cloud Functions exportadas | 144 |
 | Feature flags ligáveis (`FEATURE_FLAG`) | 26 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1084 |
+| Arquivos de teste (`*.test.js(x)`) | 1087 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 67 |
 
@@ -67,7 +67,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | `planner` | 7 | 1 | 2 | · | · | 2 | sim |
 | `progression` | 37 | 21 | 27 | 14 | · | 2 | sim |
 | `promo` | 2 | 1 | 1 | · | · | · | sim |
-| `rating` | 18 | 8 | 9 | 2 | · | 2 | sim |
+| `rating` | 19 | 9 | 10 | 2 | · | 2 | sim |
 | `search` | 1 | · | · | · | · | · | sim |
 | `sharing` | 1 | · | · | 2 | · | · | sim |
 | `social` | 1 | 1 | 2 | 1 | · | · | sim |
@@ -346,6 +346,7 @@ Cada coleção raiz tem um bloco `match`; a linha leva à regra exata. Campos e 
 | `recomputeRankingOnClubEventGame` | gatilho Firestore | `club_event_games/{gameId}` |
 | `recomputeRankingOnLeagueMatch` | gatilho Firestore | `leagues/{leagueId}/matches/{matchId}` |
 | `recomputeRankingOnLeagueChange` | gatilho Firestore | `leagues/{leagueId}` |
+| `recomputeRankingOnPolicyChange` | gatilho Firestore | `platform_settings/ranking_policy` |
 | `catchUpPlatformRankings` | agendada | `every 30 minutes` |
 | `advanceOpenSlotWaitlist` | agendada | `every 10 minutes` |
 | `promoteOpenSlotWaitlistOnSlot` | gatilho Firestore | `arena_open_slots/{slotId}` |

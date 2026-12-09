@@ -18,6 +18,7 @@ import V2DuprRankingView from '@/v2/components/rating/V2DuprRankingView';
 import V2DuprOfficialRankingView from '@/v2/components/rating/V2DuprOfficialRankingView';
 import { useDuprMode } from '@/modules/rating/hooks/useDuprMode';
 import { t } from '@/core/i18n';
+import WalkoverPolicyNote from '@/v2/components/rating/WalkoverPolicyNote';
 
 function medalEmoji(position) {
   if (position === 1) return '🥇';
@@ -93,6 +94,7 @@ function RankingExplainer() {
             <li>{t('Em duplas, a dupla é avaliada pela média e cada jogador recebe o próprio ajuste.')}</li>
             <li>{t('Entram os jogos de torneios públicos — a partir do momento em que o resultado é lançado, sem esperar o encerramento — e os de dias de jogo publicados por quem organiza. Torneio em rascunho, privado ou cancelado não conta.')}</li>
             <li>{t('Só entram partidas em que todos os atletas têm conta na plataforma. Se alguém foi inscrito ou inserido só pelo nome, a partida fica de fora para todos — quem organiza resolve ligando essa pessoa à conta dela, e os jogos passam a contar sozinhos.')}</li>
+            <WalkoverPolicyNote />
             <li>
               {t('A atualização é automática: cada resultado que entra, muda ou sai recalcula o ranking em instantes.')}{' '}
               <Link to="/meu-desempenho" className="font-semibold text-ink underline">{t('Meu desempenho')}</Link>

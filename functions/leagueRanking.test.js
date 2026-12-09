@@ -34,7 +34,7 @@ describe('quais ligas e jogos valem', () => {
   it('duplas: o jogo decidido vale; placar a confirmar e lado sem conta não', () => {
     const jogo = { id: 'm1', status: 'done', side_a: 'e1', side_b: 'e2', games: [{ a: 11, b: 7 }, { a: 8, b: 11 }, { a: 11, b: 9 }] };
     expect(leagueMatchGames(duplas, jogo, entradas).jogos).toEqual([
-      { key: 'm1', side_a: ['ana', 'bia'], side_b: ['cau', 'duda'], winner: 'a', games: jogo.games, wo: false, line: null },
+      { key: 'm1', side_a: ['ana', 'bia'], side_b: ['cau', 'duda'], winner: 'a', games: jogo.games, wo: false, wo_reason: null, line: null },
     ]);
     expect(leagueMatchGames(duplas, { ...jogo, status: 'reported' }, entradas)).toEqual({ jogos: [], fora: [] });
     expect(leagueMatchGames(duplas, { ...jogo, side_b: 'e3' }, entradas).fora).toEqual([LEAGUE_FORA.SEM_CONTA]);

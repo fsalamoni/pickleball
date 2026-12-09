@@ -504,3 +504,39 @@ Quando a conta excluída era a segunda conta de quem continua, o admin
 **unifica** o histórico (Cadastros → Contas excluídas): ver
 `docs/20-SEGURANCA-E-PRIVACIDADE/18-CADASTROS-ADMIN.md`.
 
+## 12. W.O. no ranking: a regra é do admin (2026-12-09)
+
+Vitória sem jogo (W.O.) não tem placar, então **nunca** entra no 2.0–8.0 nem
+vai ao DUPR — isso não muda. Quanto ela vale no **ranking nacional (ELO)** e no
+**de duplas** é decisão do admin da plataforma, **por motivo**, em Painel admin →
+Visão geral → "W.O. no ranking" (`WalkoverPolicyCard`).
+
+- **Quem organiza registra só o motivo** (`wo_reason`: `no_show`, `withdrawal`,
+  `injury`, `other`), no diálogo do W.O. do torneio (normal e beira da quadra) e
+  no placar da liga (`WoReasonSelect`). A desistência no meio (docs/61 §7) grava
+  `withdrawal` sozinha. W.O. antigo, sem motivo, vale como `other`.
+- **A regra** mora em `platform_settings/ranking_policy.walkover` (leitura
+  pública, escrita só do admin — regra que já existia). Por motivo: nacional
+  `full` / `half` / `none` e duplas `count` / `none`. Modelos prontos: "Como
+  sempre foi" (tudo conta; é o padrão quando o documento não existe, então
+  **nada muda até o admin escolher**), "Recomendado" (não compareceu e outro
+  motivo pela metade e contam nas duplas; desistência e lesão não contam) e
+  "Como o DUPR" (nada conta).
+- **Pela metade** = a partida entra em vitórias/derrotas, mas o ELO se move com
+  peso 0,5 (`match.weight` em `elo.js` e `functions/ranking.js`, com paridade
+  em `functions/engines/parity.test.js`).
+- **Uma régua só**: `src/modules/rating/domain/walkoverPolicy.js` ↔
+  `functions/walkoverPolicy.js` (paridade em `walkoverPolicy.parity.test.js`).
+  O servidor aplica em `aplicarRegraDoWo` (`functions/platformRankings.js`) e
+  conta no relatório `wo: { total, elo_meio, elo_fora, duplas_fora }`, que o
+  cartão "Ranking automático" mostra.
+- **Salvar recalcula tudo**: gatilho `recomputeRankingOnPolicyChange` sobre
+  `platform_settings/ranking_policy` (só quando a regra muda —
+  `regraDoWoMudou`). Mudar o motivo de um W.O. também recalcula (`wo_reason`
+  está em `CAMPOS_PARTIDA_TORNEIO` e `CAMPOS_JOGO_LIGA`).
+- **O atleta vê a regra em vigor** em "Como funciona o ranking?"
+  (`WalkoverPolicyNote`) e no artigo "Ranking, rating e a sua evolução".
+
+Fontes: o DUPR não recebe W.O. (não há placar); USA Pickleball, regra 12.C.4.a
+(jogos de quem desiste não contam para a classificação).
+

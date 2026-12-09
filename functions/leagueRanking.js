@@ -120,12 +120,12 @@ function leagueMatchGames(league, m, entryById) {
   const winner = wo ? m.wo_winner : vencedorDosGames(games);
   if (!winner) { out.fora.push(LEAGUE_FORA.SEM_VENCEDOR); return out; }
   if (!a.completo || !b.completo) { out.fora.push(LEAGUE_FORA.SEM_CONTA); return out; }
-  out.jogos.push({ key: m.id, side_a: a.uids, side_b: b.uids, winner, games, wo, line: null });
+  out.jogos.push({ key: m.id, side_a: a.uids, side_b: b.uids, winner, games, wo, wo_reason: wo ? (m.wo_reason || null) : null, line: null });
   return out;
 }
 
 /** Campos do jogo de liga que mudam o ranking. */
-const CAMPOS_JOGO_LIGA = Object.freeze(['status', 'games', 'wo_winner', 'lineups', 'side_a', 'side_b', 'team_a', 'team_b']);
+const CAMPOS_JOGO_LIGA = Object.freeze(['status', 'games', 'wo_winner', 'wo_reason', 'lineups', 'side_a', 'side_b', 'team_a', 'team_b']);
 
 /**
  * O jogo mudou de um jeito que move o ranking? Só o que está ou estava `done`

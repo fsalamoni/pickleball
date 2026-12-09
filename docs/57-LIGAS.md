@@ -353,7 +353,7 @@ servidor (`functions/leagueRanking.js`), sem coleção, índice nem regra nova.
 | Quando vale | do lançamento do placar | idem: `matches.status == 'done'`; placar a confirmar (`reported`/`disputed`) não |
 | O que fica de fora | rascunho, cancelado, privado, arquivado | rascunho e cancelada (`LEAGUE_RANKING_STATUSES` = aberta, em andamento, encerrada); cancelar TIRA o que já contou (o recálculo é integral) |
 | Atleta sem conta | a partida sai para todos | idem (`sem_conta`) |
-| W.O. | conta no ranking sem pontos, não vai ao DUPR | idem |
+| W.O. | não vai ao DUPR nem ao 2.0–8.0; no nacional e no de duplas vale a regra do admin para o motivo (`wo_reason`, docs/18 §12) | idem: a organização escolhe o motivo no placar (`matches.wo_reason`, gravado pela ação `result`) |
 | Equipes | cada jogo de duplas do confronto | cada LINHA com escalação (`sem_escalacao` sem ela); o DreamBreaker não vai |
 | Grupo do DUPR | fixo / equipes / Americano | `leagueDuprBucket`: equipes → `tournament_team`, escada individual → `tournament_rotation`, o resto → `tournament_fixed` (cópia no cliente com paridade) |
 

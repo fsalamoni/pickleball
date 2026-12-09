@@ -1270,4 +1270,7 @@ export default {
   "As partidas esperam; ao retomar, a varredura envia o que ficou.": "Matches wait; when resumed, the sweep sends what was left.",
   "Ocorrência {gravidade} no servidor": "{gravidade} incident on the server",
   "{origem}: {mensagem} ({vezes} vez(es) na última hora)": "{origem}: {mensagem} ({vezes} time(s) in the last hour)",
+  "Pela regra do W.O.: {meio} pela metade e {fora} fora do ranking nacional; {duplas} fora do de duplas.": "Under the walkover rule: {meio} at half weight and {fora} left out of the national ranking; {duplas} left out of the doubles ranking.",
+  "{n} partidas sem placar (W.O.) não entram no 2.0–8.0, que mede pelo placar.": "{n} matches without a score (walkover) do not enter the 2.0–8.0 rating, which is based on the score.",
+  "{n} partida sem placar (W.O.) não entra no 2.0–8.0, que mede pelo placar.": "{n} match without a score (walkover) does not enter the 2.0–8.0 rating, which is based on the score.",
 };
