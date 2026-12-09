@@ -673,3 +673,16 @@ antiga não foi reescrito: conquistas já desbloqueadas e resultados já
 enviados ao ranking oficial de uma federação continuam como estão (mudar dado
 gravado é decisão do dono). XP e estatísticas da gamificação são refeitos
 pelo próprio motor na próxima visita.
+
+## 16. Exceção à regra: o Americano que não fecha (2026-12-09)
+
+Com a flag `format_exceptions` (desligada por padrão), um Americano cujo
+número de atletas não fecha (6, 7, 10, 11, 14, 15…) pode ser sorteado com a
+**exceção do jogo de complemento**. A escala tem todas as duplas menos uma, e
+depois a dupla que sobrou faz um jogo a mais. A organização escolhe contra
+quem ela joga (os dois últimos, dois sorteados ou dois escolhidos) e como esse
+jogo conta na tabela (descartar o pior jogo, contar tudo ou só para a dupla).
+Rating e DUPR seguem contando todos os jogos. O aviso "Exceção à regra"
+aparece em toda tela que mostra a fase. A descrição completa está em
+`docs/61-SUGESTAO-E-EXCECOES.md`. O campo novo é `stages[].exceptions`, e a
+regra continua sem lista fechada (§9).

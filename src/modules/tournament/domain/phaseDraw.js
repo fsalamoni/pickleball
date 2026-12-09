@@ -14,6 +14,7 @@ import { MODALITY_FORMAT, TOURNAMENT_STAGE_TYPE } from './constants.js';
 import { generateDraw, nextPowerOfTwo } from './draw.js';
 import { supportsGroups, BRACKET_FORMATS } from './phases.js';
 import { firstEtapaDraw } from './americanoEtapas.js';
+import { americanoComplementOf } from './americanoExceptions.js';
 
 /** Dentro de um grupo, qual formato de jogo se aplica ao tipo da fase. */
 function withinGroupFormat(stageType) {
@@ -32,7 +33,9 @@ function withinGroupFormat(stageType) {
  * @returns {{ stageType: string, matches: object[] }}
  */
 export function buildPoolDraw(entrants, stageType, options = {}) {
-  const { seed = 'pool', seedCount = 0, playerMetaByMember = null, legs = 1 } = options;
+  const {
+    seed = 'pool', seedCount = 0, playerMetaByMember = null, legs = 1, americanoIncomplete = false,
+  } = options;
   const tokens = entrants.map((e) => e.id);
   const membersByToken = new Map(entrants.map((e) => [e.id, e.members || [e.id]]));
 
@@ -58,6 +61,7 @@ export function buildPoolDraw(entrants, stageType, options = {}) {
     // fase de uma modalidade com VÁRIAS fases sorteava sempre só a ida, mesmo
     // com "Ida e volta" escolhido no editor.
     legs,
+    americanoIncomplete,
   });
 
   const mapSide = (side) => {
@@ -142,6 +146,8 @@ export function buildPhaseDraw(phase, groups, options = {}) {
         seed: `${seed}:${g.name}`,
         playerMetaByMember,
         legs: phase.round_robin_legs,
+        // Exceção do Americano: o grupo que não fecha joga o jogo de complemento.
+        americanoIncomplete: Boolean(americanoComplementOf(phase)),
       });
       d.matches.forEach((m) => matches.push({ ...m, group: isSingle ? null : g.name }));
     });

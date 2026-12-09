@@ -27,6 +27,7 @@ import {
 } from '../domain/constants.js';
 import { isActiveRegistration } from '../domain/checkin.js';
 import { firstEtapaDraw } from '../domain/americanoEtapas.js';
+import { americanoComplementOf } from '../domain/americanoExceptions.js';
 import { t } from '@/core/i18n';
 
 /**
@@ -293,6 +294,9 @@ export async function runDraw(params, actor) {
     playerMeta,
     // Ida e volta dentro do grupo (campo aditivo: ausente ⇒ só ida).
     legs: normalizePhase(stage).round_robin_legs,
+    // Exceção do Americano (escolha de quem organiza): o número que não fecha
+    // joga todas as duplas menos uma, que depois faz o jogo de complemento.
+    americanoIncomplete: Boolean(americanoComplementOf(normalizePhase(stage))),
   });
 
   const tournament = await getTournament(tournamentId);

@@ -234,3 +234,17 @@ quem inscreve com conta escolhida não precisa de e-mail — e
 (`/torneios/:id/gerenciar`) e o "Gerenciar torneio" levam à aba Jogos do
 evento; `listPublicTournaments` não lista esse torneio.
 
+## Exceção à regra do Americano (flag `format_exceptions`)
+
+O Americano que não fecha (N com resto 2 ou 3 na divisão por 4) pode usar o
+jogo de complemento. As peças são:
+
+- `domain/americanoExceptions.js`, com a regra e a classificação
+  (`complementSkip`, aplicado em `rankEntrantsInGroup`);
+- `createAmericanoComplement`, em `services/phaseService.js`;
+- o selo `components/ExceptionBadge.jsx`;
+- a tela `v2/components/tournament/AmericanoExceptionPanel.jsx`, montada nos
+  dois ramos da aba de sorteio.
+
+Ver `docs/61-SUGESTAO-E-EXCECOES.md`.
+

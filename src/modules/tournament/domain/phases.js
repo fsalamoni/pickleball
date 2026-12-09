@@ -32,6 +32,7 @@ import { normalizeDirectEntry } from './directEntry.js';
 import { normalizeTiebreakOrder } from './tiebreak.js';
 import { normalizeCrossGroupMethod } from './crossGroup.js';
 import { normalizeEtapaCount, normalizeEtapaGroupSize } from './americanoEtapasConfig.js';
+import { normalizeExceptions } from './americanoExceptions.js';
 import { t } from '@/core/i18n';
 
 /** Formatos que se dividem naturalmente em grupos paralelos. */
@@ -142,6 +143,8 @@ export function normalizePhase(raw = {}, ctx = {}) {
     ? raw.pairing_mode
     : PHASE_PAIRING_MODE.NONE;
 
+  const exceptions = type === TOURNAMENT_STAGE_TYPE.AMERICANO ? normalizeExceptions(raw.exceptions) : [];
+
   const bracketSeeding = Object.values(PHASE_BRACKET_SEEDING).includes(raw.bracket_seeding)
     ? raw.bracket_seeding
     : PHASE_BRACKET_SEEDING.STANDARD;
@@ -176,6 +179,9 @@ export function normalizePhase(raw = {}, ctx = {}) {
     // Quantas etapas (só no Americano em etapas — nas outras fases o campo nem
     // aparece, para nenhuma modalidade ganhar um campo que não usa).
     ...(isEtapas ? { etapa_count: normalizeEtapaCount(raw.etapa_count) } : {}),
+    // EXCEÇÕES À REGRA escolhidas por quem organiza (`americanoExceptions.js`).
+    // Só aparece quando há alguma — fase sem exceção não ganha o campo.
+    ...(exceptions.length > 0 ? { exceptions } : {}),
   };
 }
 

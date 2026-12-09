@@ -205,6 +205,7 @@ Configuração avançada do admin do torneio (**todos opcionais**, Onda AT):
 | `cross_group_method` | `rate` | `rate` \| `absolute` \| `drop_last` |
 | `direct_entry` | `{mode:'none'}` | quem **entra direto** nesta fase, pulando as anteriores |
 | `etapa_count` | 3 | **só** em `type: 'americano_etapas'` (Americano aprimorado em etapas): quantas etapas (1–12). O tamanho do grupo é o `max_per_group` de sempre (4, 5, 8 ou 9) |
+| `exceptions` | ausente | **só** em `type: 'americano'`, e só quando não vazio: `[{ kind: 'americano_complement', opponents: 'worst'\|'random'\|'manual', count: 'drop_worst'\|'count_all'\|'only_pair' }]` — exceção à regra para N que não fecha o Americano (`docs/61-SUGESTAO-E-EXCECOES.md`) |
 
 Americano aprimorado em etapas (`type: 'americano_etapas'`, flag
 `tournament_americano_etapas`): a ETAPA de cada jogo mora no nome do grupo
@@ -239,6 +240,9 @@ organizador do torneio e as partes da inscrição) e a prova de posse em
 ### `tournament_matches/{id}`
 Jogo: modalidade, fase/rodada, duplas/jogadores, placar por set, status
 (`scheduled | started | finished`), quadra, horário, duração.
+Opcional `exception` (só no jogo de complemento do Americano com exceção,
+flag `format_exceptions`): `{ kind: 'americano_complement', pair: [id, id],
+borrowed: [id, id], opponents, count }` — ver `docs/61-SUGESTAO-E-EXCECOES.md` §5.
 
 ### `tournament_groups/{id}`
 Grupos da fase de grupos (composição e classificação por grupo).

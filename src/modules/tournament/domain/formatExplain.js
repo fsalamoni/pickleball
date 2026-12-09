@@ -266,10 +266,25 @@ function explainSwiss(n) {
   };
 }
 
-function explainAmericano(n, legs = 1) {
+function explainAmericano(n, legs = 1, opts = {}) {
   const volta = legs === 2;
   const check = americanoMatchCount(n);
   const totalPairs = comb2(n); // parcerias possíveis C(N,2)
+
+  if (!check.exact && opts.americanoComplement && n >= 6 && !volta) {
+    // EXCEÇÃO À REGRA escolhida por quem organiza (`americanoExceptions.js`).
+    const regulares = (totalPairs - 1) / 2;
+    return {
+      status: 'warn',
+      totalMatches: regulares + 1,
+      rounds: 0,
+      lines: [
+        t('Exceção à regra: {n} jogadores não fecham um Americano exato, então sobra uma dupla.', { n }),
+        t('{regulares} jogos com todas as duplas possíveis menos uma, e depois 1 jogo de complemento para a dupla que sobrou.', { regulares }),
+        t('Cada jogador faz {v1} jogos; os dois chamados para o complemento fazem {v2}, e quem organiza escolheu como esse jogo conta para eles.', { v1: n - 1, v2: n }),
+      ],
+    };
+  }
 
   if (!check.exact) {
     // Número de inscritos não permite cobertura exata → configuração inválida.
@@ -330,7 +345,7 @@ const STAGE_EXPLAINERS = {
   [TOURNAMENT_STAGE_TYPE.KNOCKOUT]: (n) => explainKnockout(n),
   [TOURNAMENT_STAGE_TYPE.DOUBLE_KNOCKOUT]: (n) => explainDoubleKnockout(n),
   [TOURNAMENT_STAGE_TYPE.SWISS]: (n) => explainSwiss(n),
-  [TOURNAMENT_STAGE_TYPE.AMERICANO]: (n, opts) => explainAmericano(n, opts.legs),
+  [TOURNAMENT_STAGE_TYPE.AMERICANO]: (n, opts) => explainAmericano(n, opts.legs, opts),
   [TOURNAMENT_STAGE_TYPE.MEXICANO]: (n) => explainMexicano(n),
   [TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS]: (n, opts) => explainAmericanoEtapas(n, {
     etapa_count: opts.etapaCount, max_per_group: opts.maxPerGroup, round_robin_legs: opts.legs,
@@ -357,6 +372,8 @@ export function explainStage(input) {
     qualifiersPerGroup, legs,
     // Americano em etapas: quantas etapas e o tamanho dos grupos.
     etapaCount, maxPerGroup,
+    // Americano com a exceção do jogo de complemento (escolha de quem organiza).
+    americanoComplement = false,
   } = input || {};
   const label = TOURNAMENT_STAGE_TYPE_LABELS[stageType] || stageType || '—';
   const description = STAGE_DESCRIPTION[stageType] || t('Formato definido pelo organizador.');
@@ -397,7 +414,7 @@ export function explainStage(input) {
     };
   }
 
-  const result = explainer(n, { groupCount, qualifiersPerGroup, legs, etapaCount, maxPerGroup });
+  const result = explainer(n, { groupCount, qualifiersPerGroup, legs, etapaCount, maxPerGroup, americanoComplement });
   return {
     ...base,
     eligible: true,

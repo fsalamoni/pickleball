@@ -48,6 +48,9 @@ import { buildRosterSlots } from '@/modules/tournament/domain/teamFormat';
 import MultiPhaseDrawBlock from '@/modules/tournament/components/MultiPhaseDrawBlock';
 import StageExplanation from '@/modules/tournament/components/StageExplanation';
 import DirectEntryPanel from '@/v2/components/tournament/DirectEntryPanel';
+import AmericanoExceptionPanel from '@/v2/components/tournament/AmericanoExceptionPanel';
+import ExceptionBadge from '@/modules/tournament/components/ExceptionBadge';
+import { americanoComplementOf } from '@/modules/tournament/domain/americanoExceptions';
 import { t, fmtData, fmtLista } from '@/core/i18n';
 
 function formatMatchTime(iso) {
@@ -421,9 +424,25 @@ function ModalityDrawBlock({ tournament, modality, isAdmin }) {
             legs={Number(modality.stages?.[0]?.round_robin_legs) === 2 ? 2 : 1}
             etapaCount={modality.stages?.[0]?.etapa_count}
             maxPerGroup={modality.stages?.[0]?.max_per_group}
+            americanoComplement={Boolean(americanoComplementOf(normalizePhase(modality.stages?.[0] || {})))}
           />
         </div>
       )}
+
+      {/* EXCEÇÃO À REGRA (docs/61): oferta antes do sorteio, aviso sempre e o
+          jogo de complemento depois. Sem a lista de jogos, nada de comando. */}
+      <AmericanoExceptionPanel
+        modality={modality}
+        stageIndex={0}
+        playerCount={activeRegistrations.length}
+        matches={falhouJogos ? [] : matches}
+        matchesKnown={!falhouJogos}
+        isAdmin={isAdmin && !falhouJogos}
+        locked={locked}
+        saving={savingStages}
+        onSave={handleSaveStages}
+        labelOf={(id) => labelById.get(id) || id}
+      />
 
         {/* ⚠️ Os jogos não carregaram: a tela NÃO sabe se a fase foi sorteada.
             Oferecer "Sortear" aqui é oferecer apagar o que ela não viu. */}
@@ -600,7 +619,10 @@ function ModalityDrawBlock({ tournament, modality, isAdmin }) {
                   <tr key={m.id} className="border-t">
                     <td className="px-3 py-2">{i + 1}</td>
                     {hasGroups && <td className="px-3 py-2">{m.group || '—'}</td>}
-                    <td className="px-3 py-2">{roundLabel(m)}</td>
+                    <td className="px-3 py-2">
+                      {roundLabel(m)}
+                      <ExceptionBadge match={m} className="ml-1" />
+                    </td>
                     {hasSchedule && <td className="px-3 py-2">{m.court || '—'}</td>}
                     {hasSchedule && <td className="px-3 py-2 tabular-nums">{formatMatchTime(m.scheduled_at)}</td>}
                     <td className="px-3 py-2">

@@ -11,6 +11,7 @@ import V2BracketTree from './V2BracketTree';
 import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
 import { V2Badge, V2Surface } from '@/v2/ui/primitives';
 import V2Collapsible from './V2Collapsible';
+import { ExceptionNote } from '@/modules/tournament/components/ExceptionBadge';
 import { cn } from '@/core/lib/utils';
 import { t } from '@/core/i18n';
 
@@ -167,6 +168,7 @@ export function V2ModalityRanking({ modality }) {
               />
             ) : (
               <div className="space-y-2">
+                <ExceptionNote exception={phase.exception} />
                 {phase.groups.map((group, gi) => (
                   <GroupRanking
                     key={group.name || gi}
