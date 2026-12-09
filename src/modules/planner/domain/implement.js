@@ -94,17 +94,22 @@ export function stagesFor(seg) {
  *   date: string,            // 'AAAA-MM-DD'
  *   matchMinutes: number,
  *   people: Map<string, { name: string, photo_url?: string, levelCode?: string|null, gender?: string|null, extra?: boolean }>,
+ *   register?: boolean,      // false no torneio avulso: ninguém é inscrito
  * }} ctx
  */
-export function scenarioActions(scenario, { turns = [], date, matchMinutes, people = new Map() } = {}) {
+export function scenarioActions(scenario, {
+  turns = [], date, matchMinutes, people = new Map(), register = true,
+} = {}) {
   const acoes = [];
   const variosTurnos = (scenario?.turns || []).filter((t) => t.segments.length).length > 1;
   (scenario?.turns || []).forEach((tr) => {
     const turno = turns.find((t) => t.id === tr.turnId) || {};
     tr.segments.forEach((seg, i) => {
       const nome = [variosTurnos ? turno.label : null, segmentNamePt(seg), NOME_DO_FORMATO[seg.format]].filter(Boolean).join(' · ');
-      const comConta = seg.people.filter((id) => people.get(id) && !people.get(id).extra);
-      const semConta = seg.people.filter((id) => !comConta.includes(id)).map((id) => people.get(id)?.name || id);
+      // Torneio avulso (`register: false`): as pessoas são só contagens — a
+      // modalidade nasce vazia e ninguém "fica de fora".
+      const comConta = register ? seg.people.filter((id) => people.get(id) && !people.get(id).extra) : [];
+      const semConta = register ? seg.people.filter((id) => !comConta.includes(id)).map((id) => people.get(id)?.name || id) : [];
       const pessoa = (id) => {
         const p = people.get(id);
         return { user_id: id, name: p.name, photo_url: p.photo_url || null, levelCode: p.levelCode || null, gender: p.gender || null };

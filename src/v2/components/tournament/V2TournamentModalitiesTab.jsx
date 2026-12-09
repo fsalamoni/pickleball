@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2, BookOpen, CalendarClock, Layers, Settings2, Ticket } from 'lucide-react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { Pencil, Plus, Trash2, BookOpen, CalendarClock, Layers, Settings2, Sparkles, Ticket } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
@@ -46,6 +46,10 @@ import { AdaptedClassField, AdaptedModalityBadge, useAdaptedOptions } from '@/v2
 import { t, fmtLista } from '@/core/i18n';
 import { levelBracketOptions } from '@/core/domain/levelBrackets';
 import { NumberInput } from '@/components/ui/input';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+
+const TournamentPlannerDialog = lazy(() => import('@/v2/components/planner/TournamentPlannerDialog'));
 
 const PREVIEW_PLAYER_COUNT = 8;
 
@@ -130,6 +134,11 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   const [editingModality, setEditingModality] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  // "Sugerir modalidades" no torneio avulso (docs/61 §12.6); o torneio de um
+  // evento usa o planejador do evento, em Gerir evento → Jogos.
+  const plannerOn = useFeatureFlag(FEATURE_FLAG.FORMAT_PLANNER);
+  const [planner, setPlanner] = useState(false);
+  const podeSugerir = plannerOn && isAdmin && !tournament.club_event_id;
   // "Novo jogo → Modalidade de torneio" na gestão do evento (docs/59 §12):
   // cada pedido novo abre o formulário de criar.
   useEffect(() => {
@@ -518,8 +527,22 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-gray-500">{t('Defina as categorias, perfis, regras e horários de cada bloco de jogos.')}</p>
-        {isAdmin && <V2Button size="sm" onClick={openCreate}><Plus className="h-4 w-4" /> {t('Nova modalidade')}</V2Button>}
+        {isAdmin && (
+          <div className="flex flex-wrap justify-end gap-2">
+            {podeSugerir && (
+              <V2Button type="button" size="sm" variant="secondary" onClick={() => setPlanner(true)} data-dica="torneio-sugerir-modalidades">
+                <Sparkles className="h-4 w-4" aria-hidden="true" /> {t('Sugerir modalidades')}
+              </V2Button>
+            )}
+            <V2Button type="button" size="sm" onClick={openCreate}><Plus className="h-4 w-4" /> {t('Nova modalidade')}</V2Button>
+          </div>
+        )}
       </div>
+      {podeSugerir && planner && (
+        <Suspense fallback={null}>
+          <TournamentPlannerDialog tournament={tournament} open={planner} onOpenChange={setPlanner} />
+        </Suspense>
+      )}
 
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2">

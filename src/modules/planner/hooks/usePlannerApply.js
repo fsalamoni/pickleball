@@ -4,7 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { applyPlannerActions, undoPlannerActions } from '../services/plannerApplyService';
 
-export function usePlannerApply(event, club) {
+/** No torneio avulso, `event` é null e `tournamentId` diz onde criar. */
+export function usePlannerApply(event, club, tournamentId = null) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const atualizar = useCallback(() => {
@@ -12,11 +13,11 @@ export function usePlannerApply(event, club) {
   }, [qc]);
   const apply = useCallback(async ({ actions, progress, onStep }) => {
     try {
-      return await applyPlannerActions({ event, club, actions, progress, actor: user, onStep });
+      return await applyPlannerActions({ event, club, tournamentId, actions, progress, actor: user, onStep });
     } finally {
       atualizar();
     }
-  }, [event, club, user, atualizar]);
+  }, [event, club, tournamentId, user, atualizar]);
   const undo = useCallback(async (created) => {
     try {
       return await undoPlannerActions({ event, created, actor: user });

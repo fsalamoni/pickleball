@@ -235,6 +235,7 @@ Play não foi alterado: ele é estático e vale com a flag desligada.
 | Mudar o motivo mostrado na tela | `explainGroups` em `playGroupsDraw.js` |
 | Mudar os atalhos de criação | `PLAY_GROUP_TEMPLATES` em `playGroups.js` |
 | Mexer em cor | `PLAY_GROUP_COLORS` (chave, domínio) + `playGroupTheme.js` (classes, UI) |
+| Mudar a "Sugestão para a turma de hoje" (grupos pelo nível de quem veio, com a flag `format_planner`) | `suggestRosterGroups` / `rosterGroupAssignments` em `planner/domain/rosterGroups.js` — docs/61 §14 |
 
 ⚠️ **Nunca** chame `pickGroupedMatch` de uma tela: a previsão recebe o
 sorteador (`makeGroupsDrawer`) e o serviço usa o mesmo. Guarda de fonte em

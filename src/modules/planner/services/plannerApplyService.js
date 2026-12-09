@@ -25,13 +25,19 @@ import { t } from '@/core/i18n';
 export const stepsOf = (actions) => actions.reduce((s, a) => s + 1 + a.people.length, 0);
 
 /**
- * @param {{ event: object, club: object|null, actions: object[], progress: object, actor: object, onStep?: (feitos: number) => void }} p
+ * No torneio avulso (docs/61 §12.6) não há evento: `tournamentId` já vem, e
+ * só modalidades são criadas.
+ *
+ * @param {{ event?: object|null, club?: object|null, tournamentId?: string|null, actions: object[], progress: object, actor: object, onStep?: (feitos: number) => void }} p
  * @returns {Promise<Array<{ kind: string, id: string, dateId?: string, name: string }>>} o que foi criado
  */
-export async function applyPlannerActions({ event, club, actions, progress, actor, onStep = () => {} }) {
+export async function applyPlannerActions({
+  event = null, club = null, tournamentId: doTorneio = null, actions, progress, actor, onStep = () => {},
+}) {
   let feitos = 0;
   const passo = () => { feitos += 1; onStep(feitos); };
-  let tournamentId = progress.tournamentId || null;
+  if (!event && actions.some((a) => a.kind !== PLAN_ACTION.MODALITY)) throw new Error(t('Dia de jogo só se cria dentro de um evento.'));
+  let tournamentId = progress.tournamentId || doTorneio || null;
   if (!tournamentId && actions.some((a) => a.kind === PLAN_ACTION.MODALITY)) {
     const r = await openEventTournament(event.id, { create: true });
     tournamentId = r?.tournament_id;
@@ -84,7 +90,7 @@ export async function applyPlannerActions({ event, club, actions, progress, acto
   await createAuditLog({
     action: 'planner_applied',
     actor,
-    details: { club_event_id: event.id, tournament_id: tournamentId, created: criados.map((c) => ({ kind: c.kind, id: c.id })) },
+    details: { club_event_id: event?.id || null, tournament_id: tournamentId, created: criados.map((c) => ({ kind: c.kind, id: c.id })) },
   }).catch(() => {});
   return criados;
 }
@@ -111,14 +117,14 @@ export async function undoPlannerActions({ event, created, actor }) {
     } else {
       if ((await listGameDayGames(c.id)).length) { kept.push(c); continue; }
       await archiveClubGameDay(c.id, actor);
-      if (c.dateId) await deleteEventDate(event.id, c.dateId);
+      if (c.dateId && event) await deleteEventDate(event.id, c.dateId);
     }
     removed.push(c);
   }
   await createAuditLog({
     action: 'planner_undone',
     actor,
-    details: { club_event_id: event.id, removed: removed.map((c) => c.id), kept: kept.map((c) => c.id) },
+    details: { club_event_id: event?.id || null, removed: removed.map((c) => c.id), kept: kept.map((c) => c.id) },
   }).catch(() => {});
   return { removed, kept };
 }
