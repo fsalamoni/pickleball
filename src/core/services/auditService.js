@@ -12,6 +12,8 @@ export const AUDIT_ACTION_LABELS = {
   modality_created: 'Modalidade criada',
   modality_updated: 'Modalidade atualizada',
   modality_deleted: 'Modalidade excluída',
+  planner_applied: 'Cenário sugerido criado no evento',
+  planner_undone: 'Cenário sugerido desfeito',
   registration_created: 'Inscrição realizada',
   registration_updated: 'Inscrição atualizada',
   provisional_registrations_claimed: 'Inscrições provisórias vinculadas',

@@ -1,19 +1,24 @@
-# planner — sugerir modalidades
+# planner — sugerir e implementar modalidades
 
 Flag `format_planner` (default OFF). Doc: `docs/61-SUGESTAO-E-EXCECOES.md` §12.
 
 Dadas as pessoas (nível 2.0–8.0, categoria, turno), os turnos (horário e
 quadras) e o ritmo de jogo, sugere até três cenários de modalidades: **Mais
-jogos**, **Mais competitivo** e **Mais simples de rodar**. Só sugere — nada
-aqui grava ou lê o banco.
+jogos**, **Mais competitivo** e **Mais simples de rodar**. Sugerir não lê nem
+grava o banco; **implementar** um cenário cria as modalidades e os dias de
+jogo no evento pelos caminhos de sempre (§12.4).
 
 | Arquivo | O que faz |
 |---|---|
 | `domain/formats.js` | `evaluateFormat(formato, n, { allowExceptions })`: o formato serve para `n` pessoas? Quantos jogos, horários de quadra, quadras, jogos por pessoa. Usa as regras do torneio (`americanoFits`, `etapaGroupSizes`, `bestGroupPlan`). |
 | `domain/planner.js` | `suggestScenarios(...)`: divisões por turno (todos, categoria, nível, categoria e nível), combinações de formato, medidas e as três linhas de peso. |
+| `domain/implement.js` | `scenarioActions(cenário, { turns, date, matchMinutes, people })`: o cenário vira ações (modalidade de simples com inscrições, modalidade de duplas vazia, dia de jogo com as pessoas); `stagesFor` dá as fases do torneio de cada formato. |
+| `services/plannerApplyService.js` | `applyPlannerActions` (passo a passo, retomável pelo `progress`) e `undoPlannerActions` (apaga o que foi criado, menos o que já tem jogo). Usa `openEventTournament`, `createModality`, `createRegistration`, `createClubGameDay`, `addEventDate`, `addGameDayParticipant`. |
+| `hooks/usePlannerApply.js` | Liga o serviço à tela e atualiza as listas do evento e do torneio. |
 | `i18n/locales/` | Inglês e espanhol dos rótulos do motor e da tela. |
 
-Tela: `src/v2/components/events/planner/EventPlannerDialog.jsx` (Gerir evento → Jogos).
+Telas: `src/v2/components/events/planner/EventPlannerDialog.jsx` (Gerir
+evento → Jogos) e `ImplementScenarioPanel.jsx` (o "Implementar").
 
 Ao mexer:
 
@@ -23,3 +28,7 @@ Ao mexer:
   verdade é o do torneio e do dia de jogo.
 - `planner.scenarios.test.js` gera 300 eventos com semente fixa; se uma
   invariante quebrar, o caso que falhou vem na mensagem.
+- Formato novo no planejador precisa de ação em `scenarioActions`/`stagesFor`;
+  `implement.test.js` passa todo cenário sugerido por `normalizePhases`.
+- Implementar não cria regra nem campo: se um caminho de "Novo jogo" mudar,
+  o serviço daqui muda junto.

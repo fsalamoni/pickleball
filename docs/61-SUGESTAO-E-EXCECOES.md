@@ -10,10 +10,10 @@
 > de pontos corridos e grupos** (§7), o aviso nas exceções que os formatos
 > já faziam (§8), o **Americano em etapas que não fecha** (§9), o **lucky
 > loser** (§10) e a **chave de consolação** (§11). Na flag `format_planner`
-> (desligada por padrão): **sugerir modalidades** num evento de clube (§12),
-> que só sugere. O botão "Implementar" (criar as modalidades a partir de um
-> cenário) e a sugestão de duplas **ainda não existem**: são as próximas
-> entregas, e este documento passa a descrevê-las quando o código entrar.
+> (desligada por padrão): **sugerir modalidades** num evento de clube (§12)
+> e **implementar** o cenário escolhido no evento, com desfazer (§12.4). A
+> sugestão de duplas **ainda não existe**: é a próxima entrega, e este
+> documento passa a descrevê-la quando o código entrar.
 
 ## 1. O problema: o Americano com 7
 
@@ -289,8 +289,8 @@ Limites conhecidos:
 
 Em **Gerir evento → Jogos** (`EventGamesPanel` com `gerir`), quem organiza o
 evento ganha o botão **"Sugerir modalidades"**, que abre `EventPlannerDialog`
-(`src/v2/components/events/planner/`, carregado sob demanda). A tela **só
-sugere**: nada é gravado, e as únicas leituras são as que a aba Jogos já usa
+(`src/v2/components/events/planner/`, carregado sob demanda). Sugerir **não
+grava nada** (só "Implementar", §12.4, grava), e as únicas leituras são as que a aba Jogos já usa
 (participantes do evento por `useEventPlayerPool` e o nível 2.0–8.0 por
 `useUnifiedLevels`). Zero coleção, zero índice, zero regra.
 
@@ -345,5 +345,45 @@ e confere as invariantes (ninguém some, quadras somam certo, horários cabem no
 turno, grupos com 4+, exceção só com a flag, cenários distintos) e o tempo
 (150 pessoas em menos de 1 s). A tela tem `EventPlannerDialog.runtime.test.jsx`.
 
-Desligada, o botão some. Ainda não há "Implementar": para criar as modalidades
-sugeridas, use "Novo jogo".
+Desligada, o botão some.
+
+### 12.4 Implementar um cenário
+
+Cada cenário tem **"Implementar este cenário"**, que abre
+`ImplementScenarioPanel` (carregado sob demanda) no lugar das sugestões. Ele
+pede a **data dos jogos** (padrão: a data do evento, `starts_at`) e lista o
+que vai ser criado antes de criar. A tradução do cenário em ações é pura, em
+`planner/domain/implement.js` (`scenarioActions`, com teste):
+
+| Formato sugerido | O que é criado |
+|---|---|
+| Americano, Americano em etapas, Mexicano | Modalidade de **simples** no torneio do evento, com cada pessoa inscrita (confirmada, sem taxa) |
+| Duplas em pontos corridos / grupos e chave / chave com consolação | Modalidade de **duplas** sem inscrições: as duplas entram pela inscrição de sempre (a sugestão de duplas é a próxima entrega) |
+| Dia de jogo | Um **dia de jogo do clube** (Americano aprimorado) na data e no início do turno, com as quadras do cenário e as pessoas dentro (cada uma recebe o aviso de sempre) |
+
+A modalidade nasce com as fases do formato (`stagesFor`: grupo único no
+Americano; etapas de 4 com a quantidade de etapas do cenário; grupos com os
+tamanhos sugeridos e 2 classificados, seguidos da chave), a exceção do
+cenário (jogo de complemento ou consolação, §1–§11), a categoria (feminina,
+masculina ou aberta), a faixa oficial de nível quando o grupo é exatamente
+uma, o limite de vagas no tamanho do grupo e o agendamento do turno (quadras,
+duração do jogo, data, início e fim). O nome vai ao banco em português:
+"Turno · Categoria · faixa · Formato" (o turno só quando há mais de um).
+
+A gravação é `planner/services/plannerApplyService.js`, pelos **mesmos
+caminhos** de "Novo jogo": o torneio do evento pelo servidor
+(`games_tournament` em `eventManage`, que já confere quem organiza e a flag
+`event_games`), `createModality` + `createRegistration`, e
+`createClubGameDay` + `addEventDate` + `addGameDayParticipant`. **Zero regra
+nova, zero campo novo, zero índice.** Pessoa acrescentada só na simulação não
+tem conta: fica de fora, e a tela diz quem antes de criar.
+
+É **passo a passo e retomável**: uma barra mostra "n de N"; se a conexão cair
+no meio, "Continuar de onde parou" refaz só o que falta (o progresso guarda o
+que cada ação já criou), e "Desfazer o que foi criado" apaga o que já existe.
+Terminado, **"Desfazer"** apaga tudo o que esta aplicação criou (inscrições e
+modalidade; dia de jogo e a data do evento, na ordem de "Gerir evento"),
+**menos o que já tem jogo** — modalidade sorteada ou dia de jogo com partida
+fica, e a tela diz qual. O desfazer vale enquanto o painel está aberto;
+depois disso, apaga-se pela tela de sempre. Auditoria: `planner_applied` e
+`planner_undone` (com os ids).

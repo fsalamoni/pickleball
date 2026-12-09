@@ -22,7 +22,7 @@
 | Feature flags ligáveis (`FEATURE_FLAG`) | 26 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1069 |
+| Arquivos de teste (`*.test.js(x)`) | 1071 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 67 |
 
@@ -64,7 +64,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | `notifications` | 2 | · | 1 | · | · | 2 | sim |
 | `partners` | 1 | 1 | 1 | · | · | · | sim |
 | `performance` | 2 | · | 1 | · | · | · | sim |
-| `planner` | 2 | · | · | · | · | 2 | sim |
+| `planner` | 3 | 1 | 1 | · | · | 2 | sim |
 | `progression` | 37 | 21 | 27 | 14 | · | 2 | sim |
 | `promo` | 2 | 1 | 1 | · | · | · | sim |
 | `rating` | 18 | 8 | 9 | 2 | · | 2 | sim |
@@ -92,12 +92,12 @@ o módulo: rode os testes desses módulos também. Ciclos de import em `src/`:
 | `career` | 1 | `progression` | `games`, `leagues`, `progression`, `tournament`, `training`, `trophies` |
 | `chat` | 0 | — | `athletes` |
 | `circuits` | 0 | — | — |
-| `clubs` | 7 | `arenas`, `events`, `games`, `help`, `home`, `progression`, `training` | `arenas`, `athletes`, `federations`, `games`, `tournament` |
+| `clubs` | 8 | `arenas`, `events`, `games`, `help`, `home`, `planner`, `progression`, `training` | `arenas`, `athletes`, `federations`, `games`, `tournament` |
 | `coaches` | 4 | `home`, `progression`, `promo`, `training` | `arenas`, `athletes`, `leveling`, `marketplace`, `promo`, `rating`, `sharing`, `training` |
-| `events` | 0 | — | `athletes`, `clubs`, `federations`, `tournament` |
+| `events` | 1 | `planner` | `athletes`, `clubs`, `federations`, `tournament` |
 | `federations` | 5 | `clubs`, `events`, `leagues`, `promo`, `tournament` | `arenas`, `marketplace`, `tournament` |
 | `feed` | 0 | — | — |
-| `games` | 10 | `arenas`, `athletes`, `career`, `clubs`, `home`, `performance`, `progression`, `rating`, `social`, `training` | `analytics`, `arenas`, `athletes`, `clubs`, `performance`, `rating`, `tournament` |
+| `games` | 11 | `arenas`, `athletes`, `career`, `clubs`, `home`, `performance`, `planner`, `progression`, `rating`, `social`, `training` | `analytics`, `arenas`, `athletes`, `clubs`, `performance`, `rating`, `tournament` |
 | `help` | 0 | — | `clubs`, `progression` |
 | `home` | 2 | `tournament`, `training` | `arenas`, `athletes`, `clubs`, `coaches`, `games`, `tournament` |
 | `leagues` | 6 | `athletes`, `career`, `performance`, `progression`, `rating`, `trophies` | `federations` |
@@ -110,7 +110,7 @@ o módulo: rode os testes desses módulos também. Ciclos de import em `src/`:
 | `notifications` | 1 | `messaging` | — |
 | `partners` | 0 | — | — |
 | `performance` | 3 | `athletes`, `games`, `progression` | `games`, `leagues`, `tournament` |
-| `planner` | 0 | — | `tournament` |
+| `planner` | 0 | — | `clubs`, `events`, `games`, `tournament` |
 | `progression` | 4 | `achievements`, `career`, `help`, `training` | `achievements`, `athletes`, `career`, `clubs`, `coaches`, `games`, `leagues`, `performance`, `rating` |
 | `promo` | 1 | `coaches` | `arenas`, `coaches`, `federations` |
 | `rating` | 8 | `admin`, `arenas`, `athletes`, `coaches`, `games`, `progression`, `tournament`, `training` | `athletes`, `games`, `leagues`, `leveling`, `tournament` |
