@@ -721,6 +721,17 @@ das quadras ligadas no cabeçalho.
   sobre `tournament_line_courts`.
 - Detalhe em [`53`](./53-CONTROLE-DE-LINHAS.md) §1 e §4.
 
+## 16. Sugerir duplas (2026-12-09)
+
+O cartão `GameDayPairsCard` (flag `format_planner`) também mora **dentro do
+`GameDayModule`**, logo depois do controle de linhas, então vale nas três
+origens. Aparece só para quem conduz as partidas (`podeGerenciar`) e só nos
+formatos em que a dupla vinculada vale (`formatHonorsFixedPairs`). Abre o
+diálogo "Sugerir duplas" com os participantes do dia e grava o MESMO
+`partner_id` mútuo do vínculo à mão, num lote só (`setPlayParticipantPartners`).
+Colapsável como os demais (`GAME_DAY_SECTION.PAIRS`, nasce recolhido), sem
+margem própria. Detalhe em [`61`](./61-SUGESTAO-E-EXCECOES.md) §13.
+
 ## Atualização 2026-09-30 — entrar pelo próprio dia de jogo
 
 Quem chega a um dia de jogo PÚBLICO de outra pessoa (pelo "Jogar" do início ou

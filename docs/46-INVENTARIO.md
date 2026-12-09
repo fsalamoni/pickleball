@@ -14,7 +14,7 @@
 |---|---|
 | Módulos de domínio (`src/modules/`) | 37 |
 | Telas V2 (`src/v2/pages/V2*.jsx`) | 125 |
-| Pastas de componentes V2 (`src/v2/components/`) | 38 |
+| Pastas de componentes V2 (`src/v2/components/`) | 39 |
 | Coleções raiz no `firestore.rules` | 248 |
 | Blocos `match` (raiz + subcoleções) | 277 |
 | Índices compostos (`firestore.indexes.json`) | 38 |
@@ -22,7 +22,7 @@
 | Feature flags ligáveis (`FEATURE_FLAG`) | 26 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1074 |
+| Arquivos de teste (`*.test.js(x)`) | 1077 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 67 |
 
@@ -64,7 +64,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | `notifications` | 2 | · | 1 | · | · | 2 | sim |
 | `partners` | 1 | 1 | 1 | · | · | · | sim |
 | `performance` | 2 | · | 1 | · | · | · | sim |
-| `planner` | 4 | 1 | 2 | · | · | 2 | sim |
+| `planner` | 5 | 1 | 2 | · | · | 2 | sim |
 | `progression` | 37 | 21 | 27 | 14 | · | 2 | sim |
 | `promo` | 2 | 1 | 1 | · | · | · | sim |
 | `rating` | 18 | 8 | 9 | 2 | · | 2 | sim |
@@ -121,7 +121,7 @@ o módulo: rode os testes desses módulos também. Ciclos de import em `src/`:
 | `training` | 3 | `career`, `coaches`, `marketplace` | `clubs`, `coaches`, `games`, `home`, `progression`, `rating`, `tournament` |
 | `trophies` | 1 | `career` | `athletes`, `leagues`, `tournament` |
 
-Pastas de componentes V2: `admin`, `arenas`, `avatar`, `career`, `chat`, `clubs`, `coach`, `competition`, `dicas`, `events`, `federations`, `feed`, `games`, `gamification`, `home`, `i18n`, `idioma`, `leagues`, `legal`, `leveling`, `linecall`, `marketplace`, `notifications`, `onboarding`, `people`, `performance`, `profile`, `promo`, `rating`, `region`, `search`, `settings`, `theme`, `tournament`, `training`, `trophies`, `tutorial`, `userArea`.
+Pastas de componentes V2: `admin`, `arenas`, `avatar`, `career`, `chat`, `clubs`, `coach`, `competition`, `dicas`, `events`, `federations`, `feed`, `games`, `gamification`, `home`, `i18n`, `idioma`, `leagues`, `legal`, `leveling`, `linecall`, `marketplace`, `notifications`, `onboarding`, `people`, `performance`, `planner`, `profile`, `promo`, `rating`, `region`, `search`, `settings`, `theme`, `tournament`, `training`, `trophies`, `tutorial`, `userArea`.
 
 ## 4. Rotas
 

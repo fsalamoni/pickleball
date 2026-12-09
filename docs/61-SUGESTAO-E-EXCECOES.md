@@ -12,9 +12,9 @@
 > loser** (§10) e a **chave de consolação** (§11). Na flag `format_planner`
 > (desligada por padrão): **sugerir modalidades** num evento de clube (§12)
 > e **implementar** o cenário escolhido no evento, com desfazer (§12.4); o
-> planejamento fica guardado e o convite pode perguntar o turno (§12.5). A
-> sugestão de duplas **ainda não existe**: é a próxima entrega, e este
-> documento passa a descrevê-la quando o código entrar.
+> planejamento fica guardado e o convite pode perguntar o turno (§12.5); e
+> **sugerir duplas** na modalidade de duplas do torneio e no dia de jogo
+> (§13).
 
 ## 1. O problema: o Americano com 7
 
@@ -424,3 +424,58 @@ simulação, como qualquer turno que não existe.
 Tudo com a flag `format_planner`; desligada, o servidor recusa e a pergunta
 some. Apagar o evento apaga o planejamento; na exclusão de conta, a marca e a
 resposta da pessoa saem (`person_uids`). **Zero regra nova, zero índice.**
+
+## 13. Sugerir duplas (flag `format_planner`, default OFF)
+
+O mesmo diálogo, `PairsSuggestDialog` (`src/v2/components/planner/`), em dois
+lugares:
+
+- **Modalidade de duplas do torneio** (aba Inscrições, botão "Sugerir
+  duplas" ao lado de "Inscrever jogador", `ModalityPairsSuggest`): só para a
+  equipe do torneio e só onde ela já escolhe quem inscrever pela conta — os
+  participantes do evento (torneio de evento de clube, `RegistrationPeople`)
+  ou, para o admin da plataforma, a lista de atletas. Quem já está numa
+  inscrição ativa da modalidade **não aparece**: inscrição existente nunca é
+  mexida. Implementar cria as inscrições em dupla pelo `createRegistration`
+  de sempre, uma a uma (vaga e janela conferidas em cada uma); se uma falha,
+  as anteriores ficam, a tela diz quantas foram e a sugestão é refeita com a
+  lista nova.
+- **Dia de jogo** (cartão "Sugerir duplas" do `GameDayModule`,
+  `GameDayPairsCard`, nas três origens): só para quem conduz as partidas e só
+  nos formatos em que a dupla vinculada vale (`formatHonorsFixedPairs`: Play,
+  Americano e Americano aprimorado). Grava o **mesmo** `partner_id` mútuo que
+  o vínculo à mão, num lote só (`setPlayParticipantPartners`, auditoria
+  `game_day_play_partners_set`); quem perde o parceiro porque ele entrou
+  noutra dupla fica sem vínculo, e o resto do dia não é tocado. As duplas já
+  vinculadas entram como "combinadas" (dá para desmarcar).
+
+**O que se escolhe:** quem entra (o seletor de pessoas padrão; no evento e no
+dia de jogo todos já marcados), o tipo — aberta, mista (1 homem + 1 mulher),
+feminina, masculina; no torneio começa pela categoria da modalidade —, o
+critério e "Não pôr juntos" (pares marcados na hora):
+
+| Critério | O que busca |
+|---|---|
+| Duplas parelhas entre si (padrão) | todas as duplas com soma de nível parecida |
+| Nível parecido | forte com forte, para separar por nível |
+| Forte com iniciante | cada dupla com alguém da metade de cima e alguém da de baixo, à mesma distância |
+
+**Como calcula** (`planner/domain/pairs.js`, `suggestPairs`, puro): o nível é
+o da régua 2.0–8.0 (`useUnifiedLevels` no torneio; no dia de jogo
+`playLevelOrNull`, que já soma o nível da conta e o declarado do convidado).
+Começa pelo encaixe ótimo conhecido de cada critério, em ordem de nível, e
+melhora por trocas de parceiro entre duplas (e com quem está de fora)
+enquanto o custo cair — cada troca custa O(1), e 120 pessoas cabem com folga
+no celular (teste). Duplas combinadas não se mexem; "não pôr juntos" pesa
+tanto que só fica se não houver saída (e aparece marcado). **Nível
+desconhecido entra no meio** (a mediana dos conhecidos; sem nenhum, 3,5) e a
+dupla sai com o aviso. Quem sobra sai com o motivo: número ímpar, sobra de um
+sexo na mista, sexo que não cabe no tipo, ou sexo de jogo não informado (na
+mista e nas de um sexo só).
+
+**Ajuste à mão:** toca-se numa pessoa e depois noutra, e as duas trocam de
+lugar — entre duplas ou com quem ficou de fora. Depois de cada troca o
+domínio reconfere (`describePairs`), e a dupla que deixou de caber no tipo ou
+juntou quem foi marcado para não ficar junto aparece com o aviso. Nada é
+gravado sem **Confirmar**, que mostra quantas duplas vão valer e quantas têm
+aviso. **Zero regra nova, zero campo novo, zero índice.**

@@ -37,6 +37,7 @@ import { isPlayFormat, isAmericanoLiveFormat } from '@/modules/clubs/domain/game
 import GameDayRulesCard from '@/v2/components/games/GameDayRulesCard';
 import GameDaySettingsCard from '@/v2/components/games/GameDaySettingsCard';
 import GameDayLineControlCard from '@/v2/components/games/GameDayLineControlCard';
+import GameDayPairsCard from '@/v2/components/games/GameDayPairsCard';
 import GameDayWallCard from '@/v2/components/games/GameDayWallCard';
 import GameDayInviteLinkCard from '@/v2/components/games/GameDayInviteLinkCard';
 import GameDayFinanceCard from '@/v2/components/games/GameDayFinanceCard';
@@ -130,6 +131,9 @@ export default function GameDayModule({ gameDay, podeGerenciar = false }) {
       {/* Controle de linhas por câmera (flag `line_control`): some sozinho
           quando a flag está desligada. */}
       <GameDayLineControlCard gameDay={gameDay} />
+      {/* Sugerir duplas (flag `format_planner`): só para quem conduz e nos
+          formatos em que a dupla vinculada vale. */}
+      <GameDayPairsCard gameDay={gameDay} />
       <Miolo gameDay={gameDay} podeGerenciar={podeGerenciar} />
       {/* Mural (flag `event_wall`): fotos e recados do dia. O dia de clube
           usa o mural do evento e não mostra o cartão. */}
