@@ -33,6 +33,7 @@ import { listRegistrations } from '@/modules/tournament/services/registrationSer
 import { categorizeBoardMatches } from '@/modules/tournament/domain/tournamentBoard';
 import { TournamentTelaoLines } from '@/v2/components/linecall/TelaoLineTicker';
 import { t, fmtData } from '@/core/i18n';
+import ExceptionBadge from '@/modules/tournament/components/ExceptionBadge';
 
 function regLabel(reg) {
   if (!reg) return '';
@@ -209,6 +210,7 @@ export default function Telao({ tournamentId: idDoEvento } = {}) {
                         <span className="flex items-center gap-2">
                           {m.modality_name}
                           {m.group && <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold text-acid">{m.group}</span>}
+                          <ExceptionBadge match={m} />
                         </span>
                         {m.court && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" /> {courtLabel(m)}</span>}
                       </div>
@@ -238,6 +240,7 @@ export default function Telao({ tournamentId: idDoEvento } = {}) {
                         <span className="flex items-center gap-1.5">
                           {m.modality_name}
                           {m.group && <span className="rounded-full bg-white/10 px-1.5 py-0.5 font-semibold text-acid">{m.group}</span>}
+                          <ExceptionBadge match={m} />
                         </span>
                         <span>{m.court ? courtLabel(m) : ''} {timeText(m.scheduled_at)}</span>
                       </div>
@@ -259,6 +262,7 @@ export default function Telao({ tournamentId: idDoEvento } = {}) {
                     <div key={m.id} className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 p-3">
                       <div className="min-w-0">
                         {m.group && <div className="mb-0.5 text-[11px] font-semibold uppercase tracking-wide text-acid/80">{m.group}</div>}
+                        <ExceptionBadge match={m} className="mb-0.5" />
                         <div className="truncate text-base font-semibold">{m.side_a_label}</div>
                         <div className="truncate text-base text-gray-300">{m.side_b_label}</div>
                       </div>

@@ -62,12 +62,14 @@ export default function StageExplanation({
   // simula a mistura, por isso é memorizada).
   etapaCount,
   maxPerGroup,
+  // Americano com a exceção do jogo de complemento (docs/61).
+  americanoComplement = false,
   showStats = true,
   showAlternatives = true,
 }) {
   const explanation = useMemo(() => (stageType ? explainStage({
-    stageType, playerCount, groupCount, seedCount, qualifiersPerGroup, legs, etapaCount, maxPerGroup,
-  }) : null), [stageType, playerCount, groupCount, seedCount, qualifiersPerGroup, legs, etapaCount, maxPerGroup]);
+    stageType, playerCount, groupCount, seedCount, qualifiersPerGroup, legs, etapaCount, maxPerGroup, americanoComplement,
+  }) : null), [stageType, playerCount, groupCount, seedCount, qualifiersPerGroup, legs, etapaCount, maxPerGroup, americanoComplement]);
   if (!stageType || !explanation) return null;
   const alternativas = (showAlternatives && stageType === TOURNAMENT_STAGE_TYPE.GROUPS)
     ? suggestGroupPlans(playerCount, { qualifiersPerGroup, legs, limit: 3 })

@@ -1,0 +1,349 @@
+/**
+ * EXCEÇÕES À REGRA do Americano — o caso do número de atletas que não fecha.
+ *
+ * No Americano cada atleta joga UMA vez com cada outro atleta como parceiro.
+ * São C(N,2) duplas e cada jogo fecha duas, então a conta só fecha quando
+ * C(N,2) é par: N ≡ 0 ou 1 (mod 4). Com 6, 7, 10, 11, 14, 15… sobra
+ * exatamente UMA dupla, e o sorteio recusava (`americanoMatchCount`).
+ *
+ * A exceção (escolha de quem organiza, nunca automática): a escala joga todas
+ * as duplas menos uma, e a dupla que sobrou faz um JOGO DE COMPLEMENTO contra
+ * dois atletas "emprestados" — por padrão os dois últimos colocados, depois
+ * de todos os critérios de desempate. Quem organiza também escolhe como esse
+ * jogo conta na classificação dos emprestados:
+ *  - `drop_worst` (padrão): o pior jogo de cada emprestado é descartado, e
+ *    todos terminam com o mesmo número de jogos contados;
+ *  - `count_all`: todos os jogos contam (os emprestados ficam com um a mais);
+ *  - `only_pair`: o complemento conta só para a dupla que faltava.
+ * No rating e no DUPR todo jogo vale normalmente (decisão do dono,
+ * 2026-12-09) — esta conta mexe só na CLASSIFICAÇÃO do torneio.
+ *
+ * Onde mora: `tournament_modalities.stages[i].exceptions[]` (campo opcional) e
+ * `tournament_matches.exception` no jogo de complemento. Zero regra nova.
+ *
+ * PURO. Sem React, sem Firebase.
+ */
+import { t, tk } from '@/core/i18n';
+import { seededRng, shuffle } from './drawPrimitives.js';
+import { getMatchResult } from './scoring.js';
+import { MATCH_STATUS, TOURNAMENT_STAGE_TYPE } from './constants.js';
+
+export const EXCEPTION_KIND = Object.freeze({
+  AMERICANO_COMPLEMENT: 'americano_complement',
+});
+
+/** Quem joga contra a dupla que faltou. Valores gravados: nunca renomeie. */
+export const COMPLEMENT_OPPONENTS = Object.freeze({
+  WORST: 'worst',
+  RANDOM: 'random',
+  MANUAL: 'manual',
+});
+
+/** Como o complemento conta para os emprestados. Valores gravados. */
+export const COMPLEMENT_COUNT = Object.freeze({
+  DROP_WORST: 'drop_worst',
+  COUNT_ALL: 'count_all',
+  ONLY_PAIR: 'only_pair',
+});
+
+export const COMPLEMENT_OPPONENTS_LABELS = Object.freeze({
+  [COMPLEMENT_OPPONENTS.WORST]: tk('Os dois últimos colocados'),
+  [COMPLEMENT_OPPONENTS.RANDOM]: tk('Dois atletas sorteados'),
+  [COMPLEMENT_OPPONENTS.MANUAL]: tk('Dois atletas escolhidos pela organização'),
+});
+
+export const COMPLEMENT_COUNT_LABELS = Object.freeze({
+  [COMPLEMENT_COUNT.DROP_WORST]: tk('Descartar o pior jogo de quem foi chamado'),
+  [COMPLEMENT_COUNT.COUNT_ALL]: tk('Contar todos os jogos'),
+  [COMPLEMENT_COUNT.ONLY_PAIR]: tk('Contar só para a dupla que faltou'),
+});
+
+const valido = (obj, v, padrao) => (Object.values(obj).includes(v) ? v : padrao);
+
+/** O número de atletas fecha um Americano? (N ≡ 0 ou 1 mod 4, N ≥ 4) */
+export function americanoFits(n) {
+  const k = Math.trunc(Number(n) || 0);
+  return k >= 4 && (k * (k - 1)) % 4 === 0;
+}
+
+/** O número de atletas pede a exceção do complemento (6, 7, 10, 11…). */
+export function americanoNeedsComplement(n) {
+  const k = Math.trunc(Number(n) || 0);
+  return k >= 6 && !americanoFits(k);
+}
+
+/** Os números que fecham mais perto de N (um abaixo e um acima). */
+export function nearestAmericanoSizes(n) {
+  const k = Math.trunc(Number(n) || 0);
+  let abaixo = null;
+  for (let x = k - 1; x >= 4; x -= 1) if (americanoFits(x)) { abaixo = x; break; }
+  let acima = k + 1;
+  while (!americanoFits(acima)) acima += 1;
+  return { below: abaixo, above: acima };
+}
+
+/**
+ * Lista de exceções gravada numa fase, normalizada. Só os tipos conhecidos
+ * ficam; um por tipo.
+ * @param {any} raw
+ * @returns {Array<object>}
+ */
+export function normalizeExceptions(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const vistos = new Set();
+  raw.forEach((e) => {
+    if (!e || e.kind !== EXCEPTION_KIND.AMERICANO_COMPLEMENT || vistos.has(e.kind)) return;
+    vistos.add(e.kind);
+    out.push({
+      kind: e.kind,
+      opponents: valido(COMPLEMENT_OPPONENTS, e.opponents, COMPLEMENT_OPPONENTS.WORST),
+      count: valido(COMPLEMENT_COUNT, e.count, COMPLEMENT_COUNT.DROP_WORST),
+    });
+  });
+  return out;
+}
+
+/** A exceção do complemento, se a fase (Americano) a tem; senão `null`. */
+export function americanoComplementOf(phase) {
+  if (!phase || phase.type !== TOURNAMENT_STAGE_TYPE.AMERICANO) return null;
+  return normalizeExceptions(phase.exceptions)
+    .find((e) => e.kind === EXCEPTION_KIND.AMERICANO_COMPLEMENT) || null;
+}
+
+/** As fases com a exceção ligada/desligada (para gravar em `stages`). */
+export function stagesWithComplement(stages, stageIndex, exception) {
+  return (Array.isArray(stages) ? stages : []).map((s, i) => {
+    if (i !== stageIndex) return s;
+    const outras = normalizeExceptions(s?.exceptions)
+      .filter((e) => e.kind !== EXCEPTION_KIND.AMERICANO_COMPLEMENT);
+    const lista = exception
+      ? [...outras, normalizeExceptions([{ ...exception, kind: EXCEPTION_KIND.AMERICANO_COMPLEMENT }])[0]]
+      : outras;
+    const { exceptions: _antigo, ...resto } = s || {};
+    return lista.length > 0 ? { ...resto, exceptions: lista } : resto;
+  });
+}
+
+/** É o jogo de complemento? */
+export function isComplementMatch(m) {
+  return m?.exception?.kind === EXCEPTION_KIND.AMERICANO_COMPLEMENT;
+}
+
+const idsDoLado = (m, lado) => {
+  const ids = m?.[lado === 'a' ? 'side_a_ids' : 'side_b_ids'];
+  if (Array.isArray(ids) && ids.length) return ids.map(String);
+  const bruto = m?.[lado === 'a' ? 'side_a' : 'side_b'];
+  if (Array.isArray(bruto)) return bruto.map(String);
+  if (bruto == null) return [];
+  return String(bruto).split('+').map((s) => s.trim()).filter(Boolean);
+};
+const chaveDupla = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+const encerrado = (m) => m?.status === MATCH_STATUS.FINISHED || m?.status === MATCH_STATUS.WALKOVER;
+
+/**
+ * As duplas que a escala deixou de fora, grupo a grupo (`m.group`; sem grupo,
+ * a fase inteira). `covered` diz se o jogo de complemento já existe.
+ *
+ * @param {Array<object>} matches jogos da fase
+ * @returns {Array<{ group: string|null, pair: [string, string], covered: boolean, players: string[], regularDone: boolean }>}
+ */
+export function americanoMissingPairs(matches) {
+  const grupos = new Map();
+  const grupoDe = (m) => {
+    const k = m?.group || '';
+    if (!grupos.has(k)) grupos.set(k, { jogadores: new Set(), duplas: new Set(), cobertas: new Set(), pendentes: 0 });
+    return grupos.get(k);
+  };
+  (matches || []).forEach((m) => {
+    const g = grupoDe(m);
+    if (isComplementMatch(m)) {
+      const [a, b] = (m.exception.pair || []).map(String);
+      if (a && b) g.cobertas.add(chaveDupla(a, b));
+      return;
+    }
+    if (!encerrado(m)) g.pendentes += 1;
+    ['a', 'b'].forEach((lado) => {
+      const ids = idsDoLado(m, lado);
+      ids.forEach((id) => g.jogadores.add(id));
+      if (ids.length === 2) g.duplas.add(chaveDupla(ids[0], ids[1]));
+    });
+  });
+  const out = [];
+  grupos.forEach((g, k) => {
+    const jogadores = [...g.jogadores].sort();
+    for (let i = 0; i < jogadores.length; i += 1) {
+      for (let j = i + 1; j < jogadores.length; j += 1) {
+        const chave = chaveDupla(jogadores[i], jogadores[j]);
+        if (g.duplas.has(chave)) continue;
+        out.push({
+          group: k || null,
+          pair: [jogadores[i], jogadores[j]],
+          covered: g.cobertas.has(chave),
+          players: jogadores,
+          regularDone: g.pendentes === 0,
+        });
+      }
+    }
+  });
+  return out;
+}
+
+/**
+ * Os dois adversários do jogo de complemento.
+ *
+ * @param {{ ranked: string[], pair: string[], rule: string, manual?: string[], seed?: string }} p
+ *   `ranked`: ids na ordem da classificação (1º primeiro), com todos os
+ *   critérios de desempate já aplicados.
+ * @returns {{ borrowed?: [string, string], error?: string }}
+ */
+export function pickComplementOpponents({ ranked = [], pair = [], rule, manual = [], seed = 'complemento' } = {}) {
+  const fora = new Set(pair.map(String));
+  const elegiveis = ranked.map(String).filter((id) => !fora.has(id));
+  if (elegiveis.length < 2) return { error: tk('Não há atletas suficientes para o jogo de complemento.') };
+  if (rule === COMPLEMENT_OPPONENTS.MANUAL) {
+    const escolha = [...new Set((manual || []).map(String))];
+    if (escolha.length !== 2 || !escolha.every((id) => elegiveis.includes(id))) {
+      return { error: tk('Escolha dois atletas do grupo, diferentes dos dois da dupla que faltou.') };
+    }
+    return { borrowed: escolha };
+  }
+  if (rule === COMPLEMENT_OPPONENTS.RANDOM) {
+    const sorteados = shuffle(elegiveis, seededRng(seed)).slice(0, 2);
+    return { borrowed: sorteados };
+  }
+  // Os dois últimos: o penúltimo e o último da tabela, fora a dupla.
+  return { borrowed: elegiveis.slice(-2) };
+}
+
+/**
+ * Os jogos de complemento a criar agora.
+ *
+ * @param {{
+ *   matches: object[],
+ *   standings: Array<string[]>,  ids de cada tabela da fase, na ordem da classificação
+ *   rule: string, manual?: string[], seed?: string,
+ * }} p
+ * @returns {{ matches: object[], error?: string }}
+ */
+export function planComplementMatches({ matches = [], standings = [], rule, manual = [], seed = 'complemento' } = {}) {
+  const faltando = americanoMissingPairs(matches).filter((f) => !f.covered);
+  if (faltando.length === 0) return { matches: [], error: tk('Nenhuma dupla ficou de fora: não há jogo de complemento a gerar.') };
+  if (rule === COMPLEMENT_OPPONENTS.MANUAL && faltando.length > 1) {
+    return { matches: [], error: tk('A escolha manual vale para um jogo de complemento por vez.') };
+  }
+  const out = [];
+  for (const f of faltando) {
+    if (rule === COMPLEMENT_OPPONENTS.WORST && !f.regularDone) {
+      return { matches: [], error: tk('Os dois últimos colocados só são conhecidos quando todos os jogos do grupo terminarem.') };
+    }
+    const tabela = standings.find((ids) => ids.map(String).includes(f.pair[0])) || f.players;
+    const { borrowed, error } = pickComplementOpponents({
+      ranked: tabela, pair: f.pair, rule, manual, seed: `${seed}:${f.group || ''}`,
+    });
+    if (error) return { matches: [], error };
+    const doGrupo = matches.filter((m) => (m.group || null) === f.group);
+    const ultimaRodada = Math.max(0, ...doGrupo.map((m) => Number(m.round) || 0));
+    out.push({
+      group: f.group,
+      round: ultimaRodada + 1,
+      position: 1,
+      side_a: f.pair,
+      side_b: borrowed,
+      exception: {
+        kind: EXCEPTION_KIND.AMERICANO_COMPLEMENT,
+        pair: f.pair,
+        borrowed,
+        opponents: valido(COMPLEMENT_OPPONENTS, rule, COMPLEMENT_OPPONENTS.WORST),
+      },
+    });
+  }
+  return { matches: out };
+}
+
+/**
+ * O que a CLASSIFICAÇÃO deixa de contar por causa do complemento: devolve
+ * `(jogo, id) => boolean` ou `null` (nada a pular). Vale para os
+ * emprestados; a dupla que faltou sempre conta o complemento.
+ *
+ * O "pior jogo" é o do ponto de vista do atleta: derrota antes de vitória,
+ * depois o pior saldo, depois menos pontos feitos. Empatado com o próprio
+ * complemento, sai o complemento.
+ *
+ * @param {Array<object>} matches jogos de UMA tabela
+ * @param {object|Function} scoringConfig
+ * @param {string} [countMode] o da fase; ausente ⇒ o gravado no jogo ⇒ `drop_worst`
+ */
+export function complementSkip(matches, scoringConfig, countMode) {
+  const complementos = (matches || []).filter((m) => isComplementMatch(m) && encerrado(m));
+  if (complementos.length === 0) return null;
+  const pular = new Map();
+  const marca = (m, id) => {
+    if (!pular.has(m)) pular.set(m, new Set());
+    pular.get(m).add(String(id));
+  };
+  const resultado = (m) => getMatchResult(m, typeof scoringConfig === 'function' ? scoringConfig(m) : scoringConfig);
+  const pontos = (m, lado) => (m.games || []).reduce((s, g) => s + (Number(g?.[lado]) || 0), 0);
+
+  complementos.forEach((c) => {
+    const modo = valido(COMPLEMENT_COUNT, countMode || c.exception?.count, COMPLEMENT_COUNT.DROP_WORST);
+    if (modo === COMPLEMENT_COUNT.COUNT_ALL) return;
+    const emprestados = (c.exception?.borrowed || []).map(String);
+    if (modo === COMPLEMENT_COUNT.ONLY_PAIR) {
+      emprestados.forEach((id) => marca(c, id));
+      return;
+    }
+    emprestados.forEach((id) => {
+      let pior = null;
+      let chavePior = null;
+      (matches || []).forEach((m) => {
+        if (!encerrado(m)) return;
+        const lado = idsDoLado(m, 'a').includes(id) ? 'a' : (idsDoLado(m, 'b').includes(id) ? 'b' : null);
+        if (!lado) return;
+        const r = resultado(m);
+        if (!r.finished) return;
+        const outro = lado === 'a' ? 'b' : 'a';
+        const chave = [r.winner === lado ? 1 : 0, pontos(m, lado) - pontos(m, outro), pontos(m, lado)];
+        const menor = !chavePior
+          || chave[0] < chavePior[0]
+          || (chave[0] === chavePior[0] && (chave[1] < chavePior[1]
+            || (chave[1] === chavePior[1] && (chave[2] < chavePior[2]
+              || (chave[2] === chavePior[2] && m === c)))));
+        if (menor) { pior = m; chavePior = chave; }
+      });
+      if (pior) marca(pior, id);
+    });
+  });
+  if (pular.size === 0) return null;
+  return (m, id) => Boolean(pular.get(m)?.has(String(id)));
+}
+
+/**
+ * O texto da exceção — o MESMO na aba de sorteio, na classificação, na página
+ * pública, no telão e na impressão. Toda tela que mostra o selo usa este.
+ *
+ * @param {object|null} exception a de `americanoComplementOf`
+ * @returns {{ title: string, lines: string[] }|null}
+ */
+export function describeAmericanoComplement(exception) {
+  if (!exception) return null;
+  const adversarios = {
+    [COMPLEMENT_OPPONENTS.WORST]: t('os dois últimos colocados, depois de todos os critérios de desempate'),
+    [COMPLEMENT_OPPONENTS.RANDOM]: t('dois atletas sorteados'),
+    [COMPLEMENT_OPPONENTS.MANUAL]: t('dois atletas escolhidos pela organização'),
+  }[exception.opponents];
+  const contagem = {
+    [COMPLEMENT_COUNT.DROP_WORST]: t('Para os dois chamados, o pior dos seus jogos é descartado na classificação: todos terminam com o mesmo número de jogos contados.'),
+    [COMPLEMENT_COUNT.COUNT_ALL]: t('Todos os jogos contam na classificação, inclusive o de complemento: os dois chamados ficam com um jogo a mais.'),
+    [COMPLEMENT_COUNT.ONLY_PAIR]: t('O jogo de complemento conta só para a dupla que faltou; para os dois chamados ele não entra na classificação.'),
+  }[exception.count];
+  return {
+    title: t('Americano com jogo de complemento'),
+    lines: [
+      t('O número de atletas não permite que todas as duplas joguem exatamente uma vez: sempre sobra uma dupla, e os dois atletas dela fazem um jogo a menos.'),
+      t('Para compensar, essa dupla faz um jogo de complemento contra {adversarios}.', { adversarios }),
+      contagem,
+      t('No rating e no DUPR todos os jogos valem normalmente.'),
+    ],
+  };
+}

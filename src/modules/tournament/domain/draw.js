@@ -433,10 +433,13 @@ function americanoCircleInit(n) {
  *   `oppCost` = Σ (confrontos(i,j) − 2)² (0 = equilíbrio perfeito);
  *   `gameList` = jogos como par de duplas (cada dupla é [iJogador, jJogador]).
  */
-function optimizeAmericanoOpponents(n, seed) {
-  const { pairs, games } = americanoCircleInit(n);
+function optimizeAmericanoOpponents(n, seed, init = null) {
+  // `init` (opcional): ponto de partida já casado. A escala quase completa
+  // (N ≡ 2 ou 3 mod 4, uma dupla de fora) entra por aqui — o círculo só serve
+  // ao Americano exato.
+  const { pairs, games } = init || americanoCircleInit(n);
   const nPairs = (n * (n - 1)) / 2;
-  const totalGames = nPairs / 2;
+  const totalGames = games.length;
   const idx = (a, b) => (a < b ? a * n + b : b * n + a);
   const sq = (x) => x * x;
 
@@ -616,6 +619,66 @@ function americanoRoundCount(gameList, n) {
 }
 
 /**
+ * Ponto de partida da escala QUASE completa (exceção à regra, N ≡ 2 ou 3 mod 4):
+ * C(N,2) é ímpar, então sempre sobra UMA dupla. Casa todas as outras duplas em
+ * jogos de 4 atletas distintos (casamento guloso numa ordem sorteada) e, se
+ * sobrar mais de uma, conserta trocando metades com um jogo já formado. A
+ * dupla que sobra é a que joga o jogo de complemento (`americanoExceptions.js`).
+ *
+ * @param {number} n
+ * @param {() => number} rng
+ * @returns {{ pairs: Array<[number, number]>, games: Array<[number, number]> }|null}
+ */
+export function americanoNearCompleteInit(n, rng) {
+  const pairs = [];
+  for (let a = 0; a < n; a += 1) for (let b = a + 1; b < n; b += 1) pairs.push([a, b]);
+  for (let tentativa = 0; tentativa < 50; tentativa += 1) {
+    const order = shuffle(pairs.map((_, i) => i), rng);
+    const used = new Uint8Array(pairs.length);
+    const games = [];
+    for (let i = 0; i < order.length; i += 1) {
+      const p = order[i];
+      if (used[p]) continue;
+      for (let j = i + 1; j < order.length; j += 1) {
+        const q = order[j];
+        if (!used[q] && americanoDisjoint(pairs[p], pairs[q])) {
+          used[p] = 1;
+          used[q] = 1;
+          games.push([p, q]);
+          break;
+        }
+      }
+    }
+    const soltas = order.filter((p) => !used[p]);
+    // Conserto: duas duplas soltas que se tocam trocam de lugar com as metades
+    // de um jogo já formado (u com uma metade, v com a outra).
+    while (soltas.length > 1) {
+      const u = soltas.pop();
+      const v = soltas.pop();
+      let feito = false;
+      for (let g = 0; g < games.length && !feito; g += 1) {
+        const [p, q] = games[g];
+        if (americanoDisjoint(pairs[u], pairs[p]) && americanoDisjoint(pairs[v], pairs[q])) {
+          games[g] = [u, p];
+          games.push([v, q]);
+          feito = true;
+        } else if (americanoDisjoint(pairs[u], pairs[q]) && americanoDisjoint(pairs[v], pairs[p])) {
+          games[g] = [u, q];
+          games.push([v, p]);
+          feito = true;
+        }
+      }
+      if (!feito) {
+        soltas.push(v, u);
+        break;
+      }
+    }
+    if (soltas.length === 1) return { pairs, games };
+  }
+  return null;
+}
+
+/**
  * Monta a melhor escala da Americana para N jogadores (índices 0..N−1):
  * roda o otimizador várias vezes (restarts determinísticos) e escolhe a escala
  * que melhor atende, NESTA ORDEM de prioridade:
@@ -636,12 +699,14 @@ function americanoRoundCount(gameList, n) {
  * @param {{ gender: Array<0|1|null>, level: Array<number|null> }|null} meta
  * @returns {{ oppCost: number, gameList: Array<[[number,number],[number,number]]> }}
  */
-function buildAmericanoSchedule(n, seed, meta) {
+function buildAmericanoSchedule(n, seed, meta, makeInit = null) {
   const restarts = n <= 13 ? 12 : n <= 20 ? 6 : 3;
   const idealRounds = n % 2 === 0 ? n - 1 : n;
   let champion = null;
   for (let k = 0; k < restarts; k += 1) {
-    const { oppCost, gameList } = optimizeAmericanoOpponents(n, `${seed}:${k}`);
+    const init = makeInit ? makeInit(k) : null;
+    if (makeInit && !init) continue;
+    const { oppCost, gameList } = optimizeAmericanoOpponents(n, `${seed}:${k}`, init);
     const rounds = americanoRoundCount(gameList, n);
     const secCost = americanoSecondaryCost(gameList, meta);
     // ordenação lexicográfica (oppCost, rounds, secCost) num único número:
@@ -655,6 +720,7 @@ function buildAmericanoSchedule(n, seed, meta) {
     // (totalmente paralelizável) e sem penalidade secundária.
     if (oppCost === 0 && rounds === idealRounds && secCost === 0) break;
   }
+  if (!champion) throw new Error(t('Não foi possível montar a escala do Americano com {n} jogadores.', { n }));
   return { oppCost: champion.oppCost, gameList: champion.gameList };
 }
 
@@ -898,13 +964,17 @@ function americanoOptimizeAssignment(n, rounds, meta, rng) {
  * @returns {Array<{ round: number, side_a: [string, string], side_b: [string, string] }>}
  */
 export function buildAmericanoRotation(playerIds, options = {}) {
-  const { seed = 'americano', playerMeta = null } = options;
+  const { seed = 'americano', playerMeta = null, allowIncomplete = false } = options;
   const n = playerIds.length;
   if (n < 4) {
     throw new Error(t('Americano exige no mínimo 4 jogadores.'));
   }
   const { exact, reason } = americanoMatchCount(n);
-  if (!exact) {
+  // EXCEÇÃO À REGRA (escolhida por quem organiza, `americanoExceptions.js`):
+  // N ≡ 2 ou 3 mod 4 joga todas as duplas menos UMA, que depois faz o jogo de
+  // complemento. Sem a exceção, o número que não fecha continua recusado.
+  const incompleto = !exact && allowIncomplete && n >= 6;
+  if (!exact && !incompleto) {
     throw new Error(
       reason ||
         t('O formato Americano exige um número de inscritos que permita formar todas as duplas exatamente uma vez (N ≡ 0 ou 1 mod 4: 4, 5, 8, 9, 12, 13, 16, 17…). Com {n} inscritos não é possível gerar todos os jogos sem deixar duplas de fora.', { n }),
@@ -939,7 +1009,7 @@ export function buildAmericanoRotation(playerIds, options = {}) {
   // quadras em paralelo com espera uniforme. O mapeamento jogador→índice é
   // escolhido para aproximar o equilíbrio de gênero/nível, sem afetar as regras
   // absolutas (permutar rótulos as preserva).
-  const whist = americanoWhistRounds(n);
+  const whist = incompleto ? null : americanoWhistRounds(n);
   if (whist) {
     const slot = americanoOptimizeAssignment(n, whist, meta, seededRng(`${seed}:assign`));
     const matches = [];
@@ -959,7 +1029,10 @@ export function buildAmericanoRotation(playerIds, options = {}) {
   // não-primo): otimização heurística que preserva a parceria única e equilibra
   // ao máximo os adversários. Mantém o sistema funcionando para qualquer N
   // válido, ainda que sem a resolubilidade perfeita das tabelas.
-  const { gameList } = buildAmericanoSchedule(n, seed, meta);
+  const makeInit = incompleto
+    ? (k) => americanoNearCompleteInit(n, seededRng(`${seed}:quase:${k}`))
+    : null;
+  const { gameList } = buildAmericanoSchedule(n, seed, meta, makeInit);
   const baseMatches = gameList.map(([sideA, sideB]) => ({
     side_a: [players[sideA[0]], players[sideA[1]]],
     side_b: [players[sideB[0]], players[sideB[1]]],
@@ -1003,6 +1076,8 @@ export function generateDraw(input) {
     playerMeta = null,
     // Ida e volta dentro do grupo / dos pontos corridos. Aditivo: 1 por padrão.
     legs = 1,
+    // Americano com a exceção do jogo de complemento (N ≡ 2 ou 3 mod 4).
+    americanoIncomplete = false,
   } = input;
 
   if (stageType === 'americano') {
@@ -1011,9 +1086,16 @@ export function generateDraw(input) {
         t('O formato Americano (rotação de duplas) só é compatível com inscrição individual (Simples). Para inscrição em Duplas, escolha Pontos corridos, Fase de grupos, Chaves, Dupla eliminação ou Sistema suíço.'),
       );
     }
+    // A exceção do complemento é de um turno só: com ida e volta a dupla que
+    // sobra ficaria dois jogos atrás, e um complemento não a compensa.
+    if (americanoIncomplete && legs === 2 && !americanoMatchCount(participants.length).exact) {
+      throw new Error(t('O jogo de complemento vale para o Americano de um turno só. Use um turno ou ajuste o número de inscritos.'));
+    }
     return {
       stageType: 'americano',
-      matches: withReturnLeg(buildAmericanoRotation(participants, { seed, playerMeta }), legs),
+      matches: withReturnLeg(buildAmericanoRotation(participants, {
+        seed, playerMeta, allowIncomplete: americanoIncomplete,
+      }), legs),
     };
   }
   if (stageType === 'mexicano') {

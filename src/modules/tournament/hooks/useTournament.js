@@ -78,6 +78,7 @@ import {
   advanceToNextPhase,
   listPhaseGroups,
   movePhaseEntrantBetweenGroups,
+  createAmericanoComplement,
 } from '../services/phaseService';
 import { computeModalityRankingStructured } from '../services/rankingService';
 import { getMyTournamentHistory } from '../services/participationService';
@@ -870,6 +871,23 @@ export function useAdvanceStage(modalityId) {
   return useMutation({
     mutationFn: ({ tournamentId, stageIndex = 0, modality, tournament }) =>
       advanceStage(tournamentId, modalityId, stageIndex, modality, tournament, user),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['matches', modalityId] });
+      qc.invalidateQueries({ queryKey: ['all-matches', modalityId] });
+      qc.invalidateQueries({ queryKey: ['matches-tournament'] });
+      qc.invalidateQueries({ queryKey: ['ranking', modalityId] });
+      qc.invalidateQueries({ queryKey: ['ranking-structured', modalityId] });
+    },
+  });
+}
+
+/** Exceção do Americano: grava o jogo de complemento da dupla que faltou. */
+export function useCreateAmericanoComplement(modalityId) {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tournamentId, stageIndex = 0, manualIds }) =>
+      createAmericanoComplement({ tournamentId, modalityId, stageIndex, manualIds }, user),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['matches', modalityId] });
       qc.invalidateQueries({ queryKey: ['all-matches', modalityId] });

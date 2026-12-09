@@ -23,6 +23,7 @@ import { useDocumentMeta } from '@/core/seo/useDocumentMeta';
 import ShareCardButton from '@/modules/sharing/components/ShareCardButton';
 import PodiumBlock from '@/v2/components/trophies/PodiumBlock';
 import TournamentGallery from '@/modules/tournament/components/TournamentGallery';
+import ExceptionBadge, { ExceptionNote } from '@/modules/tournament/components/ExceptionBadge';
 import { V2ErrorState } from '@/v2/ui/primitives';
 import BrandMark from '@/v2/ui/BrandMark';
 import V2BracketTree from '@/v2/components/tournament/V2BracketTree';
@@ -468,6 +469,7 @@ function PublicModalityBlock({ tournament, modality }) {
                     {t('Fase')} {phase.stageIndex + 1}{phase.typeLabel ? ` · ${phase.typeLabel}` : ''}
                   </div>
                 )}
+                <ExceptionNote exception={phase.exception} />
                 {phase.groups.filter((g) => (g.rows || []).length > 0).map((group, gi) => (
                   <div key={group.name || gi} className="space-y-2">
                     {group.name && (
@@ -529,7 +531,7 @@ function PublicModalityBlock({ tournament, modality }) {
                   {jogosEmLista.map((m) => (
                     <tr key={m.id} className="border-t">
                       {multiPhase && <td className="px-3 py-2 tabular-nums">{(m.stage_index ?? 0) + 1}</td>}
-                      <td className="px-3 py-2">{roundLabel(m)}</td>
+                      <td className="px-3 py-2">{roundLabel(m)} <ExceptionBadge match={m} /></td>
                       {jogosEmLista.some((mm) => mm.group) && (
                         <td className="px-3 py-2">{m.group || '—'}</td>
                       )}
@@ -580,6 +582,7 @@ function PublicModalityBlock({ tournament, modality }) {
                         <span className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-medium text-green-700">{t('Fase')} {(m.stage_index ?? 0) + 1}</span>
                       )}
                       <span className="rounded-full bg-paper px-2 py-0.5 text-[11px] font-medium text-gray-500">{t('Rod. {m}', { m: roundLabel(m) })}</span>
+                      <ExceptionBadge match={m} />
                       {hasGroup && (
                         <span className="rounded-full bg-paper px-2 py-0.5 text-[11px] font-medium text-gray-500">{m.group}</span>
                       )}

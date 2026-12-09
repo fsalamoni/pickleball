@@ -55,19 +55,26 @@ function getSideIds(match, sideKey) {
  * Constrói as estatísticas brutas por participante. Suporta tanto formatos
  * tradicionais (1 ID por lado: singles, doubles, grupos, mata-mata) quanto
  * americana (2 IDs por lado, créditos distribuídos individualmente).
+ *
+ * `options.skip(jogo, id)` (opcional): o jogo não conta PARA AQUELE atleta —
+ * é o jogo descartado da exceção do Americano (`americanoExceptions.js`). O
+ * jogo continua valendo para os outros três.
  */
-export function buildStandings(matches, participantIds, scoringConfig) {
+export function buildStandings(matches, participantIds, scoringConfig, options = {}) {
   const stats = new Map();
   participantIds.forEach((id) => stats.set(String(id), emptyStats(String(id))));
+  const skip = typeof options.skip === 'function' ? options.skip : null;
 
   matches.forEach((m) => {
     const configForMatch = typeof scoringConfig === 'function' ? scoringConfig(m) : scoringConfig;
     const result = getMatchResult(m, configForMatch);
     if (!result.finished) return;
 
-    const idsA = getSideIds(m, 'a');
-    const idsB = getSideIds(m, 'b');
-    if (idsA.length === 0 || idsB.length === 0) return;
+    const idsA0 = getSideIds(m, 'a');
+    const idsB0 = getSideIds(m, 'b');
+    if (idsA0.length === 0 || idsB0.length === 0) return;
+    const idsA = skip ? idsA0.filter((id) => !skip(m, id)) : idsA0;
+    const idsB = skip ? idsB0.filter((id) => !skip(m, id)) : idsB0;
 
     // Pontos a favor/contra: a soma dos games do jogo — ou, num CONFRONTO DE
     // EQUIPES, a soma dos pontos de todas as etapas (gravada no confronto).
@@ -117,9 +124,10 @@ export function buildStandings(matches, participantIds, scoringConfig) {
  * `tiebreak.js` espera. Exportado porque a progressão entre fases precisa do
  * mesmo índice — e duas construções do mesmo índice divergiriam um dia.
  */
-export function headToHeadFromMatches(matches, scoringConfig) {
+export function headToHeadFromMatches(matches, scoringConfig, options = {}) {
+  const skip = typeof options.skip === 'function' ? options.skip : null;
   return buildHeadToHead(matches, {
-    sideIds: (m, side) => getSideIds(m, side),
+    sideIds: (m, side) => (skip ? getSideIds(m, side).filter((id) => !skip(m, id)) : getSideIds(m, side)),
     result: (m) => {
       const cfg = typeof scoringConfig === 'function' ? scoringConfig(m) : scoringConfig;
       const r = getMatchResult(m, cfg);

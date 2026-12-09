@@ -33,6 +33,7 @@ import { resolveStageScoringConfig } from './scoring.js';
 import { normalizePhase, normalizePhases } from './phases.js';
 import { effectiveTiebreakOrder } from './tournamentTiebreak.js';
 import { PHASE_DIVISION_MODE, TOURNAMENT_STAGE_TYPE } from './constants.js';
+import { americanoComplementOf, complementSkip } from './americanoExceptions.js';
 
 const ROTACAO = new Set([
   TOURNAMENT_STAGE_TYPE.AMERICANO,
@@ -113,11 +114,15 @@ export function phaseStandings({ modality = null, tournament = null, stageIndex 
     teamConfig: modality?.team_config || null,
     // A ordem de desempate do TORNEIO (regras gerais) — a mesma do avanço.
     tiebreakOrder: effectiveTiebreakOrder(tournament, phase),
+    // Exceção do Americano: como o jogo de complemento conta (o modo da fase).
+    complementCount: americanoComplementOf(phase)?.count,
   };
   const tabela = (name, jogos, entrants = entrantsFromMatches(jogos, phase.type)) => ({
     name,
     ranked: rankEntrantsInGroup(entrants, jogos, scoring, opcoes),
-    headToHead: headToHeadFromMatches(jogos, scoring),
+    headToHead: headToHeadFromMatches(jogos, scoring, {
+      skip: complementSkip(jogos, scoring, opcoes.complementCount),
+    }),
   });
 
   // Americano em etapas: os grupos de cada etapa só organizam os jogos.

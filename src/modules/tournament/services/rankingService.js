@@ -12,6 +12,7 @@ import { getTournament } from './tournamentService.js';
 import { phaseStandings } from '../domain/phaseStandings.js';
 import { normalizePhase, normalizePhases, supportsGroups } from '../domain/phases.js';
 import { TOURNAMENT_STAGE_TYPE, TOURNAMENT_STAGE_TYPE_LABELS, PHASE_DIVISION_MODE } from '../domain/constants.js';
+import { americanoComplementOf } from '../domain/americanoExceptions.js';
 
 /* --------------------- Ranking estruturado (por fase/grupo) -------------- */
 
@@ -149,6 +150,8 @@ export async function computeModalityRankingStructured(modalityId) {
       isGrouped: supportsGroups(phase.type) && groups.length > 1,
       groups,
       played: true,
+      // Exceção à regra da fase (docs/61): as telas mostram o aviso inteiro.
+      exception: americanoComplementOf(phase),
     });
   }
 

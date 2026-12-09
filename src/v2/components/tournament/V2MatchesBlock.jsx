@@ -27,6 +27,7 @@ import {
 } from '@/modules/tournament/domain/constants';
 import { formatScoringSummary, resolveStageScoringConfig } from '@/modules/tournament/domain/scoring';
 import { normalizePhases } from '@/modules/tournament/domain/phases';
+import ExceptionBadge from '@/modules/tournament/components/ExceptionBadge';
 import { V2Badge, V2Button, V2Surface, V2ErrorState, V2Select } from '@/v2/ui/primitives';
 import V2Collapsible from './V2Collapsible';
 import { cn } from '@/core/lib/utils';
@@ -214,7 +215,7 @@ function MatchesTable({
               return (
                 <tr key={m.id} className={cn('border-t border-gray-100', inProgress && 'bg-amber-50/60')}>
                   {hasGroups && <td className="px-3 py-2">{m.group || '—'}</td>}
-                  <td className="px-3 py-2">{roundLabel(m)}</td>
+                  <td className="px-3 py-2">{roundLabel(m)} <ExceptionBadge match={m} /></td>
                   {hasSchedule && <td className="px-3 py-2">{m.court || '—'}</td>}
                   {hasSchedule && <td className="px-3 py-2 tabular-nums">{formatMatchTime(m.scheduled_at)}</td>}
                   <td className="px-3 py-2 align-middle"><MatchSide people={sideAPeople} fallback={sideA} win={winA} /></td>
@@ -286,6 +287,7 @@ function MatchesTable({
               <div className="mb-2 flex flex-wrap items-center gap-1.5">
                 {hasGroups && m.group && <span className="rounded-full bg-paper px-2 py-0.5 text-2xs font-medium text-gray-600">{m.group}</span>}
                 <span className="rounded-full bg-paper px-2 py-0.5 text-2xs font-medium text-gray-600">{t('Rod. {m}', { m: roundLabel(m) })}</span>
+                <ExceptionBadge match={m} />
                 {hasSchedule && m.court && <span className="rounded-full bg-paper px-2 py-0.5 text-2xs font-medium text-gray-600">{m.court}</span>}
                 {hasSchedule && m.scheduled_at && <span className="rounded-full bg-paper px-2 py-0.5 text-2xs font-medium tabular-nums text-gray-600">{formatMatchTime(m.scheduled_at)}</span>}
                 <V2Badge tone={statusTone(m.status)} className="ml-auto">{MATCH_STATUS_LABELS[m.status] || m.status}</V2Badge>

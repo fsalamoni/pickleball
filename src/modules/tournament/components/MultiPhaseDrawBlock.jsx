@@ -31,6 +31,10 @@ import {
 } from '@/modules/tournament/domain/constants';
 import { isActiveRegistration } from '@/modules/tournament/domain/checkin';
 import { normalizePhases } from '@/modules/tournament/domain/phases';
+import { computeGroupSizes } from '@/modules/tournament/domain/grouping';
+import { americanoComplementOf } from '@/modules/tournament/domain/americanoExceptions';
+import AmericanoExceptionPanel from '@/v2/components/tournament/AmericanoExceptionPanel';
+import ExceptionBadge from './ExceptionBadge';
 import { stageSupportsAdvance } from '@/modules/tournament/domain/progression';
 import { etapasProgress, etapasResumo, etapaBotaoTexto } from '@/modules/tournament/domain/americanoEtapas';
 import { CollapsibleSection } from '@/components/ui/collapsible-section';
@@ -121,6 +125,7 @@ export default function MultiPhaseDrawBlock({ tournament, modality, isAdmin }) {
             legs={phases[0].round_robin_legs}
             etapaCount={phases[0].etapa_count}
             maxPerGroup={phases[0].max_per_group}
+            americanoComplement={Boolean(americanoComplementOf(phases[0]))}
           />
         )}
 
@@ -136,6 +141,8 @@ export default function MultiPhaseDrawBlock({ tournament, modality, isAdmin }) {
             isAdmin={isAdmin}
             labelById={labelById}
             activeRegistrations={activeRegistrations}
+            savingStages={savingStages}
+            onSaveStages={handleSaveStages}
           />
         ))}
       </div>
@@ -145,7 +152,7 @@ export default function MultiPhaseDrawBlock({ tournament, modality, isAdmin }) {
 
 function PhaseSection({
   tournament, modality, phase, stageIndex, isFirst, isLast, isAdmin,
-  labelById, activeRegistrations,
+  labelById, activeRegistrations, savingStages = false, onSaveStages,
 }) {
   // Modalidade de EQUIPES: o participante é a equipe — não há substituição de
   // jogador por aqui (o elenco é editado na inscrição da equipe).
@@ -317,6 +324,29 @@ function PhaseSection({
           groupCount={groups.length || undefined}
         />
 
+        {/* EXCEÇÃO À REGRA (docs/61): o mesmo painel do ramo de fase única.
+            Nas fases seguintes, e na 1ª dividida em grupos, o número de cada
+            tabela ainda não é conhecido: a oferta fala no condicional. */}
+        <AmericanoExceptionPanel
+          modality={modality}
+          stageIndex={stageIndex}
+          playerCount={isFirst
+            ? computeGroupSizes(activeRegistrations.length, {
+              mode: phase.division_mode,
+              groupCount: phase.group_count,
+              maxPerGroup: phase.max_per_group,
+              customSizes: phase.custom_group_sizes,
+            }).sizes
+            : null}
+          matches={falhouJogos ? [] : matches}
+          matchesKnown={!falhouJogos}
+          isAdmin={isAdmin && !falhouJogos}
+          locked={Boolean(tournament?.results_locked)}
+          saving={savingStages}
+          onSave={onSaveStages}
+          labelOf={(id) => labelById.get(id) || id}
+        />
+
         {ehEtapas && etapasResumo(progEtapas) && !falhouJogos && (
           <p className="rounded-md bg-white px-2.5 py-2 text-xs font-medium text-gray-600 border border-gray-200" role="status">
             {etapasResumo(progEtapas)}
@@ -383,7 +413,10 @@ function PhaseSection({
                   <tr key={m.id} className="border-t">
                     <td className="px-2 py-1">{i + 1}</td>
                     {matches.some((mm) => mm.group) && <td className="px-2 py-1">{m.group || '—'}</td>}
-                    <td className="px-2 py-1">{roundLabel(m)}</td>
+                    <td className="px-2 py-1">
+                      {roundLabel(m)}
+                      <ExceptionBadge match={m} className="ml-1" />
+                    </td>
                     {matches.some((mm) => mm.court || mm.scheduled_at) && (
                       <td className="px-2 py-1">{m.court || '—'}</td>
                     )}

@@ -15,6 +15,7 @@
  */
 
 import { buildStandings, headToHeadFromMatches } from './ranking.js';
+import { complementSkip } from './americanoExceptions.js';
 import { rankByOfficialCriteria } from './tiebreak.js';
 import { groupLetter, computeGroupSizes, assignBalancedGroups } from './grouping.js';
 import {
@@ -65,7 +66,11 @@ export function rankEntrantsInGroup(entrants, matches, scoringConfig, options = 
     return rankTeamEntrantsInGroup(entrants, matches, options.teamConfig);
   }
   const memberIds = entrants.flatMap((e) => e.members || []);
-  const standings = buildStandings(matches, memberIds, scoringConfig);
+  // Exceção do Americano (jogo de complemento): o jogo que não conta para
+  // quem foi chamado sai da conta DELE. `options.complementCount` é o modo da
+  // fase; ausente, vale o gravado no jogo. Sem complemento, `null`.
+  const skip = complementSkip(matches, scoringConfig, options.complementCount);
+  const standings = buildStandings(matches, memberIds, scoringConfig, { skip });
   const byId = new Map(standings.map((s) => [String(s.participant_id), s]));
 
   const withStats = entrants.map((e, index) => {
@@ -101,7 +106,7 @@ export function rankEntrantsInGroup(entrants, matches, scoringConfig, options = 
   // INSCRIÇÃO (o que aparece no jogo). Um entrant pode ter mais de um membro
   // (dupla formada por classificação), então o confronto do entrant é o
   // confronto de qualquer um dos seus membros.
-  const headToHead = headToHeadFromMatches(matches, scoringConfig);
+  const headToHead = headToHeadFromMatches(matches, scoringConfig, { skip });
   const ordenados = rankByOfficialCriteria(
     withStats.map((w) => ({ ...w.stats, __w: w })),
     {

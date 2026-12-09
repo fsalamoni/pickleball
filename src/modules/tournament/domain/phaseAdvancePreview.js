@@ -30,6 +30,7 @@
 import { TOURNAMENT_STAGE_TYPE, TOURNAMENT_STAGE_TYPE_LABELS } from './constants.js';
 import { americanoMatchCount } from './draw.js';
 import { etapaGroupSizes } from './americanoEtapas.js';
+import { americanoComplementOf } from './americanoExceptions.js';
 import { buildNextPhaseEntrants } from './phaseProgression.js';
 import { t, tn } from '@/core/i18n';
 
@@ -63,7 +64,9 @@ export function phaseDrawIssues(phase, groups, { isTeam = false } = {}) {
     if (phase.type === TOURNAMENT_STAGE_TYPE.AMERICANO) {
       if (n < 4) {
         issues.push(t('o grupo "{name}" ficaria com {n} atleta(s), e o Americano exige ao menos 4', { name, n }));
-      } else if (!americanoMatchCount(n).exact) {
+      } else if (!americanoMatchCount(n).exact && !(americanoComplementOf(phase) && n >= 6)) {
+        // Com a exceção do complemento (escolha de quem organiza), 6, 7, 10,
+        // 11… jogam todas as duplas menos uma, e a que sobrou faz o jogo extra.
         issues.push(
           t('o grupo "{name}" ficaria com {n} atletas, número incompatível com o Americano ', { name, n })
           + t('(use 4, 5, 8, 9, 12, 13, 16, 17…)'),

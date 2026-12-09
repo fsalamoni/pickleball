@@ -178,6 +178,17 @@ export const FEATURE_FLAG = Object.freeze({
   TOURNAMENT_PERSONAL_VIEW: 'tournament_personal_view',
 
   /**
+   * EXCEÇÕES DE FORMATO (docs/61): quando o número de inscritos não fecha o
+   * formato, a organização escolhe uma exceção à regra, que aparece SEMPRE
+   * com o aviso "Exceção à regra" e a descrição. Hoje: o Americano com jogo
+   * de complemento (7, 10, 11… inscritos). Grava só em
+   * `tournament_modalities.stages[].exceptions` e no jogo
+   * (`tournament_matches.exception`); zero coleção, zero índice, zero regra.
+   * Desligada, a opção some; o que já foi configurado continua valendo.
+   */
+  FORMAT_EXCEPTIONS: 'format_exceptions',
+
+  /**
    * LIGAS (`docs/57-LIGAS.md`) — a competição de longa duração: temporada com
    * rodadas no calendário, divisões, classificação acumulada e playoff
    * opcional, nos formatos do DUPR (duplas fixas, flexível, escadas, equipes
@@ -678,6 +689,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.TOURNAMENT_PERSONAL_VIEW]: {
     label: tk('Torneio — Minha participação e Acompanhar'),
     description: tk('Dentro de cada torneio, quem está inscrito ganha a aba "Minha participação": todos os seus jogos, de todas as categorias, em ordem de dia e horário, com fase, quadra, placar, colocação e o próximo confronto possível na chave. A aba "Acompanhar" mostra o mesmo para outros inscritos escolhidos na lista do torneio. Só usa o que o quadro do torneio já mostra; nada é gravado. Desligada, as duas abas somem.'),
+  },
+  [FEATURE_FLAG.FORMAT_EXCEPTIONS]: {
+    label: tk('Torneio — exceções de formato'),
+    description: tk('Quando o número de inscritos não fecha o formato, a aba de sorteio oferece uma exceção à regra. Hoje: o Americano com jogo de complemento (por exemplo, 7 inscritos): sobra uma dupla, que faz um jogo a mais contra os dois últimos colocados (ou dois sorteados, ou escolhidos), e a organização decide como esse jogo conta na classificação. A exceção aparece sempre com o aviso "Exceção à regra" nos jogos, na classificação, na página pública, no telão e na impressão. Desligada, a opção some; o que já foi configurado continua valendo.'),
   },
   [FEATURE_FLAG.LEAGUES_ATHLETES]: {
     label: tk('Ligas — atletas criam'),

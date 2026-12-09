@@ -37,6 +37,7 @@ import {
   PHASE_BRACKET_SEEDING,
   TOURNAMENT_STAGE_TYPE,
   TOURNAMENT_STAGE_TYPE_LABELS,
+  MATCH_STATUS,
 } from '../domain/constants.js';
 import { combinedStrength } from '../domain/seeding.js';
 import { normalizePhases, BRACKET_FORMATS } from '../domain/phases.js';
@@ -48,6 +49,11 @@ import { phaseDrawIssues, previewPhaseAdvance } from '../domain/phaseAdvancePrev
 import { resolveStageScoringConfig } from '../domain/scoring.js';
 import { stageFormatCompatibility } from '../domain/formatExplain.js';
 import { etapasProgress } from '../domain/americanoEtapas.js';
+import {
+  americanoComplementOf, americanoMissingPairs, complementSkip, planComplementMatches,
+} from '../domain/americanoExceptions.js';
+import { phaseStandings } from '../domain/phaseStandings.js';
+import { assignSchedule } from '../domain/scheduling.js';
 import { listRegistrations } from './registrationService.js';
 import { getModality } from './modalityService.js';
 import { getTournament } from './tournamentService.js';
@@ -475,6 +481,13 @@ export async function advanceToNextPhase(params, actor) {
     }
   }
 
+  // Americano com a exceção do complemento: a dupla que ficou de fora ainda
+  // não jogou o jogo dela. Avançar agora a deixaria com um jogo a menos.
+  const complemento = americanoComplementOf(prevPhase);
+  if (complemento && americanoMissingPairs(matches).some((f) => !f.covered)) {
+    throw new Error(t('Gere e jogue o jogo de complemento (a exceção do Americano) antes de gerar a próxima fase.'));
+  }
+
   // Reconstrói os grupos da fase atual (ou um grupo único, se não houver subdivisão).
   // Americano em etapas: a classificação é UMA só, somando todas as etapas —
   // os grupos de cada etapa não classificam ninguém sozinhos.
@@ -518,11 +531,14 @@ export async function advanceToNextPhase(params, actor) {
         teamConfig: modality.team_config || null,
         // A ordem dos critérios é a do TORNEIO (regras gerais), a mesma da tabela.
         tiebreakOrder: effectiveTiebreakOrder(tournament, prevPhase),
+        complementCount: complemento?.count,
       }),
       // O índice de confronto direto do grupo acompanha a classificação: é o
       // que permite o método "descartar o jogo contra o último" comparar
       // grupos de tamanhos diferentes sobre o mesmo número de partidas.
-      headToHead: headToHeadFromMatches(groupMatches, scoringConfig),
+      headToHead: headToHeadFromMatches(groupMatches, scoringConfig, {
+        skip: complementSkip(groupMatches, scoringConfig, complemento?.count),
+      }),
     };
   });
 
@@ -582,4 +598,102 @@ export async function advanceToNextPhase(params, actor) {
   });
 
   return { nextStageIndex: stageIndex + 1, ...result };
+}
+
+/**
+ * EXCEÇÃO DO AMERICANO — grava o jogo de complemento da dupla que a escala
+ * deixou de fora (N ≡ 2 ou 3 mod 4). Quem entra e como conta vem da fase
+ * (`stages[i].exceptions`); a classificação usada para "os dois últimos" é a
+ * MESMA da tabela (`phaseStandings`), com todos os critérios de desempate.
+ *
+ * @param {{ tournamentId: string, modalityId: string, stageIndex: number, manualIds?: string[] }} params
+ * @param {object} actor
+ * @returns {Promise<{ created: number, scheduleWarnings: string[] }>}
+ */
+export async function createAmericanoComplement(params, actor) {
+  const { tournamentId, modalityId, manualIds = [] } = params || {};
+  const stageIndex = Number(params?.stageIndex) || 0;
+  const modality = await getModality(modalityId);
+  if (!modality) throw new Error(t('Modalidade não encontrada.'));
+  if (modality.tournament_id !== tournamentId) throw new Error(t('Modalidade não pertence ao torneio.'));
+  const tournament = await getTournament(tournamentId);
+  if (tournament?.results_locked) {
+    throw new Error(t('Torneio bloqueado: desbloqueie as alterações para gerar o jogo de complemento.'));
+  }
+  const phase = normalizePhases(modality.stages)[stageIndex];
+  const excecao = americanoComplementOf(phase);
+  if (!excecao) throw new Error(t('Esta fase não usa o jogo de complemento.'));
+
+  const matches = await listMatches(modalityId, stageIndex);
+  if (matches.length === 0) throw new Error(t('Faça o sorteio antes de gerar o jogo de complemento.'));
+  const storedGroups = await listPhaseGroups(modalityId, stageIndex);
+  const { groups } = phaseStandings({ modality, tournament, stageIndex, matches, storedGroups });
+  const plano = planComplementMatches({
+    matches,
+    standings: groups.map((g) => g.ranked.map((e) => String(e.id))),
+    rule: excecao.opponents,
+    manual: manualIds,
+    seed: `${modalityId}_${stageIndex}_complemento`,
+  });
+  if (plano.error) throw new Error(t(plano.error));
+
+  const payloads = plano.matches.map((m) => ({
+    id: doc(collection(db, 'tournament_matches')).id,
+    tournament_id: tournamentId,
+    modality_id: modalityId,
+    stage_index: stageIndex,
+    stage_type: phase.type,
+    group: m.group || null,
+    bracket: null,
+    round: m.round,
+    position: m.position,
+    third_place: false,
+    side_a: m.side_a.join('+'),
+    side_b: m.side_b.join('+'),
+    side_a_ids: m.side_a,
+    side_b_ids: m.side_b,
+    exception: { ...m.exception, count: excecao.count },
+    games: [],
+    walkover: null,
+    status: MATCH_STATUS.SCHEDULED,
+    scheduled_at: null,
+    court: null,
+    court_index: null,
+    slot: null,
+    result_recorded_at: null,
+    created_at: serverTimestamp(),
+    updated_at: serverTimestamp(),
+  }));
+
+  // Agenda depois do último horário usado, como o avanço de rodada.
+  const slots = matches.map((m) => (typeof m.slot === 'number' ? m.slot : -1)).filter((s) => s >= 0);
+  const { byMatchId, warnings } = assignSchedule(payloads, modality, {
+    fallbackDate: tournament?.starts_at || null,
+    slotOffset: slots.length ? Math.max(...slots) + 1 : 0,
+  });
+  payloads.forEach((p) => {
+    const slot = byMatchId.get(p.id);
+    if (slot) {
+      Object.assign(p, {
+        court: slot.court, court_index: slot.court_index, slot: slot.slot, scheduled_at: slot.scheduled_at,
+      });
+    }
+  });
+
+  const batch = writeBatch(db);
+  payloads.forEach((p) => batch.set(doc(db, 'tournament_matches', p.id), p));
+  await batch.commit();
+  await createAuditLog({
+    action: 'americano_complement_created',
+    actor,
+    details: {
+      tournament_id: tournamentId,
+      modality_id: modalityId,
+      stage_index: stageIndex,
+      created: payloads.length,
+      opponents: excecao.opponents,
+      count: excecao.count,
+    },
+  });
+  return { created: payloads.length, scheduleWarnings: warnings || [] };
 }
