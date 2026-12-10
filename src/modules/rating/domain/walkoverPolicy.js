@@ -1,6 +1,6 @@
 /**
  * COMO O W.O. CONTA NO RANKING DA PLATAFORMA — decisão do admin
- * (`platform_settings/ranking_policy`, campo `walkover`; docs/18 §11).
+ * (`platform_settings/ranking_policy`, campo `walkover`; docs/18 §12).
  *
  * W.O. não tem placar, então nunca entra no 2.0–8.0 (ele mede pelo placar) nem
  * vai ao DUPR (o DUPR ignora forfeits). O que o admin decide é o resto, POR

@@ -51,6 +51,7 @@ ninguém joga duas vezes na mesma rodada. Depois, a **dupla que sobrou** faz
 | `drop_worst` (padrão) | para os dois chamados, o PIOR dos seus jogos é descartado: todos terminam com o mesmo número de jogos contados |
 | `count_all` | todos os jogos contam, e os dois chamados ficam com um jogo a mais |
 | `only_pair` | o jogo conta só para a dupla que faltou |
+| `per_game` | **não há jogo de complemento**: os dois da dupla que sobrou ficam com um jogo a menos e a fase classifica por **média por jogo** — a mesma ordem do torneio com vitórias e saldo trocados por aproveitamento e saldo por partida (`complementPerGameOf` → `perGameOrder`, como na chegada atrasada). Nenhuma trava espera jogo: quem pergunta "falta o complemento?" é `americanoComplementGameOf`, que devolve `null` neste modo. O seletor "Contra quem a dupla joga" some |
 
 **Rating e DUPR não mudam por causa disso.** O jogo de complemento e o jogo
 descartado na classificação são partidas de verdade e valem normalmente nos
@@ -485,6 +486,32 @@ Tudo com a flag `format_planner`; desligada, o servidor recusa e a pergunta
 some. Apagar o evento apaga o planejamento; na exclusão de conta, a marca e a
 resposta da pessoa saem (`person_uids`). **Zero regra nova, zero índice.**
 
+### 12.6 Torneio avulso: sugerir pela contagem
+
+Num torneio que **não** é de evento de clube (sem `club_event_id`), a aba
+**Modalidades** ganha **"Sugerir modalidades"** ao lado de "Nova modalidade"
+(`TournamentPlannerDialog`, `src/v2/components/planner/`, lazy; só a equipe do
+torneio e só com `format_planner`). O torneio de um evento segue usando o
+planejador do evento, em Gerir evento → Jogos.
+
+Ainda não há inscritos, então quem organiza diz **quantas pessoas espera**:
+uma linha por grupo parecido — categoria, faixa oficial de nível (ou "não
+sei"), turno e quantas pessoas (até 200 por linha, 400 no total,
+`COUNT_LIMITS`). `peopleFromCounts` (`planner/domain/counts.js`, puro)
+transforma as linhas em pessoas de mentira com o nível do meio da faixa
+(`bandMidpoint`), e o **mesmo** `suggestScenarios` faz o resto. O formato
+**Play** não é oferecido (é dia de jogo, que mora no evento), e as pessoas
+de mentira não têm "Ver nomes".
+
+Turnos, preferências e a lista de cenários são as **mesmas** peças do evento
+(`PlannerParts.jsx`: `TurnsEditor`, `PreferencesEditor`, `ScenarioList`).
+**"Implementar este cenário"** é o mesmo `ImplementScenarioPanel`, agora com
+`tournament` no lugar de `event`: `scenarioActions(…, { register: false })`
+devolve só as modalidades, **vazias** (as inscrições abrem como sempre), e
+`applyPlannerActions({ tournamentId })` as cria no torneio pelo
+`createModality` de sempre; dia de jogo fora de um evento é recusado.
+"Desfazer" apaga as que ainda não têm jogo. **Zero banco novo.**
+
 ## 13. Sugerir duplas (flag `format_planner`, default OFF)
 
 O mesmo diálogo, `PairsSuggestDialog` (`src/v2/components/planner/`), em dois
@@ -540,32 +567,6 @@ juntou quem foi marcado para não ficar junto aparece com o aviso. Nada é
 gravado sem **Confirmar**, que mostra quantas duplas vão valer e quantas têm
 aviso. **Zero regra nova, zero campo novo, zero índice.**
 
-### 12.6 Torneio avulso: sugerir pela contagem
-
-Num torneio que **não** é de evento de clube (sem `club_event_id`), a aba
-**Modalidades** ganha **"Sugerir modalidades"** ao lado de "Nova modalidade"
-(`TournamentPlannerDialog`, `src/v2/components/planner/`, lazy; só a equipe do
-torneio e só com `format_planner`). O torneio de um evento segue usando o
-planejador do evento, em Gerir evento → Jogos.
-
-Ainda não há inscritos, então quem organiza diz **quantas pessoas espera**:
-uma linha por grupo parecido — categoria, faixa oficial de nível (ou "não
-sei"), turno e quantas pessoas (até 200 por linha, 400 no total,
-`COUNT_LIMITS`). `peopleFromCounts` (`planner/domain/counts.js`, puro)
-transforma as linhas em pessoas de mentira com o nível do meio da faixa
-(`bandMidpoint`), e o **mesmo** `suggestScenarios` faz o resto. O formato
-**Play** não é oferecido (é dia de jogo, que mora no evento), e as pessoas
-de mentira não têm "Ver nomes".
-
-Turnos, preferências e a lista de cenários são as **mesmas** peças do evento
-(`PlannerParts.jsx`: `TurnsEditor`, `PreferencesEditor`, `ScenarioList`).
-**"Implementar este cenário"** é o mesmo `ImplementScenarioPanel`, agora com
-`tournament` no lugar de `event`: `scenarioActions(…, { register: false })`
-devolve só as modalidades, **vazias** (as inscrições abrem como sempre), e
-`applyPlannerActions({ tournamentId })` as cria no torneio pelo
-`createModality` de sempre; dia de jogo fora de um evento é recusado.
-"Desfazer" apaga as que ainda não têm jogo. **Zero banco novo.**
-
 ## 14. Dia de jogo grande: sugestão de grupos (flag `format_planner`)
 
 No **Play** sem grupos (flag `play_groups`), quem configura o dia vê, no
@@ -603,3 +604,42 @@ e `sugerir-duplas-e-grupos`, sobre as âncoras `evento-sugerir-modalidades`,
 `torneio-sugerir-modalidades`, `torneio-sugerir-contagem`, `dia-sugerir-duplas`
 e `dia-sugerir-organizacao`. Inglês e espanhol nos catálogos `planner` e
 `help`.
+
+## 16. O catálogo do plano: o que existe e o que não existe
+
+O plano (`/mnt/project-files/sugestao-modalidades/plano.md`, §4) levantou as
+saídas para cada formato que não fecha. Conferido no código em 2026-12-10:
+
+| Caso | Saída | Onde está |
+|---|---|---|
+| Americano que não fecha (6, 7, 10, 11…) | A. jogo de complemento (4 formas de escolher os adversários, 3 de contar) | §2 |
+| Americano que não fecha | B. sem jogo extra, classificação por média por jogo (`per_game`) | §2 |
+| Americano que não fecha | D. trocar de formato / E. dividir em grupos | o planejador compara os formatos (§12) e o Americano em etapas divide (§9) |
+| Americano: desistência no meio | substituto que não pontua | §7.1 |
+| Americano: chegada atrasada | substituto antes da chegada + média por jogo | §7.2 |
+| Americano em etapas que não fecha | grupos de 6/7 com complemento em cada etapa | §9 |
+| Pontos corridos e grupos: desistência | regra da USA Pickleball (sai da tabela) ou jogos jogados valem e o resto vira W.O. | §7 |
+| Grupos desiguais, grupo de 3, repescagem, suíço ímpar, Mexicano com folga | já existiam; ganharam o aviso "Exceção à regra" | §8 |
+| Mata-mata: número que não é potência de 2 | bye aos melhores cabeças | docs/26 |
+| Mata-mata: quem perde cedo joga pouco | chave de consolação | §11 |
+| Mata-mata: desistência depois de vencer | W.O. ao seguinte ou *lucky loser* | §10 |
+| Mata-mata: 3º lugar | jogo de 3º lugar (editor de formato) | docs/26 |
+| Quantas modalidades, duplas e grupos montar | sugerir e implementar | §12–§14 |
+| W.O.: quanto vale no ranking | regra do admin por motivo | docs/18 §12 |
+
+**Ainda não existem** (nenhum caso real pediu até aqui; cada um é uma
+exceção nova com o mesmo desenho — campo opcional na fase, aviso em todas as
+telas):
+
+- **Americano completado com convidado que não pontua** (7 → 8): hoje o
+  convidado entra como inscrito comum e conta na tabela. O substituto do §7.1
+  já faz isso jogo a jogo; falta a versão "o torneio inteiro".
+- **Americano parcial no torneio** (grande demais para o tempo: cada um joga
+  K jogos): existe no dia de jogo (Americano aprimorado), não no torneio.
+- **Americano misto desigual** (homens e mulheres em números diferentes): o
+  torneio não tem Americano misto; o planejador sugere separar por categoria
+  e o "Sugerir duplas" avisa a dupla que não cabe no tipo.
+- **Tempo acabou com jogo em andamento**: vale o placar que a organização
+  lançar; não há uma regra escolhida antes do evento.
+- **Mexicano: quem folga recebe a média**: quem folga hoje fica sem pontos
+  na rodada.

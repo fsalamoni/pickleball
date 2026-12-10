@@ -93,7 +93,7 @@ export function applyMatch(state, match, options = {}) {
   const teamB = mean(playersB.map((p) => p.rating));
   const expA = expectedScore(teamA, teamB);
   const scoreA = match.winner === 'a' ? 1 : 0;
-  // Peso do jogo (W.O. pela metade, docs/18 §11). Ausente = 1, o de sempre.
+  // Peso do jogo (W.O. pela metade, docs/18 §12). Ausente = 1, o de sempre.
   const peso = Number.isFinite(match.weight) ? match.weight : 1;
 
   const pointsA = Number(match.points_a) || 0;

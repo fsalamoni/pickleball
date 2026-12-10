@@ -21,7 +21,7 @@
  */
 import { DEFAULT_TIEBREAK_ORDER, normalizeTiebreakOrder } from './tiebreak.js';
 import { BRACKET_FORMATS, normalizePhases } from './phases.js';
-import { lateArrivalOf } from './americanoExceptions.js';
+import { complementPerGameOf, lateArrivalOf } from './americanoExceptions.js';
 
 /** O torneio já tem a ordem nas regras gerais? */
 export function hasTournamentTiebreak(tournament) {
@@ -43,7 +43,9 @@ export function effectiveTiebreakOrder(tournament, phase = null) {
   // Exceção de CHEGADA ATRASADA (docs/61 §7.2): nem todos jogam o mesmo
   // número de jogos, então a fase compara por média — a mesma ordem do
   // organizador, com as contas absolutas trocadas pelas por jogo.
-  return lateArrivalOf(phase) ? perGameOrder(ordem) : ordem;
+  // O mesmo vale no Americano que não fecha SEM jogo de complemento: dois
+  // atletas ficam com um jogo a menos (docs/61 §2).
+  return lateArrivalOf(phase) || complementPerGameOf(phase) ? perGameOrder(ordem) : ordem;
 }
 
 /** A ordem com vitórias e saldo trocados por aproveitamento e saldo por partida. */

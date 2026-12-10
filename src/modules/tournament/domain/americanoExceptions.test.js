@@ -3,11 +3,15 @@ import { buildAmericanoRotation, generateDraw } from './draw.js';
 import { buildStandings } from './ranking.js';
 import { normalizePhase } from './phases.js';
 import { explainStage } from './formatExplain.js';
+import { effectiveTiebreakOrder } from './tournamentTiebreak.js';
+import { etapasProgress } from './americanoEtapas.js';
 import {
   COMPLEMENT_COUNT,
   COMPLEMENT_OPPONENTS,
   EXCEPTION_KIND,
   americanoComplementOf,
+  americanoComplementGameOf,
+  complementPerGameOf,
   americanoFits,
   americanoMissingPairs,
   americanoNeedsComplement,
@@ -246,5 +250,40 @@ describe('o aviso', () => {
     const com = explainStage({ stageType: 'americano', playerCount: 7, americanoComplement: true });
     expect(sem.status).toBe('error');
     expect(com.status).toBe('warn');
+  });
+});
+
+describe('sem jogo de complemento: média por jogo (per_game)', () => {
+  const fase = normalizePhase({ type: 'americano', exceptions: [{ kind: EXCEPTION_KIND.AMERICANO_COMPLEMENT, count: 'per_game' }] });
+
+  it('grava o modo e não pede jogo de complemento', () => {
+    expect(americanoComplementOf(fase)).toMatchObject({ count: COMPLEMENT_COUNT.PER_GAME });
+    expect(americanoComplementGameOf(fase)).toBeNull();
+    expect(complementPerGameOf(fase)).toBe(true);
+    const comJogo = normalizePhase({ type: 'americano', exceptions: [{ kind: EXCEPTION_KIND.AMERICANO_COMPLEMENT }] });
+    expect(americanoComplementGameOf(comJogo)).toMatchObject({ count: COMPLEMENT_COUNT.DROP_WORST });
+    expect(complementPerGameOf(comJogo)).toBe(false);
+  });
+
+  it('a fase classifica por média por jogo; com o jogo, a ordem de sempre', () => {
+    const torneio = { tiebreak_order: ['wins', 'balance'] };
+    expect(effectiveTiebreakOrder(torneio, fase)).toEqual(['win_rate', 'balance_rate']);
+    const comJogo = normalizePhase({ type: 'americano', exceptions: [{ kind: EXCEPTION_KIND.AMERICANO_COMPLEMENT }] });
+    expect(effectiveTiebreakOrder(torneio, comJogo)).toEqual(['wins', 'balance']);
+  });
+
+  it('o aviso diz que não há jogo extra e que a conta é por média', () => {
+    const d = describeAmericanoComplement(americanoComplementOf(fase));
+    expect(d.title).toMatch(/média/);
+    expect(d.lines.join(' ')).toMatch(/Não há jogo de complemento/);
+    expect(d.lines.join(' ')).not.toMatch(/contra/);
+  });
+
+  it('Americano em etapas: a etapa fecha sem esperar jogo de complemento', () => {
+    const etapas = normalizePhase({ type: 'americano_etapas', etapa_count: 2, exceptions: [{ kind: EXCEPTION_KIND.AMERICANO_COMPLEMENT, count: 'per_game' }] });
+    const escala = buildAmericanoRotation(jogadores(7), { seed: 'fixo', allowIncomplete: true })
+      .map((m) => ({ ...m, group: 'Etapa 1 · Grupo A' }));
+    expect(etapasProgress(gravar(escala).map((m, i) => ({ ...m, group: escala[i].group })), etapas))
+      .toMatchObject({ atual: 1, complementoPendente: 0, pendentes: 0 });
   });
 });

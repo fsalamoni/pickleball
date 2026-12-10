@@ -50,7 +50,7 @@ import { getMatchResult, resolveStageScoringConfig } from '../domain/scoring.js'
 import { stageFormatCompatibility } from '../domain/formatExplain.js';
 import { etapasProgress } from '../domain/americanoEtapas.js';
 import {
-  americanoComplementOf, americanoMissingPairs, COMPLEMENT_OPPONENTS, COMPLEMENT_STAGE_TYPES, EXCEPTION_KIND,
+  americanoComplementGameOf, americanoMissingPairs, COMPLEMENT_OPPONENTS, COMPLEMENT_STAGE_TYPES, EXCEPTION_KIND,
   normalizeExceptions, planComplementMatches, WITHDRAWAL_MODE, WITHDRAWAL_STAGE_TYPES, withdrawalModesFor,
 } from '../domain/americanoExceptions.js';
 import {
@@ -479,7 +479,7 @@ export async function advanceToNextPhase(params, actor) {
   }
   // Americano com a exceção do complemento: a dupla que ficou de fora ainda
   // não jogou o jogo dela. Avançar agora a deixaria com um jogo a menos.
-  const complemento = americanoComplementOf(prevPhase);
+  const complemento = americanoComplementGameOf(prevPhase);
   const desistiram = withdrawalOf(prevPhase)?.entrants || [];
   if (complemento && americanoMissingPairs(matches, { withdrawn: desistiram }).some((f) => !f.covered)) {
     throw new Error(t('Gere e jogue o jogo de complemento (a exceção do Americano) antes de gerar a próxima fase.'));
@@ -629,7 +629,7 @@ export async function createAmericanoComplement(params, actor) {
     throw new Error(t('Torneio bloqueado: desbloqueie as alterações para gerar o jogo de complemento.'));
   }
   const phase = normalizePhases(modality.stages)[stageIndex];
-  const excecao = americanoComplementOf(phase);
+  const excecao = americanoComplementGameOf(phase);
   if (!excecao) throw new Error(t('Esta fase não usa o jogo de complemento.'));
 
   const matches = await listMatches(modalityId, stageIndex);

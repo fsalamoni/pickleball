@@ -24,6 +24,7 @@ import { FEATURE_FLAG } from '@/core/featureFlags';
 import { normalizePhases } from '@/modules/tournament/domain/phases';
 import { TOURNAMENT_STAGE_TYPE } from '@/modules/tournament/domain/constants';
 import {
+  COMPLEMENT_COUNT,
   COMPLEMENT_COUNT_LABELS,
   COMPLEMENT_OPPONENTS,
   COMPLEMENT_OPPONENTS_LABELS,
@@ -131,6 +132,8 @@ export default function AmericanoExceptionPanel({
   const algumGerado = faltas.some((f) => f.covered);
   const editavel = podeEditar && !algumGerado;
   const manual = excecao.opponents === COMPLEMENT_OPPONENTS.MANUAL;
+  // "Média por jogo": não há jogo a gerar; a dupla que sobrou só é mostrada.
+  const temJogo = excecao.count !== COMPLEMENT_COUNT.PER_GAME;
   // Nas etapas cada etapa tem a sua dupla de fora: mostra só as que faltam.
   const visiveis = ehEtapas ? pendentes : faltas;
 
@@ -195,7 +198,7 @@ export default function AmericanoExceptionPanel({
             </p>
           ))}
 
-          {isAdmin && !locked && pendentes.length > 0 && (
+          {temJogo && isAdmin && !locked && pendentes.length > 0 && (
             <ComplementGenerate
               pendentes={pendentes}
               manual={manual}
@@ -214,9 +217,10 @@ export default function AmericanoExceptionPanel({
 }
 
 function ComplementRuleFields({ valor, onChange, disabled }) {
+  const semJogo = valor.count === COMPLEMENT_COUNT.PER_GAME;
   return (
     <div className="grid gap-2 sm:grid-cols-2">
-      <div className="space-y-1">
+      <div className={semJogo ? 'hidden' : 'space-y-1'}>
         <Label className="text-xs">{t('Contra quem a dupla joga')}</Label>
         <V2Select
           className="h-10 bg-white px-2 text-sm"

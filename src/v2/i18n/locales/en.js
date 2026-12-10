@@ -703,4 +703,5 @@ export default {
   "Lesão ou problema de saúde": "Injury or health problem",
   "Outro motivo": "Other reason",
   "O motivo decide quanto o W.O. vale no ranking da plataforma, pela regra do admin.": "The reason decides how much the walkover is worth in the platform ranking, under the admin's rule.",
+  "Pela regra da plataforma, este W.O. {elo} e {duplas}. Nunca entra no 2.0–8.0 nem vai ao DUPR.": "Under the platform rule, this walkover {elo} and {duplas}. It never enters the 2.0–8.0 rating nor goes to DUPR.",
 };

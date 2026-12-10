@@ -703,4 +703,5 @@ export default {
   "Lesão ou problema de saúde": "Lesión o problema de salud",
   "Outro motivo": "Otro motivo",
   "O motivo decide quanto o W.O. vale no ranking da plataforma, pela regra do admin.": "El motivo decide cuánto vale el W.O. en el ranking de la plataforma, según la regla del admin.",
+  "Pela regra da plataforma, este W.O. {elo} e {duplas}. Nunca entra no 2.0–8.0 nem vai ao DUPR.": "Según la regla de la plataforma, este W.O. {elo} y {duplas}. Nunca entra en el 2.0–8.0 ni va a DUPR.",
 };
