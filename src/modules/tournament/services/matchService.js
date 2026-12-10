@@ -494,7 +494,7 @@ export async function recordMatchResult(matchId, payload, scoringConfig, actor) 
   const updates = {
     games: payload.games || [],
     walkover: payload.walkover || null,
-    // Motivo do W.O. (docs/18 §11): o fato; a regra do admin decide quanto vale.
+    // Motivo do W.O. (docs/18 §12): o fato; a regra do admin decide quanto vale.
     wo_reason: payload.walkover ? normalizeWoReason(payload.wo_reason) : null,
     updated_at: serverTimestamp(),
   };

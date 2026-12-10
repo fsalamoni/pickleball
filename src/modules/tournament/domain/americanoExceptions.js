@@ -14,7 +14,10 @@
  *  - `drop_worst` (padrão): o pior jogo de cada emprestado é descartado, e
  *    todos terminam com o mesmo número de jogos contados;
  *  - `count_all`: todos os jogos contam (os emprestados ficam com um a mais);
- *  - `only_pair`: o complemento conta só para a dupla que faltava.
+ *  - `only_pair`: o complemento conta só para a dupla que faltava;
+ *  - `per_game`: NÃO há jogo de complemento — os dois da dupla que sobrou
+ *    ficam com um jogo a menos e a fase classifica por média por jogo
+ *    (`complementPerGameOf` → `perGameOrder`, como na chegada atrasada).
  * No rating e no DUPR todo jogo vale normalmente (decisão do dono,
  * 2026-12-09) — esta conta mexe só na CLASSIFICAÇÃO do torneio.
  *
@@ -69,6 +72,9 @@ export const COMPLEMENT_COUNT = Object.freeze({
   DROP_WORST: 'drop_worst',
   COUNT_ALL: 'count_all',
   ONLY_PAIR: 'only_pair',
+  // Sem jogo de complemento: a fase classifica por MÉDIA por jogo (a saída B
+  // do plano — os dois da dupla que sobrou ficam com um jogo a menos).
+  PER_GAME: 'per_game',
 });
 
 export const COMPLEMENT_OPPONENTS_LABELS = Object.freeze({
@@ -82,6 +88,7 @@ export const COMPLEMENT_COUNT_LABELS = Object.freeze({
   [COMPLEMENT_COUNT.DROP_WORST]: tk('Descartar o pior jogo de quem foi chamado'),
   [COMPLEMENT_COUNT.COUNT_ALL]: tk('Contar todos os jogos'),
   [COMPLEMENT_COUNT.ONLY_PAIR]: tk('Contar só para a dupla que faltou'),
+  [COMPLEMENT_COUNT.PER_GAME]: tk('Sem jogo de complemento: classificar por média por jogo'),
 });
 
 const valido = (obj, v, padrao) => (Object.values(obj).includes(v) ? v : padrao);
@@ -259,6 +266,21 @@ export function americanoComplementOf(phase) {
   if (!phase || !COMPLEMENT_STAGE_TYPES.includes(phase.type)) return null;
   return normalizeExceptions(phase.exceptions)
     .find((e) => e.kind === EXCEPTION_KIND.AMERICANO_COMPLEMENT) || null;
+}
+
+/**
+ * A exceção pede o JOGO de complemento? Não na saída "média por jogo": ali a
+ * escala fica quase completa e ninguém espera jogo nenhum. Toda trava "gere o
+ * complemento antes" pergunta a esta, nunca a `americanoComplementOf`.
+ */
+export function americanoComplementGameOf(phase) {
+  const e = americanoComplementOf(phase);
+  return e && e.count !== COMPLEMENT_COUNT.PER_GAME ? e : null;
+}
+
+/** A fase classifica por média por jogo por causa do complemento sem jogo? */
+export function complementPerGameOf(phase) {
+  return americanoComplementOf(phase)?.count === COMPLEMENT_COUNT.PER_GAME;
 }
 
 /** As fases com a exceção ligada/desligada (para gravar em `stages`). */
@@ -504,6 +526,19 @@ export function complementSkip(matches, scoringConfig, countMode) {
  */
 export function describeAmericanoComplement(exception, { etapas = false } = {}) {
   if (!exception) return null;
+  const sobra = etapas
+    ? t('O número de atletas não fecha grupos de 4, 5, 8 ou 9: nas etapas com um grupo de 6 ou 7, sobra nele uma dupla, e os dois atletas dela fazem um jogo a menos.')
+    : t('O número de atletas não permite que todas as duplas joguem exatamente uma vez: sempre sobra uma dupla, e os dois atletas dela fazem um jogo a menos.');
+  if (exception.count === COMPLEMENT_COUNT.PER_GAME) {
+    return {
+      title: t('Americano com um jogo a menos, classificado por média'),
+      lines: [
+        sobra,
+        t('Não há jogo de complemento: a classificação compara a MÉDIA por jogo (aproveitamento e saldo por partida), para que o jogo a menos não pese.'),
+        t('No rating e no DUPR todos os jogos valem normalmente.'),
+      ],
+    };
+  }
   const adversarios = {
     [COMPLEMENT_OPPONENTS.WORST]: t('os dois últimos colocados, depois de todos os critérios de desempate'),
     [COMPLEMENT_OPPONENTS.RANDOM]: t('dois atletas sorteados'),
@@ -518,9 +553,7 @@ export function describeAmericanoComplement(exception, { etapas = false } = {}) 
   return {
     title: t('Americano com jogo de complemento'),
     lines: [
-      etapas
-        ? t('O número de atletas não fecha grupos de 4, 5, 8 ou 9: nas etapas com um grupo de 6 ou 7, sobra nele uma dupla, e os dois atletas dela fazem um jogo a menos.')
-        : t('O número de atletas não permite que todas as duplas joguem exatamente uma vez: sempre sobra uma dupla, e os dois atletas dela fazem um jogo a menos.'),
+      sobra,
       t('Para compensar, essa dupla faz um jogo de complemento contra {adversarios}.', { adversarios }),
       contagem,
       t('No rating e no DUPR todos os jogos valem normalmente.'),

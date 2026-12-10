@@ -513,8 +513,12 @@ Visão geral → "W.O. no ranking" (`WalkoverPolicyCard`).
 
 - **Quem organiza registra só o motivo** (`wo_reason`: `no_show`, `withdrawal`,
   `injury`, `other`), no diálogo do W.O. do torneio (normal e beira da quadra) e
-  no placar da liga (`WoReasonSelect`). A desistência no meio (docs/61 §7) grava
-  `withdrawal` sozinha. W.O. antigo, sem motivo, vale como `other`.
+  no placar da liga (`WoReasonSelect`). O seletor já vem em "Não compareceu" e,
+  logo abaixo, diz o que a regra de HOJE faz com o motivo escolhido ("conta pela
+  metade no ranking nacional e conta no de duplas"), lida de
+  `platform_settings/ranking_policy` — quem organiza vê a consequência antes de
+  salvar. A desistência no meio (docs/61 §7) grava `withdrawal` sozinha. W.O.
+  antigo, sem motivo, vale como `other`.
 - **A regra** mora em `platform_settings/ranking_policy.walkover` (leitura
   pública, escrita só do admin — regra que já existia). Por motivo: nacional
   `full` / `half` / `none` e duplas `count` / `none`. Modelos prontos: "Como

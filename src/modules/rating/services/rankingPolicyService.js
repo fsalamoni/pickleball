@@ -1,6 +1,6 @@
 /**
  * Regra do W.O. no ranking (`platform_settings/ranking_policy`, campo
- * `walkover`; docs/18 §11). Legível por todos (`platform_settings` é
+ * `walkover`; docs/18 §12). Legível por todos (`platform_settings` é
  * `read: if true`), escrita só pelo admin. Gravar dispara o recálculo no
  * servidor (`recomputeRankingOnPolicyChange`).
  */

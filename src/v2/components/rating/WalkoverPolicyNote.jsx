@@ -1,18 +1,8 @@
 import React from 'react';
-import { t, tk } from '@/core/i18n';
-import { WO_REASONS, WO_ELO, WO_DOUBLES, matchingWoPreset } from '@/modules/rating/domain/walkoverPolicy';
+import { t } from '@/core/i18n';
+import { WO_REASONS, matchingWoPreset } from '@/modules/rating/domain/walkoverPolicy';
 import { useWalkoverPolicy } from '@/modules/rating/hooks/useWalkoverPolicy';
-import { WO_REASON_LABEL } from './WoReasonSelect';
-
-export const WO_ELO_LABEL = Object.freeze({
-  [WO_ELO.FULL]: tk('conta inteiro no ranking nacional'),
-  [WO_ELO.HALF]: tk('conta pela metade no ranking nacional'),
-  [WO_ELO.NONE]: tk('não conta no ranking nacional'),
-});
-export const WO_DOUBLES_LABEL = Object.freeze({
-  [WO_DOUBLES.COUNT]: tk('conta no de duplas'),
-  [WO_DOUBLES.NONE]: tk('não conta no de duplas'),
-});
+import { WO_REASON_LABEL, WO_ELO_LABEL, WO_DOUBLES_LABEL } from './WoReasonSelect';
 
 /** As frases de como o W.O. conta hoje, uma por motivo (ou uma só, quando é igual para todos). */
 export function walkoverPolicyLines(policy) {
@@ -27,7 +17,7 @@ export function walkoverPolicyLines(policy) {
 }
 
 /**
- * Como o W.O. conta no ranking HOJE, pela regra do admin (docs/18 §11). Para o
+ * Como o W.O. conta no ranking HOJE, pela regra do admin (docs/18 §12). Para o
  * atleta não achar que é defeito quando um W.O. mexe menos (ou nada) no rating.
  * Sem a regra carregada, não afirma nada.
  */

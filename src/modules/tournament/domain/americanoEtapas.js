@@ -57,7 +57,7 @@ import {
 } from './americanoEtapasConfig.js';
 import { t, tn, fmtLista } from '@/core/i18n';
 import { americanoFecha, americanoGroupSizes, splitIntoGroups } from '@/core/domain/americanoGroups.js';
-import { americanoComplementOf, americanoMissingPairs } from './americanoExceptions.js';
+import { americanoComplementOf, americanoComplementGameOf, americanoMissingPairs } from './americanoExceptions.js';
 
 export const AMERICANO_ETAPAS = TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS;
 
@@ -508,7 +508,7 @@ export function etapasProgress(matches = [], phase = {}) {
   const pendentes = daAtual.filter((m) => !decidido(m)).length;
   // Exceção do complemento: a dupla que a escala deixou de fora num grupo de
   // 6 ou 7 joga o jogo dela ANTES da etapa seguinte (os grupos são refeitos).
-  const complementoPendente = americanoComplementOf(phase)
+  const complementoPendente = americanoComplementGameOf(phase)
     ? americanoMissingPairs(daAtual).filter((f) => !f.covered).length
     : 0;
   const etapaFechada = atual > 0 && pendentes === 0 && complementoPendente === 0;

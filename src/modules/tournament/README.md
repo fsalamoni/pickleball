@@ -242,6 +242,10 @@ jogo de complemento. As peças são:
 - `domain/americanoExceptions.js`, com a regra e a classificação
   (`complementSkip`, aplicado em `rankEntrantsInGroup`);
 - `createAmericanoComplement`, em `services/phaseService.js`;
+- a saída sem jogo extra (`count: 'per_game'`): `complementPerGameOf` faz
+  `effectiveTiebreakOrder` classificar por média por jogo, e toda trava
+  "falta o complemento" pergunta a `americanoComplementGameOf` (nulo neste
+  modo), nunca a `americanoComplementOf` (docs/61 §2);
 - o selo `components/ExceptionBadge.jsx`;
 - a tela `v2/components/tournament/AmericanoExceptionPanel.jsx`, montada nos
   dois ramos da aba de sorteio.

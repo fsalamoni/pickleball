@@ -2106,4 +2106,7 @@ export default {
   "Alguém vai chegar depois? Exceção à regra: chegada atrasada": "Is someone arriving later? Rule exception: late arrival",
   "Nas rodadas antes da chegada entra um substituto, que não pontua; o jogo vale para os outros três. A fase passa a classificar por média por jogo.": "In the rounds before arrival a substitute steps in and earns nothing; the match counts for the other three. The stage then ranks by per-match average.",
   "Ninguém livre para este jogo.": "No one free for this match.",
+  "Sem jogo de complemento: classificar por média por jogo": "No complement game: rank by per-game average",
+  "Americano com um jogo a menos, classificado por média": "Americano with one game fewer, ranked by average",
+  "Não há jogo de complemento: a classificação compara a MÉDIA por jogo (aproveitamento e saldo por partida), para que o jogo a menos não pese.": "There is no complement game: the standings compare the per-game AVERAGE (win rate and point balance per match), so the missing game does not weigh.",
 };

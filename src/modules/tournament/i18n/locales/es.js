@@ -2106,4 +2106,7 @@ export default {
   "Alguém vai chegar depois? Exceção à regra: chegada atrasada": "¿Alguien va a llegar después? Excepción a la regla: llegada tardía",
   "Nas rodadas antes da chegada entra um substituto, que não pontua; o jogo vale para os outros três. A fase passa a classificar por média por jogo.": "En las rondas antes de la llegada entra un suplente, que no suma; el partido vale para los otros tres. La fase pasa a clasificar por promedio por partido.",
   "Ninguém livre para este jogo.": "Nadie libre para este partido.",
+  "Sem jogo de complemento: classificar por média por jogo": "Sin partido de complemento: clasificar por promedio por partido",
+  "Americano com um jogo a menos, classificado por média": "Americano con un partido menos, clasificado por promedio",
+  "Não há jogo de complemento: a classificação compara a MÉDIA por jogo (aproveitamento e saldo por partida), para que o jogo a menos não pese.": "No hay partido de complemento: la clasificación compara el PROMEDIO por partido (rendimiento y saldo por partido), para que el partido de menos no pese.",
 };

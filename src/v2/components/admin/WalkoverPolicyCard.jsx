@@ -29,7 +29,7 @@ const DOUBLES_OPTIONS = [
  * W.O. no ranking (Painel admin → Visão geral, ao lado de "Ranking
  * automático"): quanto cada MOTIVO de W.O. vale no ranking nacional e no de
  * duplas. Grava `platform_settings/ranking_policy.walkover`; o servidor
- * recalcula tudo ao salvar. docs/18 §11.
+ * recalcula tudo ao salvar. docs/18 §12.
  */
 export default function WalkoverPolicyCard() {
   const { data, isLoading, isError, refetch } = useWalkoverPolicy();
