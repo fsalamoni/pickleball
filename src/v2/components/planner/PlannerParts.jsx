@@ -67,7 +67,7 @@ export function TurnsEditor({ turns, setTurns, pace, setPace, customMinutes, set
     <V2Surface className="space-y-3">
       <h3 className="font-display text-base font-bold text-ink">{t('Turnos e quadras')}</h3>
       {turns.map((x, i) => (
-        <div key={x.id} className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_7rem_7rem_9rem_auto] sm:items-end">
+        <div key={x.id} className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_7rem_7rem_11rem_auto] sm:items-end">
           <V2Field label={t('Nome')} htmlFor={`turno-${i}-nome`} className="col-span-2 sm:col-span-1">
             <V2Input id={`turno-${i}-nome`} value={x.label} onChange={(e) => mudarTurno(i, 'label', e.target.value)} />
           </V2Field>

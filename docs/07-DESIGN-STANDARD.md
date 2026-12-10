@@ -93,7 +93,10 @@ os da marca.
   equipe. Os botões param em `min`/`max`, falam pelo MESMO `onChange` do campo
   (`{ target: { value } }`) e o campo pede o teclado numérico. `compacto` usa a
   altura dos diálogos (o `Input` de 40 px); `rotulo` nomeia os botões para o
-  leitor de tela. Preço, placar e nota seguem como campo simples.
+  leitor de tela. Preço, placar e nota seguem como campo simples. Em coluna
+  estreita o número nunca some: o campo do meio fica sem recuo lateral e com
+  no mínimo 2,5rem, e os botões é que encolhem (até 36 px). Mesmo assim, dê à
+  coluna ao menos 11rem quando der (os botões no tamanho cheio).
 
 ### 3.2 Seletor de pessoas — `PersonPicker` (padrão fixo)
 
