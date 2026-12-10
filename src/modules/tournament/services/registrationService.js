@@ -41,6 +41,7 @@ import { buildPlaceholderRegistrationFields, neededPlaceholderCount } from '../d
 import {
   buildOfficialPlayer,
   buildRegistrationMigrationDiff,
+  claimSideAllowed,
   filterRegistrationsByEmails,
   normalizeEmail,
   recomputeRegistrationFlags,
@@ -335,14 +336,18 @@ export async function claimProvisionalRegistrationsForUser(user, profile = {}, o
 
   const player = officialPlayerData(user, profile);
   const updatesById = new Map();
+  const viaProva = new Set(provasUsadas.map((p) => `${p.registration_id}_${p.slot === 'b' ? 'b' : 'a'}`));
+  const podeReivindicar = (reg, side, id) => claimSideAllowed({
+    reg, side, uid: user.uid, viaProof: viaProva.has(`${id}_${side}`), emailVerified: user.emailVerified,
+  });
 
   // Para cada email, atualiza player_a e player_b dos docs encontrados.
   allEmails.forEach((em) => {
     byEmail[em].a.forEach((docSnap) => {
       const reg = docSnap.data();
-      // Lado já ligado a OUTRA conta (o organizador escolheu o atleta certo):
-      // um e-mail antigo da inscrição não toma o lugar dele.
-      if (reg.player_a_user_id && reg.player_a_user_id !== user.uid) return;
+      // Outra conta, já desta conta ou prova que a regra recusaria: pula
+      // (uma recusa derrubava o lote inteiro — ver `claimSideAllowed`).
+      if (!podeReivindicar(reg, 'a', docSnap.id)) return;
       const updates = updatesById.get(docSnap.id) || { ref: docSnap.ref, data: { ...reg } };
       updates.data.player_a_user_id = user.uid;
       updates.data.user_id = user.uid;
@@ -363,7 +368,7 @@ export async function claimProvisionalRegistrationsForUser(user, profile = {}, o
     });
     byEmail[em].b.forEach((docSnap) => {
       const reg = docSnap.data();
-      if (reg.player_b_user_id && reg.player_b_user_id !== user.uid) return;
+      if (!podeReivindicar(reg, 'b', docSnap.id)) return;
       const updates = updatesById.get(docSnap.id) || { ref: docSnap.ref, data: { ...reg } };
       updates.data.player_b_user_id = user.uid;
       updates.data.player_b_name = player.name;

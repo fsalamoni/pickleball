@@ -71,7 +71,14 @@ async function listUserClubsSummary(uid) {
 export async function syncAthleteProfile(user, profile = {}) {
   if (!db || !user?.uid) return;
   try {
-    const merged = { email: user.email, photo_url: user.photoURL || '', ...profile };
+    // O `users/{uid}` gravado é a fonte de verdade e vence o perfil recebido:
+    // quem chama costuma passar o perfil da MEMÓRIA da tela, e um perfil velho
+    // ali (ex.: o cadastro criado sem nome) regravava o espelho com o nome do
+    // e-mail. Leitura que falha cai no perfil recebido, como antes.
+    const gravado = await getDoc(doc(db, 'users', user.uid))
+      .then((s) => (s.exists() ? s.data() : {}))
+      .catch(() => ({}));
+    const merged = { email: user.email, photo_url: user.photoURL || '', ...profile, ...gravado };
     const clubs = await listUserClubsSummary(user.uid);
     const publicProfile = buildAthletePublicProfile(user.uid, merged, clubs);
     const payload = filterEmptyStringFields({
@@ -107,7 +114,8 @@ export async function restoreAthleteProfileFromUserDoc(uid, actor) {
   const userSnap = await getDoc(doc(db, 'users', uid));
   if (!userSnap.exists()) return { ok: false, reason: t('Cadastro {uid} não encontrado.', { uid }) };
   const userProfile = { uid, ...userSnap.data() };
-  const publicProfile = buildAthletePublicProfile(uid, userProfile, []);
+  // Com `[]` o espelho perdia a lista de clubes a cada correção do admin.
+  const publicProfile = buildAthletePublicProfile(uid, userProfile, await listUserClubsSummary(uid));
   const payload = filterEmptyStringFields({
     ...publicProfile,
     updated_at: serverTimestamp(),

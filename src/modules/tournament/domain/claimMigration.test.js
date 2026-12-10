@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildOfficialPlayer,
   buildRegistrationMigrationDiff,
+  claimSideAllowed,
   filterRegistrationsByEmails,
   normalizeEmail,
   recomputeRegistrationFlags,
@@ -225,5 +226,29 @@ describe('filterRegistrationsByEmails', () => {
 
   it('retorna [] quando nenhum bate', () => {
     expect(filterRegistrationsByEmails(regs, ['nao@existe.com']).length).toBe(0);
+  });
+});
+
+describe('claimSideAllowed — o que o login reivindica', () => {
+  const U = 'uid_vicente';
+  const base = { player_a_email_lc: 'v@icloud.com' };
+  it('lado vazio e provisório: reivindica', () => {
+    expect(claimSideAllowed({ reg: { ...base, player_a_provisional: true }, side: 'a', uid: U, emailVerified: true })).toBe(true);
+  });
+  it('⭐ lado JÁ desta conta (migrado): não regrava a cada login', () => {
+    expect(claimSideAllowed({ reg: { ...base, player_a_user_id: U, player_a_provisional: false }, side: 'a', uid: U, emailVerified: true })).toBe(false);
+  });
+  it('ligado a outra conta: não toma o lugar', () => {
+    expect(claimSideAllowed({ reg: { ...base, player_a_user_id: 'outro' }, side: 'a', uid: U, emailVerified: true })).toBe(false);
+  });
+  it('⭐ e-mail não confirmado + prova legada: pula (a regra recusaria o lote)', () => {
+    expect(claimSideAllowed({ reg: base, side: 'a', uid: U, emailVerified: false })).toBe(false);
+  });
+  it('e-mail não confirmado + prova nova: reivindica (a regra aceita)', () => {
+    expect(claimSideAllowed({ reg: {}, side: 'b', uid: U, viaProof: true, emailVerified: false })).toBe(true);
+  });
+  it('lado inválido ou sem conta: não', () => {
+    expect(claimSideAllowed({ reg: base, side: 'c', uid: U })).toBe(false);
+    expect(claimSideAllowed({ reg: base, side: 'a', uid: '' })).toBe(false);
   });
 });

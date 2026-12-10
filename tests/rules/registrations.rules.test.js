@@ -265,6 +265,12 @@ describe('P0-02 · reivindicar a inscrição (o claim do login)', () => {
       },
     ));
   });
+  it('23b. ⭐ e-mail NÃO confirmado não reivindica a LEGADA (por isso o login pula — `claimSideAllowed`)', async () => {
+    await assertFails(updateDoc(
+      doc(emailNaoVerificado(CONVIDADO_UID, EMAIL_CONVIDADO), 'tournament_registrations', RID_LEGADO),
+      { player_a_user_id: CONVIDADO_UID, player_a_provisional: false, updated_at: serverTimestamp() },
+    ));
+  });
   it('24. o titular MARCA a entrada como reivindicada', async () => {
     await assertSucceeds(updateDoc(
       doc(como(CONVIDADO_UID, EMAIL_CONVIDADO), 'provisional_claims', `${RID_NOVO}_b`),

@@ -14,9 +14,19 @@ import { logger } from '@/core/lib/logger';
 import { createAuditLog } from '@/core/services/auditService';
 // O serviço de inscrições (e o domínio inteiro do torneio que ele importa) só
 // baixa na hora de usar: no pacote inicial ele pesava dezenas de kB.
-const claimProvisionalRegistrationsForUser = async (...args) => (
-  await import('@/modules/tournament/services/registrationService')
-).claimProvisionalRegistrationsForUser(...args);
+// 🐞 Nunca lança: uma inscrição que a regra recusasse derrubava o login antes
+// de carregar o perfil, e o espelho público (`athlete_profiles`) nunca mais era
+// atualizado — o atleta ficava no diretório com o nome do e-mail.
+const claimProvisionalRegistrationsForUser = async (...args) => {
+  try {
+    return await (
+      await import('@/modules/tournament/services/registrationService')
+    ).claimProvisionalRegistrationsForUser(...args);
+  } catch (err) {
+    logger.error('Falha ao reivindicar inscrições provisórias (o login segue):', err);
+    return { claimed: 0, byEmail: {} };
+  }
+};
 import { syncAthleteProfile } from '@/modules/athletes/services/athleteService';
 import { isOwnerEmail } from '@/core/config/owners';
 import { t, fmtData, idiomaAtivo } from '@/core/i18n';
@@ -286,6 +296,9 @@ export const AuthProvider = ({ children }) => {
             { full_name: displayName, platform_name: displayName, updated_at: serverTimestamp() },
             { merge: true },
           );
+          // O login (onAuthStateChanged) já espelhou o cadastro ainda sem nome
+          // — o diretório mostraria o começo do e-mail até a próxima entrada.
+          await syncAthleteProfile(cred.user);
         } catch {
           // não bloqueia o cadastro se o nome não puder ser salvo agora
         }

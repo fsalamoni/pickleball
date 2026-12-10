@@ -11,7 +11,7 @@ Perfis públicos pesquisáveis (`athlete_profiles`, `directory_listed`).
 - **Tests**: ~30
 
 ## Schema
-- `athlete_profiles/{uid}` — `directory_listed: bool`, espelho de `users/{uid}`
+- `athlete_profiles/{uid}` — `directory_listed: bool`, espelho de `users/{uid}`. `syncAthleteProfile` relê o `users/{uid}` gravado (ele vence o perfil recebido) e `restoreAthleteProfileFromUserDoc` mantém os clubes. Nome no diretório igual ao começo do e-mail = espelho velho da mesma conta, não um segundo cadastro (`docs/05-DATA-MODEL.md` § athlete_profiles)
 - Telefone, e-mail e endereço só entram com a marca `*_public`, e a **regra** confere (no espelho e, para o dono, no `users/{uid}`). Todo escritor do espelho apaga o contato desligado (`comContatosPrivadosApagados`) — escrita que o mantém é recusada. Prova: `tests/rules/athleteContacts.rules.test.js`
 
 ## Hooks
