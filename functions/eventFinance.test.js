@@ -143,6 +143,11 @@ describe('régua do financeiro', () => {
     expect(C.suggestPeople(cfg, grupo, { uid: 'ana', name: 'Você' })).toEqual([
       { cat: 'joga', uid: 'ana', name: 'Você' }, { cat: 'naojoga', name: 'Leo' }, { cat: 'joga', uid: 'bia', name: 'Bia' },
     ]);
+    // A categoria escolhida na confirmação vale (a de quem paga e a de cada acompanhante).
+    const comCat = [{ cat: 'joga', kind: 'adult', plays: false, name: 'Leo' }, { cat: 'sumiu', kind: 'child' }];
+    const eu = { cat: 'naojoga', kind: 'adult', plays: false };
+    expect(C.suggestSelection(cfg, comCat, eu).lines).toEqual([{ cat: 'naojoga', qty: 1 }, { cat: 'joga', qty: 1 }, { cat: 'crianca', qty: 1 }]);
+    expect(C.suggestPeople(cfg, comCat, { ...eu, uid: 'ana', name: 'Você' })[0]).toEqual({ cat: 'naojoga', uid: 'ana', name: 'Você' });
     // O que vai ao servidor: sem linha em branco e só até a quantidade.
     expect(C.peoplePayload([{ cat: 'joga', uid: 'ana', name: 'Você' }, { cat: 'joga', name: ' ' }, { cat: 'joga', name: 'Leo', email: ' l@x.com ' }, { cat: 'joga', name: 'Zé' }], [{ cat: 'joga', qty: 2 }]))
       .toEqual([{ cat: 'joga', uid: 'ana', name: 'Você' }, { cat: 'joga', name: 'Leo', email: 'l@x.com' }]);

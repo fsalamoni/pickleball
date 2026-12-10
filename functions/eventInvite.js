@@ -252,6 +252,7 @@ async function peek(ctx, actor, data) {
     my = {
       status: c ? (c.status || 'invited') : null,
       party: c && Array.isArray(c.party) ? c.party : [],
+      self_cat: (c && c.self_cat) || null,
       organizer: alvo.canModerate,
       dates: Object.fromEntries(datas.map((dt, i) => [dt.id, { rsvp: porData.get(dt.id) || null, joined: Boolean(jogos[i]) }])),
     };
@@ -307,10 +308,11 @@ async function attend(ctx, actor, data) {
     uid: actor.uid,
     answer: data.answer,
     party: data.party,
+    selfCat: data.self_cat,
     perfil: { name: nomeDe(u), photo: fotoDe(u) },
     extra: { source: 'club' },
   });
-  return { status: r.status, party: r.party };
+  return { status: r.status, party: r.party, self_cat: r.self_cat };
 }
 
 const AVISO_POR = {
@@ -340,13 +342,16 @@ async function attendFor(ctx, actor, data) {
     uid,
     answer: data.answer,
     party: data.party,
+    selfCat: data.self_cat,
     perfil: { name: conv.data().user_name || '', photo: conv.data().user_photo || '' },
     byOrganizer: { uid: actor.uid, name: quem },
   });
   const w = ctx.db.batch();
   if (uid !== actor.uid) {
     const title = tx(AVISO_POR[data.answer].$t, { nome: quem, evento: texto(alvo.doc.title || 'Evento', 80) });
-    const message = tx('Se não for assim, abra o evento e responda — a sua resposta vale.');
+    const message = data.answer !== 'not_going' && r.self_cat_name
+      ? tx('Como "{categoria}". Se não for assim, abra o evento e responda — a sua resposta vale.', { categoria: texto(r.self_cat_name, 60) })
+      : tx('Se não for assim, abra o evento e responda — a sua resposta vale.');
     const i18n = i18nDoAviso({ title, message });
     w.set(ctx.db.collection('notifications').doc(), {
       user_id: uid, title: textoDoAviso(title), message: textoDoAviso(message), ...(i18n ? { i18n } : {}),
@@ -448,6 +453,7 @@ async function respond(ctx, actor, data) {
     uid: actor.uid,
     answer: data.answer,
     party: data.party,
+    selfCat: data.self_cat,
     perfil: { name: nome, photo: fotoDe(u) },
     extra: { source: 'link', invited_by: link.created_by },
   });

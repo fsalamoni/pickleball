@@ -360,7 +360,7 @@ async function vincularAcompanhante(ctx, w, eventId, item, uid) {
   if (party.some((p) => p && p.uid === uid)) return;
   const p = await perfil(ctx, uid);
   const nova = party.map((e) => (e && e.id === item.party_id && !e.uid
-    ? { id: e.id, kind: e.kind, name: p.name || e.name, ...(typeof e.plays === 'boolean' ? { plays: e.plays } : {}), uid }
+    ? { id: e.id, kind: e.kind, name: p.name || e.name, ...(e.cat ? { cat: e.cat } : {}), ...(typeof e.plays === 'boolean' ? { plays: e.plays } : {}), uid }
     : e));
   if (JSON.stringify(nova) !== JSON.stringify(party)) w.set(ref, { party: nova, updated_at_ms: ctx.now }, { merge: true });
 }

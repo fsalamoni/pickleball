@@ -73,7 +73,7 @@ export function useSaveEventSeats(eventId) {
 export function useAttendEvent(eventId) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ answer, party }) => inviteAction('attend', { id: eventId, answer, party }),
+    mutationFn: ({ answer, party, selfCat }) => inviteAction('attend', { id: eventId, answer, party, self_cat: selfCat }),
     onSuccess: () => atualizarEvento(qc, eventId),
   });
 }
@@ -82,7 +82,7 @@ export function useAttendEvent(eventId) {
 export function useAttendEventFor(eventId) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ uid, answer, party }) => inviteAction('attend_for', { id: eventId, uid, answer, party }),
+    mutationFn: ({ uid, answer, party, selfCat }) => inviteAction('attend_for', { id: eventId, uid, answer, party, self_cat: selfCat }),
     onSuccess: () => atualizarEvento(qc, eventId),
   });
 }

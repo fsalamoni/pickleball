@@ -364,7 +364,8 @@ O que se informa:
   (45 min) ou outro número de minutos. A duração já conta a troca de quadra.
 - **Acompanhantes** (docs/59 §5.1): o que tem conta e joga entra como participante, com o status de quem o levou (a resposta dele mesmo vale — "não vou" tira); o sem conta entra na lista como "com {nome}" (`eventGuestCompanions`, id `party_{quem levou}_{id}`), marcado se joga, conta na simulação e não é inscrito ao implementar (não tem conta). Ninguém aparece duas vezes. Com o financeiro ligado, entram também as pessoas das participações pagas (docs/59 §6.1): conta em categoria que joga como participante, nome sem conta como acompanhante (`eventDueGuests`, id `due_{participação}_{pessoa}`).
 - **Quem joga**: os participantes do evento, com quem só foi convidado
-  desmarcado. Para a simulação dá para trocar a categoria (feminina,
+  desmarcado, e também quem confirmou numa categoria que não joga
+  ("Adulto que não joga", docs/59 §5.3 — `plays: false` no `eventPlayerPool`). Para a simulação dá para trocar a categoria (feminina,
   masculina, sem) e o turno de cada pessoa ("O dia todo" = todos os turnos),
   marcar todos num turno e acrescentar pessoas que não estão na lista. Nada
   disso muda o cadastro de ninguém.

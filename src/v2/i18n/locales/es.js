@@ -739,4 +739,12 @@ export default {
   "Sua participação está na de {nome}. Você não precisa pagar de novo.": "Tu participación está en la de {nome}. No necesitas pagar de nuevo.",
   "Situação: {situacao}": "Situación: {situacao}",
   "Você paga também por: {nomes}": "También pagas por: {nomes}",
+  "Adulto que joga": "Adulto que juega",
+  "Adulto que não joga": "Adulto que no juega",
+  "Você vai como": "Vas como",
+  "{nome} vai como": "{nome} va como",
+  "A categoria escolhida antes saiu do evento. Confira e salve de novo.": "La categoría elegida antes ya no está en el evento. Revisa y guarda de nuevo.",
+  "Categoria do acompanhante": "Categoría del acompañante",
+  "As categorias são as do evento: o valor a pagar e a sugestão de modalidades seguem a que for escolhida.": "Son las categorías del evento: el monto a pagar y la sugerencia de modalidades siguen la que se elija.",
+  "Gratuito": "Gratis",
 };

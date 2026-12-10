@@ -7,7 +7,7 @@
  * dos participantes do evento.
  */
 
-import { companionPlays } from './seats';
+import { companionPlays, selfPlays } from './seats';
 
 /** O que "Novo jogo" cria. Os valores são de tela (não vão ao banco). */
 export const EVENT_GAME_KIND = Object.freeze({
@@ -23,15 +23,17 @@ const PESO = { going: 0, maybe: 1, waitlist: 2, invited: 3 };
  * Os participantes do evento que podem ser inscritos numa modalidade: os
  * convidados (menos quem disse que não vai) e quem respondeu "vou"/"talvez"
  * numa data. Um por conta, com o melhor status e os dados do diretório
- * (nível, categoria, cidade, foto) quando a pessoa está nele.
+ * (nível, categoria, cidade, foto) quando a pessoa está nele. `plays` diz se
+ * a pessoa joga: falso só quando ela confirmou numa categoria que não joga
+ * (docs/59 §5.3) — a sugestão de modalidades a deixa desmarcada.
  *
  * @param {{ invites?: object[], rsvps?: object[], athletes?: object[] }} fontes
- * @returns {Array<{ uid: string, name: string, status: string, leveling_level: string, competition_gender: string, photo_url: string, city: string, state: string }>}
+ * @returns {Array<{ uid: string, name: string, status: string, plays: boolean, leveling_level: string, competition_gender: string, photo_url: string, city: string, state: string }>}
  */
 export function eventPlayerPool({ invites = [], rsvps = [], athletes = [], dues = [] } = {}) {
   const diretorio = new Map((athletes || []).map((a) => [a.user_id || a.uid || a.id, a]));
   const pessoas = new Map();
-  const juntar = (uid, nome, foto, status) => {
+  const juntar = (uid, nome, foto, status, plays = true) => {
     if (!uid || !(status in PESO)) return;
     const atual = pessoas.get(uid);
     if (atual && PESO[atual.status] <= PESO[status]) return;
@@ -43,6 +45,7 @@ export function eventPlayerPool({ invites = [], rsvps = [], athletes = [], dues 
       name,
       platform_name: name,
       status,
+      plays,
       leveling_level: a.leveling_level || a.level || '',
       competition_gender: a.competition_gender || '',
       photo_url: a.photo_url || foto || '',
@@ -50,7 +53,7 @@ export function eventPlayerPool({ invites = [], rsvps = [], athletes = [], dues 
       state: a.state || '',
     });
   };
-  (invites || []).forEach((i) => juntar(i.user_id, i.user_name, i.user_photo, i.status || 'invited'));
+  (invites || []).forEach((i) => juntar(i.user_id, i.user_name, i.user_photo, i.status || 'invited', selfPlays(i)));
   (rsvps || []).forEach((r) => juntar(r.user_id, r.user_name, null, r.status));
   // O acompanhante que é uma conta e JOGA vai com o status de quem o levou —
   // menos quando ele mesmo disse que não vai (a resposta dele vale).

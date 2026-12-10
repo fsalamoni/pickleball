@@ -29,7 +29,7 @@ const PERMS_DA_EQUIPE = ['finance'];
  * docs/59 §8: caixa, contas e configuração, sem a minha participação) ou, sem
  * ele, a decisão pelo papel (o cartão do dia de jogo do atleta).
  */
-export default function EventFinancePanel({ alvo, title, party, view }) {
+export default function EventFinancePanel({ alvo, title, party, self, view }) {
   const q = useEventFinance(alvo);
   const [aba, setAba] = useState('caixa');
   const { role = {}, settings = {}, my, summary, dues, treasurers, ledger, closing } = q.data || {};
@@ -40,7 +40,7 @@ export default function EventFinancePanel({ alvo, title, party, view }) {
   const ligado = settings.enabled === true;
 
   const minha = ligado && role.participates && view !== 'staff'
-    ? <MyEventDue alvo={alvo} settings={settings} my={my} party={party} title={title} coveredBy={q.data?.covered_by} contasFechadas={Boolean(closing)} />
+    ? <MyEventDue alvo={alvo} settings={settings} my={my} party={party} self={self} title={title} coveredBy={q.data?.covered_by} contasFechadas={Boolean(closing)} />
     : null;
 
   if (!role.staff || view === 'participant') {

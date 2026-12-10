@@ -739,4 +739,12 @@ export default {
   "Sua participação está na de {nome}. Você não precisa pagar de novo.": "Your participation is included in {nome}'s. You don't need to pay again.",
   "Situação: {situacao}": "Status: {situacao}",
   "Você paga também por: {nomes}": "You are also paying for: {nomes}",
+  "Adulto que joga": "Adult who plays",
+  "Adulto que não joga": "Adult who doesn't play",
+  "Você vai como": "You're coming as",
+  "{nome} vai como": "{nome} is coming as",
+  "A categoria escolhida antes saiu do evento. Confira e salve de novo.": "The category chosen before was removed from the event. Check and save again.",
+  "Categoria do acompanhante": "Companion's category",
+  "As categorias são as do evento: o valor a pagar e a sugestão de modalidades seguem a que for escolhida.": "These are the event's categories: the amount to pay and the suggested divisions follow the one chosen.",
+  "Gratuito": "Free",
 };

@@ -86,7 +86,8 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
         id: p.uid,
         name: p.name,
         status: p.status,
-        include: o.include ?? p.status !== 'invited',
+        // Quem confirmou numa categoria que não joga entra desmarcado (docs/59 §5.3).
+        include: o.include ?? (p.status !== 'invited' && p.plays !== false),
         gender: o.gender ?? (playGenderOf(p) || ''),
         level: levels[p.uid] ?? null,
         photo_url: p.photo_url || null,

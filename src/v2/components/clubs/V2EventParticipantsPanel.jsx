@@ -25,7 +25,7 @@ import { FEATURE_FLAG } from '@/core/featureFlags';
 import { useAthletes } from '@/modules/athletes/hooks/useAthletes';
 import { useAttendEvent, useAttendEventFor, useEventSeats } from '@/modules/events/hooks/useEventInvite';
 import {
-  COMPANION_KIND_LABELS, companionHosts, companionPlays, ownSeatUids, partyCounts,
+  attendCategories, attendTotals, categoryOf, companionHosts, ownSeatUids, partyCounts, selfEntry,
 } from '@/modules/events/domain/seats';
 import {
   INVITE_STATUS,
@@ -96,9 +96,9 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
     }
   };
 
-  const handleAnswer = async (answer, party) => {
+  const handleAnswer = async (answer, party, selfCat) => {
     try {
-      const r = await attend.mutateAsync({ answer, party });
+      const r = await attend.mutateAsync({ answer, party, selfCat });
       toast.success(r?.status === INVITE_STATUS.WAITLIST ? t('Evento lotado: você entrou na lista de espera.') : t('Resposta registrada.'));
     } catch (err) {
       toast.error(t(err?.message || 'Não foi possível concluir. Tente de novo.'));
@@ -132,6 +132,10 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
   };
 
   const contar = (st) => invites.filter((i) => i.status === st).length;
+  // As categorias em que se confirma (docs/59 §5.3) e quantos confirmados em cada.
+  const cats = attendCategories(seats.data?.categories);
+  const porCategoria = linkLigado ? attendTotals(invites, cats) : [];
+  const nomeDaCategoria = (quem) => t(categoryOf(quem, cats)?.name || '');
   // Acompanhante que respondeu por conta própria já conta como participante.
   const proprios = ownSeatUids(invites.map((i) => ({ uid: i.user_id, status: i.status })));
   const counts = {
@@ -179,7 +183,7 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
             <V2ErrorState inline title={t('Não foi possível carregar a sua resposta')} onRetry={() => { seats.refetch(); refetch(); }} />
           ) : (
             <Suspense fallback={<V2Skeleton className="h-20 rounded-3xl" />}>
-              <EventAttendanceCard seats={seats.data} myStatus={myStatus} myParty={myInvite?.party} pending={attend.isPending} onAnswer={handleAnswer}
+              <EventAttendanceCard seats={seats.data} myStatus={myStatus} myParty={myInvite?.party} mySelfCat={myInvite?.self_cat} pending={attend.isPending} onAnswer={handleAnswer}
                 convidados={invites} ocultar={user?.uid ? [user.uid] : []} />
             </Suspense>
           )}
@@ -260,6 +264,7 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
           <div className="mt-3 flex flex-wrap gap-2">
             <V2Badge tone="green">{t('{n} vão', { n: counts.going })}</V2Badge>
             {counts.companions > 0 && <V2Badge tone="green">{t('+{n} acompanhantes', { n: counts.companions })}</V2Badge>}
+            {porCategoria.map((c) => <V2Badge key={c.id} tone="neutral">{`${t(c.name)}: ${c.count}`}</V2Badge>)}
             {counts.waitlist > 0 && <V2Badge tone="amber">{t('{n} na lista de espera', { n: counts.waitlist })}</V2Badge>}
             {counts.maybe > 0 && <V2Badge tone="amber">{t('{n} talvez', { n: counts.maybe })}</V2Badge>}
             {counts.notGoing > 0 && <V2Badge tone="red">{t('{n} não vão', { n: counts.notGoing })}</V2Badge>}
@@ -301,10 +306,13 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
                         {inv.answered_by && inv.status !== INVITE_STATUS.INVITED && (
                           <div className="text-2xs text-gray-500">{t('Resposta registrada por {nome}', { nome: inv.answered_by_name || t('a organização') })}</div>
                         )}
+                        {linkLigado && (inv.status === INVITE_STATUS.GOING || inv.status === INVITE_STATUS.MAYBE || inv.status === INVITE_STATUS.WAITLIST) && (
+                          <div className="text-2xs text-gray-500">{nomeDaCategoria(selfEntry(inv))}</div>
+                        )}
                         {partyCounts(inv.party).total > 0 && (
                           <div className="text-2xs text-gray-500">
                             {t('Com: {nomes}', {
-                              nomes: inv.party.map((p) => `${p.name || t('sem nome')} (${t(COMPANION_KIND_LABELS[p.kind] || '')}, ${companionPlays(p) ? t('joga') : t('não joga')})`).join(', '),
+                              nomes: inv.party.map((p) => `${p.name || t('sem nome')}${linkLigado ? ` (${nomeDaCategoria(p)})` : ''}`).join(', '),
                             })}
                           </div>
                         )}
@@ -351,9 +359,9 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
 function AnswerForDialog({ event, invite, invites, seats, onClose }) {
   const attendFor = useAttendEventFor(event.id);
   const nome = invite.user_name || t('Atleta');
-  const responder = async (answer, party) => {
+  const responder = async (answer, party, selfCat) => {
     try {
-      const r = await attendFor.mutateAsync({ uid: invite.user_id, answer, party });
+      const r = await attendFor.mutateAsync({ uid: invite.user_id, answer, party, selfCat });
       toast.success(r?.status === INVITE_STATUS.WAITLIST
         ? t('Evento lotado: {nome} entrou na lista de espera.', { nome })
         : t('Resposta de {nome} registrada. Avisamos a pessoa.', { nome }));
@@ -372,7 +380,7 @@ function AnswerForDialog({ event, invite, invites, seats, onClose }) {
           </DialogDescription>
         </DialogHeader>
         <Suspense fallback={<V2Skeleton className="h-24 rounded-3xl" />}>
-          <EventAttendanceCard seats={seats} myStatus={invite.status} myParty={invite.party} pending={attendFor.isPending}
+          <EventAttendanceCard seats={seats} myStatus={invite.status} myParty={invite.party} mySelfCat={invite.self_cat} pending={attendFor.isPending}
             onAnswer={responder} paraOutro={nome} convidados={invites} ocultar={[invite.user_id]} />
         </Suspense>
         <DialogFooter>

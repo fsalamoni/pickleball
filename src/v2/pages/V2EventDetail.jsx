@@ -5,6 +5,7 @@ import { useMyMembership, useClubEvent, useEventInvites } from '@/modules/clubs/
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { CLUB_EVENT_TYPE, eventTypeLabel, isGameDayEvent, isPrivateEvent } from '@/modules/clubs/domain/constants';
 import { useEventRole } from '@/modules/events/hooks/useEventManage';
+import { selfEntry } from '@/modules/events/domain/seats';
 import V2EventDatesPanel from '@/v2/components/clubs/V2EventDatesPanel';
 import { V2SubTabs } from '@/v2/ui/V2SectionNav';
 import V2EventParticipantsPanel from '@/v2/components/clubs/V2EventParticipantsPanel';
@@ -25,11 +26,12 @@ const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/Even
 const EventGamesPanel = lazy(() => import('@/v2/components/events/games/EventGamesPanel'));
 const ABAS = ['detalhes', 'participantes', 'conversa', 'mural', 'financeiro'];
 
-/** O financeiro do evento com os acompanhantes que a pessoa já disse (sugerem as categorias). */
+/** O financeiro do evento com a categoria e os acompanhantes que a pessoa já disse (sugerem a escolha). */
 function ClubEventFinance({ event, uid }) {
   const { data: invites = [] } = useEventInvites(event.id);
-  const party = invites.find((i) => i.user_id === uid)?.party || [];
-  return <EventFinancePanel alvo={{ kind: 'club_event', id: event.id }} title={event.title} party={party} view="participant" />;
+  const meu = invites.find((i) => i.user_id === uid);
+  const self = meu ? selfEntry(meu) : null;
+  return <EventFinancePanel alvo={{ kind: 'club_event', id: event.id }} title={event.title} party={meu?.party || []} self={self} view="participant" />;
 }
 
 function formatDateTime(value) {

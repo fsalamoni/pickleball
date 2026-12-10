@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   eventDueGuests, eventGuestCompanions, eventPlayerPool, pickEventTournament, eventTournamentLinks, eventTelaoScreens,
 } from './eventGames.js';
-import { companionHosts, companionPlays, ownSeatUids, seatSummary } from './seats.js';
+import { attendCategories, attendTotals, categoryOf, companionHosts, companionPlays, ownSeatUids, seatSummary, selfEntry } from './seats.js';
 
 describe('participantes do evento para as modalidades', () => {
   it('convidados e quem respondeu numa data, um por conta, quem confirmou primeiro', () => {
@@ -126,5 +126,39 @@ describe('eventTelaoScreens', () => {
   it('sem jogo hoje abre na primeira; sem nada, lista vazia', () => {
     expect(eventTelaoScreens({ tournament: { id: 't1' }, dates: datas, now: new Date('2026-12-20T10:00:00').getTime() }).initial).toBe(0);
     expect(eventTelaoScreens({}).screens).toEqual([]);
+  });
+});
+
+describe('categoria da confirmação', () => {
+  const cats = attendCategories([
+    { id: 'a', name: 'Adulto', price_cents: 5000, kind: 'adult', plays: true },
+    { id: 'n', name: 'Só churrasco', price_cents: 3000, kind: 'adult', plays: false },
+    { id: 'k', name: 'Criança', price_cents: 0, kind: 'child', plays: false },
+  ]);
+  it('a escolhida vale; sem ela (ou se saiu), a equivalente pelo tipo e por quem joga', () => {
+    expect(categoryOf({ cat: 'n' }, cats).id).toBe('n');
+    expect(categoryOf({ cat: 'sumiu', kind: 'child' }, cats).id).toBe('k');
+    expect(categoryOf({ kind: 'adult', plays: false }, cats).id).toBe('n');
+    expect(categoryOf(selfEntry({ self_kind: 'adult' }), cats).id).toBe('a');
+    expect(categoryOf({}, [])).toBeNull();
+  });
+  it('totais por categoria: só quem vai, e quem tem lugar próprio não conta duas vezes', () => {
+    const invites = [
+      { user_id: 'ana', status: 'going', self_cat: 'a', party: [{ cat: 'k', kind: 'child' }, { cat: 'a', kind: 'adult', uid: 'bia' }] },
+      { user_id: 'bia', status: 'going', self_cat: 'n' },
+      { user_id: 'caio', status: 'maybe', self_cat: 'a' },
+      { user_id: 'davi', status: 'going' },
+    ];
+    expect(attendTotals(invites, cats)).toEqual([
+      { id: 'a', name: 'Adulto', count: 2 }, { id: 'n', name: 'Só churrasco', count: 1 }, { id: 'k', name: 'Criança', count: 1 },
+    ]);
+    expect(attendTotals([], cats)).toEqual([]);
+  });
+  it('quem confirmou numa categoria que não joga entra na lista marcado como não joga', () => {
+    const pool = eventPlayerPool({ invites: [
+      { user_id: 'ana', user_name: 'Ana', status: 'going', self_plays: false },
+      { user_id: 'bia', user_name: 'Bia', status: 'going' },
+    ] });
+    expect(pool.map((p) => [p.uid, p.plays])).toEqual([['ana', false], ['bia', true]]);
   });
 });

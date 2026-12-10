@@ -6,8 +6,13 @@
  * servidor lê e grava), quantas vagas o evento tem, quantos acompanhantes
  * cada pessoa leva e até quando dá para responder. A resposta continua sendo
  * o convite de sempre (`event_invites/{evento}_{uid}`), que ganha `party`
- * (os acompanhantes: adulto ou criança, só o primeiro nome) e `queue_ms` (a
- * ordem de chegada); `status: 'waitlist'` é a lista de espera.
+ * (os acompanhantes: categoria, adulto ou criança, se joga e quem é),
+ * `self_cat`/`self_kind`/`self_plays` (a categoria da própria pessoa — §5.3)
+ * e `queue_ms` (a ordem de chegada); `status: 'waitlist'` é a lista de espera.
+ *
+ * As categorias em que se confirma são as do financeiro do evento (flag e
+ * financeiro ligados, com categorias); sem elas, as três de sempre (adulto
+ * que joga, adulto que não joga, criança).
  *
  * Quem fica com a vaga é UMA conta (`allocateSeats`, régua com cópia na tela):
  * quem já está confirmado mantém o lugar e a fila ocupa o que sobra, na
@@ -28,6 +33,16 @@ const chave = (eventId) => `club_event_${eventId}`;
 async function lerAjustes(ctx, eventId) {
   const s = await ctx.db.collection(SETTINGS).doc(chave(eventId)).get();
   return S.normalizeSettings(s.exists ? s.data() : {});
+}
+
+/** As categorias em que se confirma presença neste evento (docs/59 §5.3). */
+async function categoriasDoEvento(ctx, eventId) {
+  const [g, f] = await Promise.all([
+    ctx.db.collection('platform_settings').doc('global').get(),
+    ctx.db.collection('event_finance').doc(chave(eventId)).get(),
+  ]);
+  const ligado = g.exists && (g.data().feature_flags || {}).event_finance === true && f.exists && f.data().enabled === true;
+  return S.attendCategories(ligado ? f.data().categories : null);
 }
 
 /** Os convites do evento como a régua os lê. */
@@ -159,8 +174,9 @@ async function avisarNovosDoGrupo(ctx, { eventId, clubId, host, hostName, antes,
  * disse por fora). Não depende do prazo, mas respeita as vagas, e a resposta
  * leva `answered_by` — a próxima resposta da própria pessoa apaga a marca.
  */
-async function answerEvent(ctx, { eventId, clubId, uid, answer, party, perfil, extra = {}, byOrganizer = null }) {
+async function answerEvent(ctx, { eventId, clubId, uid, answer, party, selfCat, perfil, extra = {}, byOrganizer = null }) {
   const aj = await lerAjustes(ctx, eventId);
+  const cats = await categoriasDoEvento(ctx, eventId);
   const ref = ctx.db.collection('event_invites').doc(`${eventId}_${uid}`);
   const atualSnap = await ref.get();
   const atual = atualSnap.exists ? atualSnap.data() : null;
@@ -168,7 +184,7 @@ async function answerEvent(ctx, { eventId, clubId, uid, answer, party, perfil, e
   if (answer !== 'not_going' && prazo && !(atual && S.WANTS_SEAT.includes(atual.status) && answer === 'going')) {
     falha('failed-precondition', 'O prazo para responder a este evento acabou.');
   }
-  const p = S.normalizeParty(party === undefined ? (atual && atual.party) || [] : party, aj.companions_max, uid);
+  const p = S.normalizeParty(party === undefined ? (atual && atual.party) || [] : party, aj.companions_max, uid, cats);
   if (p.error) falha('invalid-argument', p.error);
   // Depois do prazo, quem já vai não aumenta o grupo.
   if (prazo && p.party.length > ((atual && atual.party) || []).length) {
@@ -201,6 +217,8 @@ async function answerEvent(ctx, { eventId, clubId, uid, answer, party, perfil, e
   const campos = {
     status,
     party: grupo,
+    // A categoria da própria pessoa (sem escolha nova, a de antes continua).
+    ...S.selfCategory(selfCat === undefined ? atual && atual.self_cat : selfCat, cats, atual || {}),
     queue_ms: queue,
     answered_by: byOrganizer ? byOrganizer.uid : null,
     answered_by_name: byOrganizer ? String(byOrganizer.name || '').slice(0, 80) : null,
@@ -229,7 +247,8 @@ async function answerEvent(ctx, { eventId, clubId, uid, answer, party, perfil, e
   });
   // Quem saiu ou diminuiu o grupo libera lugar para a fila.
   if (aj.capacity && (jaQueria || querLugar)) await reconcile(ctx, eventId, aj);
-  return { status, novo: !atual, party: campos.party };
+  const catNome = (cats.find((c) => c.id === campos.self_cat) || {}).name || '';
+  return { status, novo: !atual, party: campos.party, self_cat: campos.self_cat, self_cat_name: catNome };
 }
 
 /** Os ajustes e o retrato das vagas (para quem organiza e para a página do convite). */
@@ -239,7 +258,10 @@ async function seatsView(ctx, eventId, uid) {
   const fila = lista.filter((e) => e.status === 'waitlist')
     .sort((a, b) => a.queue_ms - b.queue_ms || String(a.uid).localeCompare(String(b.uid)));
   const pos = uid ? fila.findIndex((e) => e.uid === uid) : -1;
-  return { settings: aj, summary: S.seatSummary(lista, aj.capacity), position: pos >= 0 ? pos + 1 : null };
+  return {
+    settings: aj, summary: S.seatSummary(lista, aj.capacity), position: pos >= 0 ? pos + 1 : null,
+    categories: await categoriasDoEvento(ctx, eventId),
+  };
 }
 
 async function saveSettings(ctx, actor, eventId, data) {
@@ -284,4 +306,4 @@ async function cleanupSettings(ctx, eventId) {
   await ctx.db.collection(SETTINGS).doc(chave(eventId)).delete();
 }
 
-module.exports = { SETTINGS, lerAjustes, reconcile, answerEvent, seatsView, saveSettings, onInviteWritten, cleanupSettings };
+module.exports = { SETTINGS, lerAjustes, categoriasDoEvento, reconcile, answerEvent, seatsView, saveSettings, onInviteWritten, cleanupSettings };
