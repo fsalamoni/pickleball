@@ -121,3 +121,33 @@ export function filterRegistrationsByEmails(registrations = [], fromEmails = [])
     return set.has(normalizeEmail(reg.player_a_email_lc)) || set.has(normalizeEmail(reg.player_b_email_lc));
   });
 }
+
+/**
+ * O login reivindica ESTE lado da inscrição? (`claimProvisionalRegistrationsForUser`)
+ *
+ * 🐞 Antes o login regravava toda inscrição em que o e-mail da pessoa estava
+ * no documento público — inclusive as que JÁ eram dela (a migração de
+ * e-mails acima grava o e-mail oficial no lado migrado). Para quem entrou com
+ * e-mail e senha (e-mail não confirmado), a regra recusa a prova LEGADA
+ * (`isPlayerARegistrationEmailOwner` exige `email_verified`): o lote inteiro
+ * falhava, o login parava antes de carregar o perfil e o espelho público
+ * (`athlete_profiles`) nunca mais era atualizado — o atleta seguia no
+ * diretório com o nome do e-mail e sem o DUPR (caso real: "vicente.bcosta"
+ * no lugar do nome do cadastro).
+ *
+ * @param {{ reg: object, side: 'a'|'b', uid: string, viaProof?: boolean, emailVerified?: boolean }} p
+ *   `viaProof`: achado pela prova nova (`provisional_claims`), que a regra
+ *   aceita sem e-mail confirmado. `emailVerified`: o do token (`user.emailVerified`).
+ * @returns {boolean}
+ */
+export function claimSideAllowed({ reg, side, uid, viaProof = false, emailVerified } = {}) {
+  if (!reg || !uid || (side !== 'a' && side !== 'b')) return false;
+  const ligado = reg[`player_${side}_user_id`];
+  // Ligado a OUTRA conta (o organizador escolheu o atleta certo): não toma o lugar.
+  if (ligado && ligado !== uid) return false;
+  // Já é desta conta e não está mais provisório: nada a reivindicar.
+  if (ligado === uid && reg[`player_${side}_provisional`] !== true) return false;
+  // Prova legada (e-mail no documento público) exige e-mail confirmado na regra.
+  if (!viaProof && emailVerified === false) return false;
+  return true;
+}

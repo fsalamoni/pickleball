@@ -117,8 +117,17 @@ Perfil **público** do diretório de atletas (espelho controlado de `users`).
   `true` no espelho; para o dono, também no `users/{uid}`. O serviço apaga
   (`deleteField`) o contato desligado em toda escrita — sincronização,
   restauração e re-sincronização em lote.
-- Sincronizado por `athleteService.syncAthleteProfile` (login, salvar perfil,
-  entrar em clube, inscrição). **Edições feitas direto no `users` (ex.: importação
+- Sincronizado por `athleteService.syncAthleteProfile` (login, cadastro por
+  e-mail e senha, salvar perfil, entrar em clube, inscrição). O sync relê o
+  `users/{uid}` GRAVADO, que vence o perfil passado por quem chama (a memória da
+  tela pode estar velha). 🐞 Até 2026-12-10 o login reivindicava as inscrições
+  ANTES do sync e, quando a regra recusava uma (e-mail não confirmado + inscrição
+  legada que já era da pessoa), o sync nunca rodava: o espelho ficava com o
+  começo do e-mail como nome e sem o DUPR, e o diretório, o perfil público e os
+  seletores de pessoa mostravam esse "outro cadastro" (era a MESMA conta). Hoje a
+  reivindicação nunca derruba o login (`claimSideAllowed`). Espelhos que ficaram
+  velhos se corrigem na próxima entrada da pessoa ou pela re-sincronização em
+  lote abaixo. **Edições feitas direto no `users` (ex.: importação
   manual de `dupr_id`/gênero/lado da quadra) NÃO disparam o sync** e deixam o
   espelho desatualizado. Duas ferramentas de admin corrigem isso, ambas
   read-from-`users`/write-to-mirror com `merge` (preservam `hidden`/`restored_*`):
@@ -231,7 +240,10 @@ admin (`owner`) só é gravado por quem consta como `creator_uid` do torneio.
 Inscrição: `tournament_id`, `modality_id`, jogador(es) (`player_a_*`,
 `player_b_*` em duplas), `player_a_level`, check-in, status, taxa.
 Inscrições provisórias podem ser "reivindicadas" ao completar o perfil
-(`claimProvisionalRegistrationsForUser`). **Leitura pública** (o quadro do
+(`claimProvisionalRegistrationsForUser`, em todo login; só os lados ainda
+provisórios, e a prova legada — e-mail no documento público — só com e-mail
+confirmado, que é o que a regra exige: `claimSideAllowed`; uma falha aqui nunca
+derruba o login). **Leitura pública** (o quadro do
 torneio mostra nomes), por isso o e-mail NÃO mora aqui: fica em
 `tournament_registrations/{rid}/private/contact` (lê/escreve o admin, o
 organizador do torneio e as partes da inscrição) e a prova de posse em
