@@ -5,43 +5,60 @@
  * espera. Usado na aba Participantes do evento, na página do convite por link
  * e — com `paraOutro` — quando quem organiza responde por um convidado.
  *
- * Cada acompanhante diz se é adulto ou criança, se JOGA (a sugestão de
- * modalidades conta só quem joga) e QUEM É: alguém da plataforma (um dos
- * convidados aparece primeiro) ou um nome, com e-mail se tiver. O e-mail vai
- * ao servidor e não volta: o convite guarda só que há um (`has_email`).
- * Quem grava é o servidor.
+ * Quem confirma escolhe a CATEGORIA, para si e para cada acompanhante, entre
+ * as do evento (docs/59 §5.3): as do financeiro (com o valor) ou, sem elas,
+ * adulto que joga, adulto que não joga e criança. A categoria diz o tipo e se
+ * a pessoa joga — é o que o financeiro sugere cobrar e o que a sugestão de
+ * modalidades conta. Cada acompanhante também diz QUEM É: alguém da
+ * plataforma (um dos convidados aparece primeiro) ou um nome, com e-mail se
+ * tiver. O e-mail vai ao servidor e não volta: o convite guarda só que há um
+ * (`has_email`). Quem grava é o servidor.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import {
-  COMPANION_KINDS, COMPANION_KIND_LABELS, answerState, companionPlays, normalizeSettings,
+  answerState, attendCategories, categoryFor, categoryOf, normalizeSettings,
 } from '@/modules/events/domain/seats';
 import { INVITE_ANSWER_LABELS } from '@/modules/events/domain/invite';
 import { V2Badge, V2Button, V2Select } from '@/v2/ui/primitives';
-import { fmtData, t } from '@/core/i18n';
+import { fmtData, fmtMoeda, t } from '@/core/i18n';
 import WhoIsField from './WhoIsField';
 
 const RESPOSTAS = ['going', 'maybe', 'not_going'];
 
+/** "Adulto que joga · R$ 50,00" — o nome e, se o evento cobra, o valor. */
+const rotulo = (c) => (Number.isInteger(c.price_cents)
+  ? `${t(c.name)} · ${c.price_cents ? fmtMoeda(c.price_cents / 100) : t('Gratuito')}`
+  : t(c.name));
+
+/** Os campos de um acompanhante para a categoria escolhida. */
+const daCategoria = (c) => (c ? { cat: c.id, kind: c.kind, plays: c.plays } : {});
+
 /**
- * @param {{ seats?: object, myStatus?: string|null, myParty?: object[],
- *   pending?: boolean, onAnswer: (answer: string, party: object[]) => void,
+ * @param {{ seats?: object, myStatus?: string|null, myParty?: object[], mySelfCat?: string|null,
+ *   pending?: boolean, onAnswer: (answer: string, party: object[], selfCat: string|null) => void,
  *   convidados?: object[], ocultar?: string[], paraOutro?: string }} props
  *   `convidados`: as pessoas do evento (sugestões ao escolher quem é);
  *   `ocultar`: quem não pode ser acompanhante (a própria pessoa);
  *   `paraOutro`: o nome de quem organiza está respondendo (sem prazo).
  */
 export default function EventAttendanceCard({
-  seats, myStatus, myParty, pending, onAnswer, convidados = [], ocultar = [], paraOutro = '',
+  seats, myStatus, myParty, mySelfCat = null, pending, onAnswer, convidados = [], ocultar = [], paraOutro = '',
 }) {
   const settings = normalizeSettings(seats?.settings || {});
   const resumo = seats?.summary || {};
   const estado = answerState(settings, myStatus);
+  const cats = useMemo(() => attendCategories(seats?.categories), [seats?.categories]);
+  const catPadrao = categoryFor(cats, 'adult', true);
+  const selfSalva = cats.some((c) => c.id === mySelfCat) ? mySelfCat : null;
+  const [selfCat, setSelfCat] = useState(selfSalva || catPadrao?.id || '');
+  useEffect(() => { setSelfCat(selfSalva || catPadrao?.id || ''); }, [selfSalva, catPadrao?.id]);
   const [party, setParty] = useState(myParty || []);
   useEffect(() => { setParty(myParty || []); }, [myParty]);
-  const mudouGrupo = JSON.stringify(party) !== JSON.stringify(myParty || []);
+  const mudouGrupo = JSON.stringify(party) !== JSON.stringify(myParty || []) || selfCat !== (selfSalva || catPadrao?.id || '');
   const naFila = myStatus === 'waitlist';
   const vai = myStatus === 'going';
+  const categoriaSaiu = Boolean(mySelfCat) && !selfSalva;
 
   // Quem organiza não depende do prazo (a pessoa avisou por fora); as vagas, o servidor confere.
   const habilitada = (r) => paraOutro || (r === 'going' ? estado.canGo : r === 'maybe' ? estado.canMaybe : true);
@@ -49,6 +66,7 @@ export default function EventAttendanceCard({
   const podeAcrescentar = settings.companions_max > party.length && (paraOutro || estado.canGrowParty || !vai);
   const muda = (i, patch) => setParty(party.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const jaNoGrupo = party.map((p) => p.uid).filter(Boolean);
+  const responder = (r) => onAnswer(r, r === 'not_going' ? [] : party, selfCat || null);
 
   return (
     <div className="space-y-3">
@@ -77,6 +95,20 @@ export default function EventAttendanceCard({
       )}
       {vai && !paraOutro && <p className="text-sm font-semibold text-green-700">{t('Presença confirmada.')}</p>}
 
+      <label className="block space-y-1">
+        <span className="text-xs font-semibold text-gray-600">
+          {paraOutro ? t('{nome} vai como', { nome: paraOutro }) : t('Você vai como')}
+        </span>
+        <V2Select value={selfCat} onChange={(e) => setSelfCat(e.target.value)} className="w-full sm:w-80">
+          {cats.map((c) => <option key={c.id} value={c.id}>{rotulo(c)}</option>)}
+        </V2Select>
+        {categoriaSaiu && (
+          <span className="block text-xs text-amber-700">
+            {t('A categoria escolhida antes saiu do evento. Confira e salve de novo.')}
+          </span>
+        )}
+      </label>
+
       {settings.companions_max > 0 && (
         <fieldset className="space-y-3">
           <legend className="text-xs font-semibold text-gray-600">
@@ -85,12 +117,12 @@ export default function EventAttendanceCard({
               : t('Quem vai com você (até {n})', { n: settings.companions_max })}
           </legend>
           {party.map((p, i) => (
-            <CompanionRow key={p.id || i} p={p} onChange={(patch) => muda(i, patch)}
+            <CompanionRow key={p.id || i} p={p} cats={cats} onChange={(patch) => muda(i, patch)}
               onRemove={() => setParty(party.filter((_, j) => j !== i))}
               convidados={convidados} ocultar={[...ocultar, ...jaNoGrupo.filter((u) => u !== p.uid)]} />
           ))}
           {podeAcrescentar && (
-            <V2Button type="button" size="sm" variant="ghost" onClick={() => setParty([...party, { kind: 'adult', name: '' }])}>
+            <V2Button type="button" size="sm" variant="ghost" onClick={() => setParty([...party, { ...daCategoria(catPadrao), name: '' }])}>
               <Plus className="h-4 w-4" /> {t('Acompanhante')}
             </V2Button>
           )}
@@ -99,11 +131,14 @@ export default function EventAttendanceCard({
           </p>
         </fieldset>
       )}
+      <p className="text-xs text-gray-500">
+        {t('As categorias são as do evento: o valor a pagar e a sugestão de modalidades seguem a que for escolhida.')}
+      </p>
 
       <div className="flex flex-wrap gap-2">
         {RESPOSTAS.map((r) => (
           <V2Button key={r} type="button" size="sm" variant={ativa(r) && !(r === 'going' && mudouGrupo) ? 'primary' : 'ghost'}
-            disabled={pending || !habilitada(r)} onClick={() => onAnswer(r, r === 'not_going' ? [] : party)}>
+            disabled={pending || !habilitada(r)} onClick={() => responder(r)}>
             {r === 'going' && (vai || naFila) && mudouGrupo ? t('Salvar quem vai') : t(INVITE_ANSWER_LABELS[r])}
           </V2Button>
         ))}
@@ -115,22 +150,17 @@ export default function EventAttendanceCard({
   );
 }
 
-/** Um acompanhante: adulto ou criança, joga ou não, e quem é. */
-function CompanionRow({ p, onChange, onRemove, convidados, ocultar }) {
-  const joga = companionPlays(p);
+/** Um acompanhante: a categoria do evento e quem é. */
+function CompanionRow({ p, cats, onChange, onRemove, convidados, ocultar }) {
+  const atual = categoryOf(p, cats);
   return (
     <div className="space-y-2 rounded-2xl border border-gray-100 p-2">
       <div className="flex flex-wrap items-center gap-2">
-        <V2Select aria-label={t('Adulto ou criança')} value={p.kind} className="w-32"
-          onChange={(e) => onChange({ kind: e.target.value })}>
-          {COMPANION_KINDS.map((k) => <option key={k} value={k}>{t(COMPANION_KIND_LABELS[k])}</option>)}
+        <V2Select aria-label={t('Categoria do acompanhante')} value={atual?.id || ''} className="min-w-0 flex-1 sm:max-w-xs"
+          onChange={(e) => onChange(daCategoria(cats.find((c) => c.id === e.target.value)))}>
+          {cats.map((c) => <option key={c.id} value={c.id}>{rotulo(c)}</option>)}
         </V2Select>
-        <V2Select aria-label={t('Joga ou só acompanha')} value={joga ? 'sim' : 'nao'} className="w-40"
-          onChange={(e) => onChange({ plays: e.target.value === 'sim' })}>
-          <option value="sim">{t('Vai jogar')}</option>
-          <option value="nao">{t('Não vai jogar')}</option>
-        </V2Select>
-        <V2Button type="button" size="sm" variant="ghost" className="ml-auto" aria-label={t('Tirar acompanhante')} onClick={onRemove}>
+        <V2Button type="button" size="sm" variant="ghost" aria-label={t('Tirar acompanhante')} onClick={onRemove}>
           <X className="h-4 w-4" />
         </V2Button>
       </div>

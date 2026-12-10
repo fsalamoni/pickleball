@@ -616,4 +616,5 @@ export default {
   "Se não for assim, abra o evento e responda — a sua resposta vale.": "If that's not right, open the event and answer — your answer counts.",
   "{nome} incluiu você no pagamento do evento \"{evento}\"": "{nome} included you in the payment for the event \"{evento}\"",
   "A sua parte no financeiro está na participação de {nome}. Você não precisa pagar de novo.": "Your share is included in {nome}'s participation. You don't need to pay again.",
+  "Como \"{categoria}\". Se não for assim, abra o evento e responda — a sua resposta vale.": "As \"{categoria}\". If that's not right, open the event and answer — your answer counts.",
 };

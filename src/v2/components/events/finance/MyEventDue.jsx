@@ -25,18 +25,23 @@ import DuePeople, { peopleLine } from './DuePeople';
 
 const dataHora = (ms) => (ms ? fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
-export default function MyEventDue({ alvo, settings, my, party, title, coveredBy = null, contasFechadas = false }) {
+export default function MyEventDue({ alvo, settings, my, party, self = null, title, coveredBy = null, contasFechadas = false }) {
   const { user } = useAuth();
   const acao = useEventFinanceAction(alvo);
   const grupo = JSON.stringify(party || []);
-  const inicial = useMemo(() => selectionState(my || suggestSelection(settings, JSON.parse(grupo))), [my, settings, grupo]);
+  // A categoria em que a pessoa confirmou presença (docs/59 §5.3) sugere a dela.
+  const minha = JSON.stringify(self || {});
+  const inicial = useMemo(
+    () => selectionState(my || suggestSelection(settings, JSON.parse(grupo), JSON.parse(minha))),
+    [my, settings, grupo, minha],
+  );
   const [escolha, setEscolha] = useState(inicial);
   const [editando, setEditando] = useState(!my);
   const [nota, setNota] = useState('');
   const [arquivo, setArquivo] = useState(null);
   const [enviando, setEnviando] = useState(false);
   useEffect(() => { setEscolha(inicial); }, [inicial]);
-  const eu = useMemo(() => (user?.uid ? { uid: user.uid, name: t('Você') } : null), [user?.uid]);
+  const eu = useMemo(() => (user?.uid ? { ...JSON.parse(minha), uid: user.uid, name: t('Você') } : null), [user?.uid, minha]);
   const pessoasIniciais = useMemo(
     () => (my ? my.people || [] : suggestPeople(settings, JSON.parse(grupo), eu)).map((x) => ({ ...x, id: x.id || newFinanceId('p') })),
     [my, settings, grupo, eu],

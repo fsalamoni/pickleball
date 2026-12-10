@@ -288,16 +288,18 @@ Participantes, o quadro **Vagas, acompanhantes e prazo**
 (`EventSeatsSettings`) e escolhe:
 - **Vagas** (1 a 2.000; em branco, sem limite). Contam a pessoa e quem vai com
   ela.
-- **Acompanhantes por pessoa** (0 a 10). Cada acompanhante é adulto ou criança,
-  diz se **joga** e **quem é** (§5.1). Criança não precisa de conta.
+- **Acompanhantes por pessoa** (0 a 10). Cada acompanhante vai numa
+  **categoria do evento** e diz **quem é** (§5.1, §5.3). Criança não precisa
+  de conta.
 - **Responder até** (data e hora; em branco, sem prazo). Depois do prazo só dá
   para responder "Não vou"; quem já vai mantém o lugar, mas não aumenta o grupo.
 
 O quadro mostra quantas vagas estão ocupadas e quantos esperam.
 
 **Quem responde** usa o cartão `EventAttendanceCard`, o mesmo na aba
-Participantes e na página do convite. Ele tem Vou / Talvez / Não vou, quem vai
-junto, as vagas livres, o prazo e a posição na lista de espera. Com a flag
+Participantes e na página do convite. Ele tem Vou / Talvez / Não vou, **em
+que categoria a pessoa vai** (§5.3), quem vai junto, as vagas livres, o prazo
+e a posição na lista de espera. Com a flag
 ligada, a resposta da aba Participantes passa pelo servidor (ação `attend`);
 sem a flag, segue o "Participar / Sair do evento" de sempre.
 
@@ -318,9 +320,10 @@ anda e quem entrou é avisado ("Abriu uma vaga: você está confirmado").
   `respond_by_ms`, `updated_ms`, `updated_by`) **não tem regra**: só o servidor
   lê e grava. Gravar audita (`event_seats_settings_saved`).
 - A resposta continua no `event_invites/{evento}_{uid}`, que ganha `party`
-  (`[{id, kind: 'adult'|'child', name, plays?, uid?, has_email?}]`, §5.1),
-  `queue_ms`, o status `waitlist` e, quando quem organiza respondeu pela
-  pessoa, `answered_by`/`answered_by_name` (§5.2).
+  (`[{id, kind: 'adult'|'child', name, cat?, plays?, uid?, has_email?}]`,
+  §5.1), a categoria da própria pessoa (`self_cat`, `self_kind`,
+  `self_plays`, §5.3), `queue_ms`, o status `waitlist` e, quando quem
+  organiza respondeu pela pessoa, `answered_by`/`answered_by_name` (§5.2).
 - As regras ainda deixam o navegador gravar o convite (o "Participar" antigo, o
   início, o organizador removendo alguém). Por isso o gatilho
   `eventInviteSeats` refaz a conta a cada escrita que mexe nas vagas. Uma
@@ -338,10 +341,11 @@ anda e quem entrou é avisado ("Abriu uma vaga: você está confirmado").
 
 ### 5.1 Quem é cada acompanhante
 
-Cada acompanhante tem três escolhas no `EventAttendanceCard` (`CompanionRow`):
-- **Adulto ou criança** (`kind`).
-- **Joga ou só acompanha** (`plays`). Sem resposta, adulto joga e criança não
-  (`companionPlays`). A sugestão de modalidades conta só quem joga.
+Cada acompanhante tem duas escolhas no `EventAttendanceCard` (`CompanionRow`):
+- **A categoria** (§5.3), que dá o tipo (`kind`, adulto ou criança) e se
+  **joga** (`plays`). Acompanhante antigo, gravado sem categoria, segue com o
+  `kind`/`plays` que tinha (sem `plays`, adulto joga e criança não —
+  `companionPlays`). A sugestão de modalidades conta só quem joga.
 - **Quem é**: alguém da plataforma ("Escolher da plataforma", o `PersonPicker`
   com os convidados do evento primeiro) ou um **nome**, com **e-mail** se tiver.
 
@@ -386,6 +390,48 @@ callable `eventInvite`:
   assim, responda"). Quando ela mesma responde depois, a marca sai e vale a
   resposta dela.
 - Audita `event_answer_for`.
+
+### 5.3 Confirmar numa categoria do evento
+
+Quem diz "Vou" ou "Talvez" escolhe **em que categoria vai** ("Você vai como",
+ou "{nome} vai como" quando quem organiza responde pela pessoa), e cada
+acompanhante também. A lista é a do evento (`attendCategories`, nas duas
+cópias da régua):
+- Com o **financeiro** ligado (flag `event_finance` + "Cobrar" ligado no
+  evento) e categorias cadastradas, são **as categorias do financeiro**, com o
+  valor ao lado ("Adulto que joga · R$ 50,00", "Criança · Gratuito"). Uma
+  "Criança que joga" é só criar a categoria com "criança" e "joga".
+- Sem financeiro, as três padrão: **Adulto que joga** (`adult_play`),
+  **Adulto que não joga** (`adult_watch`) e **Criança** (`child`, não joga).
+  Os ids são gravados: nunca renomeie.
+
+Como o servidor grava (`answerEvent`, ações `attend`, `attend_for` e a
+resposta pelo link, todas com `self_cat`):
+- A categoria é conferida contra as do evento lidas **no servidor**
+  (`categoriasDoEvento`); dela saem `self_kind`/`self_plays` (e o `kind`/`plays`
+  de cada acompanhante). Quem escolhe não consegue dizer que a categoria
+  "joga" se ela não joga.
+- Categoria que não existe (tirada do financeiro depois) não é gravada:
+  `self_cat` fica nulo e o tipo e o "joga" de antes continuam. Na tela, a
+  pessoa vê "A categoria escolhida antes saiu do evento" e a equivalente
+  (mesmo tipo e mesmo "joga") já escolhida, para salvar de novo.
+- Responder sem mandar a categoria (cliente antigo, "Não vou") mantém a de
+  antes. O campo é opcional: convite antigo, sem categoria, segue valendo.
+- O aviso de quando quem organiza responde pela pessoa diz a categoria
+  ("Como \"Adulto que joga\". Se não for assim…").
+- `seats_get` devolve `categories`, a lista que a tela mostra.
+
+O que a categoria decide:
+- **Quanto pagar.** A escolha sugerida no financeiro (`suggestSelection`,
+  `suggestPeople`) põe cada pessoa na categoria em que ela confirmou
+  (`categoryOf`: a escolhida; sem ela, a equivalente pelo tipo e pelo "joga").
+- **Quem joga.** A sugestão de modalidades (`eventPlayerPool`) traz
+  `plays: false` para quem confirmou numa categoria que não joga, e essa
+  pessoa vem desmarcada (§12.4a). Acompanhantes, idem (`companionPlays`).
+- **O que a organização vê.** Em Participantes, com a flag, uma faixa com
+  quantos vão em cada categoria (`attendTotals`: só quem disse "Vou", contando
+  a pessoa e os acompanhantes, e quem tem lugar próprio uma vez só); cada
+  pessoa mostra a categoria dela e cada acompanhante a dele.
 
 ## 6. Financeiro (flag `event_finance`, default OFF)
 

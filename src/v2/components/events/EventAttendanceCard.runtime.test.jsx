@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 /**
- * A resposta ao evento com acompanhantes (docs/59 §5): cada um diz se é
- * adulto ou criança, se joga e quem é (nome + e-mail, ou alguém da
- * plataforma); o e-mail guardado não volta à tela; quem organiza responde
- * por outra pessoa mesmo depois do prazo.
+ * A resposta ao evento com acompanhantes (docs/59 §5): quem confirma escolhe
+ * a CATEGORIA (a dele e a de cada acompanhante) entre as do evento — as do
+ * financeiro, com o valor, ou as três de sempre — e diz quem é cada um (nome
+ * + e-mail, ou alguém da plataforma); o e-mail guardado não volta à tela;
+ * quem organiza responde por outra pessoa mesmo depois do prazo.
  */
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -33,19 +34,45 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
-describe('EventAttendanceCard — acompanhantes com nome, e-mail e "joga?"', () => {
-  it('acrescenta um acompanhante que joga, com nome e e-mail, e manda tudo na resposta', () => {
+const opcoes = (sel) => [...sel.querySelectorAll('option')].map((o) => o.textContent.replace(/\s/g, ' '));
+const FIN = [
+  { id: 'a', name: 'Adulto que joga', kind: 'adult', plays: true, price_cents: 5000 },
+  { id: 'b', name: 'Só churrasco', kind: 'adult', plays: false, price_cents: 3000 },
+  { id: 'k', name: 'Criança que joga', kind: 'child', plays: true, price_cents: 0 },
+];
+
+describe('EventAttendanceCard — categoria do evento, nome e e-mail', () => {
+  it('sem categorias do evento: as três de sempre, para si e para o acompanhante', () => {
     const onAnswer = vi.fn();
     pintar({ seats: seats(), myStatus: null, myParty: [], onAnswer });
+    const eu = host.querySelector('select:not([aria-label])');
+    expect(opcoes(eu)).toEqual(['Adulto que joga', 'Adulto que não joga', 'Criança']);
+    expect(eu.value).toBe('adult_play');
+    digitar(eu, 'adult_watch');
     clicar(botao('Acompanhante'));
     digitar(host.querySelector('input[aria-label="Nome"]'), 'Léo');
     digitar(host.querySelector('input[type="email"]'), 'leo@ex.com');
-    digitar(host.querySelector('select[aria-label="Adulto ou criança"]'), 'child');
-    // Criança começa como "não joga"; quem responde diz que joga.
-    expect(host.querySelector('select[aria-label="Joga ou só acompanha"]').value).toBe('nao');
-    digitar(host.querySelector('select[aria-label="Joga ou só acompanha"]'), 'sim');
+    digitar(host.querySelector('select[aria-label="Categoria do acompanhante"]'), 'child');
     clicar(botao('Vou'));
-    expect(onAnswer).toHaveBeenCalledWith('going', [{ kind: 'child', name: 'Léo', email: 'leo@ex.com', plays: true }]);
+    expect(onAnswer).toHaveBeenCalledWith('going', [{ cat: 'child', kind: 'child', plays: false, name: 'Léo', email: 'leo@ex.com' }], 'adult_watch');
+  });
+
+  it('com o financeiro: as categorias dele, com o valor; a escolhida antes volta marcada', () => {
+    const onAnswer = vi.fn();
+    pintar({ seats: { ...seats(), categories: FIN }, myStatus: 'going', mySelfCat: 'b', myParty: [{ id: 'c1', cat: 'k', kind: 'child', plays: true, name: 'Lia' }], onAnswer });
+    const eu = host.querySelector('select:not([aria-label])');
+    expect(opcoes(eu)).toEqual(['Adulto que joga · R$ 50,00', 'Só churrasco · R$ 30,00', 'Criança que joga · Gratuito']);
+    expect(eu.value).toBe('b');
+    expect(host.querySelector('select[aria-label="Categoria do acompanhante"]').value).toBe('k');
+    digitar(eu, 'a');
+    clicar(botao('Salvar quem vai'));
+    expect(onAnswer).toHaveBeenCalledWith('going', [{ id: 'c1', cat: 'k', kind: 'child', plays: true, name: 'Lia' }], 'a');
+  });
+
+  it('a categoria que saiu do evento avisa e cai na equivalente', () => {
+    pintar({ seats: { ...seats(), categories: FIN }, myStatus: 'going', mySelfCat: 'sumiu', myParty: [{ id: 'c1', cat: 'velha', kind: 'adult', plays: false, name: 'Zé' }], onAnswer: () => {} });
+    expect(host.textContent).toContain('A categoria escolhida antes saiu do evento');
+    expect(host.querySelector('select[aria-label="Categoria do acompanhante"]').value).toBe('b');
   });
 
   it('o e-mail guardado não volta: mostra "E-mail guardado" e deixa tirar', () => {
@@ -55,7 +82,7 @@ describe('EventAttendanceCard — acompanhantes com nome, e-mail e "joga?"', () 
     expect(host.querySelector('input[type="email"]')).toBeNull();
     clicar(botao('Tirar'));
     clicar(botao('Salvar quem vai'));
-    expect(onAnswer).toHaveBeenCalledWith('going', [{ id: 'c1', kind: 'adult', name: 'Zé', has_email: false }]);
+    expect(onAnswer).toHaveBeenCalledWith('going', [{ id: 'c1', kind: 'adult', name: 'Zé', has_email: false }], 'adult_play');
   });
 
   it('acompanhante com conta aparece pelo nome do cadastro, com "Trocar"', () => {
@@ -74,6 +101,7 @@ describe('EventAttendanceCard — acompanhantes com nome, e-mail e "joga?"', () 
     pintar({ seats: seats(vencido), myStatus: 'invited', myParty: [], onAnswer: () => {}, paraOutro: 'Bia' });
     expect(botao('Vou').disabled).toBe(false);
     expect(host.textContent).toContain('Quem vai com Bia');
+    expect(host.textContent).toContain('Bia vai como');
     expect(host.textContent).not.toContain('Prazo para responder encerrado');
   });
 });

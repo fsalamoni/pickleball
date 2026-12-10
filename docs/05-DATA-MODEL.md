@@ -388,10 +388,14 @@ Presença/convites de eventos. `event_invites/{evento}_{uid}`: `status`
 respondeu (só o servidor grava, docs/59 §5.1). O convite com `source: 'link'` (e o `invited_by` de quem gerou o
 link) só o servidor grava (`eventInvite`, docs/59 §4). Com vagas (docs/59 §5):
 `status: 'waitlist'` (lista de espera, só o servidor decide), `party`
-(`[{id, kind: 'adult'|'child', name, plays?, uid?, has_email?}]`, os
-acompanhantes: `plays` = joga; `uid` = acompanhante com conta, nome do
-cadastro; `has_email` = há um e-mail guardado no servidor, nunca o e-mail —
-docs/59 §5.1), `queue_ms` (ordem de chegada) e, quando quem organiza
+(`[{id, kind: 'adult'|'child', name, cat?, plays?, uid?, has_email?}]`, os
+acompanhantes: `cat` = id da categoria do evento em que vai; `plays` = joga;
+`uid` = acompanhante com conta, nome do cadastro; `has_email` = há um e-mail
+guardado no servidor, nunca o e-mail — docs/59 §5.1), a categoria da própria
+pessoa (`self_cat` = id da categoria do financeiro ou `adult_play`|
+`adult_watch`|`child`, ou `null` se a escolhida saiu; `self_kind`; `self_plays`
+— conferidos e gravados só pelo servidor, opcionais, docs/59 §5.3),
+`queue_ms` (ordem de chegada) e, quando quem organiza
 respondeu pela pessoa, `answered_by`/`answered_by_name` (a resposta da
 própria pessoa grava `null`, docs/59 §5.2).
 

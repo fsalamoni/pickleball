@@ -616,4 +616,5 @@ export default {
   "Se não for assim, abra o evento e responda — a sua resposta vale.": "Si no es así, abre el evento y responde — vale tu respuesta.",
   "{nome} incluiu você no pagamento do evento \"{evento}\"": "{nome} te incluyó en el pago del evento \"{evento}\"",
   "A sua parte no financeiro está na participação de {nome}. Você não precisa pagar de novo.": "Tu parte está en la participación de {nome}. No necesitas pagar de nuevo.",
+  "Como \"{categoria}\". Se não for assim, abra o evento e responda — a sua resposta vale.": "Como \"{categoria}\". Si no es así, abre el evento y responde: tu respuesta vale.",
 };

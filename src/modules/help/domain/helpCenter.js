@@ -2056,13 +2056,14 @@ const ATLETA = {
       flags: ['event_invite_links'],
       title: tk('Convite por link, vagas e lista de espera'),
       summary: tk('Chamar gente pelo WhatsApp com um link e controlar quantos cabem no evento.'),
-      keywords: ['evento', 'convite', 'link', 'whatsapp', 'vagas', 'lotado', 'lista de espera', 'acompanhantes', 'prazo', 'responder por', 'confirmou por fora', 'joga'],
+      keywords: ['evento', 'convite', 'link', 'whatsapp', 'vagas', 'lotado', 'lista de espera', 'acompanhantes', 'prazo', 'responder por', 'confirmou por fora', 'joga', 'categoria', 'adulto', 'criança'],
       guias: ['evento-convite'],
       blocks: [
         p(tk('Em Gerir evento → Participantes, quem organiza cria o link de convite do evento (ou do dia de jogo) e manda no grupo. Quem abre o link sem conta se cadastra e volta direto para responder.')),
         list(
           tk('VAGAS — o limite de lugares. Contam a pessoa e quem vai com ela.'),
-          tk('ACOMPANHANTES — quantas pessoas cada um pode levar. Para cada uma: adulto ou criança, se vai jogar, e quem é — alguém da plataforma ou o nome, com o e-mail se tiver. Criança não precisa de conta.'),
+          tk('ACOMPANHANTES — quantas pessoas cada um pode levar. Para cada uma: a categoria em que vai e quem é — alguém da plataforma ou o nome, com o e-mail se tiver. Criança não precisa de conta.'),
+          tk('CATEGORIA — quem confirma diz em que categoria vai, e cada acompanhante também. São as categorias do financeiro do evento, com o valor; sem financeiro, Adulto que joga, Adulto que não joga e Criança. O valor a pagar e a sugestão de modalidades seguem a escolha, e a organização vê quantos vão em cada uma.'),
           tk('E-MAIL DO ACOMPANHANTE — fica só com a organização, nunca aparece para os outros participantes. Quando a pessoa cria a conta com ele, recebe o convite e passa a aparecer no seu grupo.'),
           tk('NINGUÉM CONTA DUAS VEZES — se o acompanhante também respondeu "Vou" por conta própria, ele ocupa um lugar só, nas vagas e na sugestão de modalidades.'),
           tk('RESPONDER POR UM CONVIDADO — quem organiza toca em "Responder" ao lado da pessoa quando ela avisou por fora. A pessoa é avisada; se ela mesma responder depois, vale a dela.'),

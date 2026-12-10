@@ -7,7 +7,7 @@
 import { tk, t } from '@/core/i18n';
 import { buildPixPayload } from '@/modules/tournament/domain/payment.js';
 import { csvCell, csvReais } from '@/modules/federations/domain/charges.js';
-import { companionPlays } from './seats';
+import { categoryOf } from './seats';
 
 export const CATEGORIES_MAX = 12;
 export const EXTRAS_MAX = 12;
@@ -432,25 +432,18 @@ export function duesCsv(dues = []) {
 }
 
 /**
- * A categoria de quem vai: a do mesmo tipo (adulto/criança) E que joga como
- * ele; sem ela, a do mesmo tipo; sem ela, a primeira.
+ * A escolha inicial de quem ainda não escolheu: cada pessoa na categoria que
+ * escolheu ao confirmar (docs/59 §5.3) — a própria (`self`: `{ cat, kind,
+ * plays }`, sem ela adulto que joga) e os acompanhantes; sem categoria (ou
+ * com uma que saiu do evento), a do mesmo tipo e que joga como ela. Só uma
+ * sugestão: a pessoa muda.
  */
-function categoriaDe(cats, kind, plays) {
-  return cats.find((c) => c.kind === kind && c.plays === plays) || cats.find((c) => c.kind === kind) || cats[0];
-}
-const tipoDe = (p) => (p?.kind === 'child' ? 'child' : 'adult');
-
-/**
- * A escolha inicial de quem ainda não escolheu: a pessoa numa categoria de
- * adulto que joga e os acompanhantes do convite na categoria do tipo deles
- * (adulto/criança, joga ou não). Só uma sugestão: a pessoa muda.
- */
-export function suggestSelection(settings, party = []) {
+export function suggestSelection(settings, party = [], self = null) {
   const cats = settings?.categories || [];
   const conta = new Map();
   const soma = (c) => { if (c) conta.set(c.id, (conta.get(c.id) || 0) + 1); };
-  soma(categoriaDe(cats, 'adult', true));
-  (Array.isArray(party) ? party : []).forEach((p) => soma(categoriaDe(cats, tipoDe(p), companionPlays(p))));
+  soma(categoryOf(self || {}, cats));
+  (Array.isArray(party) ? party : []).forEach((p) => soma(categoryOf(p, cats)));
   return { lines: [...conta.entries()].map(([cat, qty]) => ({ cat, qty })), extras: [] };
 }
 
@@ -462,10 +455,10 @@ export function suggestSelection(settings, party = []) {
 export function suggestPeople(settings, party = [], self = null) {
   const cats = settings?.categories || [];
   const out = [];
-  const cat0 = categoriaDe(cats, 'adult', true);
+  const cat0 = categoryOf(self || {}, cats);
   if (self?.uid && cat0) out.push({ cat: cat0.id, uid: self.uid, name: self.name || '' });
   (Array.isArray(party) ? party : []).forEach((p) => {
-    const c = categoriaDe(cats, tipoDe(p), companionPlays(p));
+    const c = categoryOf(p, cats);
     if (c && (p?.uid || String(p?.name || '').trim())) out.push({ cat: c.id, ...(p.uid ? { uid: p.uid } : {}), name: p.name || '' });
   });
   return out;

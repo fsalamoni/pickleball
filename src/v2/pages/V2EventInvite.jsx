@@ -201,9 +201,9 @@ function ComConta({ token }) {
   const peek = useInvitePeek(token, user?.uid);
   const responder = useInviteAnswer(token);
 
-  async function responderEvento(answer, party) {
+  async function responderEvento(answer, party, selfCat) {
     try {
-      const r = await responder.mutateAsync({ action: 'respond', answer, party });
+      const r = await responder.mutateAsync({ action: 'respond', answer, party, self_cat: selfCat });
       toast.success(r?.status === 'waitlist' ? t('Evento lotado: você entrou na lista de espera.')
         : answer === 'not_going' ? t('Resposta registrada. Obrigado por avisar.') : t('Resposta registrada.'));
     } catch (err) {
@@ -265,7 +265,7 @@ function ComConta({ token }) {
         </div>
         <section className="space-y-2" aria-labelledby="convite-pergunta">
           <h3 id="convite-pergunta" className="font-display text-base font-bold text-ink">{t('Você vai?')}</h3>
-          <EventAttendanceCard seats={p.seats} myStatus={status} myParty={p.my?.party} pending={responder.isPending} onAnswer={responderEvento}
+          <EventAttendanceCard seats={p.seats} myStatus={status} myParty={p.my?.party} mySelfCat={p.my?.self_cat} pending={responder.isPending} onAnswer={responderEvento}
             ocultar={user?.uid ? [user.uid] : []} />
         </section>
         {vai && p.event_id && <Suspense fallback={null}><EventTurnQuestion eventId={p.event_id} /></Suspense>}

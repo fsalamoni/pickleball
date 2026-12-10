@@ -41,7 +41,7 @@ const partyEntryId = (p, i) => (p && ENTRY_ID.test(String(p.id || '')) ? String(
  * quem participa lê (docs/59 §5.1). `host` é quem responde (não acompanha a
  * si mesmo).
  */
-function normalizeParty(party, max, host = '') {
+function normalizeParty(party, max, host = '', cats = null) {
   if (party == null) return { party: [], emails: {}, keep: [] };
   if (!Array.isArray(party)) return { error: 'Acompanhantes inválidos.' };
   if (party.length > max) {
@@ -54,12 +54,15 @@ function normalizeParty(party, max, host = '') {
   const uids = new Set();
   for (let i = 0; i < party.length; i += 1) {
     const p = party[i];
-    if (!p || !COMPANION_KINDS.includes(p.kind)) return { error: 'Acompanhantes inválidos.' };
+    // A categoria do evento manda no tipo e em quem joga; a que não existe mais é esquecida.
+    const c = p && p.cat && Array.isArray(cats) ? cats.find((x) => x.id === p.cat) : null;
+    const kind = c ? c.kind : p && p.kind;
+    if (!p || !COMPANION_KINDS.includes(kind)) return { error: 'Acompanhantes inválidos.' };
     let id = partyEntryId(p, i);
     for (let n = 2; ids.has(id); n += 1) id = `c${i + 1}x${n}`;
     ids.add(id);
-    const e = { id, kind: p.kind, name: String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) };
-    if (typeof p.plays === 'boolean') e.plays = p.plays;
+    const e = { id, kind, name: String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) };
+    if (c) { e.cat = c.id; e.plays = c.plays; } else if (typeof p.plays === 'boolean') e.plays = p.plays;
     const uid = typeof p.uid === 'string' ? p.uid.trim().slice(0, UID_MAX) : '';
     if (uid) {
       if (uid.includes('/') || uid === host || uids.has(uid)) return { error: 'A mesma pessoa aparece duas vezes no grupo.' };
@@ -130,7 +133,57 @@ function seatSummary(entries, capacity) {
   return { taken, waiting, capacity: capacity || null, left: capacity ? Math.max(0, capacity - taken) : null };
 }
 
+/**
+ * As categorias em que se confirma presença quando o evento não tem as dele
+ * (financeiro desligado ou sem categorias) — docs/59 §5.3. Ids gravados no
+ * convite: nunca renomeie.
+ */
+const DEFAULT_ATTEND_CATEGORIES = Object.freeze([
+  Object.freeze({ id: 'adult_play', name: 'Adulto que joga', kind: 'adult', plays: true }),
+  Object.freeze({ id: 'adult_watch', name: 'Adulto que não joga', kind: 'adult', plays: false }),
+  Object.freeze({ id: 'child', name: 'Criança', kind: 'child', plays: false }),
+]);
+
+/**
+ * As categorias do evento para confirmar: as do financeiro (ligado e com
+ * categorias), com o valor; sem elas, as três de sempre.
+ */
+function attendCategories(financeCats) {
+  const lista = (Array.isArray(financeCats) ? financeCats : [])
+    .filter((c) => c && typeof c.id === 'string' && c.id && String(c.name || '').trim())
+    .map((c) => ({
+      id: c.id,
+      name: String(c.name).trim().slice(0, 60),
+      kind: c.kind === 'child' ? 'child' : 'adult',
+      plays: c.plays !== false,
+      ...(Number.isInteger(c.price_cents) ? { price_cents: c.price_cents } : {}),
+    }));
+  return lista.length ? lista : DEFAULT_ATTEND_CATEGORIES.map((c) => ({ ...c }));
+}
+
+/** A categoria de quem é deste tipo e joga (ou não): a exata; sem ela, a do tipo; sem ela, a primeira. */
+function categoryFor(cats, kind, plays) {
+  const lista = Array.isArray(cats) ? cats : [];
+  return lista.find((c) => c.kind === kind && c.plays === plays) || lista.find((c) => c.kind === kind) || lista[0] || null;
+}
+
+/**
+ * A categoria que a pessoa escolheu para si → os campos do convite. A que não
+ * existe (removida do evento) fica em branco, mas o tipo e se joga de antes
+ * continuam valendo.
+ */
+function selfCategory(cat, cats, antes = {}) {
+  const c = cat && Array.isArray(cats) ? cats.find((x) => x.id === cat) : null;
+  if (c) return { self_cat: c.id, self_kind: c.kind, self_plays: c.plays };
+  return {
+    self_cat: null,
+    self_kind: COMPANION_KINDS.includes(antes.self_kind) ? antes.self_kind : null,
+    self_plays: typeof antes.self_plays === 'boolean' ? antes.self_plays : null,
+  };
+}
+
 module.exports = {
-  COMPANIONS_MAX, CAPACITY_MAX, COMPANION_KINDS, WANTS_SEAT,
+  COMPANIONS_MAX, CAPACITY_MAX, COMPANION_KINDS, WANTS_SEAT, DEFAULT_ATTEND_CATEGORIES,
   normalizeSettings, normalizeParty, partyEntryId, ownSeatUids, seatsOf, deadlinePassed, allocateSeats, seatSummary,
+  attendCategories, categoryFor, selfCategory,
 };

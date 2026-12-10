@@ -52,6 +52,23 @@ describe('régua das vagas', () => {
       [[{ kind: 'adult', email: 'nao' }], 2, 'h'], [[{ kind: 'adult', id: 'c1' }, { kind: 'adult', id: 'c1' }], 2, 'h'],
     ];
     contas.forEach(([p, m, h]) => expect(S.normalizeParty(p, m, h)).toEqual(C.normalizeParty(p, m, h)));
+    // Categorias da confirmação: as do financeiro ou as três padrão.
+    expect(S.DEFAULT_ATTEND_CATEGORIES).toEqual(C.DEFAULT_ATTEND_CATEGORIES);
+    const fin = [
+      { id: 'a', name: 'Adulto', price_cents: 5000, kind: 'adult', plays: true },
+      { id: 'k', name: 'Criança que joga', price_cents: 0, kind: 'child', plays: true },
+      { id: 'x', name: 'Torta', kind: 'pet' }, null,
+    ];
+    [null, [], fin].forEach((f) => expect(S.attendCategories(f)).toEqual(C.attendCategories(f)));
+    const cats = S.attendCategories(fin);
+    [['adult', true], ['child', false], ['child', true], ['adult', false]].forEach(([k, pl]) => expect(S.categoryFor(cats, k, pl)).toEqual(C.categoryFor(cats, k, pl)));
+    [['k', {}], ['sumiu', { self_kind: 'child', self_plays: false }], [null, {}]].forEach(([c, a]) => expect(S.selfCategory(c, cats, a)).toEqual(C.selfCategory(c, cats, a)));
+    const comCat = [[{ cat: 'k', kind: 'adult', plays: false, name: 'Léo' }, { cat: 'sumiu', kind: 'child', plays: false }], 3, 'h', cats];
+    expect(S.normalizeParty(...comCat)).toEqual(C.normalizeParty(...comCat));
+    expect(S.normalizeParty(...comCat).party).toEqual([
+      { id: 'c1', kind: 'child', name: 'Léo', cat: 'k', plays: true },
+      { id: 'c2', kind: 'child', name: '', plays: false },
+    ]);
     const comConta = [
       { uid: 'a', status: 'going', party: [{ uid: 'b' }, {}], queue_ms: 1 },
       { uid: 'b', status: 'going', party: [], queue_ms: 2 },
@@ -220,6 +237,39 @@ describe('vagas no servidor', () => {
     db3.store.docs.delete('event_invites/ev1_ana');
     await Seats.onInviteWritten(ctx(db3), antes, null);
     expect(db3.store.docs.get('event_email_invites/club_event_ev1').pending_emails).toEqual([]);
+  });
+
+  it('a confirmação escolhe a categoria do evento: a do financeiro manda no tipo e em quem joga; a que saiu não é gravada', async () => {
+    const db = cenario();
+    await chamar(db, ORG, { action: 'seats_save', companions_max: 2 });
+    // Sem financeiro: as três padrão.
+    let r = await chamar(db, { uid: 'ana' }, { action: 'attend', answer: 'going', self_cat: 'adult_watch' });
+    expect(r.self_cat).toBe('adult_watch');
+    expect(convite(db, 'ana')).toMatchObject({ self_cat: 'adult_watch', self_kind: 'adult', self_plays: false });
+    expect((await chamar(db, ORG, { action: 'seats_get' })).categories.map((c) => c.id)).toEqual(['adult_play', 'adult_watch', 'child']);
+    // Com o financeiro ligado: as categorias dele, com o preço.
+    db.store.docs.set('platform_settings/global', { feature_flags: { event_invite_links: true, event_finance: true } });
+    db.store.docs.set('event_finance/club_event_ev1', { enabled: true, categories: [
+      { id: 'a', name: 'Adulto', price_cents: 5000, kind: 'adult', plays: true },
+      { id: 'k', name: 'Criança que joga', price_cents: 0, kind: 'child', plays: true },
+    ] });
+    expect((await chamar(db, ORG, { action: 'seats_get' })).categories).toEqual([
+      { id: 'a', name: 'Adulto', kind: 'adult', plays: true, price_cents: 5000 },
+      { id: 'k', name: 'Criança que joga', kind: 'child', plays: true, price_cents: 0 },
+    ]);
+    r = await chamar(db, { uid: 'ana' }, { action: 'attend', answer: 'going', self_cat: 'k', party: [{ cat: 'k', kind: 'adult', name: 'Léo' }] });
+    expect(convite(db, 'ana')).toMatchObject({ self_cat: 'k', self_kind: 'child', self_plays: true });
+    expect(r.party).toEqual([{ id: 'c1', kind: 'child', name: 'Léo', cat: 'k', plays: true }]);
+    // Responder sem dizer a categoria mantém a de antes; a que não existe não é gravada.
+    await chamar(db, { uid: 'ana' }, { action: 'attend', answer: 'maybe' });
+    expect(convite(db, 'ana').self_cat).toBe('k');
+    await chamar(db, { uid: 'ana' }, { action: 'attend', answer: 'going', self_cat: 'sumiu' });
+    expect(convite(db, 'ana')).toMatchObject({ self_cat: null, self_kind: 'child', self_plays: true });
+    // Quem organiza também escolhe a categoria ao responder por alguém.
+    db.store.docs.set('event_invites/ev1_bia', { event_id: 'ev1', user_id: 'bia', user_name: 'BIA', status: 'invited' });
+    await chamar(db, ORG, { action: 'attend_for', uid: 'bia', answer: 'going', self_cat: 'a' });
+    expect(convite(db, 'bia')).toMatchObject({ self_cat: 'a', self_kind: 'adult', self_plays: true });
+    expect(avisos(db, 'bia').map((a) => a.message)).toEqual(['Como "Adulto". Se não for assim, abra o evento e responda — a sua resposta vale.']);
   });
 
   it('quem organiza responde por um convidado: prazo não barra, vaga sim; a pessoa é avisada e a resposta dela vale por cima', async () => {
