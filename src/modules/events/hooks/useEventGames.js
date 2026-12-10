@@ -5,7 +5,8 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listEventTournaments, openEventTournament } from '@/modules/events/services/eventGamesService';
-import { eventGuestCompanions, eventPlayerPool, pickEventTournament } from '@/modules/events/domain/eventGames';
+import { eventDueGuests, eventGuestCompanions, eventPlayerPool, pickEventTournament } from '@/modules/events/domain/eventGames';
+import { useEventFinance } from './useEventFinance';
 import { useEventInvites, useEventRsvps } from '@/modules/clubs/hooks/useClubs';
 import { useAthletes } from '@/modules/athletes/hooks/useAthletes';
 
@@ -54,15 +55,22 @@ export function useCreateEventTournament(eventId) {
  * (`eventPlayerPool`). `isError` só quando os convites falham — as respostas
  * por data e o diretório completam, e sem eles a lista ainda serve.
  */
-export function useEventPlayerPool(eventId, { enabled = true } = {}) {
+export function useEventPlayerPool(eventId, { enabled = true, finance = false } = {}) {
   const invites = useEventInvites(enabled ? eventId : null);
   const rsvps = useEventRsvps(enabled ? eventId : null);
   const athletes = useAthletes(enabled);
+  // Com o financeiro ligado, quem está numa participação paga também conta
+  // (só a organização recebe a lista; sem ela, ou falhando, segue sem).
+  const fin = useEventFinance({ kind: 'club_event', id: eventId }, { enabled: enabled && finance });
+  const dues = fin.data?.dues;
   const people = useMemo(
-    () => eventPlayerPool({ invites: invites.data || [], rsvps: rsvps.data || [], athletes: athletes.data || [] }),
-    [invites.data, rsvps.data, athletes.data],
+    () => eventPlayerPool({ invites: invites.data || [], rsvps: rsvps.data || [], athletes: athletes.data || [], dues: dues || [] }),
+    [invites.data, rsvps.data, athletes.data, dues],
   );
   // Os acompanhantes sem conta: só a sugestão de modalidades os usa.
-  const guests = useMemo(() => eventGuestCompanions(invites.data || []), [invites.data]);
+  const guests = useMemo(() => {
+    const doConvite = eventGuestCompanions(invites.data || []);
+    return [...doConvite, ...eventDueGuests(dues || [], doConvite)];
+  }, [invites.data, dues]);
   return { people, guests, isLoading: invites.isLoading, isError: invites.isError };
 }

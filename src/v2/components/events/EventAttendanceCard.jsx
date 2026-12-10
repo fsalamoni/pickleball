@@ -11,17 +11,15 @@
  * ao servidor e não volta: o convite guarda só que há um (`has_email`).
  * Quem grava é o servidor.
  */
-import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { Plus, UserRound, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Plus, X } from 'lucide-react';
 import {
   COMPANION_KINDS, COMPANION_KIND_LABELS, answerState, companionPlays, normalizeSettings,
 } from '@/modules/events/domain/seats';
 import { INVITE_ANSWER_LABELS } from '@/modules/events/domain/invite';
-import { V2Badge, V2Button, V2Input, V2Select } from '@/v2/ui/primitives';
+import { V2Badge, V2Button, V2Select } from '@/v2/ui/primitives';
 import { fmtData, t } from '@/core/i18n';
-
-// O seletor só baixa quando alguém vai escolher da lista.
-const Seletor = lazy(() => import('@/v2/components/people/PersonPicker'));
+import WhoIsField from './WhoIsField';
 
 const RESPOSTAS = ['going', 'maybe', 'not_going'];
 
@@ -119,7 +117,6 @@ export default function EventAttendanceCard({
 
 /** Um acompanhante: adulto ou criança, joga ou não, e quem é. */
 function CompanionRow({ p, onChange, onRemove, convidados, ocultar }) {
-  const [escolhendo, setEscolhendo] = useState(false);
   const joga = companionPlays(p);
   return (
     <div className="space-y-2 rounded-2xl border border-gray-100 p-2">
@@ -137,46 +134,7 @@ function CompanionRow({ p, onChange, onRemove, convidados, ocultar }) {
           <X className="h-4 w-4" />
         </V2Button>
       </div>
-
-      {p.uid ? (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <UserRound className="h-4 w-4 text-gray-500" aria-hidden="true" />
-          <span className="font-semibold text-gray-800">{p.name}</span>
-          <span className="text-xs text-gray-500">{t('conta na plataforma')}</span>
-          <V2Button type="button" size="sm" variant="ghost" onClick={() => onChange({ uid: undefined, name: '' })}>{t('Trocar')}</V2Button>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <V2Input aria-label={t('Nome')} placeholder={t('Nome')} maxLength={40} value={p.name || ''} className="min-w-[8rem] flex-1"
-            onChange={(e) => onChange({ name: e.target.value })} />
-          {p.has_email && p.email === undefined ? (
-            <span className="flex items-center gap-1 text-xs text-gray-600">
-              {t('E-mail guardado')}
-              <V2Button type="button" size="sm" variant="ghost" onClick={() => onChange({ has_email: false })}>{t('Tirar')}</V2Button>
-            </span>
-          ) : (
-            <V2Input type="email" aria-label={t('E-mail (opcional)')} placeholder={t('E-mail (opcional)')} maxLength={200}
-              value={p.email || ''} className="min-w-[10rem] flex-1" onChange={(e) => onChange({ email: e.target.value })} />
-          )}
-          <V2Button type="button" size="sm" variant="ghost" aria-expanded={escolhendo} onClick={() => setEscolhendo(!escolhendo)}>
-            {t('Escolher da plataforma')}
-          </V2Button>
-        </div>
-      )}
-
-      {escolhendo && !p.uid && (
-        <Suspense fallback={<p className="text-xs text-gray-500">{t('Carregando…')}</p>}>
-          <Seletor rotuloAcao={t('É esta pessoa')} buscaInicial={p.name || ''} ocultar={ocultar}
-            sugestoes={convidados.filter((c) => !ocultar.includes(c.user_id || c.uid || c.id))}
-            tituloSugestoes={t('Convidados do evento')}
-            onEscolher={(pessoa) => {
-              const uid = pessoa.user_id || pessoa.uid || pessoa.id;
-              const nome = pessoa.platform_name || pessoa.full_name || pessoa.display_name || pessoa.user_name || pessoa.name || '';
-              onChange({ uid, name: nome.slice(0, 40), email: undefined, has_email: undefined });
-              setEscolhendo(false);
-            }} />
-        </Suspense>
-      )}
+      <WhoIsField p={p} onChange={onChange} sugestoes={convidados} ocultar={ocultar} />
     </div>
   );
 }

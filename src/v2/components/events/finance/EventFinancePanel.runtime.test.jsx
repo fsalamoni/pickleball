@@ -84,6 +84,29 @@ describe('EventFinancePanel · contas do evento', () => {
     expect(botao('Reabrir as contas')).toBeTruthy();
   });
 
+  it('quem paga por outros: a lista mostra quem vai e a busca acha pelo nome deles (docs/59 §6.1)', async () => {
+    respostas.get = staff({ dues: [{ ...DUE, people: [{ id: 'p1', cat: 'joga', name: 'Léo', uid: null, email: '' }] }] });
+    await montar();
+    expect(container.textContent).toContain('Quem vai: Léo');
+  });
+
+  it('a parte que está na participação de outra pessoa não pede escolha nem Pix', async () => {
+    respostas.get = { ok: true, role: { staff: false, organizer: false, participates: true }, settings: AJUSTES, my: null, covered_by: { payer_name: 'ANA', status: 'open' } };
+    await montar();
+    expect(container.textContent).toContain('Sua participação está na de ANA');
+    expect(botao('Salvar participação')).toBeFalsy();
+  });
+
+  it('a minha participação: "Quem é cada pessoa" e o que vai ao servidor', async () => {
+    respostas.get = { ok: true, role: { staff: false, organizer: false, participates: true }, settings: { ...AJUSTES, categories: [{ id: 'joga', name: 'Adulto que joga', price_cents: 6000, kind: 'adult', plays: true }] }, my: null };
+    await montar();
+    expect(container.textContent).toContain('Quem é cada pessoa');
+    expect(container.textContent).toContain('Você');
+    await clicar(botao('Salvar participação'));
+    const choose = financeAction.mock.calls.find(([a]) => a === 'choose');
+    expect(choose[1].people).toEqual([expect.objectContaining({ cat: 'joga', uid: 'org' })]);
+  });
+
   it('quem participa vê o fechamento sem nomes', async () => {
     respostas.get = { ok: true, role: { staff: false, organizer: false, participates: true }, settings: AJUSTES, my: null, summary: { people: 1, expected_cents: 6500, received_cents: 6500 }, closing: FECHAMENTO };
     await montar();

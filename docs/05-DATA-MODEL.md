@@ -412,7 +412,7 @@ própria pessoa grava `null`, docs/59 §5.2).
 `destination` none|returned|kept|donated|other, `note`, `closed_ms`,
 `by_name`, ou `null`) e `closing_history[]` (`kind` closed|reopened, `at_ms`,
 `by_name`, `reason`, até 30).
-`event_dues`: `split_cents` (a parte no rateio, soma ao valor), `target_key`, `payer_uid` (ou `null` para quem não tem conta),
+`event_dues`: `people[]` (quem é cada pessoa paga, docs/59 §6.1: `id`, `cat`, `uid` ou `name` + `email` opcional), `covered_uids` (as contas de `people` menos quem paga; consulta `array-contains`), `split_cents` (a parte no rateio, soma ao valor), `target_key`, `payer_uid` (ou `null` para quem não tem conta),
 `payer_name`, `lines[]` (`cat`, `name`, `qty`, `price_cents` do momento),
 `extras[]` (`id`, `name`, `option`, `qty`, `price_cents`), `adjust_cents`,
 `adjust_reason`, `payments[]` (`id`, `amount_cents`, `method`

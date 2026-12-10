@@ -40,7 +40,7 @@ export default function EventFinancePanel({ alvo, title, party, view }) {
   const ligado = settings.enabled === true;
 
   const minha = ligado && role.participates && view !== 'staff'
-    ? <MyEventDue alvo={alvo} settings={settings} my={my} party={party} title={title} contasFechadas={Boolean(closing)} />
+    ? <MyEventDue alvo={alvo} settings={settings} my={my} party={party} title={title} coveredBy={q.data?.covered_by} contasFechadas={Boolean(closing)} />
     : null;
 
   if (!role.staff || view === 'participant') {

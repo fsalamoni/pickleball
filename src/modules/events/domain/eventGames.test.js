@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  eventGuestCompanions, eventPlayerPool, pickEventTournament, eventTournamentLinks, eventTelaoScreens,
+  eventDueGuests, eventGuestCompanions, eventPlayerPool, pickEventTournament, eventTournamentLinks, eventTelaoScreens,
 } from './eventGames.js';
 import { companionHosts, companionPlays, ownSeatUids, seatSummary } from './seats.js';
 
@@ -47,6 +47,29 @@ describe('participantes do evento para as modalidades', () => {
       { id: 'party_ana_c2', name: 'Lia', kind: 'child', plays: false, status: 'going', host_uid: 'ana', host_name: 'Ana' },
       { id: 'party_ana_c3', name: 'Zé', kind: 'adult', plays: false, status: 'going', host_uid: 'ana', host_name: 'Ana' },
     ]);
+  });
+});
+
+describe('quem aparece só numa participação paga (docs/59 §6.1)', () => {
+  const dues = [
+    {
+      id: 'd1', payer_name: 'Ana', status: 'open',
+      lines: [{ cat: 'joga', plays: true, kind: 'adult', qty: 3 }, { cat: 'crianca', plays: false, kind: 'child', qty: 1 }],
+      people: [{ id: 'p1', cat: 'joga', uid: 'ana', name: 'Ana' }, { id: 'p2', cat: 'joga', uid: 'bia', name: 'Bia' }, { id: 'p3', cat: 'joga', name: 'Léo' }, { id: 'p4', cat: 'crianca', name: 'Nina' }],
+    },
+    { id: 'd2', payer_name: 'Caio', status: 'cancelled', lines: [{ cat: 'joga', plays: true, qty: 1 }], people: [{ id: 'p1', cat: 'joga', uid: 'caio', name: 'Caio' }] },
+  ];
+  it('a conta que joga entra como quem vai; cancelada e quem disse "não vou" ficam fora', () => {
+    const invites = [{ user_id: 'bia', user_name: 'Bia', status: 'not_going' }];
+    const pool = eventPlayerPool({ invites, dues });
+    expect(pool.map((p) => [p.uid, p.status])).toEqual([['ana', 'going']]);
+  });
+  it('sem conta entra como acompanhante, sem repetir quem já veio do convite', () => {
+    expect(eventDueGuests(dues).map((g) => [g.id, g.name, g.kind, g.plays, g.host_name])).toEqual([
+      ['due_d1_p3', 'Léo', 'adult', true, 'Ana'], ['due_d1_p4', 'Nina', 'child', false, 'Ana'],
+    ]);
+    expect(eventDueGuests(dues, [{ name: 'leo' }]).map((g) => g.name)).toEqual(['Nina']);
+    expect(eventDueGuests()).toEqual([]);
   });
 });
 

@@ -107,6 +107,8 @@ function paraTela(d, cfg, now) {
     has_account: Boolean(d.payer_uid),
     lines: d.lines || [],
     extras: d.extras || [],
+    // Quem é cada pessoa (docs/59 §6.1). A lista só chega a quem pagou e à organização.
+    people: (d.people || []).map((x) => ({ id: x.id, cat: x.cat, name: x.name || '', uid: x.uid || null, email: x.email || '' })),
     adjust_cents: d.adjust_cents || 0,
     adjust_reason: d.adjust_reason || '',
     split_cents: d.split_cents || 0,
@@ -133,6 +135,67 @@ function comDerivados(d) {
   return { ...d, status: P.dueStatus(d), amount_cents: P.dueAmount(d), paid_cents: P.paidCents(d) };
 }
 
+/** A participação ainda vale (não cancelada e com alguém escolhido)? */
+const valeAinda = (d) => Boolean(d && !d.cancelled && Array.isArray(d.lines) && d.lines.length);
+
+/** A participação de OUTRA pessoa que já cobre esta conta neste evento (ou `null`). */
+async function cobertoPor(ctx, alvo, uid, exceto) {
+  const s = await ctx.db.collection(DUES).where('covered_uids', 'array-contains', uid).get();
+  const d = s.docs.find((x) => x.id !== exceto && x.data().target_key === alvo.key && valeAinda(x.data()));
+  return d ? d.data() : null;
+}
+
+/** Uma conta já está paga em outro lugar? → a frase que explica, ou `null`. */
+async function jaPaga(ctx, alvo, uid, nome, refId) {
+  const propria = await ctx.db.collection(DUES).doc(dueId(alvo, uid)).get();
+  if (propria.exists && propria.id !== refId && valeAinda(propria.data())) {
+    return `${nome} já tem a própria participação no financeiro. Peça à organização para cancelá-la antes.`;
+  }
+  const outra = await cobertoPor(ctx, alvo, uid, refId);
+  return outra ? `${nome} já está na participação de ${outra.payer_name || 'outra pessoa'}.` : null;
+}
+
+/**
+ * Quem é cada pessoa (docs/59 §6.1), conferido: a conta existe (o nome vem do
+ * perfil) e NINGUÉM PAGA DUAS VEZES — quem já tem a própria participação, ou
+ * já está na de outra pessoa, é recusado. Sem `lista`, as pessoas gravadas
+ * seguem enquanto couberem na nova quantidade.
+ */
+async function pessoasConferidas(ctx, alvo, { lines, lista, atual, refId }) {
+  let pedido = lista;
+  if (pedido === undefined) {
+    const vagas = new Map((lines || []).map((l) => [l.cat, l.qty]));
+    pedido = ((atual && atual.people) || []).filter((x) => {
+      const v = vagas.get(x.cat) || 0;
+      vagas.set(x.cat, v - 1);
+      return v > 0;
+    });
+  }
+  const r = P.normalizePeople(lines, pedido);
+  if (r.error) falha('invalid-argument', r.error);
+  const pagador = atual && atual.payer_uid;
+  for (const x of r.people) {
+    if (!x.uid) continue;
+    const u = await ctx.db.collection('users').doc(x.uid).get();
+    if (!u.exists) falha('not-found', 'Uma das pessoas não foi encontrada.');
+    x.name = await nomeDe(ctx, x.uid);
+    if (x.uid === pagador) continue;
+    const motivoDaRecusa = await jaPaga(ctx, alvo, x.uid, x.name, refId);
+    if (motivoDaRecusa) falha('failed-precondition', motivoDaRecusa);
+  }
+  return r.people;
+}
+
+/** Avisa quem passou a estar na participação de outra pessoa (só as contas novas). */
+function avisarCobertos(ctx, batch, alvo, d, antes) {
+  const ja = new Set(P.coveredUids(antes || {}));
+  P.coveredUids(d).filter((u) => !ja.has(u)).forEach((u) => aviso(ctx, batch, u, {
+    title: tx('{nome} incluiu você no pagamento do evento "{evento}"', { nome: d.payer_name || 'Alguém', evento: alvo.title }),
+    message: tx('A sua parte no financeiro está na participação de {nome}. Você não precisa pagar de novo.', { nome: d.payer_name || 'Alguém' }),
+    link: linkDoFinanceiro(alvo),
+  }));
+}
+
 async function staffUids(ctx, alvo, cfg) {
   return [...new Set([...(await organizerUids(ctx, alvo)), ...cfg.treasurers])];
 }
@@ -145,6 +208,11 @@ async function get(ctx, actor, data, { alvo, cfg, staff }) {
     ok: true,
     role: { staff, organizer: alvo.canModerate, participates: Boolean(alvo.participates) },
     my: meu.exists ? paraTela({ id: meu.id, ...meu.data() }, cfg, ctx.now) : null,
+    // A minha parte paga na participação de outra pessoa (docs/59 §6.1): nunca o valor dela, só quem e a situação.
+    covered_by: await (async () => {
+      const outra = await cobertoPor(ctx, alvo, actor.uid, meu.id);
+      return outra ? { payer_name: outra.payer_name || '', status: P.dueStatus(outra) } : null;
+    })(),
   };
   if (!cfg.enabled && !alvo.canModerate) return { ...base, settings: { enabled: false } };
   const publico = {
@@ -226,14 +294,18 @@ async function choose(ctx, actor, data, { alvo, cfg }) {
   const s = await ref.get();
   const atual = s.exists ? s.data() : null;
   if (atual && (atual.waived || atual.cancelled)) falha('failed-precondition', 'Esta participação foi dispensada ou cancelada. Fale com quem organiza.');
-  const d = comDerivados({
-    ...(atual || {
-      target_key: alvo.key, target_kind: alvo.kind, target_id: alvo.id, payer_uid: actor.uid,
-      payer_name: await nomeDe(ctx, actor.uid), payments: [], adjust_cents: 0, adjust_reason: '', created_ms: ctx.now,
-    }),
-    lines: sel.lines, extras: sel.extras, updated_ms: ctx.now,
-  });
-  await ref.set(d);
+  const cobre = await cobertoPor(ctx, alvo, actor.uid, ref.id);
+  if (cobre) falha('failed-precondition', `Sua participação já está na de ${cobre.payer_name || 'outra pessoa'}. Fale com quem pagou ou com a organização.`);
+  const base = atual || {
+    target_key: alvo.key, target_kind: alvo.kind, target_id: alvo.id, payer_uid: actor.uid,
+    payer_name: await nomeDe(ctx, actor.uid), payments: [], adjust_cents: 0, adjust_reason: '', created_ms: ctx.now,
+  };
+  const people = await pessoasConferidas(ctx, alvo, { lines: sel.lines, lista: data.people, atual: base, refId: ref.id });
+  const d = comDerivados({ ...base, lines: sel.lines, extras: sel.extras, people, covered_uids: P.coveredUids({ people, payer_uid: base.payer_uid }), updated_ms: ctx.now });
+  const batch = ctx.db.batch();
+  batch.set(ref, d);
+  avisarCobertos(ctx, batch, alvo, d, atual);
+  await batch.commit();
   return { ok: true, due: paraTela({ id: ref.id, ...d }, cfg, ctx.now) };
 }
 
@@ -315,6 +387,8 @@ async function staffSet(ctx, actor, data, { alvo, cfg, staff }) {
     const uid = data.payer_uid ? String(data.payer_uid).slice(0, 128) : '';
     const nome = uid ? await nomeDe(ctx, uid) : texto(data.payer_name, 80);
     if (!nome) falha('invalid-argument', 'Diga quem é.');
+    const cobre = uid ? await cobertoPor(ctx, alvo, uid, dueId(alvo, uid)) : null;
+    if (cobre) falha('failed-precondition', `${nome} já está na participação de ${cobre.payer_name || 'outra pessoa'}.`);
     ref = ctx.db.collection(DUES).doc(uid ? dueId(alvo, uid) : dueId(alvo, `g${ctx.now.toString(36)}${Math.random().toString(36).slice(2, 7)}`));
     const s = await ref.get();
     if (s.exists) atual = { id: s.id, ...s.data() };
@@ -326,9 +400,14 @@ async function staffSet(ctx, actor, data, { alvo, cfg, staff }) {
     }
   }
   const { id: _id, ...resto } = atual;
-  const d = comDerivados({ ...resto, lines: sel.lines, extras: sel.extras, adjust_cents: ajuste, adjust_reason: razao, updated_ms: ctx.now });
+  const people = await pessoasConferidas(ctx, alvo, { lines: sel.lines, lista: data.people, atual: resto, refId: ref.id });
+  const d = comDerivados({
+    ...resto, lines: sel.lines, extras: sel.extras, people, covered_uids: P.coveredUids({ people, payer_uid: resto.payer_uid }),
+    adjust_cents: ajuste, adjust_reason: razao, updated_ms: ctx.now,
+  });
   const batch = ctx.db.batch();
   batch.set(ref, d);
+  avisarCobertos(ctx, batch, alvo, d, _id ? atual : null);
   auditoria(ctx, batch, actor, 'event_finance_due_set', { target: alvo.key, due_id: ref.id, amount_cents: d.amount_cents, adjust_cents: ajuste });
   await batch.commit();
   return { ok: true, due: paraTela({ id: ref.id, ...d }, cfg, ctx.now) };
@@ -389,7 +468,19 @@ async function marcar(ctx, actor, data, { alvo, cfg, staff }, acao) {
   let patch;
   if (acao === 'waive') patch = { waived: true, waived_reason: motivo(data.reason), cancelled: false, cancelled_reason: '' };
   else if (acao === 'cancel') patch = { cancelled: true, cancelled_reason: motivo(data.reason), waived: false, waived_reason: '' };
-  else patch = { waived: false, waived_reason: '', cancelled: false, cancelled_reason: '' };
+  else {
+    patch = { waived: false, waived_reason: '', cancelled: false, cancelled_reason: '' };
+    // Reabrir uma cancelada não pode fazer alguém ficar pago duas vezes.
+    if (due.cancelled) {
+      const quem = [...(due.payer_uid ? [[due.payer_uid, due.payer_name]] : []), ...(due.people || []).filter((x) => x.uid && x.uid !== due.payer_uid).map((x) => [x.uid, x.name])];
+      for (const [uid, nome] of quem) {
+        const outra = uid === due.payer_uid ? await cobertoPor(ctx, alvo, uid, due.id) : null;
+        if (outra) falha('failed-precondition', `${nome || 'Esta pessoa'} já está na participação de ${outra.payer_name || 'outra pessoa'}.`);
+        const recusa = uid === due.payer_uid ? null : await jaPaga(ctx, alvo, uid, nome || 'Esta pessoa', due.id);
+        if (recusa) falha('failed-precondition', recusa);
+      }
+    }
+  }
   const d = comDerivados({ ...resto, ...patch, updated_ms: ctx.now });
   const batch = ctx.db.batch();
   batch.set(ref, d);
@@ -609,9 +700,14 @@ async function reopenAccounts(ctx, actor, data, { alvo, cfg }) {
 /** Exportação de dados (LGPD): as participações da pessoa. Não pede a flag. */
 async function mine(ctx, actor) {
   if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
-  const s = await ctx.db.collection(DUES).where('payer_uid', '==', actor.uid).get();
+  const [s, pagoPorOutro] = await Promise.all([
+    ctx.db.collection(DUES).where('payer_uid', '==', actor.uid).get(),
+    ctx.db.collection(DUES).where('covered_uids', 'array-contains', actor.uid).get(),
+  ]);
   return {
     ok: true,
+    // Onde a minha parte foi paga por outra pessoa (docs/59 §6.1): só quem pagou e a situação.
+    covered_by: pagoPorOutro.docs.map((x) => ({ target_key: x.data().target_key, payer_name: x.data().payer_name || '', status: P.dueStatus(x.data()) })),
     dues: s.docs.map((x) => {
       const d = x.data();
       return {
