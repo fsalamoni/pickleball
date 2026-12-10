@@ -95,8 +95,25 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
         fromInvite: o.turn == null && answers[p.uid] != null,
       };
     }),
+    // Acompanhantes sem conta (docs/59 §5.1): contam na simulação, entram
+    // marcados se jogam, mas não são inscritos ao implementar (sem conta).
+    ...(pool.guests || []).map((g) => {
+      const o = overrides[g.id] || {};
+      return {
+        id: g.id,
+        name: g.name || t('Acompanhante de {nome}', { nome: g.host_name || t('Atleta') }),
+        status: g.status,
+        include: o.include ?? g.plays,
+        gender: o.gender ?? '',
+        level: null,
+        turn: personTurn(o, undefined),
+        companionOf: g.host_name || t('Atleta'),
+        child: g.kind === 'child',
+        extra: true,
+      };
+    }),
     ...extras,
-  ], [pool.people, overrides, levels, extras, answers]);
+  ], [pool.people, pool.guests, overrides, levels, extras, answers]);
   const nomes = useMemo(() => new Map(pessoas.map((p) => [p.id, p.name])), [pessoas]);
   const porId = useMemo(() => new Map(pessoas.map((p) => [p.id, p])), [pessoas]);
   const incluidas = pessoas.filter((p) => p.include);
@@ -108,7 +125,8 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
   };
   const todosNoTurno = (turn) => {
     if (!turn) return;
-    setOverrides(Object.fromEntries(pool.people.map((p) => [p.uid, { ...overrides[p.uid], turn }])));
+    const ids = [...pool.people.map((p) => p.uid), ...(pool.guests || []).map((g) => g.id)];
+    setOverrides(Object.fromEntries(ids.map((id) => [id, { ...overrides[id], turn }])));
     setExtras((xs) => xs.map((x) => ({ ...x, turn })));
     limpar();
   };
@@ -215,12 +233,13 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
                       <span className="shrink-0 text-xs text-gray-500">
                         {p.level != null ? formatDuprRating(p.level) : levelsLoading && !p.extra ? '…' : t('nível ?')}
                       </span>
-                      {p.extra && <V2Badge tone="purple">{t('só na simulação')}</V2Badge>}
+                      {p.companionOf ? <V2Badge tone="neutral">{p.child ? t('criança, com {nome}', { nome: p.companionOf }) : t('com {nome}', { nome: p.companionOf })}</V2Badge>
+                        : p.extra && <V2Badge tone="purple">{t('só na simulação')}</V2Badge>}
                       {p.fromInvite && <V2Badge tone="blue">{t('turno pelo convite')}</V2Badge>}
                     </label>
                     <V2Select aria-label={t('Categoria de {nome}', { nome: p.name })} value={p.gender} onChange={(e) => mudarPessoa(p.id, 'gender', e.target.value)} options={GENDER_OPTIONS.map((g) => ({ ...g, label: t(g.label) }))} className="w-36" />
                     <V2Select aria-label={t('Turno de {nome}', { nome: p.name })} value={p.turn} onChange={(e) => mudarPessoa(p.id, 'turn', e.target.value)} options={turnOptions} className="w-36" />
-                    {p.extra && (
+                    {p.extra && !p.companionOf && (
                       <V2Button type="button" size="sm" variant="ghost" onClick={() => { setExtras((xs) => xs.filter((x) => x.id !== p.id)); limpar(); }} aria-label={t('Tirar {nome} da simulação', { nome: p.name })}>
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </V2Button>

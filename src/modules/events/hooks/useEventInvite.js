@@ -78,6 +78,15 @@ export function useAttendEvent(eventId) {
   });
 }
 
+/** Quem organiza responde por um convidado que avisou por fora (`attend_for`). */
+export function useAttendEventFor(eventId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ uid, answer, party }) => inviteAction('attend_for', { id: eventId, uid, answer, party }),
+    onSuccess: () => atualizarEvento(qc, eventId),
+  });
+}
+
 /** Responder ao evento (`respond`) ou a uma data (`date_join`); o peek recarrega. */
 export function useInviteAnswer(token) {
   const qc = useQueryClient();

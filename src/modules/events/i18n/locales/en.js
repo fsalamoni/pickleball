@@ -608,4 +608,10 @@ export default {
   "Toque em Jogos.": "Tap Games.",
   "Um dia de jogo (os jogadores lançam os placares e chamam os jogos), uma modalidade de torneio (simples, duplas ou equipes, com chave e ranking, só a organização lança) ou só uma data de presença. As inscrições saem dos participantes do evento.": "A game day (players enter the scores and call the games), a tournament division (singles, doubles or teams, with bracket and ranking; only the organizers enter results) or just an attendance date. Registrations come from the event's participants.",
   "Uma tela para a TV com o torneio e cada dia de jogo do evento. Abre no dia de jogo de hoje e pode alternar sozinho.": "A TV screen with the tournament and each game day of the event. It opens on today's game day and can rotate automatically.",
+  "{nome} incluiu você no grupo para o evento \"{evento}\"": "{nome} added you to their group for the event \"{evento}\"",
+  "Abra o evento para conferir. Se for responder por conta própria, a sua resposta vale.": "Open the event to check. If you answer yourself, your answer counts.",
+  "{nome} confirmou a sua presença no evento \"{evento}\"": "{nome} confirmed your attendance at the event \"{evento}\"",
+  "{nome} marcou \"talvez\" para você no evento \"{evento}\"": "{nome} marked \"maybe\" for you at the event \"{evento}\"",
+  "{nome} marcou que você não vai ao evento \"{evento}\"": "{nome} marked that you're not going to the event \"{evento}\"",
+  "Se não for assim, abra o evento e responda — a sua resposta vale.": "If that's not right, open the event and answer — your answer counts.",
 };

@@ -2056,13 +2056,16 @@ const ATLETA = {
       flags: ['event_invite_links'],
       title: tk('Convite por link, vagas e lista de espera'),
       summary: tk('Chamar gente pelo WhatsApp com um link e controlar quantos cabem no evento.'),
-      keywords: ['evento', 'convite', 'link', 'whatsapp', 'vagas', 'lotado', 'lista de espera', 'acompanhantes', 'prazo'],
+      keywords: ['evento', 'convite', 'link', 'whatsapp', 'vagas', 'lotado', 'lista de espera', 'acompanhantes', 'prazo', 'responder por', 'confirmou por fora', 'joga'],
       guias: ['evento-convite'],
       blocks: [
         p(tk('Em Gerir evento → Participantes, quem organiza cria o link de convite do evento (ou do dia de jogo) e manda no grupo. Quem abre o link sem conta se cadastra e volta direto para responder.')),
         list(
           tk('VAGAS — o limite de lugares. Contam a pessoa e quem vai com ela.'),
-          tk('ACOMPANHANTES — quantas pessoas cada um pode levar. Cada acompanhante é adulto ou criança, só com o primeiro nome se quiser; criança não precisa de conta.'),
+          tk('ACOMPANHANTES — quantas pessoas cada um pode levar. Para cada uma: adulto ou criança, se vai jogar, e quem é — alguém da plataforma ou o nome, com o e-mail se tiver. Criança não precisa de conta.'),
+          tk('E-MAIL DO ACOMPANHANTE — fica só com a organização, nunca aparece para os outros participantes. Quando a pessoa cria a conta com ele, recebe o convite e passa a aparecer no seu grupo.'),
+          tk('NINGUÉM CONTA DUAS VEZES — se o acompanhante também respondeu "Vou" por conta própria, ele ocupa um lugar só, nas vagas e na sugestão de modalidades.'),
+          tk('RESPONDER POR UM CONVIDADO — quem organiza toca em "Responder" ao lado da pessoa quando ela avisou por fora. A pessoa é avisada; se ela mesma responder depois, vale a dela.'),
           tk('PRAZO — até quando responder. Depois dele só dá para responder "Não vou"; quem já vai mantém o lugar, mas não aumenta o grupo.'),
           tk('LISTA DE ESPERA — lotou, quem confirma entra na fila. Abriu vaga, o primeiro da fila sobe sozinho e é avisado.'),
           tk('APAGAR O LINK — ele para de funcionar na hora e gerar outro apaga o anterior; quem já respondeu continua no evento.'),

@@ -23,8 +23,10 @@ import {
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { useAthletes } from '@/modules/athletes/hooks/useAthletes';
-import { useAttendEvent, useEventSeats } from '@/modules/events/hooks/useEventInvite';
-import { COMPANION_KIND_LABELS, partyCounts } from '@/modules/events/domain/seats';
+import { useAttendEvent, useAttendEventFor, useEventSeats } from '@/modules/events/hooks/useEventInvite';
+import {
+  COMPANION_KIND_LABELS, companionHosts, companionPlays, ownSeatUids, partyCounts,
+} from '@/modules/events/domain/seats';
 import {
   INVITE_STATUS,
   INVITE_STATUS_LABELS,
@@ -69,6 +71,9 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
   const removeInvite = useRemoveEventInvite(event.id);
   const updateEvent = useUpdateEvent(event.id);
   const [inviteOpen, setInviteOpen] = useState(false);
+  // "Responder por": quem organiza registra a resposta que a pessoa deu por fora.
+  const [respondendoPor, setRespondendoPor] = useState(null);
+  const hosts = useMemo(() => companionHosts(invites), [invites]);
 
   const isPrivate = isPrivateEvent(event);
   const isManager = user?.uid === event.created_by;
@@ -127,13 +132,16 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
   };
 
   const contar = (st) => invites.filter((i) => i.status === st).length;
+  // Acompanhante que respondeu por conta própria já conta como participante.
+  const proprios = ownSeatUids(invites.map((i) => ({ uid: i.user_id, status: i.status })));
   const counts = {
     going: contar(INVITE_STATUS.GOING),
     maybe: contar(INVITE_STATUS.MAYBE),
     notGoing: contar(INVITE_STATUS.NOT_GOING),
-    invited: contar(INVITE_STATUS.INVITED),
+    invited: contar(INVITE_STATUS.INVITED) - invites.filter((i) => i.status === INVITE_STATUS.INVITED && hosts.get(i.user_id)?.status === INVITE_STATUS.GOING).length,
     waitlist: contar(INVITE_STATUS.WAITLIST),
-    companions: invites.filter((i) => i.status === INVITE_STATUS.GOING).reduce((n, i) => n + partyCounts(i.party).total, 0),
+    companions: invites.filter((i) => i.status === INVITE_STATUS.GOING)
+      .reduce((n, i) => n + (i.party || []).filter((p) => !(p?.uid && proprios.has(p.uid))).length, 0),
   };
 
   return (
@@ -171,7 +179,8 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
             <V2ErrorState inline title={t('Não foi possível carregar a sua resposta')} onRetry={() => { seats.refetch(); refetch(); }} />
           ) : (
             <Suspense fallback={<V2Skeleton className="h-20 rounded-3xl" />}>
-              <EventAttendanceCard seats={seats.data} myStatus={myStatus} myParty={myInvite?.party} pending={attend.isPending} onAnswer={handleAnswer} />
+              <EventAttendanceCard seats={seats.data} myStatus={myStatus} myParty={myInvite?.party} pending={attend.isPending} onAnswer={handleAnswer}
+                convidados={invites} ocultar={user?.uid ? [user.uid] : []} />
             </Suspense>
           )}
           {perguntaTurno}
@@ -286,9 +295,17 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
                         {inv.source === INVITE_SOURCE.PLATFORM && <div className="text-2xs text-gray-500">{t('Convidado da plataforma')}</div>}
                         {inv.source === INVITE_SOURCE.LINK && <div className="text-2xs text-gray-500">{t('Chegou pelo link de convite')}</div>}
                         {inv.source === INVITE_SOURCE.EMAIL && <div className="text-2xs text-gray-500">{t('Convidado pelo e-mail')}</div>}
+                        {inv.status === INVITE_STATUS.INVITED && hosts.get(inv.user_id) && (
+                          <div className="text-2xs text-gray-500">{t('Vai com {nome}', { nome: hosts.get(inv.user_id).host.user_name || t('Atleta') })}</div>
+                        )}
+                        {inv.answered_by && inv.status !== INVITE_STATUS.INVITED && (
+                          <div className="text-2xs text-gray-500">{t('Resposta registrada por {nome}', { nome: inv.answered_by_name || t('a organização') })}</div>
+                        )}
                         {partyCounts(inv.party).total > 0 && (
                           <div className="text-2xs text-gray-500">
-                            {t('Com: {nomes}', { nomes: inv.party.map((p) => `${p.name || t('sem nome')} (${t(COMPANION_KIND_LABELS[p.kind] || '')})`).join(', ') })}
+                            {t('Com: {nomes}', {
+                              nomes: inv.party.map((p) => `${p.name || t('sem nome')} (${t(COMPANION_KIND_LABELS[p.kind] || '')}, ${companionPlays(p) ? t('joga') : t('não joga')})`).join(', '),
+                            })}
                           </div>
                         )}
                       </div>
@@ -297,6 +314,12 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
                       <V2Badge tone={TOM_DA_RESPOSTA[inv.status] || 'neutral'}>
                         {t(INVITE_STATUS_LABELS[inv.status] || INVITE_STATUS_LABELS[INVITE_STATUS.INVITED])}
                       </V2Badge>
+                      {gestao && linkLigado && (
+                        <V2Button type="button" size="sm" variant="ghost" onClick={() => setRespondendoPor(inv)}
+                          aria-label={t('Responder por {nome}', { nome: inv.user_name || t('Atleta') })}>
+                          {t('Responder')}
+                        </V2Button>
+                      )}
                       {canRemove && inv.user_id !== event.created_by && (
                         <button type="button" onClick={() => handleRemove(inv.user_id)} className="text-gray-500 transition-colors hover:text-red-600" title={t('Remover')} aria-label={t('Remover {nome} do evento', { nome: inv.user_name || t('Atleta') })}>
                           <Trash2 className="h-3.5 w-3.5" />
@@ -312,7 +335,51 @@ export default function V2EventParticipantsPanel({ event, clubId, gestao = false
       </V2Surface>
 
       <InviteDialog open={inviteOpen} onClose={() => setInviteOpen(false)} event={event} clubId={clubId} invites={invites} />
+      {respondendoPor && (
+        <AnswerForDialog event={event} invite={respondendoPor} invites={invites} seats={seats.data}
+          onClose={() => setRespondendoPor(null)} />
+      )}
     </div>
+  );
+}
+
+/**
+ * Quem organiza responde por um convidado que avisou por fora (docs/59 §5.2):
+ * a mesma resposta e o mesmo grupo da pessoa, marcados como registrados pela
+ * organização. Ela é avisada, e a resposta dela depois vale por cima.
+ */
+function AnswerForDialog({ event, invite, invites, seats, onClose }) {
+  const attendFor = useAttendEventFor(event.id);
+  const nome = invite.user_name || t('Atleta');
+  const responder = async (answer, party) => {
+    try {
+      const r = await attendFor.mutateAsync({ uid: invite.user_id, answer, party });
+      toast.success(r?.status === INVITE_STATUS.WAITLIST
+        ? t('Evento lotado: {nome} entrou na lista de espera.', { nome })
+        : t('Resposta de {nome} registrada. Avisamos a pessoa.', { nome }));
+      onClose();
+    } catch (err) {
+      toast.error(t(err?.message || 'Não foi possível concluir. Tente de novo.'));
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{t('Responder por {nome}', { nome })}</DialogTitle>
+          <DialogDescription>
+            {t('Use quando a pessoa avisou por fora (mensagem, ligação). A resposta aparece como registrada pela organização, a pessoa recebe um aviso e, se ela mesma responder depois, vale a dela.')}
+          </DialogDescription>
+        </DialogHeader>
+        <Suspense fallback={<V2Skeleton className="h-24 rounded-3xl" />}>
+          <EventAttendanceCard seats={seats} myStatus={invite.status} myParty={invite.party} pending={attendFor.isPending}
+            onAnswer={responder} paraOutro={nome} convidados={invites} ocultar={[invite.user_id]} />
+        </Suspense>
+        <DialogFooter>
+          <V2Button type="button" variant="ghost" onClick={onClose}>{t('Fechar')}</V2Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

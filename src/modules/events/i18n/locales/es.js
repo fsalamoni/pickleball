@@ -608,4 +608,10 @@ export default {
   "Toque em Jogos.": "Toca Juegos.",
   "Um dia de jogo (os jogadores lançam os placares e chamam os jogos), uma modalidade de torneio (simples, duplas ou equipes, com chave e ranking, só a organização lança) ou só uma data de presença. As inscrições saem dos participantes do evento.": "Un día de juego (los jugadores cargan los marcadores y llaman los juegos), una modalidad de torneo (individuales, dobles o equipos, con cuadro y ranking; solo la organización carga resultados) o solo una fecha de asistencia. Las inscripciones salen de los participantes del evento.",
   "Uma tela para a TV com o torneio e cada dia de jogo do evento. Abre no dia de jogo de hoje e pode alternar sozinho.": "Una pantalla para la TV con el torneo y cada día de juego del evento. Abre en el día de juego de hoy y puede alternar solo.",
+  "{nome} incluiu você no grupo para o evento \"{evento}\"": "{nome} te incluyó en su grupo para el evento \"{evento}\"",
+  "Abra o evento para conferir. Se for responder por conta própria, a sua resposta vale.": "Abre el evento para revisarlo. Si respondes por tu cuenta, vale tu respuesta.",
+  "{nome} confirmou a sua presença no evento \"{evento}\"": "{nome} confirmó tu asistencia al evento \"{evento}\"",
+  "{nome} marcou \"talvez\" para você no evento \"{evento}\"": "{nome} marcó \"quizás\" para ti en el evento \"{evento}\"",
+  "{nome} marcou que você não vai ao evento \"{evento}\"": "{nome} marcó que no vas al evento \"{evento}\"",
+  "Se não for assim, abra o evento e responda — a sua resposta vale.": "Si no es así, abre el evento y responde — vale tu respuesta.",
 };

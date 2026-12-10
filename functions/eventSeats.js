@@ -99,20 +99,82 @@ async function reconcile(ctx, eventId, settings) {
  * `extra` traz o que só o link grava (`source`, `invited_by`) e o perfil.
  * Devolve `{ status, novo }` — `novo` quando o convite nasceu agora.
  */
-async function answerEvent(ctx, { eventId, clubId, uid, answer, party, perfil, extra = {} }) {
+const nomeDaConta = (u) => String(u.platform_name || u.full_name || u.display_name || 'Atleta').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Atleta';
+
+/**
+ * O acompanhante que é uma conta: ela existe, e o nome vem do cadastro (não
+ * do que foi digitado). Devolve o grupo pronto para gravar.
+ */
+async function contasDoGrupo(ctx, party) {
+  const out = [];
+  for (const e of party) {
+    if (!e.uid) { out.push(e); continue; }
+    // eslint-disable-next-line no-await-in-loop
+    const s = await ctx.db.collection('users').doc(e.uid).get();
+    if (!s.exists) falha('not-found', 'Uma das pessoas do grupo não foi encontrada.');
+    out.push({ ...e, name: nomeDaConta(s.data()) });
+  }
+  return out;
+}
+
+/**
+ * Quem entrou agora no grupo de alguém (por conta) é avisado e, sem convite
+ * ainda, recebe um — o mesmo `event_invites` de sempre, `source: 'party'`.
+ */
+async function avisarNovosDoGrupo(ctx, { eventId, clubId, host, hostName, antes, depois }) {
+  const ja = new Set((antes || []).map((e) => e && e.uid).filter(Boolean));
+  const novos = depois.filter((e) => e.uid && !ja.has(e.uid));
+  if (!novos.length) return;
+  const ev = await ctx.db.collection('club_events').doc(eventId).get();
+  const titulo = ev.exists ? String(ev.data().title || '') : '';
+  const link = ev.exists ? `/clubes/${ev.data().club_id}/eventos/${eventId}` : '/';
+  const agora = ctx.Timestamp.fromMillis(ctx.now);
+  const b = ctx.db.batch();
+  for (const e of novos) {
+    const ref = ctx.db.collection('event_invites').doc(`${eventId}_${e.uid}`);
+    // eslint-disable-next-line no-await-in-loop
+    const s = await ref.get();
+    if (!s.exists) {
+      // eslint-disable-next-line no-await-in-loop
+      const u = await ctx.db.collection('users').doc(e.uid).get();
+      const d = u.exists ? u.data() : {};
+      b.set(ref, {
+        id: ref.id, event_id: eventId, club_id: clubId || '', user_id: e.uid,
+        user_name: nomeDaConta(d), user_photo: typeof d.photo_url === 'string' ? d.photo_url.slice(0, 1000) : '',
+        status: 'invited', source: 'party', invited_by: host,
+        created_at: agora, created_at_ms: ctx.now, updated_at: agora, updated_at_ms: ctx.now,
+      });
+    }
+    aviso(ctx, b, e.uid, {
+      title: tx('{nome} incluiu você no grupo para o evento "{evento}"', { nome: hostName, evento: titulo }),
+      message: tx('Abra o evento para conferir. Se for responder por conta própria, a sua resposta vale.'),
+      link,
+    });
+  }
+  await b.commit();
+}
+
+/**
+ * `byOrganizer` (`{ uid, name }`): quem organiza responde pela pessoa (ela
+ * disse por fora). Não depende do prazo, mas respeita as vagas, e a resposta
+ * leva `answered_by` — a próxima resposta da própria pessoa apaga a marca.
+ */
+async function answerEvent(ctx, { eventId, clubId, uid, answer, party, perfil, extra = {}, byOrganizer = null }) {
   const aj = await lerAjustes(ctx, eventId);
   const ref = ctx.db.collection('event_invites').doc(`${eventId}_${uid}`);
   const atualSnap = await ref.get();
   const atual = atualSnap.exists ? atualSnap.data() : null;
-  if (answer !== 'not_going' && S.deadlinePassed(aj, ctx.now) && !(atual && S.WANTS_SEAT.includes(atual.status) && answer === 'going')) {
+  const prazo = !byOrganizer && S.deadlinePassed(aj, ctx.now);
+  if (answer !== 'not_going' && prazo && !(atual && S.WANTS_SEAT.includes(atual.status) && answer === 'going')) {
     falha('failed-precondition', 'O prazo para responder a este evento acabou.');
   }
-  const p = S.normalizeParty(party === undefined ? (atual && atual.party) || [] : party, aj.companions_max);
+  const p = S.normalizeParty(party === undefined ? (atual && atual.party) || [] : party, aj.companions_max, uid);
   if (p.error) falha('invalid-argument', p.error);
   // Depois do prazo, quem já vai não aumenta o grupo.
-  if (S.deadlinePassed(aj, ctx.now) && p.party.length > ((atual && atual.party) || []).length) {
+  if (prazo && p.party.length > ((atual && atual.party) || []).length) {
     falha('failed-precondition', 'O prazo para responder a este evento acabou.');
   }
+  p.party = await contasDoGrupo(ctx, p.party);
 
   let status = answer;
   const querLugar = answer === 'going';
@@ -128,10 +190,20 @@ async function answerEvent(ctx, { eventId, clubId, uid, answer, party, perfil, e
   }
 
   const agora = ctx.Timestamp.fromMillis(ctx.now);
+  let grupo = querLugar || answer === 'maybe' ? p.party : [];
+  // O e-mail do acompanhante sem conta mora no servidor (docs/59 §5.1); no
+  // convite fica só `has_email`.
+  // eslint-disable-next-line global-require
+  const comEmail = await require('./eventEmailInvites.js').syncPartyEmails(ctx, {
+    eventId, clubId, host: uid, entries: grupo, emails: p.emails, keep: new Set(p.keep),
+  });
+  grupo = grupo.map((e) => (!e.uid && comEmail.has(e.id) ? { ...e, has_email: true } : e));
   const campos = {
     status,
-    party: querLugar || answer === 'maybe' ? p.party : [],
+    party: grupo,
     queue_ms: queue,
+    answered_by: byOrganizer ? byOrganizer.uid : null,
+    answered_by_name: byOrganizer ? String(byOrganizer.name || '').slice(0, 80) : null,
     updated_at: agora,
     updated_at_ms: ctx.now,
   };
@@ -151,6 +223,10 @@ async function answerEvent(ctx, { eventId, clubId, uid, answer, party, perfil, e
       ...campos,
     });
   }
+  await avisarNovosDoGrupo(ctx, {
+    eventId, clubId, host: uid, hostName: (atual && atual.user_name) || perfil.name || 'Alguém',
+    antes: (atual && atual.party) || [], depois: campos.party,
+  });
   // Quem saiu ou diminuiu o grupo libera lugar para a fila.
   if (aj.capacity && (jaQueria || querLugar)) await reconcile(ctx, eventId, aj);
   return { status, novo: !atual, party: campos.party };
@@ -187,9 +263,16 @@ async function saveSettings(ctx, actor, eventId, data) {
  */
 async function onInviteWritten(ctx, before, after) {
   const quer = (x) => Boolean(x && S.WANTS_SEAT.includes(x.status));
+  // Convite apagado (saiu pelo navegador, foi removido, conta excluída): o
+  // e-mail dos acompanhantes dele sai junto.
+  if (before && !after && before.event_id && (before.party || []).some((e) => e && e.has_email)) {
+    // eslint-disable-next-line global-require
+    await require('./eventEmailInvites.js').syncPartyEmails(ctx, { eventId: before.event_id, clubId: before.club_id, host: before.user_id, entries: [] });
+  }
   if (!quer(before) && !quer(after)) return 0;
+  const contas = (x) => ((x && x.party) || []).map((e) => e && e.uid).filter(Boolean).sort().join(',');
   if (quer(before) && quer(after) && before.status === after.status
-    && S.seatsOf(before) === S.seatsOf(after) && Number(after.queue_ms)) return 0;
+    && S.seatsOf(before) === S.seatsOf(after) && contas(before) === contas(after) && Number(after.queue_ms)) return 0;
   const eventId = (after || before).event_id;
   if (!eventId) return 0;
   const aj = await lerAjustes(ctx, eventId);

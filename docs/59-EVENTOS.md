@@ -289,8 +289,7 @@ Participantes, o quadro **Vagas, acompanhantes e prazo**
 - **Vagas** (1 a 2.000; em branco, sem limite). Contam a pessoa e quem vai com
   ela.
 - **Acompanhantes por pessoa** (0 a 10). Cada acompanhante é adulto ou criança,
-  com o primeiro nome opcional. Criança não precisa de conta e nenhum outro
-  dado é pedido.
+  diz se **joga** e **quem é** (§5.1). Criança não precisa de conta.
 - **Responder até** (data e hora; em branco, sem prazo). Depois do prazo só dá
   para responder "Não vou"; quem já vai mantém o lugar, mas não aumenta o grupo.
 
@@ -319,7 +318,9 @@ anda e quem entrou é avisado ("Abriu uma vaga: você está confirmado").
   `respond_by_ms`, `updated_ms`, `updated_by`) **não tem regra**: só o servidor
   lê e grava. Gravar audita (`event_seats_settings_saved`).
 - A resposta continua no `event_invites/{evento}_{uid}`, que ganha `party`
-  (`[{kind: 'adult'|'child', name}]`), `queue_ms` e o status `waitlist`.
+  (`[{id, kind: 'adult'|'child', name, plays?, uid?, has_email?}]`, §5.1),
+  `queue_ms`, o status `waitlist` e, quando quem organiza respondeu pela
+  pessoa, `answered_by`/`answered_by_name` (§5.2).
 - As regras ainda deixam o navegador gravar o convite (o "Participar" antigo, o
   início, o organizador removendo alguém). Por isso o gatilho
   `eventInviteSeats` refaz a conta a cada escrita que mexe nas vagas. Uma
@@ -334,6 +335,57 @@ anda e quem entrou é avisado ("Abriu uma vaga: você está confirmado").
   Google Maps). Nada é gravado.
 - Apagar o evento apaga os ajustes. A exclusão de conta apaga o convite da
   pessoa (com os acompanhantes), e a fila anda pelo gatilho.
+
+### 5.1 Quem é cada acompanhante
+
+Cada acompanhante tem três escolhas no `EventAttendanceCard` (`CompanionRow`):
+- **Adulto ou criança** (`kind`).
+- **Joga ou só acompanha** (`plays`). Sem resposta, adulto joga e criança não
+  (`companionPlays`). A sugestão de modalidades conta só quem joga.
+- **Quem é**: alguém da plataforma ("Escolher da plataforma", o `PersonPicker`
+  com os convidados do evento primeiro) ou um **nome**, com **e-mail** se tiver.
+
+Como o servidor grava (`answerEvent`, `normalizeParty` nas duas cópias):
+- Cada acompanhante ganha um `id` estável (`c1`, `c2`…).
+- **Com conta** (`uid`): a conta tem de existir; o nome vem do cadastro, não do
+  que foi digitado. A própria pessoa e a mesma conta duas vezes são recusadas.
+  Quem entra no grupo é avisado ("{nome} incluiu você no grupo…") e, sem
+  convite, recebe um `event_invites` com `source: 'party'` (status `invited`).
+  Na lista ele aparece como "Vai com {nome}".
+- **Sem conta, com e-mail**: o e-mail **não vai para o convite**, que quem
+  participa lê. Ele fica no mesmo pedido dos convidados de fora
+  (`event_email_invites/club_event_{id}`, sem regra), com `host` (quem levou)
+  e `party_id`; o convite guarda só `has_email: true`. Responder de novo com
+  `has_email: true` mantém o e-mail; sem ele, o e-mail sai. Quando a pessoa
+  cria a conta com aquele e-mail, ela é convidada (`source: 'party'`) e, **com
+  o e-mail confirmado**, passa a ser o acompanhante (`uid` + nome do cadastro)
+  — `onUserCreated` em `functions/eventEmailInvites.js`. Conta que já existe
+  não é procurada pelo e-mail digitado: isso revelaria quem está na
+  plataforma. Para ela, escolhe-se a pessoa na lista. Quem organiza vê esses
+  e-mails em "Convidar quem não está na plataforma". Apagar o convite de quem
+  levou (sair, ser removido, excluir a conta) apaga os e-mails dele
+  (gatilho `eventInviteSeats`).
+- **Ninguém conta duas vezes.** O acompanhante com conta que também respondeu
+  "Vou" (ou está na fila) por conta própria ocupa só o lugar dele: nas vagas
+  (`ownSeatUids` em `allocateSeats`/`seatSummary`), no "+N acompanhantes" da
+  lista e na sugestão de modalidades.
+- O nome do acompanhante com conta fica no grupo de quem o levou mesmo se a
+  conta dele for excluída depois (como o nome digitado de quem não tem conta).
+
+### 5.2 Quem organiza responde por um convidado
+
+Em Gerir evento → Participantes, cada pessoa da lista tem **Responder**
+(`AnswerForDialog`, o mesmo `EventAttendanceCard` com `paraOutro`). Serve para
+quando a pessoa avisou por fora (mensagem, ligação). A ação é `attend_for` da
+callable `eventInvite`:
+- Só quem organiza (`canModerate`) e só para quem já está na lista do evento.
+- O prazo não barra. As vagas sim: lotado, a pessoa vai para a fila.
+- Grava a resposta e o grupo como se fosse dela, mais `answered_by` e
+  `answered_by_name`. A lista mostra "Resposta registrada por {nome}".
+- A pessoa é avisada ("{nome} confirmou a sua presença…", com "se não for
+  assim, responda"). Quando ela mesma responde depois, a marca sai e vale a
+  resposta dela.
+- Audita `event_answer_for`.
 
 ## 6. Financeiro (flag `event_finance`, default OFF)
 

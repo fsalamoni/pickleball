@@ -265,7 +265,8 @@ function ComConta({ token }) {
         </div>
         <section className="space-y-2" aria-labelledby="convite-pergunta">
           <h3 id="convite-pergunta" className="font-display text-base font-bold text-ink">{t('Você vai?')}</h3>
-          <EventAttendanceCard seats={p.seats} myStatus={status} myParty={p.my?.party} pending={responder.isPending} onAnswer={responderEvento} />
+          <EventAttendanceCard seats={p.seats} myStatus={status} myParty={p.my?.party} pending={responder.isPending} onAnswer={responderEvento}
+            ocultar={user?.uid ? [user.uid] : []} />
         </section>
         {vai && p.event_id && <Suspense fallback={null}><EventTurnQuestion eventId={p.event_id} /></Suspense>}
         {vai && p.dates.length > 0 && (

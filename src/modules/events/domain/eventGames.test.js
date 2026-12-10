@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { eventPlayerPool, pickEventTournament, eventTournamentLinks, eventTelaoScreens } from './eventGames.js';
+import {
+  eventGuestCompanions, eventPlayerPool, pickEventTournament, eventTournamentLinks, eventTelaoScreens,
+} from './eventGames.js';
+import { companionHosts, companionPlays, ownSeatUids, seatSummary } from './seats.js';
 
 describe('participantes do evento para as modalidades', () => {
   it('convidados e quem respondeu numa data, um por conta, quem confirmou primeiro', () => {
@@ -23,6 +26,43 @@ describe('participantes do evento para as modalidades', () => {
 
   it('sem fontes, lista vazia', () => {
     expect(eventPlayerPool()).toEqual([]);
+    expect(eventGuestCompanions()).toEqual([]);
+  });
+
+  it('acompanhantes: a conta que joga entra com o status de quem levou (a resposta dela vale); sem conta só na sugestão', () => {
+    const invites = [
+      { user_id: 'ana', user_name: 'Ana', status: 'going', party: [
+        { id: 'c1', kind: 'adult', name: 'Bia', uid: 'bia' },
+        { id: 'c2', kind: 'child', name: 'Lia' },
+        { id: 'c3', kind: 'adult', name: 'Zé', plays: false },
+        { id: 'c4', kind: 'adult', name: 'Caio', uid: 'caio' },
+        { id: 'c5', kind: 'adult', name: 'Duda', uid: 'duda', plays: false },
+      ] },
+      { user_id: 'bia', user_name: 'Bia', status: 'invited' },
+      { user_id: 'caio', user_name: 'Caio', status: 'not_going' },
+      { user_id: 'eva', user_name: 'Eva', status: 'invited', party: [{ id: 'c1', kind: 'adult', name: 'Fred' }] },
+    ];
+    expect(eventPlayerPool({ invites }).map((p) => [p.uid, p.status])).toEqual([['ana', 'going'], ['bia', 'going'], ['eva', 'invited']]);
+    expect(eventGuestCompanions(invites)).toEqual([
+      { id: 'party_ana_c2', name: 'Lia', kind: 'child', plays: false, status: 'going', host_uid: 'ana', host_name: 'Ana' },
+      { id: 'party_ana_c3', name: 'Zé', kind: 'adult', plays: false, status: 'going', host_uid: 'ana', host_name: 'Ana' },
+    ]);
+  });
+});
+
+describe('acompanhantes na régua das vagas (cliente)', () => {
+  it('quem joga, quem levou quem, e ninguém conta duas vezes', () => {
+    expect([companionPlays({ kind: 'adult' }), companionPlays({ kind: 'child' }), companionPlays({ kind: 'child', plays: true })]).toEqual([true, false, true]);
+    const lista = [
+      { user_id: 'ana', uid: 'ana', user_name: 'Ana', status: 'going', queue_ms: 1, party: [{ uid: 'bia' }, { name: 'Lia' }] },
+      { user_id: 'bia', uid: 'bia', status: 'going', queue_ms: 2, party: [] },
+      { user_id: 'caio', uid: 'caio', status: 'maybe', party: [{ uid: 'davi' }] },
+    ];
+    expect([...ownSeatUids(lista)]).toEqual(['ana', 'bia']);
+    expect(seatSummary(lista, 10)).toMatchObject({ taken: 3 });
+    const hosts = companionHosts(lista);
+    expect(hosts.get('bia').host.user_name).toBe('Ana');
+    expect(hosts.has('davi')).toBe(false);
   });
 });
 

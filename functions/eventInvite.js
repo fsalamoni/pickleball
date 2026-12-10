@@ -313,6 +313,57 @@ async function attend(ctx, actor, data) {
   return { status: r.status, party: r.party };
 }
 
+const AVISO_POR = {
+  going: tx('{nome} confirmou a sua presença no evento "{evento}"'),
+  maybe: tx('{nome} marcou "talvez" para você no evento "{evento}"'),
+  not_going: tx('{nome} marcou que você não vai ao evento "{evento}"'),
+};
+
+/**
+ * Quem organiza responde por um convidado (a pessoa disse por fora): a mesma
+ * conta de vagas da resposta dela, marcada com `answered_by`, e ela é
+ * avisada. A próxima resposta dela vale por cima (docs/59 §5.2).
+ */
+async function attendFor(ctx, actor, data) {
+  await exigeFlag(ctx);
+  const alvo = await eventoVisivel(ctx, actor, data);
+  if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento responde por um convidado.');
+  if (!P.INVITE_LINK_ANSWERS.includes(data.answer)) falha('invalid-argument', 'Resposta inválida.');
+  const uid = texto(data.uid, 128);
+  if (!uid || uid.includes('/')) falha('invalid-argument', 'Convidado inválido.');
+  const conv = await ctx.db.collection('event_invites').doc(`${alvo.id}_${uid}`).get();
+  if (!conv.exists) falha('not-found', 'Esta pessoa ainda não está na lista do evento.');
+  const quem = nomeDe(await perfil(ctx, actor.uid));
+  const r = await Seats.answerEvent(ctx, {
+    eventId: alvo.id,
+    clubId: alvo.doc.club_id,
+    uid,
+    answer: data.answer,
+    party: data.party,
+    perfil: { name: conv.data().user_name || '', photo: conv.data().user_photo || '' },
+    byOrganizer: { uid: actor.uid, name: quem },
+  });
+  const w = ctx.db.batch();
+  if (uid !== actor.uid) {
+    const title = tx(AVISO_POR[data.answer].$t, { nome: quem, evento: texto(alvo.doc.title || 'Evento', 80) });
+    const message = tx('Se não for assim, abra o evento e responda — a sua resposta vale.');
+    const i18n = i18nDoAviso({ title, message });
+    w.set(ctx.db.collection('notifications').doc(), {
+      user_id: uid, title: textoDoAviso(title), message: textoDoAviso(message), ...(i18n ? { i18n } : {}),
+      type: 'generic', link: `/clubes/${alvo.doc.club_id}/eventos/${alvo.id}`, read: false, archived: false,
+      origin: 'server', created_at: ctx.Timestamp.fromMillis(ctx.now),
+    });
+  }
+  w.set(ctx.db.collection('audit_logs').doc(), {
+    log_number: Number(`${ctx.now}${Math.floor(Math.random() * 900 + 100)}`),
+    action: 'event_answer_for', entity_type: 'club_event', entity_id: alvo.id,
+    actor_uid: actor.uid, details: { user_id: uid, answer: data.answer, status: r.status, party: r.party.length },
+    created_at: ctx.Timestamp.fromMillis(ctx.now),
+  });
+  await w.commit();
+  return { status: r.status, party: r.party };
+}
+
 /**
  * Põe a pessoa no dia de jogo (numa transação): `member_uids` + `invited_uids`
  * — a passagem que deixa ler o dia e sair sozinha depois, pelo "Sair" de
@@ -470,7 +521,7 @@ async function dateJoin(ctx, actor, data) {
 
 const ACOES = {
   link_get: linkGet, link_create: linkCreate, link_revoke: linkRevoke, respond, date_join: dateJoin,
-  seats_get: seatsGet, seats_save: seatsSave, attend,
+  seats_get: seatsGet, seats_save: seatsSave, attend, attend_for: attendFor,
 };
 
 /** `peek` aceita quem não entrou (`actor` nulo); o resto exige conta. */
