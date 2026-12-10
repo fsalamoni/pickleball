@@ -26,26 +26,66 @@ function normalizeSettings(s = {}) {
   };
 }
 
+const ENTRY_ID = /^[a-z0-9]{1,16}$/;
+const UID_MAX = 128;
+const EMAIL = /^[^\s@/]+@[^\s@/]+\.[^\s@/]{2,}$/;
+
+/** O id de um acompanhante (o gravado antes de existir id é a posição: `c1`, `c2`…). */
+const partyEntryId = (p, i) => (p && ENTRY_ID.test(String(p.id || '')) ? String(p.id) : `c${i + 1}`);
+
 /**
  * Os acompanhantes que a pessoa mandou → a lista que vale, ou `{ error }`.
- * Nome é opcional (só o primeiro nome; nenhum outro dado).
+ * Cada um: `id`, adulto ou criança, nome, e — opcionais — se JOGA (`plays`)
+ * e QUEM É: a conta da plataforma (`uid`) ou só o nome. O e-mail de quem não
+ * tem conta volta à parte (`emails`, por id): ele nunca entra no convite, que
+ * quem participa lê (docs/59 §5.1). `host` é quem responde (não acompanha a
+ * si mesmo).
  */
-function normalizeParty(party, max) {
-  if (party == null) return { party: [] };
+function normalizeParty(party, max, host = '') {
+  if (party == null) return { party: [], emails: {}, keep: [] };
   if (!Array.isArray(party)) return { error: 'Acompanhantes inválidos.' };
   if (party.length > max) {
     return { error: max ? 'Acompanhantes demais para este evento.' : 'Este evento não aceita acompanhantes.' };
   }
   const out = [];
-  for (const p of party) {
+  const emails = {};
+  const keep = [];
+  const ids = new Set();
+  const uids = new Set();
+  for (let i = 0; i < party.length; i += 1) {
+    const p = party[i];
     if (!p || !COMPANION_KINDS.includes(p.kind)) return { error: 'Acompanhantes inválidos.' };
-    out.push({ kind: p.kind, name: String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) });
+    let id = partyEntryId(p, i);
+    for (let n = 2; ids.has(id); n += 1) id = `c${i + 1}x${n}`;
+    ids.add(id);
+    const e = { id, kind: p.kind, name: String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) };
+    if (typeof p.plays === 'boolean') e.plays = p.plays;
+    const uid = typeof p.uid === 'string' ? p.uid.trim().slice(0, UID_MAX) : '';
+    if (uid) {
+      if (uid.includes('/') || uid === host || uids.has(uid)) return { error: 'A mesma pessoa aparece duas vezes no grupo.' };
+      uids.add(uid);
+      e.uid = uid;
+    } else {
+      const email = String(p.email || '').trim().toLowerCase().slice(0, 200);
+      if (email && !EMAIL.test(email)) return { error: 'E-mail de acompanhante inválido.' };
+      if (email) emails[id] = email;
+      else if (p.has_email === true) keep.push(id);
+    }
+    out.push(e);
   }
-  return { party: out };
+  return { party: out, emails, keep };
 }
 
-/** Quantos lugares a resposta ocupa: a pessoa e quem vai com ela. */
-const seatsOf = (entry) => 1 + (Array.isArray(entry?.party) ? entry.party.length : 0);
+/**
+ * Quem tem lugar próprio: a conta que respondeu "vou" (ou está na fila) por
+ * conta própria. Um acompanhante que é uma dessas contas não ocupa um segundo
+ * lugar no grupo de quem o levou — a mesma pessoa nunca conta duas vezes.
+ */
+const ownSeatUids = (entries) => new Set((entries || []).filter((e) => e && e.uid && WANTS_SEAT.includes(e.status)).map((e) => e.uid));
+
+/** Quantos lugares a resposta ocupa: a pessoa e quem vai com ela (sem quem já tem lugar próprio). */
+const seatsOf = (entry, own = new Set()) => 1
+  + (Array.isArray(entry?.party) ? entry.party.filter((p) => !(p && p.uid && own.has(p.uid))).length : 0);
 
 /** Prazo para responder passou? (sem prazo, nunca) */
 const deadlinePassed = (settings, now) => Boolean(settings.respond_by_ms) && now > settings.respond_by_ms;
@@ -68,12 +108,15 @@ function allocateSeats(entries, capacity) {
     querem.forEach((e) => { out[e.uid] = 'going'; });
     return out;
   }
+  const own = ownSeatUids(querem);
   let livres = capacity;
   for (const e of querem.filter((x) => x.status === 'going')) {
-    if (seatsOf(e) <= livres) { out[e.uid] = 'going'; livres -= seatsOf(e); } else out[e.uid] = 'waitlist';
+    const n = seatsOf(e, own);
+    if (n <= livres) { out[e.uid] = 'going'; livres -= n; } else out[e.uid] = 'waitlist';
   }
   for (const e of querem.filter((x) => !out[x.uid])) {
-    if (seatsOf(e) <= livres) { out[e.uid] = 'going'; livres -= seatsOf(e); } else out[e.uid] = 'waitlist';
+    const n = seatsOf(e, own);
+    if (n <= livres) { out[e.uid] = 'going'; livres -= n; } else out[e.uid] = 'waitlist';
   }
   return out;
 }
@@ -81,12 +124,13 @@ function allocateSeats(entries, capacity) {
 /** Vagas ocupadas, livres e o tamanho da fila (para a tela). */
 function seatSummary(entries, capacity) {
   const lista = (entries || []).filter((e) => e && WANTS_SEAT.includes(e.status));
-  const taken = lista.filter((e) => e.status === 'going').reduce((s, e) => s + seatsOf(e), 0);
+  const own = ownSeatUids(lista);
+  const taken = lista.filter((e) => e.status === 'going').reduce((s, e) => s + seatsOf(e, own), 0);
   const waiting = lista.filter((e) => e.status === 'waitlist').length;
   return { taken, waiting, capacity: capacity || null, left: capacity ? Math.max(0, capacity - taken) : null };
 }
 
 module.exports = {
   COMPANIONS_MAX, CAPACITY_MAX, COMPANION_KINDS, WANTS_SEAT,
-  normalizeSettings, normalizeParty, seatsOf, deadlinePassed, allocateSeats, seatSummary,
+  normalizeSettings, normalizeParty, partyEntryId, ownSeatUids, seatsOf, deadlinePassed, allocateSeats, seatSummary,
 };

@@ -383,12 +383,17 @@ local, status (rascunho/publicado). Publicar evento público notifica membros
 
 ### `club_event_rsvps/{id}` · `event_invites/{id}`
 Presença/convites de eventos. `event_invites/{evento}_{uid}`: `status`
-(`invited`|`going`|`maybe`|`not_going`), `source` (`club`|`platform`|`link`),
-`invited_by`. O convite com `source: 'link'` (e o `invited_by` de quem gerou o
+(`invited`|`going`|`maybe`|`not_going`), `source` (`club`|`platform`|`link`|`email`|`party`),
+`invited_by`. `source: 'party'` = incluído como acompanhante no grupo de quem
+respondeu (só o servidor grava, docs/59 §5.1). O convite com `source: 'link'` (e o `invited_by` de quem gerou o
 link) só o servidor grava (`eventInvite`, docs/59 §4). Com vagas (docs/59 §5):
 `status: 'waitlist'` (lista de espera, só o servidor decide), `party`
-(`[{kind: 'adult'|'child', name}]`, os acompanhantes; nome opcional) e
-`queue_ms` (ordem de chegada).
+(`[{id, kind: 'adult'|'child', name, plays?, uid?, has_email?}]`, os
+acompanhantes: `plays` = joga; `uid` = acompanhante com conta, nome do
+cadastro; `has_email` = há um e-mail guardado no servidor, nunca o e-mail —
+docs/59 §5.1), `queue_ms` (ordem de chegada) e, quando quem organiza
+respondeu pela pessoa, `answered_by`/`answered_by_name` (a resposta da
+própria pessoa grava `null`, docs/59 §5.2).
 
 ### `event_settings/club_event_{id}` (2026-11-30, flag `event_invite_links`)
 **Sem regra**: só a função `eventInvite` lê e grava. `capacity` (1–2.000 ou
@@ -471,9 +476,12 @@ guardam a cópia em `game_days.event_admin_uids` (abaixo).
 **Sem regra**: só a função `eventManage` (ações de `functions/eventEmailInvites.js`)
 lê e grava (docs/59 §4.1). Quem foi convidado ao evento de clube pelo nome e
 e-mail e ainda não tem conta: `kind`, `event_id`, `club_id`, `people[]`
-(`{ id, name, email, by, at_ms }`, até 200, 90 dias), `pending_emails[]`,
-`updated_ms`. A conta nova com o e-mail vira o `event_invites` de sempre
-(`source: 'email'`) e sai daqui. Apagado com o evento.
+(`{ id, name, email, by, at_ms, host?, party_id? }`, até 200, 90 dias),
+`pending_emails[]`, `updated_ms`. Com `host`/`party_id` é o e-mail de um
+acompanhante sem conta (docs/59 §5.1), gravado pela resposta de quem o levou.
+A conta nova com o e-mail vira o `event_invites` de sempre (`source: 'email'`,
+ou `'party'` para o acompanhante, que com o e-mail confirmado passa a ser a
+conta no grupo) e sai daqui. Apagado com o evento.
 
 ### `club_events/{id}/dates/{dateId}` · `club_events/{id}/date_rsvps/{docId}` (subcoleções)
 **Game-day**: datas de jogo e confirmações (`user_id`, uma por pessoa);

@@ -7,6 +7,8 @@
  * dos participantes do evento.
  */
 
+import { companionPlays } from './seats';
+
 /** O que "Novo jogo" cria. Os valores são de tela (não vão ao banco). */
 export const EVENT_GAME_KIND = Object.freeze({
   GAME_DAY: 'dia_de_jogo',
@@ -50,7 +52,39 @@ export function eventPlayerPool({ invites = [], rsvps = [], athletes = [] } = {}
   };
   (invites || []).forEach((i) => juntar(i.user_id, i.user_name, i.user_photo, i.status || 'invited'));
   (rsvps || []).forEach((r) => juntar(r.user_id, r.user_name, null, r.status));
+  // O acompanhante que é uma conta e JOGA vai com o status de quem o levou —
+  // menos quando ele mesmo disse que não vai (a resposta dele vale).
+  const naoVai = new Set((invites || []).filter((i) => i.status === 'not_going').map((i) => i.user_id));
+  (invites || []).filter((i) => i.status in PESO && i.status !== 'invited').forEach((i) => (Array.isArray(i.party) ? i.party : [])
+    .filter((c) => c?.uid && companionPlays(c) && !naoVai.has(c.uid))
+    .forEach((c) => juntar(c.uid, c.name, null, i.status)));
   return [...pessoas.values()].sort((a, b) => PESO[a.status] - PESO[b.status] || a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/**
+ * Os acompanhantes SEM conta de quem respondeu "vou"/"talvez"/fila (docs/59
+ * §5.1): entram na sugestão de modalidades como gente que vem, mas não podem
+ * ser inscritos (não têm conta). O id é estável (`party_{quem levou}_{id}`)
+ * para a escolha de incluir/categoria/turno ficar guardada.
+ *
+ * @param {object[]} invites
+ * @returns {Array<{ id: string, name: string, kind: string, plays: boolean, status: string, host_uid: string, host_name: string }>}
+ */
+export function eventGuestCompanions(invites = []) {
+  return (invites || [])
+    .filter((i) => i?.user_id && i.status in PESO && i.status !== 'invited')
+    .flatMap((i) => (Array.isArray(i.party) ? i.party : [])
+      .filter((c) => c && !c.uid)
+      .map((c, n) => ({
+        id: `party_${i.user_id}_${c.id || `c${n + 1}`}`,
+        name: String(c.name || '').trim(),
+        kind: c.kind,
+        plays: companionPlays(c),
+        status: i.status,
+        host_uid: i.user_id,
+        host_name: i.user_name || '',
+      })))
+    .sort((a, b) => PESO[a.status] - PESO[b.status] || a.host_name.localeCompare(b.host_name, 'pt-BR'));
 }
 
 /**

@@ -5,7 +5,7 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listEventTournaments, openEventTournament } from '@/modules/events/services/eventGamesService';
-import { eventPlayerPool, pickEventTournament } from '@/modules/events/domain/eventGames';
+import { eventGuestCompanions, eventPlayerPool, pickEventTournament } from '@/modules/events/domain/eventGames';
 import { useEventInvites, useEventRsvps } from '@/modules/clubs/hooks/useClubs';
 import { useAthletes } from '@/modules/athletes/hooks/useAthletes';
 
@@ -62,5 +62,7 @@ export function useEventPlayerPool(eventId, { enabled = true } = {}) {
     () => eventPlayerPool({ invites: invites.data || [], rsvps: rsvps.data || [], athletes: athletes.data || [] }),
     [invites.data, rsvps.data, athletes.data],
   );
-  return { people, isLoading: invites.isLoading, isError: invites.isError };
+  // Os acompanhantes sem conta: só a sugestão de modalidades os usa.
+  const guests = useMemo(() => eventGuestCompanions(invites.data || []), [invites.data]);
+  return { people, guests, isLoading: invites.isLoading, isError: invites.isError };
 }

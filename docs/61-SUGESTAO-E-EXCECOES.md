@@ -362,6 +362,7 @@ O que se informa:
   08–12 e tarde 14–18, 4 quadras.
 - **Ritmo de jogo**: 1 set até 11 (20 min), até 15 (25 min), melhor de 3
   (45 min) ou outro número de minutos. A duração já conta a troca de quadra.
+- **Acompanhantes** (docs/59 §5.1): o que tem conta e joga entra como participante, com o status de quem o levou (a resposta dele mesmo vale — "não vou" tira); o sem conta entra na lista como "com {nome}" (`eventGuestCompanions`, id `party_{quem levou}_{id}`), marcado se joga, conta na simulação e não é inscrito ao implementar (não tem conta). Ninguém aparece duas vezes.
 - **Quem joga**: os participantes do evento, com quem só foi convidado
   desmarcado. Para a simulação dá para trocar a categoria (feminina,
   masculina, sem) e o turno de cada pessoa ("O dia todo" = todos os turnos),

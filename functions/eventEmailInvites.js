@@ -100,13 +100,13 @@ function auditar(ctx, w, action, actorUid, eventId, details) {
  * O convite de sempre para `uid` (se ainda não houver), no lote `w`. Devolve
  * se gravou. `source: 'email'` diz como a pessoa chegou.
  */
-async function convidar(ctx, w, ev, eventId, uid, invitedBy) {
+async function convidar(ctx, w, ev, eventId, uid, invitedBy, source = 'email') {
   const ref = ctx.db.collection('event_invites').doc(`${eventId}_${uid}`);
   if ((await ref.get()).exists) return false;
   const p = await perfil(ctx, uid);
   w.set(ref, {
     id: ref.id, event_id: String(eventId), club_id: ev.club_id || null, user_id: uid, user_name: p.name, user_photo: p.photo,
-    status: 'invited', source: 'email', invited_by: invitedBy || null,
+    status: 'invited', source, invited_by: invitedBy || null,
     created_at: ctx.Timestamp.fromMillis(ctx.now), created_at_ms: ctx.now, updated_at: ctx.Timestamp.fromMillis(ctx.now),
   });
   return true;
@@ -114,6 +114,49 @@ async function convidar(ctx, w, ev, eventId, uid, invitedBy) {
 
 const eventLink = (ev, id) => `/clubes/${ev.club_id}/eventos/${id}`;
 const tituloDe = (ev) => texto(ev.title || 'Evento', 80) || 'Evento';
+
+/**
+ * O e-mail dos ACOMPANHANTES sem conta (docs/59 §5.1): mora no mesmo pedido
+ * dos convidados de fora (`event_email_invites`), com `host` (quem levou) e
+ * `party_id` (o acompanhante) — nunca no convite, que quem participa lê.
+ * Quando a pessoa cria a conta com aquele e-mail, ela é convidada e o
+ * acompanhante passa a ser a conta dela (`onUserCreated`). Conta que JÁ
+ * existe não é procurada: dizer a quem participa que um e-mail tem conta seria
+ * descobrir quem está na plataforma — para essa, escolhe-se a pessoa na lista.
+ *
+ * `entries` é o grupo que vale (sem conta), `emails` os e-mails novos por id e
+ * `keep` os ids cujo e-mail guardado continua. Devolve os ids com e-mail.
+ */
+async function syncPartyEmails(ctx, { eventId, clubId, host, entries, emails = {}, keep = new Set() }) {
+  const ref = ctx.db.collection(GUESTS).doc(`club_event_${eventId}`);
+  const s = await ref.get();
+  const doc = s.exists ? s.data() : {};
+  const pessoas = (Array.isArray(doc.people) ? doc.people : []).filter(vivo(ctx));
+  const semConta = new Map((entries || []).filter((e) => e && !e.uid).map((e) => [e.id, e]));
+  const vale = (p) => p.host !== host || (semConta.has(p.party_id) && (keep.has(p.party_id) || emails[p.party_id] === p.email));
+  let fica = pessoas.filter(vale);
+  for (const [id, email] of Object.entries(emails)) {
+    const e = semConta.get(id);
+    if (!e) continue;
+    fica = fica.filter((p) => !(p.host === host && p.party_id === id));
+    const igual = fica.find((p) => p.email === email);
+    if (igual) {
+      igual.host = host;
+      igual.party_id = id;
+      continue;
+    }
+    if (fica.length >= MAX_GUESTS) falha('resource-exhausted', 'O evento já tem 200 pessoas esperando cadastro.');
+    fica.push({ id: novoId(), name: e.name || 'Acompanhante', email, by: host, at_ms: ctx.now, host, party_id: id });
+  }
+  const mudou = JSON.stringify(fica) !== JSON.stringify(pessoas);
+  if (mudou) {
+    await ref.set({
+      kind: 'club_event', event_id: String(eventId), club_id: clubId || null,
+      people: fica, pending_emails: fica.map((p) => p.email), updated_ms: ctx.now,
+    }, { merge: true });
+  }
+  return new Set(fica.filter((p) => p.host === host).map((p) => p.party_id));
+}
 
 // --------------------------------------------------------------- administradores
 
@@ -309,6 +352,19 @@ function acoes({ gravarAdmins, alvoDoEvento, flagAdmins, MAX_ADMINS }) {
  * é avisado) ou administrador (só com o e-mail confirmado; senão, convidado e
  * aviso para confirmar). O e-mail vem do Auth; o do `users` só se faltar.
  */
+async function vincularAcompanhante(ctx, w, eventId, item, uid) {
+  const ref = ctx.db.collection('event_invites').doc(`${eventId}_${item.host}`);
+  const s = await ref.get();
+  if (!s.exists) return;
+  const party = Array.isArray(s.data().party) ? s.data().party : [];
+  if (party.some((p) => p && p.uid === uid)) return;
+  const p = await perfil(ctx, uid);
+  const nova = party.map((e) => (e && e.id === item.party_id && !e.uid
+    ? { id: e.id, kind: e.kind, name: p.name || e.name, ...(typeof e.plays === 'boolean' ? { plays: e.plays } : {}), uid }
+    : e));
+  if (JSON.stringify(nova) !== JSON.stringify(party)) w.set(ref, { party: nova, updated_at_ms: ctx.now }, { merge: true });
+}
+
 async function onUserCreated(ctx, uid, user, { gravarAdmins }) {
   if (!uid) return { invited: 0, admins: 0 };
   let email = '';
@@ -338,8 +394,14 @@ async function onUserCreated(ctx, uid, user, { gravarAdmins }) {
       w.set(d.ref, { people: fica, pending_emails: fica.map((p) => p.email), updated_ms: ctx.now }, { merge: true });
       if (evSnap.exists && item && vivo(ctx)(item)) {
         const ev = evSnap.data();
+        // Acompanhante: com o e-mail CONFIRMADO, a conta passa a ser ele no
+        // grupo de quem o levou (sem confirmação, segue pelo nome).
+        if (item.host && item.party_id && verified) {
+          // eslint-disable-next-line no-await-in-loop
+          await vincularAcompanhante(ctx, w, doc.event_id, item, uid);
+        }
         // eslint-disable-next-line no-await-in-loop
-        if (await convidar(ctx, w, ev, doc.event_id, uid, item.by)) {
+        if (await convidar(ctx, w, ev, doc.event_id, uid, item.by, item.host ? 'party' : 'email')) {
           aviso(ctx, w, uid,
             tx('Você foi convidado para o evento "{evento}"', { evento: tituloDe(ev) }),
             tx('Abra o evento para dizer se vai.'),
@@ -392,4 +454,4 @@ async function cleanup(ctx, eventId) {
   await ctx.db.collection(GUESTS).doc(`club_event_${eventId}`).delete();
 }
 
-module.exports = { acoes, adminsPendentes, assumirAdmin, onUserCreated, cleanup, GUESTS, VALIDADE_MS, MAX_GUESTS };
+module.exports = { acoes, adminsPendentes, assumirAdmin, onUserCreated, cleanup, syncPartyEmails, GUESTS, VALIDADE_MS, MAX_GUESTS };

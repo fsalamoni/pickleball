@@ -282,6 +282,7 @@ regras do evento (`isEventInvitee`).
 | Mudar vagas, acompanhantes e prazo do evento de clube | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`seats_save`) |
 | Ver vagas livres e o tamanho da fila | ✔ (pelo link, sem nomes) | ✔ quem vê o evento | ✔ | ✔ | **Cloud Function** (`peek`, `seats_get`) |
 | Responder com acompanhantes, respeitando vagas e prazo | ✖ | ✔ quem vê o evento | — | — | **Cloud Function** (`attend`, `respond`) |
+| Responder por um convidado (ele avisou por fora) | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`attend_for`, docs/59 §5.2) |
 | Ligar e configurar o financeiro (categorias, extras, Pix, prazo, tesoureiros) | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`eventFinance` `save`) |
 | Escolher a própria participação e informar "Já paguei" com comprovante | ✖ | ✔ quem participa (com o financeiro ligado) | ✔ | ✔ | **Cloud Function** (`choose`, `declare`) |
 | Registrar, estornar, dispensar, cancelar pagamento e montar a participação de alguém | ✖ | ✔ só o tesoureiro nomeado | ✔ | ✔ | **Cloud Function** (`pay`, `revert`, `waive`, `cancel`, `reopen`, `staff_set`) |
