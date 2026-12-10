@@ -10,7 +10,7 @@ import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Download, Paperclip, Plus, Search } from 'lucide-react';
 import { useEventFinanceAction } from '@/modules/events/hooks/useEventFinance';
-import { DUE_STATUS, DUE_STATUS_TONES, PAY_METHODS, PAY_METHOD_LABELS, dueStatusLabel, duesCsv } from '@/modules/events/domain/finance';
+import { DUE_STATUS, DUE_STATUS_TONES, PAY_METHODS, PAY_METHOD_LABELS, dueStatusLabel, duesCsv, newFinanceId, peoplePayload } from '@/modules/events/domain/finance';
 import { parseBrlCents } from '@/modules/federations/domain/charges';
 import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { V2Badge, V2Button, V2Field, V2Input, V2SearchInput, V2Select, V2StatCard, V2Surface } from '@/v2/ui/primitives';
@@ -19,6 +19,7 @@ import PersonPicker from '@/v2/components/people/PersonPicker';
 import { t, fmtData } from '@/core/i18n';
 import DueSelection, { selectionPayload, selectionState, selectionTotal } from './DueSelection';
 import { abrirComprovanteDoEvento } from './dueProof';
+import DuePeople, { peopleLine } from './DuePeople';
 
 const dataHora = (ms) => (ms ? fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const normaliza = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -87,6 +88,9 @@ function Montar({ alvo, settings, due, onFim }) {
   const [escolha, setEscolha] = useState(() => selectionState(due || { lines: [] }));
   const [pessoa, setPessoa] = useState([]);
   const [semConta, setSemConta] = useState('');
+  const [pessoas, setPessoas] = useState(() => (due?.people || []).map((x) => ({ ...x, id: x.id || newFinanceId('p') })));
+  // Montando a de alguém com conta, essa pessoa pode ser uma das pessoas ("Sou eu" vira o nome dela).
+  const pagador = pessoa[0] ? { uid: pessoa[0].user_id || pessoa[0].uid || pessoa[0].id, name: pessoa[0].platform_name || pessoa[0].full_name || pessoa[0].display_name || '' } : null;
   const [ajuste, setAjuste] = useState(due?.adjust_cents ? (due.adjust_cents / 100).toFixed(2).replace('.', ',') : '');
   const [motivo, setMotivo] = useState(due?.adjust_reason || '');
   const ajusteCents = ajuste.trim() ? parseBrlCents(ajuste.replace(/^-/, '')) * (ajuste.trim().startsWith('-') ? -1 : 1) : 0;
@@ -95,7 +99,8 @@ function Montar({ alvo, settings, due, onFim }) {
     if (!Number.isFinite(ajusteCents)) { toast.error(t('Ajuste inválido.')); return; }
     const quem = due ? { dueId: due.id } : (pessoa[0] ? { payer_uid: pessoa[0].user_id || pessoa[0].uid || pessoa[0].id } : { payer_name: semConta });
     try {
-      await acao.mutateAsync({ action: 'staff_set', ...quem, ...selectionPayload(escolha), adjust_cents: ajusteCents, adjust_reason: motivo });
+      const sel = selectionPayload(escolha);
+      await acao.mutateAsync({ action: 'staff_set', ...quem, ...sel, people: peoplePayload(pessoas, sel.lines), adjust_cents: ajusteCents, adjust_reason: motivo });
       toast.success(t('Participação salva.'));
       onFim();
     } catch (er) { toast.error(er.message); }
@@ -113,6 +118,7 @@ function Montar({ alvo, settings, due, onFim }) {
         </>
       )}
       <DueSelection settings={settings} value={escolha} onChange={setEscolha} idPrefix={`m-${due?.id || 'novo'}`} />
+      <DuePeople settings={settings} lines={escolha.lines} value={pessoas} onChange={setPessoas} self={pagador} />
       <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
         <V2Field label={t('Ajuste (R$)')} htmlFor={`fin-aj-${due?.id || 'novo'}`} hint={t('Negativo é desconto (-10,00).')}>
           <V2Input id={`fin-aj-${due?.id || 'novo'}`} inputMode="decimal" value={ajuste} onChange={(e) => setAjuste(e.target.value)} />
@@ -155,6 +161,7 @@ function Linha({ alvo, settings, due, contasFechadas }) {
         <div className="min-w-0">
           <p className="font-semibold text-ink">{due.payer_name}{!due.has_account && <span className="ml-2 text-xs font-normal text-gray-500">{t('sem conta')}</span>}</p>
           <p className="text-sm text-gray-600">{[...due.lines.map((l) => `${l.qty}× ${l.name}`), ...due.extras.map((x) => `${x.qty}× ${x.name}${x.option ? ` ${x.option}` : ''}`)].join(' · ')}</p>
+          {due.people?.length > 0 && <p className="text-xs text-gray-600">{t('Quem vai: {nomes}', { nomes: peopleLine(due.people) })}</p>}
           <p className="text-sm text-ink">
             {formatBrlCents(due.amount_cents)}
             {due.paid_cents > 0 && due.balance_cents > 0 && <span className="text-amber-700"> · {t('falta {valor}', { valor: formatBrlCents(due.balance_cents) })}</span>}
@@ -198,7 +205,7 @@ export default function EventDuesBoard({ alvo, settings, dues = [], summary, tit
   const [filtro, setFiltro] = useState('todos');
   const [novo, setNovo] = useState(false);
   const lista = useMemo(() => dues.filter((d) => {
-    if (busca && !normaliza(d.payer_name).includes(normaliza(busca))) return false;
+    if (busca && ![d.payer_name, ...(d.people || []).map((x) => x.name)].some((n) => normaliza(n).includes(normaliza(busca)))) return false;
     if (filtro === 'pendentes') return d.balance_cents > 0 && ![DUE_STATUS.WAIVED, DUE_STATUS.CANCELLED].includes(d.status);
     if (filtro === 'pagos') return d.status === DUE_STATUS.PAID;
     if (filtro === 'atrasados') return d.overdue;

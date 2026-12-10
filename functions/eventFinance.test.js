@@ -67,6 +67,14 @@ describe('régua do financeiro', () => {
       { lines: [{ cat: 'joga', qty: 1 }], extras: [{ id: 'camisa', option: 'XG', qty: 1 }] },
     ];
     escolhas.forEach((e) => expect(S.normalizeSelection(cfg, e)).toEqual(C.normalizeSelection(cfg, e)));
+    const linhas = [{ cat: 'joga', qty: 2 }, { cat: 'crianca', qty: 1 }];
+    [[], [{ cat: 'joga', uid: 'u1' }, { cat: 'joga', name: ' Leo  ', email: 'LEO@x.com', id: 'zz' }], [{ cat: 'joga', uid: 'u1' }, { cat: 'joga', uid: 'u1' }],
+      [{ cat: 'crianca', name: 'A' }, { cat: 'crianca', name: 'B' }], [{ cat: 'nada', name: 'A' }], [{ cat: 'joga', name: '' }], [{ cat: 'joga', name: 'L', email: 'x@' }],
+      [{ cat: 'joga', uid: 'a/b' }], [{ cat: 'joga', name: 'A', id: 'k' }, { cat: 'joga', name: 'B', id: 'k' }]]
+      .forEach((pp) => expect(S.normalizePeople(linhas, pp)).toEqual(C.normalizePeople(linhas, pp)));
+    const cob = { payer_uid: 'u1', people: [{ uid: 'u1' }, { uid: 'u2' }, { name: 'x' }, { uid: 'u2' }] };
+    expect(S.coveredUids(cob)).toEqual(['u2']);
+    expect(C.coveredUids(cob)).toEqual(['u2']);
     const dues = [
       { lines: [{ cat: 'joga', qty: 2, price_cents: 6000 }], extras: [{ id: 'camisa', option: 'M', qty: 1, price_cents: 5000 }], payments: [{ amount_cents: 5000 }] },
       { lines: [{ cat: 'crianca', qty: 1, price_cents: 0 }] },
@@ -129,6 +137,15 @@ describe('régua do financeiro', () => {
     const cfg = S.normalizeFinance(AJUSTES).settings;
     expect(C.suggestSelection(cfg, [{ kind: 'adult' }, { kind: 'child' }, { kind: 'child' }]))
       .toEqual({ lines: [{ cat: 'joga', qty: 2 }, { cat: 'crianca', qty: 2 }], extras: [] });
+    // Acompanhante adulto que só acompanha vai para a categoria de quem não joga.
+    const grupo = [{ kind: 'adult', plays: false, name: 'Leo' }, { kind: 'adult', uid: 'bia', name: 'Bia' }, { kind: 'child' }];
+    expect(C.suggestSelection(cfg, grupo).lines).toEqual([{ cat: 'joga', qty: 2 }, { cat: 'naojoga', qty: 1 }, { cat: 'crianca', qty: 1 }]);
+    expect(C.suggestPeople(cfg, grupo, { uid: 'ana', name: 'Você' })).toEqual([
+      { cat: 'joga', uid: 'ana', name: 'Você' }, { cat: 'naojoga', name: 'Leo' }, { cat: 'joga', uid: 'bia', name: 'Bia' },
+    ]);
+    // O que vai ao servidor: sem linha em branco e só até a quantidade.
+    expect(C.peoplePayload([{ cat: 'joga', uid: 'ana', name: 'Você' }, { cat: 'joga', name: ' ' }, { cat: 'joga', name: 'Leo', email: ' l@x.com ' }, { cat: 'joga', name: 'Zé' }], [{ cat: 'joga', qty: 2 }]))
+      .toEqual([{ cat: 'joga', uid: 'ana', name: 'Você' }, { cat: 'joga', name: 'Leo', email: 'l@x.com' }]);
   });
 
   it('o Pix sai com o que FALTA pagar e some sem saldo', () => {
@@ -219,6 +236,48 @@ describe('financeiro do evento no servidor', () => {
     const g = await chamar(db, ORG, { action: 'get' });
     expect(g.summary.by_status.cancelled).toBe(1);
     expect(g.summary.expected_cents).toBe(0);
+  });
+
+  it('quem paga diz quem é cada pessoa; ninguém paga duas vezes (docs/59 §6.1)', async () => {
+    const db = cenario();
+    await ligar(db);
+    // Mais pessoas que a quantidade, categoria não escolhida e e-mail errado são recusados.
+    await expect(chamar(db, { uid: 'ana' }, { action: 'choose', lines: [{ cat: 'joga', qty: 1 }], people: [{ cat: 'joga', name: 'A' }, { cat: 'joga', name: 'B' }] })).rejects.toThrow(/mais pessoas/);
+    await expect(chamar(db, { uid: 'ana' }, { action: 'choose', lines: [{ cat: 'joga', qty: 1 }], people: [{ cat: 'crianca', name: 'A' }] })).rejects.toThrow(/categoria/);
+    await expect(chamar(db, { uid: 'ana' }, { action: 'choose', lines: [{ cat: 'joga', qty: 2 }], people: [{ cat: 'joga', name: 'Leo', email: 'leo@' }] })).rejects.toThrow(/E-mail/);
+    await expect(chamar(db, { uid: 'ana' }, { action: 'choose', lines: [{ cat: 'joga', qty: 2 }], people: [{ cat: 'joga', uid: 'ninguem' }] })).rejects.toThrow(/não foi encontrada/);
+    // Ana paga por ela, pela Bia (conta) e pelo Leo (nome + e-mail); a criança fica sem nome.
+    const r = await chamar(db, { uid: 'ana' }, {
+      action: 'choose',
+      lines: [{ cat: 'joga', qty: 2 }, { cat: 'naojoga', qty: 1 }, { cat: 'crianca', qty: 1 }],
+      people: [{ cat: 'joga', uid: 'ana' }, { cat: 'joga', uid: 'bia', name: 'qualquer' }, { cat: 'naojoga', name: 'Leo', email: 'Leo@Mail.com' }],
+    });
+    expect(r.due.people.map((x) => [x.cat, x.name, x.email])).toEqual([['joga', 'ANA', ''], ['joga', 'BIA', ''], ['naojoga', 'Leo', 'leo@mail.com']]);
+    expect(db.store.docs.get('event_dues/club_event_ev1__ana').covered_uids).toEqual(['bia']);
+    // A Bia é avisada (uma vez) e vê que a parte dela está na da Ana — sem o valor.
+    expect(avisos(db, 'bia').map((a) => a.title)).toEqual(['ANA incluiu você no pagamento do evento "Churrasco"']);
+    const vb = await chamar(db, { uid: 'bia' }, { action: 'get' });
+    expect(vb.covered_by).toEqual({ payer_name: 'ANA', status: 'open' });
+    expect(vb.my).toBeNull();
+    // A Bia não escolhe a própria; a organização também não monta uma para ela.
+    await expect(chamar(db, { uid: 'bia' }, { action: 'choose', lines: [{ cat: 'joga', qty: 1 }] })).rejects.toThrow(/já está na de ANA/);
+    await expect(chamar(db, ORG, { action: 'staff_set', payer_uid: 'bia', lines: [{ cat: 'joga', qty: 1 }] })).rejects.toThrow(/já está na participação de ANA/);
+    // Salvar de novo sem `people` mantém quem cabe; reduzir a quantidade tira quem sobrou.
+    await chamar(db, { uid: 'ana' }, { action: 'choose', lines: [{ cat: 'joga', qty: 2 }, { cat: 'naojoga', qty: 1 }] });
+    expect(avisos(db, 'bia')).toHaveLength(1);
+    const menor = await chamar(db, { uid: 'ana' }, { action: 'choose', lines: [{ cat: 'joga', qty: 1 }] });
+    expect(menor.due.people.map((x) => x.name)).toEqual(['ANA']);
+    expect((await chamar(db, { uid: 'bia' }, { action: 'get' })).covered_by).toBeNull();
+    // Quem já tem a própria participação não entra na de outra pessoa.
+    await chamar(db, { uid: 'bia' }, { action: 'choose', lines: [{ cat: 'joga', qty: 1 }] });
+    await expect(chamar(db, { uid: 'ana' }, { action: 'choose', lines: [{ cat: 'joga', qty: 2 }], people: [{ cat: 'joga', uid: 'bia' }] })).rejects.toThrow(/BIA já tem a própria participação/);
+    // Cancelada a da Bia, a Ana a inclui; reabrir a da Bia é recusado (ficaria paga duas vezes).
+    await chamar(db, ORG, { action: 'cancel', dueId: 'club_event_ev1__bia', reason: 'vai com a Ana' });
+    await chamar(db, { uid: 'ana' }, { action: 'choose', lines: [{ cat: 'joga', qty: 2 }], people: [{ cat: 'joga', uid: 'bia' }] });
+    await expect(chamar(db, ORG, { action: 'reopen', dueId: 'club_event_ev1__bia' })).rejects.toThrow(/já está na participação de ANA/);
+    // A organização vê os nomes na lista.
+    const g = await chamar(db, ORG, { action: 'get' });
+    expect(g.dues.find((d) => d.id === 'club_event_ev1__ana').people.map((x) => x.name)).toEqual(['BIA']);
   });
 
   it('transparência: quem participa vê só os totais, nunca a lista', async () => {

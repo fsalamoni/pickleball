@@ -36,7 +36,7 @@ const ImplementScenarioPanel = lazy(() => import('./ImplementScenarioPanel'));
 
 export default function EventPlannerDialog({ event, open, onOpenChange }) {
   const allowExceptions = useFeatureFlag(FEATURE_FLAG.FORMAT_EXCEPTIONS);
-  const pool = useEventPlayerPool(event.id, { enabled: open });
+  const pool = useEventPlayerPool(event.id, { enabled: open, finance: event.finance_on === true });
   const uids = useMemo(() => pool.people.map((p) => p.uid), [pool.people]);
   const { levels, isLoading: levelsLoading } = useUnifiedLevels(uids, { enabled: open });
 

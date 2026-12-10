@@ -614,4 +614,6 @@ export default {
   "{nome} marcou \"talvez\" para você no evento \"{evento}\"": "{nome} marked \"maybe\" for you at the event \"{evento}\"",
   "{nome} marcou que você não vai ao evento \"{evento}\"": "{nome} marked that you're not going to the event \"{evento}\"",
   "Se não for assim, abra o evento e responda — a sua resposta vale.": "If that's not right, open the event and answer — your answer counts.",
+  "{nome} incluiu você no pagamento do evento \"{evento}\"": "{nome} included you in the payment for the event \"{evento}\"",
+  "A sua parte no financeiro está na participação de {nome}. Você não precisa pagar de novo.": "Your share is included in {nome}'s participation. You don't need to pay again.",
 };

@@ -10,7 +10,9 @@ import { CheckCircle2, Clock, QrCode } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useEventFinanceAction } from '@/modules/events/hooks/useEventFinance';
 import { uploadProof } from '@/modules/events/services/eventFinanceService';
-import { DUE_STATUS, DUE_STATUS_TONES, PAY_METHOD_LABELS, duePixPayload, dueStatusLabel, suggestSelection } from '@/modules/events/domain/finance';
+import {
+  DUE_STATUS, DUE_STATUS_TONES, DUE_STATUS_LABELS, PAY_METHOD_LABELS, duePixPayload, dueStatusLabel, newFinanceId, peoplePayload, suggestPeople, suggestSelection,
+} from '@/modules/events/domain/finance';
 import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { V2Badge, V2Button, V2Surface, V2Textarea } from '@/v2/ui/primitives';
 import CopyCodeButton from '@/v2/ui/CopyCodeButton';
@@ -19,10 +21,11 @@ import { useQrDataUrl } from '@/v2/components/federations/federationUi';
 import { t, fmtData } from '@/core/i18n';
 import DueSelection, { selectionPayload, selectionState, selectionTotal } from './DueSelection';
 import { abrirComprovanteDoEvento } from './dueProof';
+import DuePeople, { peopleLine } from './DuePeople';
 
 const dataHora = (ms) => (ms ? fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
-export default function MyEventDue({ alvo, settings, my, party, title, contasFechadas = false }) {
+export default function MyEventDue({ alvo, settings, my, party, title, coveredBy = null, contasFechadas = false }) {
   const { user } = useAuth();
   const acao = useEventFinanceAction(alvo);
   const grupo = JSON.stringify(party || []);
@@ -33,6 +36,16 @@ export default function MyEventDue({ alvo, settings, my, party, title, contasFec
   const [arquivo, setArquivo] = useState(null);
   const [enviando, setEnviando] = useState(false);
   useEffect(() => { setEscolha(inicial); }, [inicial]);
+  const eu = useMemo(() => (user?.uid ? { uid: user.uid, name: t('Você') } : null), [user?.uid]);
+  const pessoasIniciais = useMemo(
+    () => (my ? my.people || [] : suggestPeople(settings, JSON.parse(grupo), eu)).map((x) => ({ ...x, id: x.id || newFinanceId('p') })),
+    [my, settings, grupo, eu],
+  );
+  const [pessoas, setPessoas] = useState(pessoasIniciais);
+  useEffect(() => { setPessoas(pessoasIniciais); }, [pessoasIniciais]);
+  // As contas do grupo do convite aparecem primeiro ao escolher quem é.
+  const sugestoes = useMemo(() => JSON.parse(grupo).filter((x) => x?.uid).map((x) => ({ uid: x.uid, platform_name: x.name })), [grupo]);
+  const outros = (my?.people || []).filter((x) => x.uid !== user?.uid);
 
   const payload = my ? duePixPayload(my, settings, title) : null;
   const qr = useQrDataUrl(payload, { width: 280 });
@@ -43,7 +56,8 @@ export default function MyEventDue({ alvo, settings, my, party, title, contasFec
 
   async function salvarEscolha() {
     try {
-      await acao.mutateAsync({ action: 'choose', ...selectionPayload(escolha) });
+      const sel = selectionPayload(escolha);
+      await acao.mutateAsync({ action: 'choose', ...sel, people: peoplePayload(pessoas, sel.lines) });
       setEditando(false);
       toast.success(t('Participação salva.'));
     } catch (e) { toast.error(e.message); }
@@ -61,6 +75,17 @@ export default function MyEventDue({ alvo, settings, my, party, title, contasFec
     } catch (er) { toast.error(er.message); } finally { setEnviando(false); }
   }
 
+  // A minha parte está paga na participação de outra pessoa (docs/59 §6.1): nada a escolher nem a pagar aqui.
+  if (coveredBy && !my) {
+    return (
+      <V2Surface variant="compacto" className="space-y-1 p-4" data-dica="evento-financeiro-meu">
+        <p className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Sua participação')}</p>
+        <p className="text-sm text-gray-800">{t('Sua participação está na de {nome}. Você não precisa pagar de novo.', { nome: coveredBy.payer_name || t('outra pessoa') })}</p>
+        <p className="text-xs text-gray-500">{t('Situação: {situacao}', { situacao: t(DUE_STATUS_LABELS[coveredBy.status] || coveredBy.status) })}</p>
+      </V2Surface>
+    );
+  }
+
   return (
     <V2Surface variant="compacto" className="space-y-4 p-4" data-dica="evento-financeiro-meu">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -70,6 +95,7 @@ export default function MyEventDue({ alvo, settings, my, party, title, contasFec
             <>
               <p className="font-display text-lg font-bold text-ink">{formatBrlCents(my.amount_cents)}</p>
               <p className="text-sm text-gray-600">{[...my.lines.map((l) => `${l.qty}× ${l.name}`), ...my.extras.map((x) => `${x.qty}× ${x.name}${x.option ? ` (${x.option})` : ''}`)].join(' · ')}</p>
+              {outros.length > 0 && <p className="text-xs text-gray-500">{t('Você paga também por: {nomes}', { nomes: peopleLine(outros) })}</p>}
               {my.adjust_cents !== 0 && <p className="text-xs text-gray-500">{t('Ajuste da organização: {valor} ({motivo})', { valor: formatBrlCents(my.adjust_cents), motivo: my.adjust_reason })}</p>}
               {my.split_cents > 0 && <p className="text-xs text-gray-500">{t('Sua parte nas despesas: {valor}', { valor: formatBrlCents(my.split_cents) })}</p>}
               {my.paid_cents > 0 && my.balance_cents > 0 && <p className="text-sm font-semibold text-amber-700">{t('Pago {pago} · falta {falta}', { pago: formatBrlCents(my.paid_cents), falta: formatBrlCents(my.balance_cents) })}</p>}
@@ -86,10 +112,11 @@ export default function MyEventDue({ alvo, settings, my, party, title, contasFec
       {editando && !fechada && (
         <div className="space-y-3">
           <DueSelection settings={settings} value={escolha} onChange={setEscolha} idPrefix="meu" />
+          <DuePeople settings={settings} lines={escolha.lines} value={pessoas} onChange={setPessoas} self={eu} sugestoes={sugestoes} />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-display text-lg font-bold text-ink">{t('Total: {valor}', { valor: formatBrlCents(total) })}</p>
             <div className="flex gap-2">
-              {my && <V2Button type="button" size="sm" variant="ghost" onClick={() => { setEscolha(inicial); setEditando(false); }}>{t('Cancelar')}</V2Button>}
+              {my && <V2Button type="button" size="sm" variant="ghost" onClick={() => { setEscolha(inicial); setPessoas(pessoasIniciais); setEditando(false); }}>{t('Cancelar')}</V2Button>}
               <V2Button type="button" size="sm" disabled={!temEscolha || acao.isPending} onClick={salvarEscolha}>{acao.isPending ? t('Salvando…') : t('Salvar participação')}</V2Button>
             </div>
           </div>

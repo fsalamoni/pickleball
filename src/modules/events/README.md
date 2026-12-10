@@ -119,12 +119,18 @@ Ajuda: sete artigos e sete guias dos eventos (`help/domain/helpCenter.js` e
   ainda grava o convite direto, o gatilho `eventInviteSeats` refaz a conta a
   cada escrita. Ela precisa continuar determinística, senão o gatilho entra
   em laço.
-- `event_settings` não tem regra e o acompanhante não guarda nada além de
-  adulto/criança e o primeiro nome.
+- `event_settings` não tem regra. O acompanhante no convite guarda só
+  adulto/criança, se joga, o nome e, se for uma conta, o `uid` — o e-mail
+  fica no servidor (`event_email_invites`, docs/59 §5.1).
 - **O financeiro é só do servidor**: `event_finance` e `event_dues` não têm
   regra. Ninguém se marca como pago (`declare` só informa); pagamento,
   estorno, dispensa e cancelamento são da organização e dos tesoureiros, com
   motivo e auditoria, e o estorno nunca apaga o pagamento.
+- **Quem paga por outros diz quem são** (docs/59 §6.1): `event_dues.people`
+  e `covered_uids`; uma conta só fica paga em UM lugar (o servidor confere em
+  `choose`, `staff_set` e `reopen`), quem foi incluído é avisado e vê
+  `covered_by`, e a sugestão de modalidades a conta (`eventDueGuests` e o
+  parâmetro `dues` de `eventPlayerPool`).
 - **A situação e os valores são calculados** (`dueStatus`, `dueAmount`,
   `paidCents` — paridade em `functions/eventFinance.test.js`), nunca
   digitados. A escolha grava o preço do momento: mudar a tabela não reescreve

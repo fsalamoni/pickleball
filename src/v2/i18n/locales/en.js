@@ -730,4 +730,13 @@ export default {
   "Tirar": "Remove",
   "Trocar": "Change",
   "Responder": "Answer",
+  "Quem é cada pessoa": "Who each person is",
+  "Opcional. Diga por quem você paga: quem tem conta fica sabendo que a parte dela está paga, e ninguém paga duas vezes.": "Optional. Say who you are paying for: people with an account are told their share is paid, and nobody pays twice.",
+  "{categoria}: {n} de {total} com nome": "{categoria}: {n} of {total} named",
+  "Tirar esta pessoa": "Remove this person",
+  "Dizer quem é": "Say who it is",
+  "Quem vai: {nomes}": "Going: {nomes}",
+  "Sua participação está na de {nome}. Você não precisa pagar de novo.": "Your participation is included in {nome}'s. You don't need to pay again.",
+  "Situação: {situacao}": "Status: {situacao}",
+  "Você paga também por: {nomes}": "You are also paying for: {nomes}",
 };

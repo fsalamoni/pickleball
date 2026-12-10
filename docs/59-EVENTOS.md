@@ -463,6 +463,42 @@ mudar a tabela depois não muda o que cada um já escolheu.
   evento sem o nome, a observação e o comprovante ("Atleta removido"). A
   exportação de dados leva as participações da pessoa (`event_finance`).
 
+### 6.1 Quem paga por outros diz quem são
+
+Na escolha da participação (a própria, ou a que a organização monta para
+alguém), "**Quem é cada pessoa**" (`DuePeople`) diz, categoria por categoria,
+por quem se paga: "Sou eu", uma **conta da plataforma** (o mesmo campo do
+acompanhante, `WhoIsField`, com o grupo do convite em destaque) ou um
+**nome**, com e-mail se tiver. É opcional: a quantidade continua valendo
+sozinha. A primeira sugestão já vem do grupo do convite (`suggestPeople`): a
+pessoa e os acompanhantes, cada um na categoria do tipo dele (adulto/criança,
+joga ou não).
+
+- **Ninguém paga duas vezes** (servidor, `pessoasConferidas`): uma conta só
+  entra na participação de outra pessoa se não tiver a própria valendo (não
+  cancelada) e não estiver na de mais ninguém; a pessoa incluída não escolhe a
+  própria (`choose` recusa: "Sua participação já está na de Fulano") e a
+  organização também não a monta; reabrir uma participação cancelada é
+  recusado se alguém dela já estiver paga em outro lugar.
+- **Quem foi incluído fica sabendo**: um aviso ("Fulano incluiu você no
+  pagamento do evento") uma vez por inclusão, e no próprio financeiro a frase
+  "Sua participação está na de Fulano. Você não precisa pagar de novo." com a
+  situação daquela participação — nunca o valor dela (`covered_by` no `get`).
+- **A organização vê os nomes**: "Quem vai: …" em cada participação do caixa,
+  a busca acha pelo nome deles e a planilha ganha a coluna "Quem vai".
+- **A sugestão de modalidades conta essas pessoas** (§12.4a): conta que está
+  numa participação de categoria que joga entra como quem vai (menos quando
+  ela mesma respondeu "Não vou"); quem só tem o nome entra como acompanhante
+  sem conta, sem repetir quem já veio do grupo do convite (`eventDueGuests`).
+  Quem foi pago sem dizer quem é não entra — diga quem é.
+- **Onde mora**: `event_dues.people[]` (`id`, `cat`, `uid` ou `name` +
+  `email`) e `covered_uids` (as contas, menos quem paga; é por ele que o
+  servidor procura). A lista só chega a quem pagou e à organização — o
+  documento não tem regra. A exclusão de conta troca o nome da pessoa por
+  "Usuário removido" na participação de quem pagou por ela; o pagamento fica.
+- A conta das pessoas (`normalizePeople`, `coveredUids`) tem cópia no cliente
+  e paridade em `functions/eventFinance.test.js`.
+
 ## 7. Contas do evento (mesma flag `event_finance`)
 
 Além do caixa das participações, a organização e os tesoureiros controlam

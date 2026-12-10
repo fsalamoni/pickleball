@@ -7,6 +7,7 @@
 import { tk, t } from '@/core/i18n';
 import { buildPixPayload } from '@/modules/tournament/domain/payment.js';
 import { csvCell, csvReais } from '@/modules/federations/domain/charges.js';
+import { companionPlays } from './seats';
 
 export const CATEGORIES_MAX = 12;
 export const EXTRAS_MAX = 12;
@@ -33,6 +34,7 @@ export const SPLIT_WEIGHT_MAX = 100;
 export const CLOSE_NOTE_MAX = 500;
 
 export const ID_RE = /^[a-z0-9_-]{1,24}$/;
+const EMAIL_RE = /^[^\s@/]+@[^\s@/]+\.[^\s@/]{2,}$/;
 const texto = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
 const inteiro = (v) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : NaN);
 const precoOk = (c) => Number.isInteger(c) && c >= 0 && c <= PRICE_MAX_CENTS;
@@ -124,6 +126,49 @@ export function normalizeSelection(settings, sel = {}) {
     extras.set(k, { id: x.id, name: x.name, option, qty: Math.min(QTY_MAX, (atual ? atual.qty : 0) + q), price_cents: x.price_cents });
   }
   return { lines: [...lines.values()], extras: [...extras.values()] };
+}
+
+/**
+ * QUEM É cada pessoa da participação (docs/59 §6.1): quem paga por outros diz
+ * quem são — uma conta da plataforma (`uid`) ou um nome, com e-mail opcional.
+ * Cada pessoa cai numa categoria escolhida e cabe na quantidade dela; quem
+ * fica sem dizer segue valendo como antes (só a quantidade). → `{ people }` ou `{ error }`.
+ */
+export function normalizePeople(lines = [], people = []) {
+  const vagas = new Map((Array.isArray(lines) ? lines : []).map((l) => [String(l.cat), inteiro(l.qty) || 0]));
+  const usados = new Map();
+  const uids = new Set();
+  const ids = new Set();
+  const out = [];
+  for (const p of (Array.isArray(people) ? people : [])) {
+    const cat = String((p && p.cat) || '');
+    if (!vagas.has(cat)) return { error: 'Pessoa numa categoria que não foi escolhida.' };
+    const n = (usados.get(cat) || 0) + 1;
+    if (n > vagas.get(cat)) return { error: 'Há mais pessoas do que a quantidade escolhida.' };
+    usados.set(cat, n);
+    const pedido = String((p && p.id) || '');
+    const id = ID_RE.test(pedido) && !ids.has(pedido) ? pedido : `p${out.length + 1}`;
+    ids.add(id);
+    const uid = p && p.uid ? String(p.uid).slice(0, 128) : '';
+    if (uid) {
+      if (uid.includes('/')) return { error: 'Pessoa inválida.' };
+      if (uids.has(uid)) return { error: 'A mesma pessoa aparece duas vezes.' };
+      uids.add(uid);
+      out.push({ id, cat, uid, name: texto(p.name, 80) });
+      continue;
+    }
+    const name = texto(p && p.name, 80);
+    if (!name) return { error: 'Diga o nome de cada pessoa.' };
+    const email = texto(p && p.email, 200).toLowerCase();
+    if (email && !EMAIL_RE.test(email)) return { error: 'E-mail inválido.' };
+    out.push({ id, cat, name, ...(email ? { email } : {}) });
+  }
+  return { people: out };
+}
+
+/** As contas que a participação cobre, menos quem paga (é por elas que ninguém paga duas vezes). */
+export function coveredUids(due = {}) {
+  return [...new Set((Array.isArray(due.people) ? due.people : []).map((p) => p && p.uid).filter((u) => u && u !== due.payer_uid))];
 }
 
 /** O valor devido: linhas + extras + parte do rateio + ajuste (desconto negativo), nunca abaixo de zero. */
@@ -374,28 +419,71 @@ export const newFinanceId = (prefixo = 'c') => `${prefixo}${Date.now().toString(
 
 /** A planilha da organização (uma linha por participação), separada por ";". */
 export function duesCsv(dues = []) {
-  const cab = [t('Nome'), t('Categorias'), t('Extras'), t('Valor (R$)'), t('Pago (R$)'), t('Falta (R$)'), t('Situação'), t('Formas de pagamento')];
+  const cab = [t('Nome'), t('Categorias'), t('Quem vai'), t('Extras'), t('Valor (R$)'), t('Pago (R$)'), t('Falta (R$)'), t('Situação'), t('Formas de pagamento')];
   const linhas = [cab.map(csvCell).join(';')];
   dues.forEach((d) => {
     const cats = (d.lines || []).map((l) => `${l.qty}× ${l.name}`).join(', ');
     const exts = (d.extras || []).map((e) => `${e.qty}× ${e.name}${e.option ? ` (${e.option})` : ''}`).join(', ');
     const formas = [...new Set((d.payments || []).filter((p) => !p.reverted_ms).map((p) => t(PAY_METHOD_LABELS[p.method] || p.method)))].join(', ');
-    linhas.push([d.payer_name, cats, exts, csvReais(dueAmount(d)), csvReais(paidCents(d)), csvReais(dueBalance(d)), dueStatusLabel(d), formas].map(csvCell).join(';'));
+    const quem = (d.people || []).map((x) => x.name).filter(Boolean).join(', ');
+    linhas.push([d.payer_name, cats, quem, exts, csvReais(dueAmount(d)), csvReais(paidCents(d)), csvReais(dueBalance(d)), dueStatusLabel(d), formas].map(csvCell).join(';'));
   });
   return linhas.join('\n');
 }
 
 /**
- * A escolha inicial de quem ainda não escolheu: a pessoa na primeira
- * categoria de adulto e os acompanhantes do convite (adulto/criança) na
- * primeira categoria do tipo deles. Só uma sugestão: a pessoa muda.
+ * A categoria de quem vai: a do mesmo tipo (adulto/criança) E que joga como
+ * ele; sem ela, a do mesmo tipo; sem ela, a primeira.
+ */
+function categoriaDe(cats, kind, plays) {
+  return cats.find((c) => c.kind === kind && c.plays === plays) || cats.find((c) => c.kind === kind) || cats[0];
+}
+const tipoDe = (p) => (p?.kind === 'child' ? 'child' : 'adult');
+
+/**
+ * A escolha inicial de quem ainda não escolheu: a pessoa numa categoria de
+ * adulto que joga e os acompanhantes do convite na categoria do tipo deles
+ * (adulto/criança, joga ou não). Só uma sugestão: a pessoa muda.
  */
 export function suggestSelection(settings, party = []) {
   const cats = settings?.categories || [];
-  const de = (kind) => cats.find((c) => c.kind === kind) || cats[0];
   const conta = new Map();
   const soma = (c) => { if (c) conta.set(c.id, (conta.get(c.id) || 0) + 1); };
-  soma(de('adult'));
-  (Array.isArray(party) ? party : []).forEach((p) => soma(de(p?.kind === 'child' ? 'child' : 'adult')));
+  soma(categoriaDe(cats, 'adult', true));
+  (Array.isArray(party) ? party : []).forEach((p) => soma(categoriaDe(cats, tipoDe(p), companionPlays(p))));
   return { lines: [...conta.entries()].map(([cat, qty]) => ({ cat, qty })), extras: [] };
+}
+
+/**
+ * Quem é cada pessoa, sugerido junto com a escolha (docs/59 §6.1): a própria
+ * pessoa e os acompanhantes do convite que têm conta ou nome, cada um na
+ * categoria em que a sugestão o pôs.
+ */
+export function suggestPeople(settings, party = [], self = null) {
+  const cats = settings?.categories || [];
+  const out = [];
+  const cat0 = categoriaDe(cats, 'adult', true);
+  if (self?.uid && cat0) out.push({ cat: cat0.id, uid: self.uid, name: self.name || '' });
+  (Array.isArray(party) ? party : []).forEach((p) => {
+    const c = categoriaDe(cats, tipoDe(p), companionPlays(p));
+    if (c && (p?.uid || String(p?.name || '').trim())) out.push({ cat: c.id, ...(p.uid ? { uid: p.uid } : {}), name: p.name || '' });
+  });
+  return out;
+}
+
+/**
+ * As pessoas da tela → o que vai ao servidor: só quem foi dito (conta ou
+ * nome) e só até a quantidade de cada categoria (diminuir a quantidade tira
+ * os últimos).
+ */
+export function peoplePayload(people = [], lines = []) {
+  const vagas = new Map((lines || []).map((l) => [l.cat, Number(l.qty) || 0]));
+  return (people || [])
+    .filter((x) => x && (x.uid || String(x.name || '').trim()))
+    .filter((x) => {
+      const v = vagas.get(x.cat) || 0;
+      vagas.set(x.cat, v - 1);
+      return v > 0;
+    })
+    .map((x) => ({ ...(x.id ? { id: x.id } : {}), cat: x.cat, ...(x.uid ? { uid: x.uid, name: x.name || '' } : { name: String(x.name).trim(), email: String(x.email || '').trim() }) }));
 }

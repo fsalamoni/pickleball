@@ -730,4 +730,13 @@ export default {
   "Tirar": "Quitar",
   "Trocar": "Cambiar",
   "Responder": "Responder",
+  "Quem é cada pessoa": "Quién es cada persona",
+  "Opcional. Diga por quem você paga: quem tem conta fica sabendo que a parte dela está paga, e ninguém paga duas vezes.": "Opcional. Di por quién pagas: quien tiene cuenta sabe que su parte está pagada, y nadie paga dos veces.",
+  "{categoria}: {n} de {total} com nome": "{categoria}: {n} de {total} con nombre",
+  "Tirar esta pessoa": "Quitar a esta persona",
+  "Dizer quem é": "Decir quién es",
+  "Quem vai: {nomes}": "Van: {nomes}",
+  "Sua participação está na de {nome}. Você não precisa pagar de novo.": "Tu participación está en la de {nome}. No necesitas pagar de nuevo.",
+  "Situação: {situacao}": "Situación: {situacao}",
+  "Você paga também por: {nomes}": "También pagas por: {nomes}",
 };

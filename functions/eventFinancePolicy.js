@@ -31,6 +31,7 @@ const SPLIT_WEIGHT_MAX = 100;
 const CLOSE_NOTE_MAX = 500;
 
 const ID_RE = /^[a-z0-9_-]{1,24}$/;
+const EMAIL_RE = /^[^\s@/]+@[^\s@/]+\.[^\s@/]{2,}$/;
 const texto = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
 const inteiro = (v) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : NaN);
 const precoOk = (c) => Number.isInteger(c) && c >= 0 && c <= PRICE_MAX_CENTS;
@@ -122,6 +123,49 @@ function normalizeSelection(settings, sel = {}) {
     extras.set(k, { id: x.id, name: x.name, option, qty: Math.min(QTY_MAX, (atual ? atual.qty : 0) + q), price_cents: x.price_cents });
   }
   return { lines: [...lines.values()], extras: [...extras.values()] };
+}
+
+/**
+ * QUEM É cada pessoa da participação (docs/59 §6.1): quem paga por outros diz
+ * quem são — uma conta da plataforma (`uid`) ou um nome, com e-mail opcional.
+ * Cada pessoa cai numa categoria escolhida e cabe na quantidade dela; quem
+ * fica sem dizer segue valendo como antes (só a quantidade). → `{ people }` ou `{ error }`.
+ */
+function normalizePeople(lines = [], people = []) {
+  const vagas = new Map((Array.isArray(lines) ? lines : []).map((l) => [String(l.cat), inteiro(l.qty) || 0]));
+  const usados = new Map();
+  const uids = new Set();
+  const ids = new Set();
+  const out = [];
+  for (const p of (Array.isArray(people) ? people : [])) {
+    const cat = String((p && p.cat) || '');
+    if (!vagas.has(cat)) return { error: 'Pessoa numa categoria que não foi escolhida.' };
+    const n = (usados.get(cat) || 0) + 1;
+    if (n > vagas.get(cat)) return { error: 'Há mais pessoas do que a quantidade escolhida.' };
+    usados.set(cat, n);
+    const pedido = String((p && p.id) || '');
+    const id = ID_RE.test(pedido) && !ids.has(pedido) ? pedido : `p${out.length + 1}`;
+    ids.add(id);
+    const uid = p && p.uid ? String(p.uid).slice(0, 128) : '';
+    if (uid) {
+      if (uid.includes('/')) return { error: 'Pessoa inválida.' };
+      if (uids.has(uid)) return { error: 'A mesma pessoa aparece duas vezes.' };
+      uids.add(uid);
+      out.push({ id, cat, uid, name: texto(p.name, 80) });
+      continue;
+    }
+    const name = texto(p && p.name, 80);
+    if (!name) return { error: 'Diga o nome de cada pessoa.' };
+    const email = texto(p && p.email, 200).toLowerCase();
+    if (email && !EMAIL_RE.test(email)) return { error: 'E-mail inválido.' };
+    out.push({ id, cat, name, ...(email ? { email } : {}) });
+  }
+  return { people: out };
+}
+
+/** As contas que a participação cobre, menos quem paga (é por elas que ninguém paga duas vezes). */
+function coveredUids(due = {}) {
+  return [...new Set((Array.isArray(due.people) ? due.people : []).map((p) => p && p.uid).filter((u) => u && u !== due.payer_uid))];
 }
 
 /** O valor devido: linhas + extras + parte do rateio + ajuste (desconto negativo), nunca abaixo de zero. */
@@ -299,6 +343,6 @@ function normalizeClosing(input = {}, summary = {}) {
 module.exports = {
   CATEGORIES_MAX, EXTRAS_MAX, OPTIONS_MAX, TREASURERS_MAX, QTY_MAX, PRICE_MAX_CENTS,
   CATEGORY_KINDS, PAY_METHODS, TRANSPARENCY, DUE_STATUS, STATUS_ORDER, CLOSE_DESTINATIONS, SPLIT_WEIGHT_MAX, CLOSE_NOTE_MAX,
-  normalizeFinance, normalizeSelection, dueAmount, paidCents, dueStatus, dueBalance, dueOverdue, financeSummary, sortDues,
+  normalizeFinance, normalizeSelection, normalizePeople, coveredUids, dueAmount, paidCents, dueStatus, dueBalance, dueOverdue, financeSummary, sortDues,
   ledgerTotals, accountsSummary, normalizeWeights, splitBase, splitShares, normalizeClosing,
 };

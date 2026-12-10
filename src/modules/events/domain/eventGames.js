@@ -28,7 +28,7 @@ const PESO = { going: 0, maybe: 1, waitlist: 2, invited: 3 };
  * @param {{ invites?: object[], rsvps?: object[], athletes?: object[] }} fontes
  * @returns {Array<{ uid: string, name: string, status: string, leveling_level: string, competition_gender: string, photo_url: string, city: string, state: string }>}
  */
-export function eventPlayerPool({ invites = [], rsvps = [], athletes = [] } = {}) {
+export function eventPlayerPool({ invites = [], rsvps = [], athletes = [], dues = [] } = {}) {
   const diretorio = new Map((athletes || []).map((a) => [a.user_id || a.uid || a.id, a]));
   const pessoas = new Map();
   const juntar = (uid, nome, foto, status) => {
@@ -58,6 +58,11 @@ export function eventPlayerPool({ invites = [], rsvps = [], athletes = [] } = {}
   (invites || []).filter((i) => i.status in PESO && i.status !== 'invited').forEach((i) => (Array.isArray(i.party) ? i.party : [])
     .filter((c) => c?.uid && companionPlays(c) && !naoVai.has(c.uid))
     .forEach((c) => juntar(c.uid, c.name, null, i.status)));
+  // Quem está na participação paga de alguém e JOGA (docs/59 §6.1) também vem:
+  // quem pagou já decidiu ir — menos quando a própria pessoa disse que não vai.
+  pagas(dues).forEach(({ x, linha }) => {
+    if (x.uid && linha.plays !== false && !naoVai.has(x.uid)) juntar(x.uid, x.name, null, 'going');
+  });
   return [...pessoas.values()].sort((a, b) => PESO[a.status] - PESO[b.status] || a.name.localeCompare(b.name, 'pt-BR'));
 }
 
@@ -85,6 +90,39 @@ export function eventGuestCompanions(invites = []) {
         host_name: i.user_name || '',
       })))
     .sort((a, b) => PESO[a.status] - PESO[b.status] || a.host_name.localeCompare(b.host_name, 'pt-BR'));
+}
+
+/** As pessoas das participações que valem (não canceladas), com a linha da categoria delas. */
+function pagas(dues) {
+  return (dues || []).filter((d) => d && d.status !== 'cancelled').flatMap((d) => {
+    const linhas = new Map((d.lines || []).map((l) => [l.cat, l]));
+    return (d.people || []).filter(Boolean).map((x) => ({ x, linha: linhas.get(x.cat) || {}, due: d }));
+  });
+}
+
+const chaveDoNome = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+
+/**
+ * Quem aparece SÓ numa participação paga, sem conta (docs/59 §6.1): entra na
+ * sugestão de modalidades como os acompanhantes sem conta. Quem já está entre
+ * os acompanhantes (mesmo nome) não entra de novo.
+ *
+ * @param {object[]} dues as participações como a organização as recebe
+ * @param {object[]} ja os acompanhantes sem conta que já estão na conta
+ */
+export function eventDueGuests(dues = [], ja = []) {
+  const vistos = new Set((ja || []).map((g) => chaveDoNome(g.name)).filter(Boolean));
+  const out = [];
+  pagas(dues).forEach(({ x, linha, due }) => {
+    const k = chaveDoNome(x.name);
+    if (x.uid || !k || vistos.has(k)) return;
+    vistos.add(k);
+    out.push({
+      id: `due_${due.id}_${x.id}`, name: String(x.name).trim(), kind: linha.kind === 'child' ? 'child' : 'adult',
+      plays: linha.plays !== false, status: 'going', host_uid: '', host_name: due.payer_name || '',
+    });
+  });
+  return out;
 }
 
 /**
