@@ -28,8 +28,12 @@ import { cn } from '@/core/lib/utils';
 import { useRelogio } from '@/core/lib/useRelogio';
 import { useWakeLock } from '@/core/lib/useWakeLock';
 import { useClipboard } from '@/core/lib/useClipboard';
-import { ROTATION_SECONDS, TELAO_SLIDE_KINDS, slideIndex, stepSlide } from '@/core/domain/telaoRotation';
-import { t, tk } from '@/core/i18n';
+import {
+  ROTATION_SECONDS, TELAO_SLIDE_KINDS, WINDOW_MINUTES, DISTANT_EVERY_MINUTES,
+  slideIndex, stepSlide, rotationPlaylist, slideStartsAt,
+} from '@/core/domain/telaoRotation';
+import { t, tk, fmtData } from '@/core/i18n';
+import { startsInText } from './telaoFormat';
 
 const OCIOSO_MS = 6000;
 
@@ -40,7 +44,38 @@ export const TELAO_KIND_LABELS = Object.freeze({
   classificacao: tk('Classificação dos grupos'),
   chave: tk('Chaves (mata-mata)'),
   dia_de_jogo: tk('Dias de jogo de hoje'),
+  agenda: tk('Programação do dia'),
 });
+
+const janelaTexto = (m) => (m === 0 ? t('Todos')
+  : m < 60 ? t('{n} min', { n: m })
+    : m % 60 ? t('{h} h {m} min', { h: Math.floor(m / 60), m: m % 60 }) : t('{h} h', { h: m / 60 }));
+const distantesTexto = (m) => (m === 0 ? t('Sempre') : t('A cada {n} min', { n: m }));
+
+/** Botões de escolha única (pílulas), o mesmo desenho do tempo de cada tela. */
+function Pilulas({ legenda, ajuda = null, opcoes, valor, rotulo, onEscolher }) {
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-semibold text-ink">{legenda}</legend>
+      {ajuda && <p className="mb-2 text-xs text-gray-500">{ajuda}</p>}
+      <div className="flex flex-wrap gap-2">
+        {opcoes.map((o) => (
+          <button type="button"
+            key={o}
+            aria-pressed={valor === o}
+            onClick={() => onEscolher(o)}
+            className={cn(
+              'min-h-11 rounded-full border px-4 text-sm font-semibold',
+              valor === o ? 'border-ink bg-ink text-white' : 'border-gray-200 bg-white text-ink hover:bg-paper',
+            )}
+          >
+            {rotulo(o)}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 /** Os controles aparecem ao mexer e somem depois de um tempo parado. */
 function useMexeu(ativo) {
@@ -102,6 +137,22 @@ function Ajustes({ aberto, onClose, settings, onChange, link, oferecidos }) {
               ))}
             </div>
           </fieldset>
+          <Pilulas
+            legenda={t('Próximos jogos: até quanto tempo à frente')}
+            ajuda={t('Os atrasados sempre aparecem. O que ficar para depois é dito na própria tela, com a hora.')}
+            opcoes={WINDOW_MINUTES}
+            valor={settings.window}
+            rotulo={janelaTexto}
+            onEscolher={(window) => onChange({ ...settings, window })}
+          />
+          <Pilulas
+            legenda={t('Partes que começam mais tarde')}
+            ajuda={t('Uma modalidade ou um dia de jogo que só começa depois desse prazo aparece de tempos em tempos, com a hora de início. Perto da hora, volta a rodar como as outras.')}
+            opcoes={DISTANT_EVERY_MINUTES}
+            valor={settings.distantEvery}
+            rotulo={distantesTexto}
+            onEscolher={(distantEvery) => onChange({ ...settings, distantEvery })}
+          />
           <fieldset>
             <legend className="mb-2 text-sm font-semibold text-ink">{t('O que entra na rotação')}</legend>
             <p className="mb-2 text-xs text-gray-500">{t('Tela sem nada para mostrar é pulada sozinha.')}</p>
@@ -152,20 +203,48 @@ function Ajustes({ aberto, onClose, settings, onChange, link, oferecidos }) {
  * @param {string[]} [props.kinds] os tipos de tela oferecidos nos ajustes
  */
 export default function TelaoRotativo({
-  titulo, slides, settings, onChangeSettings, onStop, renderSlide, labelOf,
+  titulo, slides: todas, settings, onChangeSettings, onStop, renderSlide, labelOf,
   isFull = () => false, conexao = null, link, vazio = null, vazioTexto = null, extraControles = null,
   kinds = TELAO_SLIDE_KINDS,
 }) {
-  const [atual, setAtual] = useState({ key: slides[0]?.key ?? null, index: 0, ciclo: 0 });
+  const [atual, setAtual] = useState({ key: todas[0]?.key ?? null, index: 0, ciclo: 0 });
   const [pausado, setPausado] = useState(false);
   const [ajustes, setAjustes] = useState(false);
   const parado = pausado || ajustes;
   const visivel = useMexeu(!parado);
-  const { hora } = useRelogio();
+  const { hora, ms: agora } = useRelogio();
   const { suportado: podeManterAcesa, ativo: telaAcesa } = useWakeLock(true);
+
+  // As partes DISTANTES (docs/14 §6.3) entram de `distantEvery` em
+  // `distantEvery` minutos: a passada começa quando dá o prazo e termina
+  // quando todas elas foram mostradas uma vez. Começa devendo: ao ligar o
+  // telão, tudo aparece uma vez.
+  const [distantes, setDistantes] = useState({ ultima: 0, vistas: [] });
+  const cadaMs = (Number(settings.distantEvery) || 0) * 60000;
+  const { list: slides, distant } = rotationPlaylist(todas, {
+    now: agora,
+    windowMinutes: settings.window,
+    distantEvery: settings.distantEvery,
+    due: agora - distantes.ultima >= cadaMs,
+  });
 
   const indice = slideIndex(slides, atual.key, atual.index);
   const slide = indice >= 0 ? slides[indice] : null;
+  const chaveDistante = slide && distant.includes(slide.key) ? slide.key : null;
+  const distantKey = distant.join('|');
+  useEffect(() => {
+    setDistantes((d) => {
+      if (chaveDistante) return d.vistas.includes(chaveDistante) ? d : { ...d, vistas: [...d.vistas, chaveDistante] };
+      // Fecha a passada só ao SAIR da última distante — fechar enquanto ela
+      // está na tela a tiraria da lista no meio da exibição.
+      if (!distantKey || !d.vistas.length) return d;
+      return distantKey.split('|').every((k) => d.vistas.includes(k)) ? { ultima: Date.now(), vistas: [] } : d;
+    });
+  }, [chaveDistante, distantKey]);
+  const inicio = slide ? slideStartsAt(slide) : null;
+  const comeca = inicio != null && inicio > agora
+    ? t('Começa às {hora} · {falta}', { hora: fmtData(new Date(inicio), { hour: '2-digit', minute: '2-digit' }), falta: startsInText(inicio, agora) })
+    : null;
 
   const slidesRef = useRef(slides);
   slidesRef.current = slides;
@@ -229,6 +308,11 @@ export default function TelaoRotativo({
         </div>
       ))}
 
+      {slide && cheia && comeca && (
+        <div role="status" className="fixed inset-x-0 top-3 z-40 mx-auto w-fit rounded-full bg-acid px-5 py-2 font-display text-xl font-black text-ink shadow-lg print:hidden">
+          {comeca}
+        </div>
+      )}
       {slide && cheia && renderSlide(slide)}
 
       {slide && !cheia && (
@@ -242,6 +326,10 @@ export default function TelaoRotativo({
             <div className="min-w-0">
               <p className="truncate text-xl font-semibold text-acid">{titulo}</p>
               <h1 className="mt-1 font-display text-5xl font-black leading-tight">{labelOf(slide)}</h1>
+              {/* Parte que ainda não começou: a hora e quanto falta, em destaque. */}
+              {comeca && (
+                <p className="mt-2 inline-flex rounded-full bg-acid px-4 py-1 font-display text-2xl font-black text-ink">{comeca}</p>
+              )}
             </div>
             <div className="ml-auto text-right">
               <div className="font-display text-4xl font-black tabular-nums">{hora}</div>

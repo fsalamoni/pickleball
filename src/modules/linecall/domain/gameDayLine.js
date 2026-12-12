@@ -7,6 +7,7 @@
  * clube. Puro.
  */
 
+import { courtNumberAt } from '@/core/domain/courtNumbers';
 import { DEFAULT_LAYOUT } from './cameraLayouts.js';
 
 export const LINE_COURTS = 'line_courts';
@@ -54,7 +55,7 @@ export function gameDayLineCourts(gameDay, { games = [], docs = [] } = {}) {
   for (let i = 1; i <= n; i += 1) nums.add(i);
   (games || []).forEach((g) => { const c = Number(g?.court); if (courtOk(c)) nums.add(c); });
   (docs || []).forEach((d) => { const c = lineCourtNumber(d?.id); if (c) nums.add(c); });
-  return [...nums].sort((a, b) => a - b).map((i) => ({ id: lineCourtId(i), index: i }));
+  return [...nums].sort((a, b) => a - b).map((i) => ({ id: lineCourtId(i), index: i, label: courtNumberAt(gameDay?.court_numbers, i) }));
 }
 
 /**

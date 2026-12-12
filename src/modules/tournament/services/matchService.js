@@ -23,7 +23,7 @@ import { MATCH_STATUS } from '../domain/constants.js';
 import { canDiscardStageMatches } from '../domain/drawSafety.js';
 import { getMatchResult } from '../domain/scoring.js';
 import { normalizeWoReason } from '@/modules/rating/domain/walkoverPolicy.js';
-import { assignSchedule } from '../domain/scheduling.js';
+import { assignSchedule, remapMatchCourts } from '../domain/scheduling.js';
 import {
   computeStageAdvance, knockoutNextRound, luckyLoserPlan, stageSupportsAdvance,
 } from '../domain/progression.js';
@@ -626,6 +626,37 @@ export async function scheduleMatch(id, schedule, actor) {
     updated_at: serverTimestamp(),
   });
   await createAuditLog({ action: 'match_scheduled', actor, details: { match_id: id } });
+}
+
+/**
+ * As quadras da modalidade mudaram (docs/26 §17): os jogos já marcados e não
+ * encerrados vão para as quadras novas, a k-ésima antiga para a k-ésima nova
+ * (`remapMatchCourts`). Com outra CONTAGEM não há correspondência honesta:
+ * nada muda e a resposta diz quantos jogos ficaram nas quadras antigas.
+ *
+ * @returns {Promise<{ moved: number, kept: number }>}
+ */
+export async function remapModalityMatchCourts(modalityId, before, after, actor) {
+  const jogos = await listAllMatchesForModality(modalityId);
+  const trocas = remapMatchCourts(jogos, before, after);
+  const marcados = jogos.filter((m) => m.court_index != null
+    && ![MATCH_STATUS.FINISHED, MATCH_STATUS.WALKOVER, MATCH_STATUS.CANCELLED].includes(m.status));
+  if (trocas == null) return { moved: 0, kept: marcados.length };
+  for (let i = 0; i < trocas.length; i += 400) {
+    const batch = writeBatch(db);
+    trocas.slice(i, i + 400).forEach((x) => batch.update(doc(db, COL, x.id), {
+      court: x.court, court_index: x.court_index, updated_at: serverTimestamp(),
+    }));
+    await batch.commit();
+  }
+  if (trocas.length) {
+    await createAuditLog({
+      action: 'match_courts_remapped',
+      actor,
+      details: { modality_id: modalityId, moved: trocas.length, courts: (after?.court_numbers || null) },
+    });
+  }
+  return { moved: trocas.length, kept: 0 };
 }
 
 export async function markMatchInProgress(matchId, actor) {

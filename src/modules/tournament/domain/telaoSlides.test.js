@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildTournamentTelaoSlides, TELAO_PAGE } from './telaoSlides.js';
+import { agendaSlide, buildTournamentTelaoSlides, modalityStartsAt, TELAO_PAGE, tournamentAgendaRows } from './telaoSlides.js';
 
 const linhas = (n, p = 'x') => Array.from({ length: n }, (_, i) => ({ key: `${p}${i}`, position: i + 1, label: `${p}${i}` }));
 
@@ -78,5 +78,45 @@ describe('buildTournamentTelaoSlides', () => {
       modalities: [modalidade({ matches: [{ id: 'j', status: 'finished', group: 'A', round: 1 }], standingsFailed: true })],
     });
     expect(telas.find((s) => s.kind === 'classificacao')).toMatchObject({ key: 'classificacao:m1:erro', error: true });
+  });
+});
+
+describe('janela dos próximos e programação (docs/14 §6.2–6.4)', () => {
+  const agora = new Date('2026-12-12T09:00:00').getTime();
+  const as = (h) => new Date(`2026-12-12T${h}:00`).toISOString();
+
+  it('próximos só na janela; o resto vira "mais N a partir das…"', () => {
+    const jogos = [
+      { id: 'p1', status: 'scheduled', scheduled_at: as('09:20'), court_index: 3 },
+      { id: 'p2', status: 'scheduled', scheduled_at: as('13:00'), court_index: 3 },
+    ];
+    const telas = buildTournamentTelaoSlides({ modalities: [modalidade({ matches: jogos })] }, { now: agora, windowMinutes: 60 });
+    const prox = telas.find((s) => s.kind === 'proximos');
+    expect(prox.matches.map((m) => m.id)).toEqual(['p1']);
+    expect(prox).toMatchObject({ later: 1, laterFrom: new Date(as('13:00')).getTime(), windowMinutes: 60 });
+  });
+
+  it('nada na janela: a tela continua, vazia, dizendo quando começa', () => {
+    const jogos = [{ id: 'p2', status: 'scheduled', scheduled_at: as('13:00') }];
+    const telas = buildTournamentTelaoSlides({ modalities: [modalidade({ matches: jogos })] }, { now: agora, windowMinutes: 30 });
+    expect(telas.find((s) => s.kind === 'proximos')).toMatchObject({ matches: [], later: 1 });
+    expect(modalityStartsAt({}, jogos)).toBe(new Date(as('13:00')).getTime());
+    expect(modalityStartsAt({}, [{ status: 'in_progress' }])).toBeNull();
+    expect(modalityStartsAt({ play_date: '2026-12-12', play_start_time: '14:00' }, [])).toBe(new Date(as('14:00')).getTime());
+  });
+
+  it('programação: uma linha por modalidade, com as quadras escolhidas; só com duas ou mais', () => {
+    const board = {
+      modalities: [
+        { modality: { id: 'a', name: 'Mista', court_numbers: [2, 3] }, matches: [{ status: 'in_progress', court_index: 2 }] },
+        { modality: { id: 'b', name: 'Feminina', play_date: '2026-12-12', play_start_time: '14:00' }, matches: [] },
+      ],
+    };
+    const rows = tournamentAgendaRows(board);
+    expect(rows.map((r) => [r.name, r.courts, r.status])).toEqual([['Mista', [2, 3], 'andamento'], ['Feminina', [], 'a_comecar']]);
+    expect(agendaSlide(rows)).toMatchObject({ kind: 'agenda' });
+    expect(agendaSlide(rows.slice(0, 1))).toBeNull();
+    expect(buildTournamentTelaoSlides(board, { now: agora }).some((s) => s.kind === 'agenda')).toBe(true);
+    expect(buildTournamentTelaoSlides(board, { now: agora, agenda: false }).some((s) => s.kind === 'agenda')).toBe(false);
   });
 });

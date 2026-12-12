@@ -21,6 +21,7 @@ import {
 } from '@/modules/games/domain/playGroups';
 import { themeOf } from './playGroupTheme';
 import { t, tn } from '@/core/i18n';
+import { useCourtNumber } from '@/v2/components/games/courtNumbersContext';
 
 const nivelTxt = (n) => Number(n).toFixed(1);
 const toNum = (v) => (v === '' || v == null ? null : Number(v));
@@ -41,6 +42,7 @@ function Secao({ titulo, children }) {
  * }} props
  */
 export default function GroupEditor({ group, courts, otherNames, isNew = false, saving = false, onSave, onCancel }) {
+  const qn = useCourtNumber();
   const [rascunho, setRascunho] = useState(group);
   const [erro, setErro] = useState('');
   const set = (campo, valor) => { setRascunho((r) => ({ ...r, [campo]: valor })); setErro(''); };
@@ -191,7 +193,7 @@ export default function GroupEditor({ group, courts, otherNames, isNew = false, 
                 onClick={() => alternarQuadra(n)}
                 className="px-4 py-1.5"
               >
-                {t('Quadra {n}', { n: n })}
+                {t('Quadra {n}', { n: qn(n) })}
               </V2FilterChip>
             ))}
           </div>

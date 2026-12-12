@@ -38,6 +38,25 @@ describe('categorizeBoardMatches', () => {
   });
 
   it('lida com lista vazia', () => {
-    expect(categorizeBoardMatches([])).toEqual({ inProgress: [], upcoming: [], recent: [] });
+    expect(categorizeBoardMatches([])).toEqual({ inProgress: [], upcoming: [], recent: [], later: 0, laterFrom: null });
+  });
+
+  it('janela: só os próximos até agora + N min (atrasados entram), o resto vira "depois"', () => {
+    const agora = Date.parse('2026-08-01T17:00:00Z');
+    const lista = [
+      { id: 'atrasado', status: 'scheduled', scheduled_at: '2026-08-01T16:40:00Z' },
+      { id: 'logo', status: 'scheduled', scheduled_at: '2026-08-01T17:30:00Z' },
+      { id: 'tarde', status: 'scheduled', scheduled_at: '2026-08-01T19:00:00Z' },
+      { id: 'sem-hora', status: 'scheduled' },
+    ];
+    const r = categorizeBoardMatches(lista, { now: agora, windowMinutes: 45 });
+    expect(r.upcoming.map((m) => m.id)).toEqual(['atrasado', 'logo']);
+    expect(r.later).toBe(2);
+    expect(r.laterFrom).toBe(Date.parse('2026-08-01T19:00:00Z'));
+    // Sem janela (0 = todos), como sempre foi.
+    expect(categorizeBoardMatches(lista, { now: agora, windowMinutes: 0 }).upcoming).toHaveLength(4);
+    // Torneio sem horário nenhum: nada a recortar.
+    const semHora = [{ id: 'a', status: 'scheduled' }, { id: 'b', status: 'scheduled' }];
+    expect(categorizeBoardMatches(semHora, { now: agora, windowMinutes: 30 }).upcoming).toHaveLength(2);
   });
 });

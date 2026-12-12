@@ -168,6 +168,7 @@ export function normalizeClubGameDayInput(input = {}, { event = null } = {}) {
     notes: String(input.note ?? '').trim().slice(0, 500) || null,
     format: formato,
     play_courts: input.play_courts,
+    court_numbers: input.court_numbers ?? null,
     // O padrão do clube é COLABORATIVO, e não por comodidade: no evento de
     // clube legado qualquer membro mexia em participantes e jogos. Nascer
     // restrito seria tirar da comunidade algo que ela já tinha.

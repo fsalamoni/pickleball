@@ -8,6 +8,7 @@
  */
 
 import { scheduleMatches } from './schedule.js';
+import { normalizeCourtNumbers } from '@/core/domain/courtNumbers';
 export const DEFAULT_COURT_COUNT = 1;
 export const MAX_COURT_COUNT = 50;
 export const DEFAULT_MATCH_DURATION_MINUTES = 30;
@@ -52,6 +53,7 @@ export function normalizeDateString(value) {
  * @param {object} [data]
  * @returns {{
  *   court_count: number,
+ *   court_numbers: number[]|null,
  *   match_duration_minutes: number,
  *   play_date: string|null,
  *   play_start_time: string|null,
@@ -59,8 +61,14 @@ export function normalizeDateString(value) {
  * }}
  */
 export function normalizeSchedulingConfig(data = {}) {
+  // Os números das quadras do LOCAL (docs/26 §17): com a lista, a contagem é
+  // o tamanho dela — os dois nunca divergem. Sem ela (dado antigo), 1…N.
+  const courtNumbers = normalizeCourtNumbers(data.court_numbers);
   return {
-    court_count: clampInt(data.court_count, 1, MAX_COURT_COUNT, DEFAULT_COURT_COUNT),
+    court_count: courtNumbers
+      ? Math.min(courtNumbers.length, MAX_COURT_COUNT)
+      : clampInt(data.court_count, 1, MAX_COURT_COUNT, DEFAULT_COURT_COUNT),
+    court_numbers: courtNumbers,
     match_duration_minutes: clampInt(
       data.match_duration_minutes,
       MIN_MATCH_DURATION_MINUTES,
@@ -129,17 +137,69 @@ export function computeWindowSlots(startTime, endTime, durationMinutes) {
 }
 
 /**
- * Sintetiza a lista de quadras a partir da quantidade configurada.
+ * Sintetiza a lista de quadras: os números do local (`court_numbers`), ou
+ * 1…N pela quantidade. `index` é o NÚMERO da quadra no local — é ele que vai
+ * para `court_index` do jogo, para o telão e para o controle de linhas.
  * @param {number} courtCount
+ * @param {number[]|null} [courtNumbers]
  * @returns {Array<{ id: string, name: string, index: number }>}
  */
-export function buildCourts(courtCount) {
-  const n = clampInt(courtCount, 1, MAX_COURT_COUNT, DEFAULT_COURT_COUNT);
-  return Array.from({ length: n }, (_, i) => ({
-    id: `court-${i + 1}`,
-    name: `Quadra ${i + 1}`,
-    index: i + 1,
-  }));
+export function buildCourts(courtCount, courtNumbers = null) {
+  const lista = normalizeCourtNumbers(courtNumbers);
+  const numeros = lista
+    ? lista.slice(0, MAX_COURT_COUNT)
+    : Array.from({ length: clampInt(courtCount, 1, MAX_COURT_COUNT, DEFAULT_COURT_COUNT) }, (_, i) => i + 1);
+  return numeros.map((n) => ({ id: `court-${n}`, name: `Quadra ${n}`, index: n }));
+}
+
+/**
+ * A janela e as quadras de uma modalidade, para conferir conflito com as
+ * outras (`findCourtConflicts`). Sem horário de início, `start` é NaN — e a
+ * modalidade fica fora da conta (não se afirma conflito do que não tem hora).
+ * @param {object} modality
+ * @param {string|Date|null} [fallbackDate] a data do torneio
+ */
+export function modalityCourtWindow(modality, fallbackDate = null) {
+  const cfg = normalizeSchedulingConfig(modality || {});
+  const ini = buildStartAtISO(cfg.play_date, cfg.play_start_time, fallbackDate);
+  const fim = buildStartAtISO(cfg.play_date, cfg.play_end_time, fallbackDate);
+  return {
+    key: modality?.id || '',
+    label: modality?.name || '',
+    start: ini ? Date.parse(ini) : NaN,
+    end: fim ? Date.parse(fim) : NaN,
+    courts: buildCourts(cfg.court_count, cfg.court_numbers).map((c) => c.index),
+    explicit: Boolean(cfg.court_numbers),
+  };
+}
+
+const ENCERRADO = new Set(['finished', 'walkover', 'cancelled']);
+
+/**
+ * Os jogos já marcados quando as quadras da modalidade mudam: a k-ésima
+ * quadra antiga vira a k-ésima nova. Só quando a CONTAGEM não muda — com
+ * outra contagem não há correspondência honesta, e os jogos ficam como estão
+ * (quem organiza re-sorteia). Jogo encerrado não muda: a quadra em que ele
+ * aconteceu é fato.
+ *
+ * @returns {Array<{ id: string, court: string, court_index: number }>|null}
+ *   as trocas, ou `null` quando as contagens diferem
+ */
+export function remapMatchCourts(matches, before, after) {
+  const a = normalizeSchedulingConfig(before || {});
+  const b = normalizeSchedulingConfig(after || {});
+  const antes = buildCourts(a.court_count, a.court_numbers);
+  const depois = buildCourts(b.court_count, b.court_numbers);
+  if (antes.length !== depois.length) return null;
+  const pos = new Map(antes.map((c, i) => [c.index, i]));
+  return (matches || []).flatMap((m) => {
+    if (!m?.id || ENCERRADO.has(m.status)) return [];
+    const i = pos.get(Number(m.court_index));
+    if (i == null) return [];
+    const novo = depois[i];
+    if (novo.index === Number(m.court_index)) return [];
+    return [{ id: m.id, court: novo.name, court_index: novo.index }];
+  });
 }
 
 /**
@@ -169,7 +229,7 @@ export function assignSchedule(matches, schedulingConfig, options = {}) {
   // jogos já existentes (ex.: avanço de chave), para que comecem depois.
   const slotOffset = Math.max(0, Math.trunc(Number(options.slotOffset) || 0));
 
-  const courts = buildCourts(cfg.court_count);
+  const courts = buildCourts(cfg.court_count, cfg.court_numbers);
   const baseStartAt = buildStartAtISO(cfg.play_date, cfg.play_start_time, fallbackDate);
   // Empurra o horário-base pelo deslocamento de slots, mantendo a grade alinhada.
   const startAt =

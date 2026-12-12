@@ -732,6 +732,33 @@ diálogo "Sugerir duplas" com os participantes do dia e grava o MESMO
 Colapsável como os demais (`GAME_DAY_SECTION.PAIRS`, nasce recolhido), sem
 margem própria. Detalhe em [`61`](./61-SUGESTAO-E-EXCECOES.md) §13.
 
+## 17. As quadras do local (2026-12-12)
+
+Pedido do Flavio: num evento com três quadras e partes ao mesmo tempo (uma
+modalidade de torneio e um dia de jogo, por exemplo), o dia de jogo chamava as
+suas quadras de 1, 2, 3 — e a "quadra 1" dele era a quadra de outra coisa.
+
+- **Campo opcional `game_days.court_numbers`** (lista de inteiros 1–50, até 12):
+  a k-ésima quadra do dia é a quadra `court_numbers[k-1]` do local. Ausente,
+  tudo é como sempre (1, 2, 3…). **Nada foi migrado.**
+- **Os jogos continuam gravando o ÍNDICE do dia** (`games.court` = 1..N). Só o
+  RÓTULO muda: o `GameDayModule` põe a lista num contexto
+  (`CourtNumbersContext`, `v2/components/games/courtNumbersContext.js`) e quem
+  mostra uma quadra pergunta a `useCourtNumber()` — painel do Play, Americano
+  aprimorado, grade, grupos do Play, telão do dia (que monta o próprio
+  contexto) e o controle de linhas (`gameDayLineCourts` devolve `label`). Assim
+  o sorteio, a fila e a previsão seguem iguais, e um dia antigo não muda nada.
+- **Configurar**: cartão de configurações → "Como se joga" → "Quais quadras do
+  local (opcional)" (`3`, `1, 2`, `4-6`). Com a lista, a contagem de quadras
+  vem dela (o campo de número fica travado); mudar só a contagem para outro
+  tamanho apaga a lista (`updateGameDay`). Na **arena** o campo não aparece: lá
+  as quadras são as reservadas.
+- Normalização única: `normalizeGameDayCourts` (`games/domain/gameDay.js`),
+  usada na criação do atleta, na data nova do clube e na edição; a conta das
+  listas é do núcleo (`core/domain/courtNumbers.js`: `parseCourtNumbers`,
+  `courtNumberAt`, `findCourtConflicts`). Zero regra nova: o `game_days` não
+  tem lista fechada de campos para o criador.
+
 ## Atualização 2026-09-30 — entrar pelo próprio dia de jogo
 
 Quem chega a um dia de jogo PÚBLICO de outra pessoa (pelo "Jogar" do início ou

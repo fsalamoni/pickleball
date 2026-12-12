@@ -104,7 +104,14 @@ export function scenarioActions(scenario, {
   const variosTurnos = (scenario?.turns || []).filter((t) => t.segments.length).length > 1;
   (scenario?.turns || []).forEach((tr) => {
     const turno = turns.find((t) => t.id === tr.turnId) || {};
+    // As partes do MESMO turno jogam ao mesmo tempo: cada uma recebe as suas
+    // quadras do local, em sequência (docs/26 §17) — sem isso todas nasciam
+    // na "Quadra 1".
+    let proximaQuadra = 1;
     tr.segments.forEach((seg, i) => {
+      const n = Math.max(1, Number(seg.courts) || 1);
+      const courtNumbers = Array.from({ length: n }, (_, k) => proximaQuadra + k);
+      proximaQuadra += n;
       const nome = [variosTurnos ? turno.label : null, segmentNamePt(seg), NOME_DO_FORMATO[seg.format]].filter(Boolean).join(' · ');
       // Torneio avulso (`register: false`): as pessoas são só contagens — a
       // modalidade nasce vazia e ninguém "fica de fora".
@@ -119,7 +126,7 @@ export function scenarioActions(scenario, {
         acoes.push({
           ...base,
           kind: PLAN_ACTION.GAME_DAY,
-          gameDay: { date_time: `${date}T${turno.start}`, format: GAME_DAY_FORMAT.AMERICANO_LIVE, play_courts: seg.courts, note: nome },
+          gameDay: { date_time: `${date}T${turno.start}`, format: GAME_DAY_FORMAT.AMERICANO_LIVE, play_courts: seg.courts, court_numbers: courtNumbers, note: nome },
           people: comConta.map(pessoa),
         });
         return;
@@ -136,6 +143,7 @@ export function scenarioActions(scenario, {
           max_entries: simples ? seg.people.length : (seg.pairs || Math.floor(seg.people.length / 2)),
           stages: stagesFor(seg),
           court_count: seg.courts,
+          court_numbers: courtNumbers,
           match_duration_minutes: matchMinutes,
           play_date: date,
           play_start_time: turno.start,

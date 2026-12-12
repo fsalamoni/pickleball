@@ -19,6 +19,11 @@ a lateral da rede vê a quadra deitada.
 - torneio: `tournament_line_courts/{torneio}_{quadra}` (`domain/tournamentLine.js`,
   `services/tournamentLineService.js`, `hooks/useTournamentLineCourts.js`).
 
+Com as quadras do local (`court_numbers`), o rótulo mostrado é o número do
+local: no dia de jogo `court-N` segue sendo o índice do dia e a quadra ganha
+`label` (docs/25 §17); no torneio a lista é a das quadras que as modalidades
+usam (docs/26 §17).
+
 Os serviços de câmera e de marcação recebem o anfitrião por `hostPath` (o
 caminho da quadra). As regras do jogo julgadas, com o número da regra: docs/53 §10.
 

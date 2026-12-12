@@ -15,7 +15,9 @@
  * - A chave (`key`) de cada tela é estável entre as atualizações: é por ela
  *   que o telão sabe em que tela está.
  */
-import { categorizeBoardMatches } from './tournamentBoard.js';
+import { categorizeBoardMatches, toTime } from './tournamentBoard.js';
+import { MATCH_STATUS } from './constants.js';
+import { normalizeCourtNumbers } from '@/core/domain/courtNumbers';
 import { isKnockoutStage } from './bracketLayout.js';
 import { normalizePhases } from './phases.js';
 
@@ -59,27 +61,95 @@ function paginarGrupos(groups) {
   return telas;
 }
 
+const COMECOU = new Set([MATCH_STATUS.IN_PROGRESS, MATCH_STATUS.FINISHED, MATCH_STATUS.WALKOVER]);
+const ACABOU = new Set([MATCH_STATUS.FINISHED, MATCH_STATUS.WALKOVER, MATCH_STATUS.CANCELLED]);
+
+/**
+ * Quando a modalidade começa (ms): o primeiro jogo marcado; sem jogo marcado,
+ * a data e a hora de início configuradas. `null` quando ela já começou (algum
+ * jogo em andamento ou encerrado) ou não há horário nenhum.
+ */
+export function modalityStartsAt(modality, matches = []) {
+  if ((matches || []).some((m) => COMECOU.has(m.status))) return null;
+  const horas = (matches || []).map((m) => toTime(m.scheduled_at)).filter((x) => !Number.isNaN(x));
+  if (horas.length) return Math.min(...horas);
+  const d = modality?.play_date;
+  const h = modality?.play_start_time;
+  if (!d || !h) return null;
+  const ms = Date.parse(`${d}T${h}:00`); // hora local do aparelho, como o agendamento
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/**
+ * A PROGRAMAÇÃO do torneio (docs/14 §6.4): uma linha por modalidade, com a
+ * hora de início, as quadras do local e a situação. As quadras só aparecem
+ * quando são conhecidas — as escolhidas (`court_numbers`) ou as dos jogos já
+ * marcados —, nunca um "Quadra 1" de padrão.
+ * @returns {Array<{ key, name, startsAt, courts: number[], status: 'a_comecar'|'andamento'|'encerrada' }>}
+ */
+export function tournamentAgendaRows(board = {}) {
+  return (board?.modalities || []).filter((m) => m?.modality?.id).map(({ modality, matches = [] }) => {
+    const lista = matches || [];
+    const status = lista.length && lista.every((m) => ACABOU.has(m.status)) ? 'encerrada'
+      : lista.some((m) => COMECOU.has(m.status)) ? 'andamento' : 'a_comecar';
+    const dosJogos = [...new Set(lista.map((m) => Number(m.court_index)).filter((n) => n > 0))].sort((a, b) => a - b);
+    const horas = lista.map((m) => toTime(m.scheduled_at)).filter((x) => !Number.isNaN(x));
+    return {
+      key: `m:${modality.id}`,
+      name: modality.name || '',
+      startsAt: modalityStartsAt(modality, lista) ?? (horas.length ? Math.min(...horas) : null),
+      courts: normalizeCourtNumbers(modality.court_numbers) || dosJogos,
+      status,
+    };
+  });
+}
+
+/** A tela da programação — só com duas partes ou mais (uma só já está nas outras telas). */
+export function agendaSlide(rows = []) {
+  if ((rows || []).length < 2) return null;
+  const ordem = [...rows].sort((a, b) => (a.startsAt ?? Infinity) - (b.startsAt ?? Infinity));
+  return { key: 'agenda', kind: 'agenda', rows: ordem };
+}
+
 /**
  * @param {{ modalities?: Array<{ modality: object, matches: Array, phases?: Array|null, standingsFailed?: boolean }> }} board
+ * @param {{ now?: number, windowMinutes?: number, agenda?: boolean }} [opts] a janela dos
+ *   próximos (docs/14 §6.2); `agenda: false` deixa a programação para quem
+ *   chama (o evento junta os dias de jogo nela)
  * @returns {Array<object>} telas na ordem de exibição
  */
-export function buildTournamentTelaoSlides(board = {}) {
+export function buildTournamentTelaoSlides(board = {}, { now, windowMinutes, agenda = true } = {}) {
   const modalidades = board?.modalities || [];
   const todos = modalidades.flatMap((m) => m.matches || []);
-  const { inProgress, upcoming, recent } = categorizeBoardMatches(todos, {
+  const { inProgress, upcoming, recent, later, laterFrom } = categorizeBoardMatches(todos, {
     upcomingLimit: TELAO_PAGE.proximos * 2,
     recentLimit: TELAO_PAGE.resultados,
+    now,
+    windowMinutes,
   });
+
+  // "Próximos" diz o que ficou para depois; sem nenhum na janela, a tela
+  // continua, dizendo a que horas o próximo começa.
+  const proximos = upcoming.length
+    ? paginas('proximos', upcoming, TELAO_PAGE.proximos)
+    : later > 0 ? [{ key: 'proximos:1', kind: 'proximos', page: 1, pages: 1, matches: [] }] : [];
+  if (proximos.length && later > 0) {
+    Object.assign(proximos[proximos.length - 1], { later, laterFrom, windowMinutes: Number(windowMinutes) || 0 });
+  }
 
   const telas = [
     ...paginas('andamento', inProgress, TELAO_PAGE.andamento),
-    ...paginas('proximos', upcoming, TELAO_PAGE.proximos),
+    ...proximos,
     ...paginas('resultados', recent, TELAO_PAGE.resultados),
   ];
 
   modalidades.forEach(({ modality, matches = [], phases, standingsFailed }) => {
     if (!modality?.id) return;
-    const base = { modalityId: modality.id, modalityName: modality.name || '' };
+    // `startsAt`: a modalidade que ainda não começou é uma parte que pode
+    // estar DISTANTE — o telão a mostra de tempos em tempos (docs/14 §6.3).
+    const base = {
+      modalityId: modality.id, modalityName: modality.name || '', startsAt: modalityStartsAt(modality, matches),
+    };
     const config = normalizePhases(modality.stages);
     const porFase = new Map();
     matches.forEach((m) => {
@@ -130,5 +200,7 @@ export function buildTournamentTelaoSlides(board = {}) {
     });
   });
 
+  const prog = agenda ? agendaSlide(tournamentAgendaRows(board)) : null;
+  if (prog) telas.push(prog);
   return telas;
 }

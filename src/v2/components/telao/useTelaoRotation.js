@@ -4,7 +4,7 @@ import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { readViewPreference, writeViewPreference } from '@/core/lib/viewPreference';
 import { resolveRotation, rotationParams } from '@/core/domain/telaoRotation';
 
-const PARAMS = ['rodar', 'tempo', 'telas'];
+const PARAMS = ['rodar', 'tempo', 'telas', 'janela', 'distantes'];
 
 function lerGuardado(uid, prefId) {
   try {
@@ -30,6 +30,7 @@ export function useTelaoRotation(prefId) {
 
   const settings = useMemo(() => resolveRotation({
     rodar: params.get('rodar'), tempo: params.get('tempo'), telas: params.get('telas'),
+    janela: params.get('janela'), distantes: params.get('distantes'),
   }, guardado), [params, guardado]);
 
   const setSettings = useCallback((next) => {

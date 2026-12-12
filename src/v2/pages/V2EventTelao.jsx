@@ -22,7 +22,7 @@ import { useClubEvent, useEventDates } from '@/modules/clubs/hooks/useClubs';
 import { useEventTournament } from '@/modules/events/hooks/useEventGames';
 import { eventTelaoScreens, eventTelaoPlaylist } from '@/modules/events/domain/eventGames';
 import { useTournamentTelao } from '@/modules/tournament/hooks/useTournamentTelao';
-import { buildTournamentTelaoSlides } from '@/modules/tournament/domain/telaoSlides';
+import { buildTournamentTelaoSlides, tournamentAgendaRows } from '@/modules/tournament/domain/telaoSlides';
 import { telaoConnectionState } from '@/modules/games/domain/telaoConnection';
 import { slidesOfKinds } from '@/core/domain/telaoRotation';
 import { useRelogio } from '@/core/lib/useRelogio';
@@ -67,10 +67,11 @@ export default function V2EventTelao() {
   const quadro = useTournamentTelao(tournamentId, { standings: true, enabled: settings.on });
   const { ms: agora } = useRelogio();
   const slides = useMemo(() => slidesOfKinds(eventTelaoPlaylist({
-    tournamentSlides: buildTournamentTelaoSlides(quadro.data),
+    tournamentSlides: buildTournamentTelaoSlides(quadro.data, { now: agora, windowMinutes: settings.window, agenda: false }),
+    agendaRows: tournamentAgendaRows(quadro.data),
     screens,
     now: agora,
-  }), settings.kinds), [quadro.data, screens, settings.kinds, agora]);
+  }), settings.kinds), [quadro.data, screens, settings.kinds, settings.window, agora]);
 
   const voltar = `/clubes/${clubId}/eventos/${eventId}`;
   const carregando = evento.isLoading || datas.isLoading || (Boolean(evento.data) && torneio.isLoading);

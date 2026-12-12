@@ -21,7 +21,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/core/config/firebase';
 import { createAuditLog } from '@/core/services/auditService';
-import { GAME_DAY_STATUS, GAME_DAY_VISIBILITY, normalizePlayCourts } from '../domain/gameDay.js';
+import { GAME_DAY_STATUS, GAME_DAY_VISIBILITY, normalizeGameDayCourts } from '../domain/gameDay.js';
 import { normalizeClubGameDayInput } from '../domain/clubGameDay.js';
 import { getGameDay, deleteGameDay } from './gameDayService.js';
 import { t } from '@/core/i18n';
@@ -58,7 +58,7 @@ export async function createClubGameDay({ clubId, club = null, event, input }, a
   const payload = {
     id,
     ...value,
-    play_courts: normalizePlayCourts(value.play_courts),
+    ...normalizeGameDayCourts(value),
     // --- o que faz dele um dia de jogo de CLUBE ---
     club_id: clubId,
     club_name: club?.name || null,

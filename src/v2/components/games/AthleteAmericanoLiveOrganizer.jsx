@@ -1,3 +1,4 @@
+import { useCourtNumber } from '@/v2/components/games/courtNumbersContext';
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -178,6 +179,7 @@ function Metrica({ rotulo, valor, detalhe = null }) {
 /* --------------------------- Quadras e partidas --------------------------- */
 
 function CourtsSection({ gameDay, participants, games, view, canManage }) {
+  const qn = useCourtNumber();
   const criar = useCreateNextAmericanoLiveGame(gameDay.id);
   const criarRodada = useCreateAmericanoLiveRound(gameDay.id);
   const lancar = useSubmitAmericanoLiveResult(gameDay.id);
@@ -221,8 +223,8 @@ function CourtsSection({ gameDay, participants, games, view, canManage }) {
     try {
       await criar.mutateAsync({ court, ...pedidoDoTipo(court) });
       toast.success(kind === GAME_KIND.SINGLES
-        ? t('Partida simples sorteada na quadra {n}.', { n: court })
-        : t('Partida sorteada na quadra {n}.', { n: court }));
+        ? t('Partida simples sorteada na quadra {n}.', { n: qn(court) })
+        : t('Partida sorteada na quadra {n}.', { n: qn(court) }));
     } catch (e) {
       toast.error(e?.message || t('Não foi possível sortear.'));
     }
@@ -231,7 +233,7 @@ function CourtsSection({ gameDay, participants, games, view, canManage }) {
   const cancelarPartida = async ({ gid, court }) => {
     try {
       await cancelar.mutateAsync(gid);
-      toast.success(t('Partida cancelada. A quadra {n} está livre e os jogadores voltaram para a fila.', { n: court }));
+      toast.success(t('Partida cancelada. A quadra {n} está livre e os jogadores voltaram para a fila.', { n: qn(court) }));
     } catch (e) {
       toast.error(e?.message || t('Não foi possível cancelar a partida.'));
     }
@@ -262,7 +264,7 @@ function CourtsSection({ gameDay, participants, games, view, canManage }) {
       const res = await criarRodada.mutateAsync({ courtKinds: tiposDasQuadras });
       const n = res?.created?.length || 0;
       toast.success(n === 1
-        ? t('Partida sorteada na quadra {n}.', { n: res.courts[0] })
+        ? t('Partida sorteada na quadra {n}.', { n: qn(res.courts[0]) })
         : t('{n} partidas sorteadas (quadras {lista}), com os grupos misturados.', { n, lista: res.courts.join(', ') }));
     } catch (e) {
       toast.error(e?.message || t('Não foi possível sortear a rodada.'));
@@ -348,7 +350,7 @@ function CourtsSection({ gameDay, participants, games, view, canManage }) {
               if (!g) return;
               try {
                 await lancar.mutateAsync({ gid: g.id, sets });
-                toast.success(t('Resultado salvo. A quadra {n} está livre para a próxima.', { n: court }));
+                toast.success(t('Resultado salvo. A quadra {n} está livre para a próxima.', { n: qn(court) }));
               } catch (e) {
                 toast.error(e?.message || t('Não foi possível salvar o resultado.'));
               }
@@ -396,7 +398,7 @@ function CourtsSection({ gameDay, participants, games, view, canManage }) {
         open={!!alvoCancelar}
         onOpenChange={(v) => !v && setAlvoCancelar(null)}
         destructive
-        title={alvoCancelar ? t('Cancelar a partida da quadra {n}?', { n: alvoCancelar.court }) : t('Cancelar a partida?')}
+        title={alvoCancelar ? t('Cancelar a partida da quadra {n}?', { n: qn(alvoCancelar.court) }) : t('Cancelar a partida?')}
         description={t('A partida sai da quadra sem placar nenhum e os jogadores voltam para a fila. Nada vai para o ranking do dia. Depois disso, a quadra oferece um NOVO sorteio, com outra organização.')}
         confirmLabel={t('Cancelar partida')}
         cancelLabel={t('Voltar')}
@@ -414,6 +416,7 @@ function CourtCard({
   court, game, canManage, podeGerar, disponiveis, onGerar, onLancar, onJogador, onCancelar, pendente,
   semNinguem = false, kind = GAME_KIND.DOUBLES, onKind = null,
 }) {
+  const qn = useCourtNumber();
   const vagas = slotsForKind(kind);
   // Um set por padrão; "Adicionar set" na hora de lançar. Cada partida começa
   // limpa: o placar da anterior nunca vaza para a próxima.
@@ -427,7 +430,7 @@ function CourtCard({
         <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-bold ${
           game ? 'bg-acid text-ink' : 'bg-gray-100 text-gray-500'}`}
         >
-          {t('Quadra {n}', { n: court })}
+          {t('Quadra {n}', { n: qn(court) })}
         </span>
         {game && <GameKindBadge kind={gameKindOf(game)} />}
         {game ? <V2Badge tone="acid">{t('Em quadra')}</V2Badge> : <V2Badge tone="neutral">{t('Livre')}</V2Badge>}
@@ -475,7 +478,7 @@ function CourtCard({
           {/* O tipo da próxima partida desta quadra: escolhido AQUI, na quadra
               livre, antes de gerar — é quando a escolha faz sentido. */}
           {canManage && onKind && (
-            <GameKindToggle value={kind} onChange={onKind} label={t('Tipo de jogo da quadra {n}', { n: court })} />
+            <GameKindToggle value={kind} onChange={onKind} label={t('Tipo de jogo da quadra {n}', { n: qn(court) })} />
           )}
           <p className="text-xs text-gray-500">
             {disponiveis >= vagas
@@ -532,6 +535,7 @@ function Lado({ side, align, onJogador = null }) {
 }
 
 function ForecastBlock({ previsao }) {
+  const qn = useCourtNumber();
   return (
     <div className="rounded-xl border border-gray-100 bg-paper p-3">
       <div className="flex items-center gap-2">
@@ -542,7 +546,7 @@ function ForecastBlock({ previsao }) {
         {previsao.map((b) => (
           <div key={`${b.court}-${b.conditional}`} className="flex flex-wrap items-center gap-2 text-xs">
             <span className="rounded bg-gray-100 px-1.5 py-0.5 font-semibold text-gray-600">
-              {t('Quadra {n}', { n: b.court })}
+              {t('Quadra {n}', { n: qn(b.court) })}
             </span>
             <GameKindBadge kind={b.kind} />
             {b.conditional && (
@@ -720,6 +724,7 @@ function EditScoreDialog({ game, onClose, onSave }) {
  * organizador não descobrir o problema por mensagem de erro.
  */
 function ManualMatchDialog({ open, onClose, gameDay, participants, games = [], livres, courtKinds = {} }) {
+  const qn = useCourtNumber();
   const criar = useCreateManualAmericanoLiveGame(gameDay.id);
   const [ids, setIds] = useState(['', '', '', '']);
   const [court, setCourt] = useState('');
@@ -789,7 +794,7 @@ function ManualMatchDialog({ open, onClose, gameDay, participants, games = [], l
             {t('Quadra')}
             <V2Select className="mt-1" value={court} onChange={(e) => setCourt(e.target.value)}>
               <option value="">{t('— sem quadra —')}</option>
-              {livres.map((c) => <option key={c} value={c}>{t('Quadra {n}', { n: c })}</option>)}
+              {livres.map((c) => <option key={c} value={c}>{t('Quadra {n}', { n: qn(c) })}</option>)}
             </V2Select>
           </label>
 

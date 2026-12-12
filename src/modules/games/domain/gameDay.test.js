@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   normalizeGameDayInput, computeMemberUids, canViewGameDay, isGameDayOwner,
-  isPublicGameDay, gameDayWhenText, GAME_DAY_VISIBILITY, gameDayCreationDate,
+  isPublicGameDay, gameDayWhenText, GAME_DAY_VISIBILITY, gameDayCreationDate, normalizeGameDayCourts,
 } from './gameDay.js';
 import { GAME_DAY_FORMAT } from '@/modules/clubs/domain/gameDayFormats.js';
 
@@ -100,5 +100,13 @@ describe('gameDayWhenText', () => {
     expect(t).toContain('19:00');
     expect(t).toContain('Arena X');
     expect(t).toContain('São Paulo/SP');
+  });
+});
+
+describe('quadras do local no dia de jogo (docs/25 §17)', () => {
+  it('a lista manda na contagem; sem lista, vale a contagem de sempre', () => {
+    expect(normalizeGameDayCourts({ court_numbers: [3, 4], play_courts: 1 })).toEqual({ court_numbers: [3, 4], play_courts: 2 });
+    expect(normalizeGameDayCourts({ play_courts: 3 })).toEqual({ court_numbers: null, play_courts: 3 });
+    expect(normalizeGameDayCourts({ court_numbers: [], play_courts: 2 })).toEqual({ court_numbers: null, play_courts: 2 });
   });
 });

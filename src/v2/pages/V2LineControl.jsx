@@ -37,7 +37,7 @@ function CourtScreen({ gameDay, court, doc, podeConfigurar, camera, salvar }) {
     id: gameDayLineHost(gameDay.id, court.id),
     line_control: doc?.line_control === true,
     line_control_layout: doc?.line_control_layout || null,
-    title: `${gameDay.title || t('Dia de jogo')} · ${t('Quadra {n}', { n: court.index })}`,
+    title: `${gameDay.title || t('Dia de jogo')} · ${t('Quadra {n}', { n: court.label ?? court.index })}`,
   };
   const live = useLineControlLive(host.id, { enabled: host.line_control });
   const save = {
@@ -96,7 +96,7 @@ export default function V2LineControl() {
       voltarLabel={court ? t('Todas as quadras') : t('Voltar ao dia de jogo')}
       title={t('Controle de linhas')}
       subtitle={gameDay
-        ? (court ? `${gameDay.title || t('Dia de jogo')} · ${t('Quadra {n}', { n: court.index })}` : gameDay.title)
+        ? (court ? `${gameDay.title || t('Dia de jogo')} · ${t('Quadra {n}', { n: court.label ?? court.index })}` : gameDay.title)
         : t('Câmeras, calibração da quadra e marcações')}
     />
   );

@@ -66,6 +66,7 @@ import {
 import {
   normalizePlayCourts, GAME_DAY_VISIBILITY, GAME_DAY_VISIBILITY_LABELS, gameDayCreationDate,
 } from '@/modules/games/domain/gameDay';
+import { parseCourtNumbers, courtNumbersText } from '@/core/domain/courtNumbers';
 import { formatDateShortBR } from '@/modules/arenas/domain/calendar';
 import { isArenaGameDay } from '@/modules/games/domain/arenaGameDay';
 import { arenaGameDayEditLink, isOpenMatchGameDay } from '@/modules/arenas/domain/openMatchGameDay';
@@ -210,6 +211,25 @@ export default function GameDaySettingsCard({ gameDay }) {
     gravar({ play_courts: n }, tn(n, '{n} quadra neste dia.', '{n} quadras neste dia.'));
   };
 
+  // Quais quadras do LOCAL o dia usa (docs/25 §17): a 1ª quadra do dia é a
+  // primeira da lista. Vazio volta ao "Quadra 1…N" de sempre.
+  const numerosQuadras = Array.isArray(gameDay.court_numbers) ? gameDay.court_numbers : null;
+  const trocarNumeros = (texto) => {
+    const { numbers, invalid } = parseCourtNumbers(texto);
+    if (invalid.length) {
+      toast.error(t('Não entendi: {itens}. Use os números das quadras, de 1 a 50.', { itens: invalid.join(', ') }));
+      return;
+    }
+    const novo = numbers.length ? numbers.slice(0, 12) : null;
+    if (courtNumbersText(novo) === courtNumbersText(numerosQuadras)) return;
+    gravar(
+      { court_numbers: novo },
+      novo
+        ? tn(novo.length, 'Quadra {lista} neste dia.', 'Quadras {lista} neste dia.', { lista: courtNumbersText(novo) })
+        : t('Quadras numeradas de 1 em diante.'),
+    );
+  };
+
   const trocarModo = async (novo) => {
     if (novo === modo) return;
     try {
@@ -259,7 +279,9 @@ export default function GameDaySettingsCard({ gameDay }) {
 
   const resumo = [
     t(GAME_DAY_FORMAT_LABELS[format]) || format,
-    tn(quadras, '{n} quadra', '{n} quadras'),
+    numerosQuadras
+      ? tn(numerosQuadras.length, 'Quadra {lista}', 'Quadras {lista}', { lista: courtNumbersText(numerosQuadras) })
+      : tn(quadras, '{n} quadra', '{n} quadras'),
     modo === GAME_DAY_MANAGE_MODE.PARTICIPANTS
       ? t('Aberto a todos')
       : ehCriador
@@ -327,23 +349,43 @@ export default function GameDaySettingsCard({ gameDay }) {
               ) : (
                 <>
                   <V2Input
+                    key={`qd-${quadras}`}
                     id={`gds-qd-${gdId}`}
                     type="number"
                     min={1}
                     max={12}
                     defaultValue={quadras}
-                    disabled={update.isPending}
+                    disabled={update.isPending || !!numerosQuadras}
                     onBlur={(e) => trocarQuadras(e.target.value)}
                   />
                   <p className="text-xs text-gray-500">
-                    {isCourtByCourtFormat(format)
-                      ? t('Quantas quadras rodam ao mesmo tempo. Com mais de uma, dá para sortear a rodada inteira de uma vez.')
-                      : t('Quantas quadras rodam ao mesmo tempo no sorteio. Deixe em 1 para automático — aí o sorteio usa todas as quadras que o número de atletas permitir.')}
+                    {numerosQuadras
+                      ? t('A contagem vem da lista de quadras do local, logo abaixo.')
+                      : isCourtByCourtFormat(format)
+                        ? t('Quantas quadras rodam ao mesmo tempo. Com mais de uma, dá para sortear a rodada inteira de uma vez.')
+                        : t('Quantas quadras rodam ao mesmo tempo no sorteio. Deixe em 1 para automático — aí o sorteio usa todas as quadras que o número de atletas permitir.')}
                   </p>
                 </>
               )}
             </div>
           </div>
+          {!daArena ? (
+            <div className="space-y-2" data-dica="dia-de-jogo-quadras-do-local">
+              <Label htmlFor={`gds-qn-${gdId}`}>{t('Quais quadras do local (opcional)')}</Label>
+              <V2Input
+                key={`qn-${courtNumbersText(numerosQuadras)}`}
+                id={`gds-qn-${gdId}`}
+                inputMode="numeric"
+                placeholder={t('Ex.: 3 · ou 1, 2 · ou 4-6')}
+                defaultValue={courtNumbersText(numerosQuadras)}
+                disabled={update.isPending}
+                onBlur={(e) => trocarNumeros(e.target.value)}
+              />
+              <p className="text-xs text-gray-500">
+                {t('Use quando o local tem mais quadras que este dia, ou quando outra coisa acontece ao mesmo tempo nas outras. Os jogos, a chamada e o telão mostram estes números. Em branco, as quadras se chamam 1, 2, 3…')}
+              </p>
+            </div>
+          ) : null}
           <DuprSubmitChoice
             id={`gds-dupr-${gdId}`}
             bucket={duprBucket({ origin: 'game_day', gameDayFormat: format })}

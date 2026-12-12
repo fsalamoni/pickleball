@@ -187,7 +187,10 @@ a configuração de cada FASE. Opcionais do pickleball adaptado (`docs/50` §41)
 `adapted_class_label`; ausentes = modalidade não adaptada. `dupr_submit`
 (opcional, `true|false|null`): quem cria escolhe se os resultados vão ao DUPR,
 quando a política deixa essa escolha com ele (`docs/51` §8); `null`/ausente =
-padrão da plataforma.
+padrão da plataforma. `court_numbers` (opcional, inteiros 1–50): as quadras do
+LOCAL que a modalidade usa; com a lista, a contagem é o tamanho dela e os jogos
+gravam `court: "Quadra 3"`/`court_index: 3`. Ausente = Quadra 1, 2…
+(`docs/26` §17).
 
 #### `stages[]` — a configuração de cada fase
 
@@ -996,6 +999,9 @@ Dia de jogo criado por um atleta (primo do dia de jogo dos clubes, sem clube don
     Dia de clube: os dois vêm de `date_time` da data do evento.
 - `member_uids[]` — dono + convidados + quem entrou pelo convite (query de
   visibilidade `array-contains`); `invited_uids[]`
+- `court_numbers?` — as quadras do LOCAL que o dia usa (inteiros 1–50, até
+  12); a quadra k do dia (`games.court = k`) é `court_numbers[k-1]`, só no
+  rótulo. Ausente = 1, 2, 3… (`docs/25` §17)
 - `open_game_id` — convite público vinculado em `open_games` (`kind='game_day'`)
 - `publish_to_ranking`, `published_count`, `published_at`, `published_by`
 - `status: 'active'|'archived'`, `created_at_ms`
