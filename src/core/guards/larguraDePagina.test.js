@@ -24,6 +24,8 @@ const ISENTAS = {
   'V2ArenaKiosk.jsx': 'totem da recepção em tela cheia',
   'V2GameDayTelao.jsx': 'telão em TV, tela cheia',
   'V2EventTelao.jsx': 'telão do evento em TV, tela cheia',
+  'TelaoRotativo.jsx': 'telão que roda as telas, em TV, tela cheia',
+  'TournamentTelaoSlide.jsx': 'telas do telão que roda, em TV, tela cheia',
   'V2LineGuestCamera.jsx': 'câmera de linhas sem conta (QR), aberta fora do layout do app',
   'CourtMode.jsx': 'modo quadra do treino, tela cheia sobre o app',
   'V2RouteBoundary.jsx': 'a falha do telão (sem ninguém na frente) é tela cheia; a do app usa PAGE_FRAME',

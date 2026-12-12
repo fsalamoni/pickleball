@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  eventDueGuests, eventGuestCompanions, eventPlayerPool, pickEventTournament, eventTournamentLinks, eventTelaoScreens,
+  eventDueGuests, eventGuestCompanions, eventPlayerPool, pickEventTournament, eventTournamentLinks, eventTelaoScreens, eventTelaoPlaylist,
 } from './eventGames.js';
 import { attendCategories, attendTotals, categoryOf, companionHosts, companionPlays, ownSeatUids, seatSummary, selfEntry } from './seats.js';
 
@@ -108,6 +108,24 @@ describe('o torneio do evento', () => {
       manage: '/clubes/c1/eventos/e1/gerir?aba=jogos', page: '/clubes/c1/eventos/e1', telao: '/clubes/c1/eventos/e1/telao',
     });
     expect(eventTournamentLinks({ club_id: 'c1' })).toBeNull();
+  });
+});
+
+describe('eventTelaoPlaylist', () => {
+  it('telas do torneio e, depois, só os dias de jogo de hoje', () => {
+    const agora = new Date('2026-12-12T15:00:00').getTime();
+    const { screens } = eventTelaoScreens({
+      tournament: { id: 't1' },
+      dates: [
+        { id: 'd1', game_day_id: 'g1', date_time: '2026-12-05T09:00:00' },
+        { id: 'd2', game_day_id: 'g2', date_time: '2026-12-12T09:00:00' },
+      ],
+      now: agora,
+    });
+    const lista = eventTelaoPlaylist({ tournamentSlides: [{ key: 'andamento:1', kind: 'andamento' }], screens, now: agora });
+    expect(lista.map((s) => [s.key, s.kind])).toEqual([['andamento:1', 'andamento'], ['g:g2', 'dia_de_jogo']]);
+    expect(lista[1].id).toBe('g2');
+    expect(eventTelaoPlaylist()).toEqual([]);
   });
 });
 

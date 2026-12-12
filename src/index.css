@@ -252,6 +252,20 @@
   .cartao-brilho { animation: none; }
 }
 
+/* ============================================================
+   Telão que roda as telas (src/v2/components/telao/TelaoRotativo.jsx)
+   ============================================================ */
+/* A barra do tempo da tela atual. Informação, não enfeite: fica mesmo com
+   "menos movimento" (sem ela, ninguém sabe quando a tela vai trocar). */
+@keyframes telao-barra {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.telao-barra {
+  transform-origin: left;
+  animation: telao-barra var(--telao-tempo, 20s) linear forwards;
+}
+
 /* Imprimir / salvar em PDF: só o cartão vai para a folha, centrado, um por
    página. O resto da tela (diálogo, botões, menu) some. */
 @media print {

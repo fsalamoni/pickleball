@@ -21,87 +21,42 @@
 
 import React, { useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { Radio, Clock, CheckCircle2, MapPin, WifiOff, Sun } from 'lucide-react';
+import { Radio, Clock, CheckCircle2, MapPin, WifiOff, Sun, Play } from 'lucide-react';
 import { telaoConnectionState } from '@/modules/games/domain/telaoConnection';
 import { useWakeLock } from '@/core/lib/useWakeLock';
 import { useRelogio } from '@/core/lib/useRelogio';
-import { getTournament } from '@/modules/tournament/services/tournamentService';
-import { listModalities } from '@/modules/tournament/services/modalityService';
-import { listAllMatchesForModality } from '@/modules/tournament/services/matchService';
-import { listRegistrations } from '@/modules/tournament/services/registrationService';
 import { categorizeBoardMatches } from '@/modules/tournament/domain/tournamentBoard';
+import { buildTournamentTelaoSlides } from '@/modules/tournament/domain/telaoSlides';
+import { useTournamentTelao } from '@/modules/tournament/hooks/useTournamentTelao';
+import { TELAO_SLIDE_KINDS, slidesOfKinds } from '@/core/domain/telaoRotation';
 import { TournamentTelaoLines } from '@/v2/components/linecall/TelaoLineTicker';
-import { t, fmtData } from '@/core/i18n';
+import TelaoRotativo from '@/v2/components/telao/TelaoRotativo';
+import TournamentTelaoSlide from '@/v2/components/telao/TournamentTelaoSlide';
+import { useTelaoRotation } from '@/v2/components/telao/useTelaoRotation';
+import { courtLabel, scoreText, timeText, telaoSlideLabel } from '@/v2/components/telao/telaoFormat';
+import { t } from '@/core/i18n';
 import ExceptionBadge from '@/modules/tournament/components/ExceptionBadge';
 
-function regLabel(reg) {
-  if (!reg) return '';
-  return reg.label || `${reg.player_a_name || ''}${reg.player_b_name ? ' / ' + reg.player_b_name : ''}`.trim();
-}
-
-function sideLabel(ids, labelById) {
-  return (ids || []).map((id) => labelById.get(id) || '—').join(' / ') || t('A definir');
-}
-
-async function loadBoard(tournamentId) {
-  const [tournament, modalities] = await Promise.all([
-    getTournament(tournamentId),
-    listModalities(tournamentId),
-  ]);
-  const perModality = await Promise.all(
-    (modalities || []).map(async (m) => {
-      const [matches, regs] = await Promise.all([
-        listAllMatchesForModality(m.id),
-        listRegistrations(m.id),
-      ]);
-      const labelById = new Map((regs || []).map((r) => [r.id, regLabel(r)]));
-      return (matches || []).map((mt) => ({
-        ...mt,
-        modality_name: m.name,
-        side_a_label: sideLabel(mt.side_a_ids, labelById),
-        side_b_label: sideLabel(mt.side_b_ids, labelById),
-      }));
-    }),
-  );
-  return { tournament, matches: perModality.flat() };
-}
-
-function scoreText(m) {
-  const games = Array.isArray(m.games) ? m.games : [];
-  const a = games.reduce((s, g) => s + (Number(g.a) || 0), 0);
-  const b = games.reduce((s, g) => s + (Number(g.b) || 0), 0);
-  return `${a} × ${b}`;
-}
-
-// O agendamento grava `court` como NOME ("Quadra 2") e o número em `court_index`:
-// montar "Quadra {court}" com o nome dava "Quadra Quadra 2".
-function courtLabel(m) {
-  if (m.court_index) return t('Quadra {court}', { court: m.court_index });
-  const n = Number(m.court);
-  return Number.isFinite(n) && n > 0 ? t('Quadra {court}', { court: n }) : String(m.court);
-}
-
-function timeText(value) {
-  if (!value) return '';
-  const d = typeof value === 'object' && value.toDate ? value.toDate() : new Date(value);
-  return Number.isNaN(d.getTime()) ? '' : fmtData(d, { hour: '2-digit', minute: '2-digit' });
-}
+/** O telão de um torneio só não tem dia de jogo para rodar. */
+const KINDS_DO_TORNEIO = TELAO_SLIDE_KINDS.filter((k) => k !== 'dia_de_jogo');
 
 // `tournamentId` por prop: o telão do EVENTO de clube monta este telão por
-// dentro (docs/59 §12); pela rota, vem da URL.
+// dentro (docs/59 §12); pela rota, vem da URL. Montado por dentro, o modo que
+// roda as telas é o do EVENTO — este fica no painel de sempre.
 export default function Telao({ tournamentId: idDoEvento } = {}) {
   const params = useParams();
   const tournamentId = idDoEvento || params.tournamentId;
+  const embutido = Boolean(idDoEvento);
 
-  const { data, isLoading, isError, dataUpdatedAt } = useQuery({
-    queryKey: ['telao', tournamentId],
-    queryFn: () => loadBoard(tournamentId),
-    enabled: !!tournamentId,
-    refetchInterval: 20_000,
-  });
+  const { settings, setSettings, link } = useTelaoRotation(`telao:torneio:${tournamentId}`);
+  const rodando = !embutido && settings.on;
+  const { data, isLoading, isError, dataUpdatedAt } = useTournamentTelao(tournamentId, { standings: rodando });
 
   const board = useMemo(() => categorizeBoardMatches(data?.matches || []), [data]);
+  const slides = useMemo(
+    () => (rodando ? slidesOfKinds(buildTournamentTelaoSlides(data), settings.kinds) : []),
+    [rodando, data, settings.kinds],
+  );
   const { hora, ms: agoraMs } = useRelogio();
   const { suportado: podeManterAcesa, ativo: telaAcesa } = useWakeLock(true);
 
@@ -140,6 +95,27 @@ export default function Telao({ tournamentId: idDoEvento } = {}) {
           {t('Ver a página do torneio')}
         </Link>
       </div>
+    );
+  }
+
+  if (rodando) {
+    return (
+      <>
+        <TelaoRotativo
+          titulo={data.tournament.name}
+          slides={slides}
+          settings={settings}
+          onChangeSettings={setSettings}
+          onStop={() => setSettings({ on: false })}
+          link={link}
+          conexao={conexao}
+          kinds={KINDS_DO_TORNEIO}
+          labelOf={telaoSlideLabel}
+          vazioTexto={t('Ainda não há jogos para mostrar. O telão começa a rodar sozinho assim que houver.')}
+          renderSlide={(s) => <TournamentTelaoSlide slide={s} board={data} />}
+        />
+        <TournamentTelaoLines tournamentId={tournamentId} />
+      </>
     );
   }
 
@@ -278,6 +254,16 @@ export default function Telao({ tournamentId: idDoEvento } = {}) {
       </div>
       {/* O último lance das câmeras de cada quadra (flag `line_control`). */}
       <TournamentTelaoLines tournamentId={tournamentId} />
+      {/* Rodar as telas (docs/14 §6). Montado no evento, quem roda é o evento. */}
+      {!embutido && (
+        <button
+          type="button"
+          onClick={() => setSettings({ on: true })}
+          className="fixed bottom-3 right-3 z-40 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/10 bg-black/70 px-4 text-sm font-semibold text-white/70 opacity-70 backdrop-blur transition-opacity hover:text-white hover:opacity-100 focus-visible:opacity-100 print:hidden"
+        >
+          <Play className="h-4 w-4" aria-hidden="true" /> {t('Rodar as telas')}
+        </button>
+      )}
     </div>
   );
 }

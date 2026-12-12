@@ -169,3 +169,21 @@ export function eventTelaoScreens({ tournament = null, dates = [], now = Date.no
   const hoje = screens.findIndex((x) => x.kind === 'game_day' && x.at != null && dia(x.at) === dia(now));
   return { screens, initial: hoje >= 0 ? hoje : 0 };
 }
+
+/**
+ * A sequência do telão do evento quando ele RODA AS TELAS sozinho (docs/59
+ * §12.1): as telas do torneio (`buildTournamentTelaoSlides`, já sem as
+ * vazias) e, depois, o telão de cada dia de jogo de HOJE — o que está
+ * acontecendo. Dia de jogo de outra data fica nos botões, fora da rotação.
+ *
+ * @param {{ tournamentSlides?: object[], screens?: object[], now?: number }} fontes
+ *   `screens`: as telas de `eventTelaoScreens`.
+ * @returns {object[]} telas `{ key, kind, … }`; dia de jogo é `kind: 'dia_de_jogo'`
+ */
+export function eventTelaoPlaylist({ tournamentSlides = [], screens = [], now = Date.now() } = {}) {
+  const dia = (ms) => new Date(ms).toDateString();
+  const hoje = (screens || [])
+    .filter((s) => s.kind === 'game_day' && s.at != null && dia(s.at) === dia(now))
+    .map((s) => ({ key: s.key, kind: 'dia_de_jogo', id: s.id, at: s.at }));
+  return [...(tournamentSlides || []), ...hoje];
+}

@@ -90,22 +90,29 @@ function rowFromRanked(ranked, regById) {
  * tabela quando não há subdivisão). Duplas formadas são classificadas como uma
  * unidade (não divididas em jogadores).
  *
+ * `preloaded` ({ modality, tournament, registrations, matches }): quem já leu
+ * tudo isso (o telão, que atualiza a cada 20 s) não paga a leitura duas vezes.
+ * A conta é a mesma.
+ *
  * @param {string} modalityId
+ * @param {{ modality: object, tournament: object|null, registrations: Array, matches: Array }|null} [preloaded]
  * @returns {Promise<{ structured: boolean, phases: Array<object> }>}
  */
-export async function computeModalityRankingStructured(modalityId) {
-  const modality = await getModality(modalityId);
+export async function computeModalityRankingStructured(modalityId, preloaded = null) {
+  const modality = preloaded?.modality || await getModality(modalityId);
   if (!modality) return { structured: false, phases: [] };
-  const tournament = modality.tournament_id ? await getTournament(modality.tournament_id) : null;
+  const tournament = preloaded
+    ? (preloaded.tournament || null)
+    : (modality.tournament_id ? await getTournament(modality.tournament_id) : null);
 
   const phases = normalizePhases(modality.stages);
-  const registrations = await listRegistrations(modalityId);
+  const registrations = preloaded?.registrations || await listRegistrations(modalityId);
   const regById = new Map(registrations.map((r) => [r.id, r]));
   // Fonte única de jogos (igual à aba "Jogos"): lê tudo por modality_id e
   // separa por fase no cliente. Evita depender de igualdade estrita de
   // stage_index no servidor, garantindo que o ranking reflita os resultados já
   // lançados mesmo enquanto a fase está em andamento.
-  const allMatches = await listAllMatchesForModality(modalityId);
+  const allMatches = preloaded?.matches || await listAllMatchesForModality(modalityId);
 
   // Fases a exibir: as configuradas em `stages` MAIS qualquer stage_index que
   // realmente apareça nos jogos. Assim, se houver jogos lançados, o ranking
