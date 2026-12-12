@@ -374,3 +374,47 @@ relido a cada 30 s. Ver `docs/53-CONTROLE-DE-LINHAS.md` §5a e §9.
 No telão do torneio, o quadro dos jogos lê o número da quadra em
 `court_index` (`courtLabel`, `categorizeBoardMatches`): o agendamento grava o
 NOME em `court` ("Quadra 2"), e montar "Quadra {court}" dava "Quadra Quadra 2".
+
+## 6. O telão que roda as telas (pedido de 2026-12-12)
+
+Numa TV de evento ninguém fica clicando. Os telões do **torneio**
+(`/torneios/:id/telao`) e do **evento de clube**
+(`/clubes/:clubId/eventos/:eventId/telao`, flag `event_games`) ganharam o botão
+**"Rodar as telas"**: o telão passa a mostrar uma tela por vez, em letra de ver
+de longe, e troca sozinho depois do tempo escolhido.
+
+| Tela (`kind`) | O que mostra | Divisão |
+|---|---|---|
+| `andamento` | jogos em andamento, com placar e quadra | 6 por tela |
+| `proximos` | próximos jogos (os 20 primeiros), com hora e quadra | 10 por tela |
+| `resultados` | os resultados mais recentes, vencedor em destaque | 10 |
+| `classificacao` | a tabela de cada grupo, por modalidade e fase (com o aviso de exceção da fase) | 20 linhas por tela, "(continuação)" |
+| `chave` | o mata-mata de cada fase, o mesmo `V2BracketTree` | uma tela por fase |
+| `dia_de_jogo` | o telão inteiro de cada dia de jogo de **hoje** do evento | só no evento |
+
+- **Tela vazia é pulada sozinha**; sem nenhuma, o telão diz que ainda não há
+  jogos e começa a rodar quando houver. Classificação que não carregou vira uma
+  tela que DIZ isso (nunca "sem grupos"); o torneio que não carregou vira o
+  `V2ErrorState` com "tentar de novo" (docs/27). A frase do vazio vem de quem
+  chama o tocador (`vazioTexto`), porque só ele sabe se a consulta falhou.
+- **Controles** (somem depois de 6 s parado, voltam ao mexer o mouse ou tocar):
+  anterior, pausar/continuar, próxima, Ajustes e "Parar de rodar". Teclado:
+  ← →, espaço e K. Pausar guarda o tempo que faltava. Uma barra no alto mostra
+  o tempo da tela.
+- **Ajustes**: tempo por tela (10, 15, 20, 30, 45 ou 60 s; padrão 20) e quais
+  telas entram. "Copiar link com estes ajustes" leva a escolha para a TV.
+- **Zero banco.** A escolha mora na URL (`?rodar=1&tempo=30&telas=andamento,chave`
+  — **contrato de link**: nunca renomeie os parâmetros nem os `kind`) e, por
+  pessoa, no navegador (`viewPreference`, `telao:evento:<id>` /
+  `telao:torneio:<id>`). A URL vence a preferência; sem nenhuma, o padrão.
+- A atualização é a de sempre (20 s); a classificação sai de
+  `computeModalityRankingStructured` com os dados já lidos (`preloaded`), sem
+  ler tudo de novo. Montado dentro do evento, o telão do torneio não mostra o
+  próprio "Rodar as telas": quem roda é o evento.
+
+Peças: `core/domain/telaoRotation.js` (ajustes, passo, índice),
+`tournament/domain/telaoSlides.js` (`buildTournamentTelaoSlides`, a divisão em
+telas), `tournament/services/telaoService.js` + `hooks/useTournamentTelao.js`
+(a leitura, a mesma do quadro), `events/domain/eventGames.js`
+(`eventTelaoPlaylist`) e as telas em `v2/components/telao/` (`TelaoRotativo`,
+o tocador; `TournamentTelaoSlide`, as telas do torneio; `useTelaoRotation`).

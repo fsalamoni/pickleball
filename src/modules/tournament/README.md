@@ -234,6 +234,16 @@ quem inscreve com conta escolhida não precisa de e-mail — e
 (`/torneios/:id/gerenciar`) e o "Gerenciar torneio" levam à aba Jogos do
 evento; `listPublicTournaments` não lista esse torneio.
 
+## Telão que roda as telas (docs/14 §6)
+
+`/torneios/:id/telao` lê o quadro por `useTournamentTelao` (`services/telaoService.js`,
+a leitura única do telão; com `standings: true` traz também a classificação de cada
+modalidade por `computeModalityRankingStructured(id, preloaded)`, sem reler). Em
+"Rodar as telas", `domain/telaoSlides.js` (`buildTournamentTelaoSlides`, `TELAO_PAGE`)
+divide o quadro em telas — em andamento, próximos, resultados, classificação por grupo
+(paginada) e chave por fase — e o tocador `v2/components/telao/TelaoRotativo.jsx` as
+roda. Zero banco: os ajustes vão na URL (`rodar`, `tempo`, `telas`) e no navegador.
+
 ## Exceção à regra do Americano (flag `format_exceptions`)
 
 O Americano que não fecha (N com resto 2 ou 3 na divisão por 4) pode usar o

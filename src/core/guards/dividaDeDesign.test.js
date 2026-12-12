@@ -19,7 +19,7 @@ const TETOS = {
   'emerald/orange/rose/sky': 0,
   'cartão à mão': 68,
   'campo cru': 0,
-  '<button> sem type': 250,
+  '<button> sem type': 248,
   'PERMANENT_FEATURE.': 6,
 };
 
