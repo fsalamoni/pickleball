@@ -1,3 +1,4 @@
+import { useCourtNumber } from '@/v2/components/games/courtNumbersContext';
 import React, { useMemo, useState } from 'react';
 import { useDesfazivel } from '@/v2/ui/useDesfazivel';
 import { toast } from 'sonner';
@@ -859,6 +860,7 @@ function formatPlayTime(ms) {
 }
 
 export function PlayCourtsSection({ gameDay, participants, games, view, canManage, grupos = null }) {
+  const qn = useCourtNumber();
   const createNext = useCreateNextPlayGame(gameDay.id);
   const createRound = useCreatePlayRound(gameDay.id);
   const finishGame = useFinishPlayGame(gameDay.id);
@@ -987,8 +989,8 @@ export function PlayCourtsSection({ gameDay, participants, games, view, canManag
       const doGrupo = res.groupId ? configGrupos.groups.find((g) => g.id === res.groupId)?.name : null;
       const sufixo = doGrupo ? ` ${t('(grupo {nome})', { nome: doGrupo })}` : '';
       toast.success(res.kind === GAME_KIND.SINGLES
-        ? `${t('Jogo simples criado na quadra {n}', { n: res.court })}${sufixo}.`
-        : `${t('Jogo criado na quadra {n}', { n: res.court })}${sufixo}.`);
+        ? `${t('Jogo simples criado na quadra {n}', { n: qn(res.court) })}${sufixo}.`
+        : `${t('Jogo criado na quadra {n}', { n: qn(res.court) })}${sufixo}.`);
     } catch (err) {
       toast.error(err.message || t('Não foi possível criar o jogo.'));
     } finally { setBusy(false); }
@@ -1004,7 +1006,7 @@ export function PlayCourtsSection({ gameDay, participants, games, view, canManag
       const res = await finishGame.mutateAsync({
         gid, createNext, ...(trocou ? { kind: tipoDaQuadra } : {}),
       });
-      if (res?.next) toast.success(t('Partida encerrada. Próxima criada na quadra {n}.', { n: res.next.court }));
+      if (res?.next) toast.success(t('Partida encerrada. Próxima criada na quadra {n}.', { n: qn(res.next.court) }));
       else if (createNext) toast.success(t('Partida encerrada. Não há gente suficiente na fila — a quadra ficou livre.'));
       else toast.success(t('Partida encerrada. A quadra ficou livre para o sorteio da rodada.'));
     } catch (err) {
@@ -1028,7 +1030,7 @@ export function PlayCourtsSection({ gameDay, participants, games, view, canManag
       });
       const n = res?.created?.length || 0;
       toast.success(n === 1
-        ? t('Jogo criado na quadra {n}.', { n: res.courts[0] })
+        ? t('Jogo criado na quadra {n}.', { n: qn(res.courts[0]) })
         : t('{n} jogos criados (quadras {lista}), com os grupos misturados.', { n, lista: res.courts.join(', ') }));
     } catch (err) {
       toast.error(err.message || t('Não foi possível sortear a rodada.'));
@@ -1084,7 +1086,7 @@ export function PlayCourtsSection({ gameDay, participants, games, view, canManag
         {canManage && comGrupos && participants.length >= 2 && !canCreateNext && free.length > 0 && (
           <p className="rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs leading-5 text-amber-900">
             <UsersRound aria-hidden="true" className="mr-1 inline h-3.5 w-3.5" />
-            {t('Nenhum grupo tem partida pronta para a quadra {n} agora. O cartão', { n: free[0] })} <strong>{t('Grupos')}</strong>{t(', acima, diz o que falta em cada um.')}
+            {t('Nenhum grupo tem partida pronta para a quadra {n} agora. O cartão', { n: qn(free[0]) })} <strong>{t('Grupos')}</strong>{t(', acima, diz o que falta em cada um.')}
           </p>
         )}
         {canManage && !comGrupos && participants.length >= 2 && !canCreateNext && free.length > 0 && (
@@ -1096,7 +1098,7 @@ export function PlayCourtsSection({ gameDay, participants, games, view, canManag
                 já põe gente para jogar. A tela oferece o caminho em vez de
                 deixar a pessoa procurando. */}
             {availableCount >= 2 && kindOfCourt(tiposDasQuadras, free[0]) === GAME_KIND.DOUBLES && (
-              <> {t('Ou troque a')} <strong>{t('quadra {n}', { n: free[0] })}</strong> {t('para')} <strong>{t('Simples')}</strong> {t('e os dois primeiros já jogam.')}</>
+              <> {t('Ou troque a')} <strong>{t('quadra {n}', { n: qn(free[0]) })}</strong> {t('para')} <strong>{t('Simples')}</strong> {t('e os dois primeiros já jogam.')}</>
             )}
           </p>
         )}
@@ -1179,7 +1181,7 @@ export function PlayCourtsSection({ gameDay, participants, games, view, canManag
       <ConfirmDialog
         open={!!finishTarget}
         onOpenChange={(v) => !v && setFinishTarget(null)}
-        title={t('Encerrar a partida da quadra {n}?', { n: finishTarget?.court ?? '' })}
+        title={t('Encerrar a partida da quadra {n}?', { n: qn(finishTarget?.court ?? '') })}
         description={courts > 1
           ? t('Criar a próxima AQUI mantém este grupo nesta quadra. Só encerrar deixa a quadra livre — quando as outras terminarem, "Sortear todas as quadras" mistura todo mundo.')
           : t('A partida atual é encerrada e a próxima entra automaticamente nesta quadra (se houver gente suficiente na ordem).')}
@@ -1247,13 +1249,14 @@ function CourtRow({
   court, game, canManage, kind, onKind, canCreate, onCreate, onFinish, onCancel, onPlayer,
   groups = null, grupoEscolhido, onGrupo,
 }) {
+  const qn = useCourtNumber();
   const busy = !!game;
   return (
     <tr className="border-b border-gray-100 align-middle last:border-0">
       <td className="py-2.5 pr-2">
         <div className="flex flex-col items-start gap-1">
           <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-2xs font-bold ${busy ? 'bg-acid text-ink' : 'bg-gray-100 text-gray-500'}`}>
-            {t('Quadra {n}', { n: court })}
+            {t('Quadra {n}', { n: qn(court) })}
           </span>
           {/* O tipo da PRÓXIMA partida desta quadra. Com a partida em andamento
               ele vale para a seguinte; a atual mostra o próprio tipo no selo. */}
@@ -1262,7 +1265,7 @@ function CourtRow({
               size="xs"
               value={kind}
               onChange={onKind}
-              label={t('Tipo de jogo da quadra {n}', { n: court })}
+              label={t('Tipo de jogo da quadra {n}', { n: qn(court) })}
             />
           ) : (
             <GameKindBadge kind={game ? gameKindOf(game) : kind} />
@@ -1276,7 +1279,7 @@ function CourtRow({
               value={grupoEscolhido}
               groups={groups}
               autoLabel={t('Grupo automático')}
-              label={t('Grupo da próxima partida da quadra {n}', { n: court })}
+              label={t('Grupo da próxima partida da quadra {n}', { n: qn(court) })}
               onChange={onGrupo}
             />
           )}
@@ -1328,6 +1331,7 @@ function CourtRow({
  * cada grupo está no cartão Grupos.
  */
 function PlayForecastByCourt({ forecast }) {
+  const qn = useCourtNumber();
   return (
     <div className="space-y-2 rounded-xl border border-gray-100 bg-paper p-3">
       <div className="flex items-center gap-2">
@@ -1341,7 +1345,7 @@ function PlayForecastByCourt({ forecast }) {
         {forecast.map((b) => (
           <li key={b.court} className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-gray-100 bg-white p-2.5">
             <span className="inline-flex items-center rounded-full bg-paper px-2 py-0.5 text-2xs font-bold text-gray-600">
-              {t('Quadra {n}', { n: b.court })}
+              {t('Quadra {n}', { n: qn(b.court) })}
             </span>
             <span className="text-2xs text-gray-500">{b.free ? t('livre agora') : t('quando liberar')}</span>
             <GameKindBadge kind={b.kind} />
@@ -1456,6 +1460,7 @@ function FinishedGamesList({ games }) {
 }
 
 function ManualPlayGameDialog({ open, onClose, gameDay, participants, view, freeCourts, courtKinds = {} }) {
+  const qn = useCourtNumber();
   const createManual = useCreateManualPlayGame(gameDay.id);
   const [court, setCourt] = useState('');
   const [kind, setKind] = useState(GAME_KIND.DOUBLES);
@@ -1520,7 +1525,7 @@ function ManualPlayGameDialog({ open, onClose, gameDay, participants, view, free
               <Label className="text-xs">{t('Quadra')}</Label>
               <select value={court} onChange={(e) => setCourt(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm">
                 {Array.from({ length: courts }, (_, i) => i + 1).map((c) => (
-                  <option key={c} value={c}>{t('Quadra {n}', { n: c })}{freeCourts.includes(c) ? '' : ` ${t('(ocupada)')}`}</option>
+                  <option key={c} value={c}>{t('Quadra {n}', { n: qn(c) })}{freeCourts.includes(c) ? '' : ` ${t('(ocupada)')}`}</option>
                 ))}
               </select>
             </div>

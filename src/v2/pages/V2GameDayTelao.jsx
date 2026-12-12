@@ -41,6 +41,8 @@
  * de negócio nova mora aqui.
  */
 
+import { useCourtNumber, CourtNumbersContext } from '@/v2/components/games/courtNumbersContext';
+import { courtNumberAt } from '@/core/domain/courtNumbers';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -220,6 +222,7 @@ function Vazio({ children }) {
  *   inteira está olhando seria pior do que um erro discreto.
  */
 function CardEmQuadra({ jogo, comPlacar = true, onJogador = null, acoes = null, grupo = null }) {
+  const qn = useCourtNumber();
   const venc = comPlacar ? winnerSide(jogo) : null;
   const placar = comPlacar ? scoreText(jogo) : null;
   return (
@@ -227,7 +230,7 @@ function CardEmQuadra({ jogo, comPlacar = true, onJogador = null, acoes = null, 
       <div className="mb-3 flex items-center justify-between">
         <span className="flex items-center gap-2">
           <span className="rounded-full bg-acid px-3 py-1 text-sm font-black text-ink">
-            {jogo.court != null ? `QUADRA ${jogo.court}` : 'EM JOGO'}
+            {jogo.court != null ? `QUADRA ${qn(jogo.court)}` : 'EM JOGO'}
           </span>
           <GameKindBadge kind={gameKindOf(jogo)} variant="dark" />
           {grupo && <PlayGroupBadge name={grupo.name} color={grupo.color} variant="dark" />}
@@ -271,16 +274,17 @@ function BotaoTelao({ tone = 'ghost', onClick, disabled, title, children }) {
  * ver que há quadra vaga — e poder criar o jogo dali mesmo.
  */
 function CardQuadraLivre({ court, acoes = null, kind = GAME_KIND.DOUBLES, onKind = null }) {
+  const qn = useCourtNumber();
   return (
     <div className="flex flex-col justify-center rounded-3xl border border-dashed border-white/15 bg-white/[0.02] p-5 landscape:lg:min-h-[14rem] portrait:lg:min-h-[16rem] xl:p-6">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-white/10 px-3 py-1 text-sm font-black text-white/50">
-          {t('QUADRA {n}', { n: court })}
+          {t('QUADRA {n}', { n: qn(court) })}
         </span>
         {/* O tipo da próxima partida desta quadra: quem organiza escolhe; os
             demais só veem o selo quando é de simples. */}
         {onKind
-          ? <GameKindToggle value={kind} onChange={onKind} variant="dark" label={t('Tipo de jogo da quadra {n}', { n: court })} />
+          ? <GameKindToggle value={kind} onChange={onKind} variant="dark" label={t('Tipo de jogo da quadra {n}', { n: qn(court) })} />
           : <GameKindBadge kind={kind} variant="dark" />}
       </div>
       <p className="text-2xl font-bold text-white/30 xl:text-3xl">{t('Livre')}</p>
@@ -290,11 +294,12 @@ function CardQuadraLivre({ court, acoes = null, kind = GAME_KIND.DOUBLES, onKind
 }
 
 function LinhaJogo({ jogo, mostrarRodada }) {
+  const qn = useCourtNumber();
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
       <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-white/40">
         {mostrarRodada && jogo.round != null && <span>{t('Rodada {n}', { n: jogo.round })}</span>}
-        {jogo.court != null && <span>· {t('Quadra {n}', { n: jogo.court })}</span>}
+        {jogo.court != null && <span>· {t('Quadra {n}', { n: qn(jogo.court) })}</span>}
       </div>
       <Lado side={jogo.side_a} variante="linha" />
       <div className="my-1 flex items-center gap-2">
@@ -467,6 +472,7 @@ function OrdemDeParticipacao({
 function ProximaPorQuadra({
   entradas, disponiveis, acoesPorQuadra = null, comGrupos = false,
 }) {
+  const qn = useCourtNumber();
   const comGente = entradas.filter((e) => e.players.length > 0);
   if (comGente.length === 0) {
     // COM grupos "faltam jogadores" seria meia verdade: pode haver gente de
@@ -505,7 +511,7 @@ function ProximaPorQuadra({
                 destaque ? 'bg-acid text-ink' : 'bg-white/10 text-white/50'
               }`}
               >
-                {t('QUADRA {n}', { n: e.court })}
+                {t('QUADRA {n}', { n: qn(e.court) })}
               </span>
               <span className={`text-xs font-bold uppercase tracking-wide ${destaque ? 'text-acid' : 'text-white/40'}`}>
                 {e.free ? t('livre agora') : t('quando liberar')}
@@ -550,6 +556,7 @@ function ProximaPorQuadra({
  * depende de qual partida termina primeiro, o que não dá para saber.
  */
 function ProximaAoVivo({ entradas, disponiveis, acoesPorQuadra = null }) {
+  const qn = useCourtNumber();
   if (entradas.length === 0) {
     return (
       <Vazio>
@@ -583,7 +590,7 @@ function ProximaAoVivo({ entradas, disponiveis, acoesPorQuadra = null }) {
                   destaque ? 'bg-acid text-ink' : 'bg-white/10 text-white/50'
                 }`}
                 >
-                  {t('QUADRA {n}', { n: e.court })}
+                  {t('QUADRA {n}', { n: qn(e.court) })}
                 </span>
                 <span className={`text-xs font-bold uppercase tracking-wide ${destaque ? 'text-acid' : 'text-white/40'}`}>
                   {destaque ? t('livre agora') : t('quando liberar')}
@@ -754,6 +761,7 @@ export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
     }),
     [games, gameDay?.format],
   );
+  const qn = (k) => courtNumberAt(gameDay?.court_numbers, k);
   const ehAoVivo = isAmericanoLiveFormat(gameDay?.format);
   // Rodízio equilibrado (flag `play_smart_rotation`). Declarado ANTES de
   // `playView` de propósito: o useMemo dele lê esta constante durante a
@@ -922,14 +930,14 @@ export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
 
   const criarJogoNaQuadra = (court) => executar(
     () => criarProximo.mutateAsync({ court, ...pedidoDoTipo(court) }),
-    (res) => t('Jogo criado na quadra {n}.', { n: res?.court ?? court }),
+    (res) => t('Jogo criado na quadra {n}.', { n: qn(res?.court ?? court) }),
   );
   const encerrarECriarProxima = (gid, court = null) => executar(
     () => encerrarPartida.mutateAsync({
       gid, createNext: true, ...(court != null ? pedidoDoTipo(court) : {}),
     }),
     (res) => (res?.next
-      ? t('Partida encerrada. Próxima criada na quadra {n}.', { n: res.next.court })
+      ? t('Partida encerrada. Próxima criada na quadra {n}.', { n: qn(res.next.court) })
       : t('Partida encerrada. Não há gente suficiente na fila — a quadra ficou livre.')),
   );
   /** Encerra SEM sortear: libera a quadra para o sorteio da rodada inteira. */
@@ -949,7 +957,7 @@ export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
     (res) => {
       const n = res?.created?.length || 0;
       return n === 1
-        ? t('Partida sorteada na quadra {n}.', { n: res.courts[0] })
+        ? t('Partida sorteada na quadra {n}.', { n: qn(res.courts[0]) })
         : t('{n} partidas sorteadas (quadras {lista}), com os grupos misturados.', { n, lista: res.courts.join(', ') });
     },
   );
@@ -969,11 +977,11 @@ export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
   );
   const gerarAoVivo = (court) => executar(
     () => criarProximoAoVivo.mutateAsync({ court, ...pedidoDoTipo(court) }),
-    (res) => t('Partida sorteada na quadra {n}.', { n: res?.court ?? court }),
+    (res) => t('Partida sorteada na quadra {n}.', { n: qn(res?.court ?? court) }),
   );
   const salvarResultado = ({ gid, court, sets }) => executar(
     () => lancarResultado.mutateAsync({ gid, sets }),
-    t('Resultado salvo. A quadra {n} está livre para a próxima partida.', { n: court }),
+    t('Resultado salvo. A quadra {n} está livre para a próxima partida.', { n: qn(court) }),
   );
   const vincular = (pid, partnerId) => executar(
     () => definirDupla.mutateAsync({ pid, partnerId }),
@@ -1030,6 +1038,7 @@ export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
   // justamente o que precisa ser lido de longe.
 
   return (
+    <CourtNumbersContext.Provider value={gameDay?.court_numbers || null}>
     <div className="flex min-h-[100dvh] flex-col bg-ink text-white">
       <div className="mx-auto flex w-full max-w-[1800px] flex-1 flex-col px-5 py-5 sm:px-8 sm:py-6">
         {/* ⚠️ Dado velho apresentado como ao vivo manda alguém para a quadra
@@ -1342,7 +1351,7 @@ export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
           <ConfirmDialog
             open={!!alvoEncerrar}
             onOpenChange={(v) => !v && setAlvoEncerrar(null)}
-            title={t('Encerrar a partida da quadra {n}?', { n: alvoEncerrar?.court ?? '' })}
+            title={t('Encerrar a partida da quadra {n}?', { n: qn(alvoEncerrar?.court ?? '') })}
             description={quadras > 1
               ? t('Criar a próxima AQUI mantém este grupo nesta quadra. Só encerrar deixa a quadra livre — quando as outras terminarem, "Sortear todas as quadras" mistura todo mundo.')
               : t('A partida atual é encerrada e a próxima entra automaticamente nesta quadra (se houver gente suficiente na ordem).')}
@@ -1416,6 +1425,7 @@ export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
         </>
       )}
     </div>
+    </CourtNumbersContext.Provider>
   );
 }
 
@@ -1428,6 +1438,7 @@ export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
  * um "0" herdado que ninguém percebeu seria pior do que um campo vazio.
  */
 function ResultadoDialog({ alvo, ocupado, onClose, onConfirm }) {
+  const qn = useCourtNumber();
   // Um set por padrão, com "Adicionar set" para quem jogou mais de um.
   const [sets, setSets] = useState([{ a: '', b: '' }]);
 
@@ -1441,7 +1452,7 @@ function ResultadoDialog({ alvo, ocupado, onClose, onConfirm }) {
     <Dialog open={!!alvo} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t('Lançar resultado — quadra {n}', { n: alvo?.court })}</DialogTitle>
+          <DialogTitle>{t('Lançar resultado — quadra {n}', { n: qn(alvo?.court) })}</DialogTitle>
           <DialogDescription>
             {t('A partida vai para as concluídas com este placar e os quatro voltam ao fim da ordem de participação. A quadra fica livre para a próxima.')}
           </DialogDescription>

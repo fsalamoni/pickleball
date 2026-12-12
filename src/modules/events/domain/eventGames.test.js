@@ -127,6 +127,27 @@ describe('eventTelaoPlaylist', () => {
     expect(lista[1].id).toBe('g2');
     expect(eventTelaoPlaylist()).toEqual([]);
   });
+
+  it('a programação junta as modalidades e os dias de jogo de hoje, em ordem de início', () => {
+    const agora = new Date('2026-12-12T09:00:00').getTime();
+    const tarde = new Date('2026-12-12T14:00:00').getTime();
+    const { screens } = eventTelaoScreens({
+      dates: [{ id: 'd', game_day_id: 'g1', date_time: '2026-12-12T14:00:00', note: 'Play da tarde' }],
+      now: agora,
+    });
+    const lista = eventTelaoPlaylist({
+      tournamentSlides: [{ key: 'agenda', kind: 'agenda', rows: [] }, { key: 'proximos:1', kind: 'proximos' }],
+      agendaRows: [{ key: 'm:a', name: 'Mista', startsAt: agora, courts: [1], status: 'andamento' }],
+      screens,
+      now: agora,
+    });
+    // a programação do torneio sozinho sai: a do evento a substitui
+    expect(lista.map((s) => s.key)).toEqual(['proximos:1', 'g:g1', 'agenda']);
+    expect(lista[2].rows.map((r) => [r.key, r.name, r.status])).toEqual([['m:a', 'Mista', 'andamento'], ['g:g1', 'Play da tarde', 'a_comecar']]);
+    expect(lista[1].at).toBe(tarde);
+    // uma parte só: sem programação
+    expect(eventTelaoPlaylist({ screens, now: agora }).map((s) => s.key)).toEqual(['g:g1']);
+  });
 });
 
 describe('eventTelaoScreens', () => {

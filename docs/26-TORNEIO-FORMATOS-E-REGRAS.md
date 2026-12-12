@@ -702,3 +702,38 @@ Ainda na mesma flag: o **Americano em etapas** com número que não fecha (6, 7,
 seguinte dá a vaga a quem perdeu, gravado em `lucky_loser_out`) e a **chave
 de consolação** (quem perde o primeiro jogo disputa uma segunda chave, jogos
 com `bracket: 'cons'`, fora do pódio). Ver `docs/61` §9–§11.
+
+## 17. As quadras do local, modalidade por modalidade (2026-12-12)
+
+🐞 O pedido do Flavio: "nas configurações de cada modalidade, cada uma tem uma
+quadra e todas aparecem como quadra 1. Sendo que são 3 quadras disponíveis e
+cada modalidade será em uma." O agendamento numerava as quadras de cada
+modalidade de 1 em diante, então três modalidades simultâneas iam todas para a
+"Quadra 1" — nos jogos, na chamada, no telão e para os atletas.
+
+- **Campo opcional `tournament_modalities.court_numbers`** (inteiros 1–50): as
+  quadras do LOCAL que a modalidade usa. Com a lista, a contagem de quadras é o
+  tamanho dela e o agendamento (`assignSchedule` → `buildCourts(count, numbers)`)
+  grava `court: "Quadra 3"` e `court_index: 3`. Ausente, tudo como antes
+  (Quadra 1, 2…). **Nada foi migrado.**
+- **Onde se escolhe**: Modalidades → editar → "Quais quadras do local
+  (opcional)" (`ModalityCourtsField`, aceita `3`, `1, 2`, `4-6`). Lista mal
+  digitada diz o que não entendeu e não salva.
+- **Quadra repetida no mesmo horário**: o formulário e o topo da aba avisam
+  (`ModalityCourtConflicts`) quando duas modalidades cujos horários se
+  sobrepõem (`modalityCourtWindow`: data, início e fim; sem fim, só a primeira
+  rodada — início + duração do jogo —, para não acusar a modalidade da manhã e
+  a da tarde) estão na mesma quadra — marcada de propósito ou por padrão (as
+  duas sem lista, ambas na Quadra 1). Encostar não é sobrepor; sem horário não
+  se afirma conflito. É aviso, não bloqueio: pode ser de propósito.
+- **Mudou as quadras depois do sorteio**: ao salvar, os jogos ainda NÃO
+  encerrados passam para as quadras novas (`remapMatchCourts` +
+  `remapModalityMatchCourts`), na mesma posição; jogo encerrado fica onde
+  aconteceu. Se a QUANTIDADE de quadras mudou, nada é remapeado e a tela pede
+  para re-sortear.
+- Duplicar modalidade copia a lista; o controle de linhas do torneio lista as
+  quadras que as modalidades usam (`tournamentCourts`); "Implementar este
+  cenário" (docs/61 §12.4) dá a cada parte do mesmo turno as suas quadras, em
+  sequência.
+- Zero regra nova: `tournament_modalities` não tem lista fechada de campos.
+  Conta das listas no núcleo (`core/domain/courtNumbers.js`).

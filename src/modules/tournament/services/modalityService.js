@@ -33,6 +33,7 @@ import { normalizeTeamConfig } from '../domain/teamFormat.js';
 /** Campos de agendamento mantidos na modalidade. */
 const SCHEDULING_FIELDS = [
   'court_count',
+  'court_numbers',
   'match_duration_minutes',
   'play_date',
   'play_start_time',

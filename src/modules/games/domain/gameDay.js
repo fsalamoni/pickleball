@@ -18,6 +18,21 @@ import { GAME_DAY_FORMAT } from '@/modules/clubs/domain/gameDayFormats.js';
 import { formatDateISO, formatDateShortBR, parseDate } from '@/modules/arenas/domain/calendar.js';
 import { GAME_DAY_MANAGE_MODE } from './gameDayRoles.js';
 import { t, tk } from '@/core/i18n';
+import { normalizeCourtNumbers } from '@/core/domain/courtNumbers.js';
+
+/**
+ * Os números das quadras do LOCAL que o dia usa (docs/25 §17): a quadra k do
+ * dia (`games.court`) se chama pelo k-ésimo número. Ausente = 1…N, como
+ * sempre. Com a lista, a contagem é o tamanho dela (até `MAX_COURTS`).
+ */
+export function normalizeGameDayCourts(input = {}) {
+  const lista = normalizeCourtNumbers(input.court_numbers);
+  const numeros = lista ? lista.slice(0, GAME_DAY_LIMITS.MAX_COURTS) : null;
+  return {
+    court_numbers: numeros,
+    play_courts: numeros ? numeros.length : normalizePlayCourts(input.play_courts),
+  };
+}
 
 /** Visibilidade do dia de jogo. */
 export const GAME_DAY_VISIBILITY = Object.freeze({
@@ -111,7 +126,7 @@ export function normalizeGameDayInput(input = {}, { defaultDate = null } = {}) {
     format: Object.values(GAME_DAY_FORMAT).includes(input.format)
       ? input.format
       : GAME_DAY_FORMAT.AMERICANO,
-    play_courts: normalizePlayCourts(input.play_courts),
+    ...normalizeGameDayCourts(input),
     // Quem conduz as partidas e a lista de participantes. Aditivo e com padrão
     // RESTRITO: um dia de jogo sem o campo é do criador, como sempre foi.
     manage_mode: input.manage_mode === GAME_DAY_MANAGE_MODE.PARTICIPANTS

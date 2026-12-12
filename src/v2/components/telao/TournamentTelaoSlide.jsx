@@ -9,8 +9,10 @@ import { MapPin, Clock } from 'lucide-react';
 import ExceptionBadge, { PhaseExceptionNotes } from '@/modules/tournament/components/ExceptionBadge';
 import V2BracketTree from '@/v2/components/tournament/V2BracketTree';
 import { cn } from '@/core/lib/utils';
-import { t } from '@/core/i18n';
-import { courtLabel, scoreText, setsText, timeText } from './telaoFormat';
+import { t, tk, tn } from '@/core/i18n';
+import { useRelogio } from '@/core/lib/useRelogio';
+import { toTime } from '@/modules/tournament/domain/tournamentBoard';
+import { courtLabel, scoreText, setsText, startsInText, timeText } from './telaoFormat';
 
 function Etiqueta({ m }) {
   return (
@@ -42,21 +44,97 @@ function EmAndamento({ matches }) {
   );
 }
 
-function Proximos({ matches }) {
+/** "Mais N jogos a partir das 15:30" — o que a janela deixou para depois. */
+export function DepoisDaJanela({ slide, className = '' }) {
+  if (!slide?.later) return null;
+  const quando = slide.laterFrom ? timeText(slide.laterFrom) : '';
+  return (
+    <p className={cn('flex items-center gap-2 text-xl text-white/60', className)}>
+      <Clock className="h-5 w-5 shrink-0" aria-hidden="true" />
+      {quando
+        ? tn(slide.later, 'Mais {n} jogo a partir das {hora}.', 'Mais {n} jogos a partir das {hora}.', { hora: quando })
+        : tn(slide.later, 'Mais {n} jogo sem horário definido.', 'Mais {n} jogos sem horário definido.')}
+    </p>
+  );
+}
+
+function Proximos({ slide }) {
+  const { ms: agora } = useRelogio();
+  const matches = slide.matches || [];
+  return (
+    <div className="space-y-4">
+      <ul className="space-y-3">
+        {matches.map((m) => {
+          const hora = toTime(m.scheduled_at);
+          return (
+            <li key={m.id} className="flex items-center gap-5 rounded-2xl border border-white/10 bg-white/5 px-5 py-4">
+              <div className="w-36 shrink-0 text-center">
+                <div className="font-display text-3xl font-black tabular-nums text-white">{timeText(m.scheduled_at) || '—'}</div>
+                {/* Quanto falta: é o que a pessoa no corredor quer saber. */}
+                {!Number.isNaN(hora) && (
+                  <div className={cn('text-base font-semibold', hora <= agora ? 'text-amber-300' : 'text-white/60')}>
+                    {hora < agora - 5 * 60000 ? t('Atrasado') : startsInText(hora, agora)}
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-base text-white/60"><Etiqueta m={m} /></div>
+                <div className="truncate text-2xl font-bold">
+                  {m.side_a_label} <span className="px-2 text-lg font-semibold text-white/40">{t('vs')}</span> {m.side_b_label}
+                </div>
+              </div>
+              {m.court && (
+                <div className="shrink-0 rounded-2xl bg-acid px-4 py-2 text-center font-display text-2xl font-black text-ink">
+                  {courtLabel(m)}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <DepoisDaJanela slide={slide} />
+    </div>
+  );
+}
+
+const SITUACAO = {
+  a_comecar: tk('A começar'),
+  andamento: tk('Em andamento'),
+  encerrada: tk('Encerrada'),
+  // Dia de jogo: o telão não lê os jogos dele, então não afirma se acabou.
+  comecou: tk('Começou'),
+};
+
+/** A programação: cada parte, a hora, as quadras e a situação (docs/14 §6.4). */
+function Agenda({ rows = [] }) {
+  const { ms: agora } = useRelogio();
   return (
     <ul className="space-y-3">
-      {matches.map((m) => (
-        <li key={m.id} className="flex items-center gap-5 rounded-2xl border border-white/10 bg-white/5 px-5 py-4">
-          <div className="w-32 shrink-0 text-center">
-            <div className="font-display text-3xl font-black tabular-nums text-white">{timeText(m.scheduled_at) || '—'}</div>
-            {m.court && <div className="mt-0.5 text-base font-semibold text-acid">{courtLabel(m)}</div>}
+      {rows.map((r) => (
+        <li
+          key={r.key}
+          className={cn(
+            'flex items-center gap-5 rounded-2xl border px-5 py-4',
+            r.status === 'andamento' ? 'border-acid/60 bg-acid/10' : 'border-white/10 bg-white/5',
+            r.status === 'encerrada' && 'opacity-60',
+          )}
+        >
+          <div className="w-36 shrink-0 text-center">
+            <div className="font-display text-3xl font-black tabular-nums">{r.startsAt ? timeText(r.startsAt) : '—'}</div>
+            {r.status === 'a_comecar' && r.startsAt && (
+              <div className="text-base font-semibold text-white/60">{startsInText(r.startsAt, agora)}</div>
+            )}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-base text-white/60"><Etiqueta m={m} /></div>
-            <div className="truncate text-2xl font-bold">
-              {m.side_a_label} <span className="px-2 text-lg font-semibold text-white/40">{t('vs')}</span> {m.side_b_label}
-            </div>
+            <div className="truncate text-2xl font-bold">{r.name || (r.gameDay ? t('Dia de jogo') : t('Modalidade'))}</div>
+            {r.courts?.length > 0 && (
+              <div className="mt-0.5 flex items-center gap-1.5 text-lg text-acid">
+                <MapPin className="h-5 w-5" aria-hidden="true" />
+                {tn(r.courts.length, 'Quadra {lista}', 'Quadras {lista}', { lista: r.courts.join(', ') })}
+              </div>
+            )}
           </div>
+          <span className="shrink-0 rounded-full bg-white/10 px-3 py-1 text-base font-semibold">{t(SITUACAO[r.status])}</span>
         </li>
       ))}
     </ul>
@@ -184,7 +262,8 @@ export default function TournamentTelaoSlide({ slide, board }) {
   const labelById = board?.modalities?.find((m) => m.modality?.id === slide.modalityId)?.labelById;
   switch (slide.kind) {
     case 'andamento': return <EmAndamento matches={slide.matches} />;
-    case 'proximos': return <Proximos matches={slide.matches} />;
+    case 'proximos': return <Proximos slide={slide} />;
+    case 'agenda': return <Agenda rows={slide.rows} />;
     case 'resultados': return <Resultados matches={slide.matches} />;
     case 'classificacao': return <Classificacao slide={slide} />;
     case 'chave': return <Chave slide={slide} labelById={labelById} />;

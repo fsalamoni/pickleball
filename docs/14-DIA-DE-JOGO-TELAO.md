@@ -418,3 +418,52 @@ telas), `tournament/services/telaoService.js` + `hooks/useTournamentTelao.js`
 (a leitura, a mesma do quadro), `events/domain/eventGames.js`
 (`eventTelaoPlaylist`) e as telas em `v2/components/telao/` (`TelaoRotativo`,
 o tocador; `TournamentTelaoSlide`, as telas do torneio; `useTelaoRotation`).
+
+### 6.1 As quadras de verdade (pedido de 2026-12-12)
+
+Com três modalidades no mesmo horário, cada uma numa quadra do local, todas
+apareciam como "Quadra 1": o agendamento numerava as quadras de cada
+modalidade de 1 em diante. Agora a modalidade (`tournament_modalities.court_numbers`)
+e o dia de jogo (`game_days.court_numbers`) podem dizer **quais quadras do
+local** usam (campo "Quais quadras do local", aceita `3`, `1, 2` ou `4-6`).
+Os jogos, a chamada, a previsão, o telão e o controle de linhas mostram esses
+números. Detalhes em docs/26 §17 (torneio) e docs/25 §17 (dia de jogo).
+
+### 6.2 Próximos jogos: só os que estão perto
+
+A tela "Próximos" (rodando ou no painel fixo) mostra só os jogos que começam
+dentro da **janela** escolhida em Ajustes → "Próximos jogos: até quanto tempo
+à frente": 30, 45, 60 (padrão), 90 ou 120 min, ou "Todos". Os atrasados
+sempre aparecem; jogo sem horário, num torneio que tem horários, fica para
+depois. O que ficou de fora é DITO na própria tela: "Mais 12 jogos a partir
+das 14:00". Sem nenhum jogo na janela, a tela continua, só com essa frase —
+nunca some calada. Conta: `categorizeBoardMatches(…, { now, windowMinutes })`
+(`tournament/domain/tournamentBoard.js`), que devolve `later` e `laterFrom`.
+
+### 6.3 As partes que começam mais tarde aparecem de tempos em tempos
+
+Uma modalidade que ainda não começou (`modalityStartsAt`: o primeiro jogo
+marcado ou a data/hora de início dela) e um dia de jogo do evento que começa
+depois da janela são **partes distantes**. Elas não rodam o tempo todo: entram
+numa passada a cada N minutos (Ajustes → "Partes que começam mais tarde":
+sempre, ou a cada 5, 10 (padrão), 15 ou 30 min) e, quando entram, mostram
+"Começa às 14:00 · em 3 h". Perto da hora (dentro da janela), voltam a rodar
+como as outras. Conta pura em `core/domain/telaoRotation.js`
+(`slideStartsAt`, `isDistantSlide`, `rotationPlaylist`); o tocador guarda
+quando a última passada terminou e só a fecha ao sair da última tela distante
+(nenhuma tela some no meio).
+
+### 6.4 A programação do dia e o "em quanto tempo"
+
+Com duas partes ou mais, o telão ganha a tela **Programação** (`kind: 'agenda'`):
+uma linha por modalidade (e, no evento, por dia de jogo de hoje), com a hora de
+início, as quadras e a situação (a começar · em andamento · encerrada; o dia de
+jogo, que o telão não acompanha jogo a jogo, diz só "começou") —
+`tournamentAgendaRows` + `agendaSlide` (`telaoSlides.js`) e, no evento,
+`eventTelaoPlaylist`. Os próximos jogos dizem quanto falta ("em 25 min",
+`startsInText`), e a faixa "Seu próximo jogo" do atleta também, nas três horas
+anteriores ao jogo; no telão, jogo com mais de 5 min de atraso aparece como "Atrasado".
+
+**Zero banco** nos ajustes: `?janela=` e `?distantes=` juntam-se a
+`rodar`/`tempo`/`telas` na URL (**contrato de link**) e na preferência por
+pessoa.

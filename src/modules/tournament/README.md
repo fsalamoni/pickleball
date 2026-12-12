@@ -242,7 +242,20 @@ modalidade por `computeModalityRankingStructured(id, preloaded)`, sem reler). Em
 "Rodar as telas", `domain/telaoSlides.js` (`buildTournamentTelaoSlides`, `TELAO_PAGE`)
 divide o quadro em telas — em andamento, próximos, resultados, classificação por grupo
 (paginada) e chave por fase — e o tocador `v2/components/telao/TelaoRotativo.jsx` as
-roda. Zero banco: os ajustes vão na URL (`rodar`, `tempo`, `telas`) e no navegador.
+roda. Zero banco: os ajustes vão na URL (`rodar`, `tempo`, `telas`, `janela`,
+`distantes`) e no navegador. A janela dos próximos sai de `categorizeBoardMatches`
+(`now`, `windowMinutes` → `later`/`laterFrom`); a modalidade que ainda não começou
+leva `startsAt` (`modalityStartsAt`) e a Programação é `tournamentAgendaRows` +
+`agendaSlide` (docs/14 §6.2–6.4).
+
+## Quadras do local por modalidade (docs/26 §17)
+
+`tournament_modalities.court_numbers` (opcional) diz quais quadras do local a
+modalidade usa: `buildCourts(count, numbers)` e `assignSchedule` gravam o número
+do local; `modalityCourtWindow` + `findCourtConflicts` (`core/domain/courtNumbers.js`)
+apontam quadra repetida no mesmo horário; `remapMatchCourts` +
+`matchService.remapModalityMatchCourts` (hook `useRemapModalityCourts`) levam os
+jogos não encerrados para as quadras novas. Tela: `v2/components/tournament/ModalityCourts.jsx`.
 
 ## Exceção à regra do Americano (flag `format_exceptions`)
 

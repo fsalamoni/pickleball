@@ -561,3 +561,11 @@ Ver `docs/25-DIA-DE-JOGO-COMO-MODULO.md` §8.
   (`orderBy('created_at_ms')` + `limit`, sem índice composto; corta nos 500
   mais recentes), `useAllGameDaysForAdmin` e o domínio `adminGameDays.js`.
 - Detalhes em `docs/15-DIA-DE-JOGO-PERMISSOES.md` §2 e `docs/25-DIA-DE-JOGO-COMO-MODULO.md` §14.
+
+## Quadras do local (docs/25 §17)
+
+`game_days.court_numbers` (opcional, `normalizeGameDayCourts` em `domain/gameDay.js`)
+diz quais quadras do local o dia usa. Os jogos seguem gravando o índice do dia; o
+rótulo sai de `useCourtNumber()` (`v2/components/games/courtNumbersContext.js`, que o
+`GameDayModule` e o telão preenchem). Mudar só a contagem para outro tamanho apaga a
+lista (`updateGameDay`).

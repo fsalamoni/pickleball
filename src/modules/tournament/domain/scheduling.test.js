@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { findCourtConflicts } from '@/core/domain/courtNumbers';
 import {
   normalizeSchedulingConfig,
   normalizeTimeString,
@@ -6,6 +7,8 @@ import {
   buildStartAtISO,
   computeWindowSlots,
   buildCourts,
+  modalityCourtWindow,
+  remapMatchCourts,
   assignSchedule,
   DEFAULT_COURT_COUNT,
   DEFAULT_MATCH_DURATION_MINUTES,
@@ -39,6 +42,7 @@ describe('normalizeSchedulingConfig', () => {
     });
     expect(ok).toEqual({
       court_count: 2,
+      court_numbers: null,
       match_duration_minutes: 40,
       play_date: '2026-06-20',
       play_start_time: '14:00',
@@ -108,6 +112,49 @@ describe('buildCourts', () => {
     expect(courts).toHaveLength(3);
     expect(courts[0]).toEqual({ id: 'court-1', name: 'Quadra 1', index: 1 });
     expect(courts[2].name).toBe('Quadra 3');
+  });
+
+  it('com os números do local, as quadras são as do local (e a contagem segue a lista)', () => {
+    expect(buildCourts(1, [3, 5])).toEqual([
+      { id: 'court-3', name: 'Quadra 3', index: 3 },
+      { id: 'court-5', name: 'Quadra 5', index: 5 },
+    ]);
+    const cfg = normalizeSchedulingConfig({ court_count: 1, court_numbers: '2, 4' });
+    expect(cfg.court_count).toBe(2);
+    expect(cfg.court_numbers).toEqual([2, 4]);
+  });
+});
+
+describe('quadras do local: janela, conflito e troca dos jogos já marcados', () => {
+  it('a modalidade dá janela e quadras; sem horário, fica fora da conta', () => {
+    const w = modalityCourtWindow({ id: 'm', name: 'Mista', court_count: 1, play_date: '2026-12-12', play_start_time: '09:00', play_end_time: '12:00' });
+    expect(w.courts).toEqual([1]);
+    expect(w.explicit).toBe(false);
+    expect(w.end - w.start).toBe(3 * 3600_000);
+    expect(Number.isNaN(modalityCourtWindow({ id: 'x' }).start)).toBe(true);
+  });
+
+  it('sem hora de fim, conta só a primeira rodada: manhã e tarde não conflitam', () => {
+    const manha = modalityCourtWindow({ id: 'a', name: 'A', play_date: '2026-12-12', play_start_time: '09:00', match_duration_minutes: 30 });
+    const tarde = modalityCourtWindow({ id: 'b', name: 'B', play_date: '2026-12-12', play_start_time: '14:00' });
+    const junto = modalityCourtWindow({ id: 'c', name: 'C', play_date: '2026-12-12', play_start_time: '09:00' });
+    expect(manha.end - manha.start).toBe(30 * 60000);
+    expect(findCourtConflicts([manha, tarde])).toEqual([]);
+    expect(findCourtConflicts([manha, junto])).toHaveLength(1);
+  });
+
+  it('troca a k-ésima quadra pela k-ésima nova, sem mexer no que acabou', () => {
+    const jogos = [
+      { id: 'a', status: 'scheduled', court_index: 1 },
+      { id: 'b', status: 'finished', court_index: 1 },
+      { id: 'c', status: 'in_progress', court_index: 2 },
+    ];
+    expect(remapMatchCourts(jogos, { court_count: 2 }, { court_numbers: [3, 4] })).toEqual([
+      { id: 'a', court: 'Quadra 3', court_index: 3 },
+      { id: 'c', court: 'Quadra 4', court_index: 4 },
+    ]);
+    // Outra contagem: não há correspondência honesta.
+    expect(remapMatchCourts(jogos, { court_count: 2 }, { court_numbers: [3] })).toBeNull();
   });
 });
 

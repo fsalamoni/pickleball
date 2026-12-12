@@ -433,6 +433,10 @@ masculina ou aberta), a faixa oficial de nível quando o grupo é exatamente
 uma, o limite de vagas no tamanho do grupo e o agendamento do turno (quadras,
 duração do jogo, data, início e fim). O nome vai ao banco em português:
 "Turno · Categoria · faixa · Formato" (o turno só quando há mais de um).
+As partes do MESMO turno jogam ao mesmo tempo, então cada uma recebe as suas
+quadras do local em sequência (`court_numbers`: a primeira 1, a segunda 2 e 3…),
+na modalidade e no dia de jogo — antes todas nasciam na "Quadra 1"
+(docs/26 §17, docs/25 §17).
 
 A gravação é `planner/services/plannerApplyService.js`, pelos **mesmos
 caminhos** de "Novo jogo": o torneio do evento pelo servidor

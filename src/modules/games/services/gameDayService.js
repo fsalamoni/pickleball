@@ -22,7 +22,7 @@ import { createAuditLog } from '@/core/services/auditService';
 import { notifyUsers, NOTIFICATION_TYPE } from '@/core/services/notificationService';
 import {
   normalizeGameDayInput, gameDayCreationDate, computeMemberUids, GAME_DAY_STATUS,
-  GD_PARTICIPANT_SOURCE, isPublicGameDay, GAME_DAY_VISIBILITY,
+  GD_PARTICIPANT_SOURCE, isPublicGameDay, GAME_DAY_VISIBILITY, normalizePlayCourts,
 } from '../domain/gameDay.js';
 import { GAME_DAY_MANAGE_MODE } from '../domain/gameDayRoles.js';
 import { isClubGameDay } from '../domain/clubGameDay.js';
@@ -250,8 +250,17 @@ export async function updateGameDay(id, patch, actor) {
   const erro = ['title', 'date', 'time'].find((k) => k in patch && errors[k]);
   if (erro) throw new Error(errors[erro]);
   const editable = {};
-  ['title', 'visibility', 'date', 'time', 'location', 'city', 'state', 'notes', 'format', 'play_courts', 'manage_mode']
+  ['title', 'visibility', 'date', 'time', 'location', 'city', 'state', 'notes', 'format', 'play_courts', 'court_numbers', 'manage_mode']
     .forEach((k) => { if (k in patch) editable[k] = value[k]; });
+  // Quadras do local (docs/25 §17): com os números, a contagem é a da lista.
+  // Mudar só a CONTAGEM para outra que não a da lista solta os números (eles
+  // não correspondem mais) — nunca deixa os dois divergindo.
+  if ('court_numbers' in patch) editable.play_courts = value.play_courts;
+  else if ('play_courts' in patch && Array.isArray(current.court_numbers)
+    && normalizePlayCourts(patch.play_courts) !== current.court_numbers.length) {
+    editable.play_courts = normalizePlayCourts(patch.play_courts);
+    editable.court_numbers = null;
+  }
   // Escolha de quem cria: enviar (ou não) os resultados ao DUPR. `null` = vale o padrão.
   if ('dupr_submit' in patch) editable.dupr_submit = typeof patch.dupr_submit === 'boolean' ? patch.dupr_submit : null;
   // O controle de linhas NÃO passa por aqui: é quadra por quadra, em

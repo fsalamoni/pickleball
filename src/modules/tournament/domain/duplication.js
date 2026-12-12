@@ -86,6 +86,7 @@ export function duplicatedModalityFields(modality = {}) {
     scoring_override: modality.scoring_override || null,
     stages: modality.stages,
     court_count: modality.court_count,
+    court_numbers: modality.court_numbers || null,
     match_duration_minutes: modality.match_duration_minutes,
     play_date: modality.play_date,
     play_start_time: modality.play_start_time,

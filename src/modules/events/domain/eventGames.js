@@ -164,7 +164,9 @@ export function eventTelaoScreens({ tournament = null, dates = [], now = Date.no
     .filter((d) => typeof d?.game_day_id === 'string' && d.game_day_id)
     .map((d) => ({ d, at: Date.parse(d.date_time) }))
     .sort((a, b) => (Number.isNaN(a.at) ? Infinity : a.at) - (Number.isNaN(b.at) ? Infinity : b.at))
-    .forEach(({ d, at }) => screens.push({ key: `g:${d.game_day_id}`, kind: 'game_day', id: d.game_day_id, at: Number.isNaN(at) ? null : at }));
+    .forEach(({ d, at }) => screens.push({
+      key: `g:${d.game_day_id}`, kind: 'game_day', id: d.game_day_id, at: Number.isNaN(at) ? null : at, name: d.note || null,
+    }));
   const dia = (ms) => new Date(ms).toDateString();
   const hoje = screens.findIndex((x) => x.kind === 'game_day' && x.at != null && dia(x.at) === dia(now));
   return { screens, initial: hoje >= 0 ? hoje : 0 };
@@ -176,14 +178,26 @@ export function eventTelaoScreens({ tournament = null, dates = [], now = Date.no
  * vazias) e, depois, o telão de cada dia de jogo de HOJE — o que está
  * acontecendo. Dia de jogo de outra data fica nos botões, fora da rotação.
  *
- * @param {{ tournamentSlides?: object[], screens?: object[], now?: number }} fontes
+ * A PROGRAMAÇÃO do dia (docs/14 §6.4) junta as modalidades do torneio
+ * (`agendaRows`, de `tournamentAgendaRows`) e os dias de jogo de hoje, e só
+ * aparece com duas partes ou mais.
+ *
+ * @param {{ tournamentSlides?: object[], agendaRows?: object[], screens?: object[], now?: number }} fontes
  *   `screens`: as telas de `eventTelaoScreens`.
  * @returns {object[]} telas `{ key, kind, … }`; dia de jogo é `kind: 'dia_de_jogo'`
  */
-export function eventTelaoPlaylist({ tournamentSlides = [], screens = [], now = Date.now() } = {}) {
+export function eventTelaoPlaylist({ tournamentSlides = [], agendaRows = [], screens = [], now = Date.now() } = {}) {
   const dia = (ms) => new Date(ms).toDateString();
-  const hoje = (screens || [])
-    .filter((s) => s.kind === 'game_day' && s.at != null && dia(s.at) === dia(now))
-    .map((s) => ({ key: s.key, kind: 'dia_de_jogo', id: s.id, at: s.at }));
-  return [...(tournamentSlides || []), ...hoje];
+  const deHoje = (screens || []).filter((s) => s.kind === 'game_day' && s.at != null && dia(s.at) === dia(now));
+  const hoje = deHoje.map((s) => ({ key: s.key, kind: 'dia_de_jogo', id: s.id, at: s.at }));
+  const linhas = [
+    ...(agendaRows || []),
+    ...deHoje.map((s) => ({
+      key: s.key, name: s.name || null, gameDay: true, startsAt: s.at, courts: [],
+      // O telão do evento não lê os jogos do dia: começado não é "em andamento".
+      status: s.at > now ? 'a_comecar' : 'comecou',
+    })),
+  ].sort((a, b) => (a.startsAt ?? Infinity) - (b.startsAt ?? Infinity));
+  const agenda = linhas.length >= 2 ? [{ key: 'agenda', kind: 'agenda', rows: linhas }] : [];
+  return [...(tournamentSlides || []).filter((s) => s.kind !== 'agenda'), ...hoje, ...agenda];
 }

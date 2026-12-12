@@ -919,6 +919,19 @@ responde **"Em que turno você joga?"** na aba Participantes e no convite por
 link — só a organização vê as respostas. Ver `docs/61-SUGESTAO-E-EXCECOES.md`
 §12, §12.4 e §12.5.
 
+### 12.4b Quadras e telão de um evento com partes ao mesmo tempo (2026-12-12)
+
+- Cada modalidade e cada dia de jogo do evento pode dizer **quais quadras do
+  local** usa (`court_numbers`): a modalidade na aba Modalidades do torneio
+  (com aviso de quadra repetida no mesmo horário, docs/26 §17), o dia de jogo
+  no cartão de configurações (docs/25 §17). "Implementar este cenário" já
+  reparte as quadras entre as partes do mesmo turno.
+- O **telão do evento** mostra só os próximos jogos dentro da janela escolhida
+  (padrão 60 min), roda as partes que começam mais tarde de tempos em tempos
+  (padrão a cada 10 min, com "Começa às 14:00 · em 3 h") e ganha a
+  **Programação** do dia: as modalidades e os dias de jogo de hoje, com hora,
+  quadras e situação (`eventTelaoPlaylist`, docs/14 §6.2–6.4). Zero banco.
+
 ### 12.5 Desligada
 
 Nada é criado (a ação recusa `create`), a aba volta a ser **Datas** e a página

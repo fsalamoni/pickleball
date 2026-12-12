@@ -19,15 +19,19 @@ export const tournamentLineHost = (tid, courtId) => `${TOURNAMENT_LINE_COL}/${to
 export const tournamentLinePage = (tid, courtId = null) => `/torneios/${tid}/linhas${courtId ? `?quadra=${encodeURIComponent(courtId)}` : ''}`;
 
 /**
- * As quadras do torneio: o maior número de quadras configurado nas
- * modalidades (no mínimo 1), mais qualquer quadra que já tenha documento.
- * @param {Array<{ court_count?: number }>} modalities
+ * As quadras do torneio: as que as modalidades usam — os números do local
+ * (`court_numbers`, docs/26 §17) ou 1…N —, sem repetir, mais qualquer quadra
+ * que já tenha documento. Sem modalidade, a Quadra 1.
+ * @param {Array<{ court_count?: number, court_numbers?: number[] }>} modalities
  * @param {Array<{ court_id: string }>} [existing]
  */
 export function tournamentCourts(modalities, existing = []) {
-  const max = Math.max(1, ...(modalities || []).map((m) => Number(m?.court_count) || 0));
-  const courts = buildCourts(max);
-  const ids = new Set(courts.map((c) => c.id));
+  const courts = [];
+  const ids = new Set();
+  const lista = (modalities || []).length ? modalities : [{ court_count: 1 }];
+  lista.forEach((m) => buildCourts(Number(m?.court_count) || 1, m?.court_numbers).forEach((c) => {
+    if (!ids.has(c.id)) { ids.add(c.id); courts.push(c); }
+  }));
   for (const d of existing || []) {
     if (!isTournamentCourtId(d?.court_id) || ids.has(d.court_id)) continue;
     const n = Number(d.court_id.slice(6));

@@ -35,6 +35,7 @@ vi.mock('@/modules/tournament/hooks/useTournament', () => ({
   useUpdateModality: () => ({ mutateAsync: h.updateSpy, isPending: false }),
   useDeleteModality: () => ({ mutateAsync: h.deleteSpy, isPending: false }),
   useClearStaleSingleGroupMarkers: () => ({ mutateAsync: h.clearSpy, isPending: false }),
+  useRemapModalityCourts: () => ({ mutateAsync: vi.fn(async () => ({ moved: 0, kept: 0 })), isPending: false }),
 }));
 // Sub-componentes pesados do formulário não interessam a este teste.
 vi.mock('@/modules/tournament/components/PhasesEditor', () => ({ default: () => null }));

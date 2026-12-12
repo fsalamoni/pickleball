@@ -34,7 +34,7 @@ import TelaoRotativo from '@/v2/components/telao/TelaoRotativo';
 import TournamentTelaoSlide from '@/v2/components/telao/TournamentTelaoSlide';
 import { useTelaoRotation } from '@/v2/components/telao/useTelaoRotation';
 import { courtLabel, scoreText, timeText, telaoSlideLabel } from '@/v2/components/telao/telaoFormat';
-import { t } from '@/core/i18n';
+import { t, tn } from '@/core/i18n';
 import ExceptionBadge from '@/modules/tournament/components/ExceptionBadge';
 
 /** O telão de um torneio só não tem dia de jogo para rodar. */
@@ -52,12 +52,18 @@ export default function Telao({ tournamentId: idDoEvento } = {}) {
   const rodando = !embutido && settings.on;
   const { data, isLoading, isError, dataUpdatedAt } = useTournamentTelao(tournamentId, { standings: rodando });
 
-  const board = useMemo(() => categorizeBoardMatches(data?.matches || []), [data]);
-  const slides = useMemo(
-    () => (rodando ? slidesOfKinds(buildTournamentTelaoSlides(data), settings.kinds) : []),
-    [rodando, data, settings.kinds],
-  );
   const { hora, ms: agoraMs } = useRelogio();
+  // A janela dos próximos (docs/14 §6.2) vale também no painel de sempre.
+  const board = useMemo(
+    () => categorizeBoardMatches(data?.matches || [], { now: agoraMs, windowMinutes: settings.window }),
+    [data, agoraMs, settings.window],
+  );
+  const slides = useMemo(
+    () => (rodando
+      ? slidesOfKinds(buildTournamentTelaoSlides(data, { now: agoraMs, windowMinutes: settings.window }), settings.kinds)
+      : []),
+    [rodando, data, settings.kinds, settings.window, agoraMs],
+  );
   const { suportado: podeManterAcesa, ativo: telaAcesa } = useWakeLock(true);
 
   // ⚠️ A decisão sai do domínio, não de `isError` cru: com o quadro em mãos a
@@ -208,7 +214,7 @@ export default function Telao({ tournamentId: idDoEvento } = {}) {
                   <Clock className="h-5 w-5" /> {t('Próximos')}
                 </h2>
                 <div className="space-y-2">
-                  {board.upcoming.length === 0 ? (
+                  {board.upcoming.length === 0 && board.later === 0 ? (
                     <p className="text-gray-500">{t('Sem próximos jogos.')}</p>
                   ) : board.upcoming.map((m) => (
                     <div key={m.id} className="rounded-2xl border border-white/10 bg-white/5 p-3">
@@ -224,6 +230,13 @@ export default function Telao({ tournamentId: idDoEvento } = {}) {
                       <div className="truncate text-lg text-gray-300">{m.side_b_label}</div>
                     </div>
                   ))}
+                  {board.later > 0 && (
+                    <p className="text-sm text-gray-400">
+                      {board.laterFrom
+                        ? tn(board.later, 'Mais {n} jogo a partir das {hora}.', 'Mais {n} jogos a partir das {hora}.', { hora: timeText(board.laterFrom) })
+                        : tn(board.later, 'Mais {n} jogo sem horário definido.', 'Mais {n} jogos sem horário definido.')}
+                    </p>
+                  )}
                 </div>
               </section>
 

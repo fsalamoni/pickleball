@@ -39,8 +39,19 @@ export function telaoSlideLabel(slide) {
     case 'classificacao': return `${t('Classificação')} · ${slide.modalityName}${fase}${pagina}`;
     case 'chave': return `${t('Chave')} · ${slide.modalityName}${fase}`;
     case 'dia_de_jogo': return t('Dia de jogo');
+    case 'agenda': return t('Programação');
     default: return '';
   }
+}
+
+/** Quanto falta: "agora", "em 25 min", "em 2 h", "em 1 h 30 min". */
+export function startsInText(ms, now) {
+  const min = Math.round((Number(ms) - Number(now)) / 60000);
+  if (!Number.isFinite(min) || min <= 0) return t('agora');
+  if (min < 60) return t('em {n} min', { n: min });
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? t('em {h} h {m} min', { h, m }) : t('em {h} h', { h });
 }
 
 export function timeText(value) {

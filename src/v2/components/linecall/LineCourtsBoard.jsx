@@ -54,7 +54,7 @@ export default function LineCourtsBoard({ courts, docs, staff, camera = staff, p
           const d = docs[c.id];
           const on = d?.line_control === true;
           const layout = layoutById(d?.line_control_layout);
-          const nome = t('Quadra {n}', { n: c.index });
+          const nome = t('Quadra {n}', { n: c.label ?? c.index });
           return (
             <li key={c.id} className={cn('rounded-2xl border p-3', on ? 'border-acid/40 bg-acid/10' : 'border-gray-100')}>
               <div className="flex items-center justify-between gap-3">

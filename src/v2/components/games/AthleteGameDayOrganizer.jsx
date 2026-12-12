@@ -1,3 +1,4 @@
+import { useCourtNumber } from '@/v2/components/games/courtNumbersContext';
 import React, { useMemo, useState } from 'react';
 import { useDesfazivel } from '@/v2/ui/useDesfazivel';
 import { toast } from 'sonner';
@@ -676,6 +677,7 @@ function GamesSection({ gameDay, participants, isOwner }) {
 }
 
 function GameRow({ gdId, game, isOwner }) {
+  const qn = useCourtNumber();
   const updateGame = useUpdateGameDayGame(gdId);
   const deleteGame = useDeleteGameDayGame(gdId);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -688,7 +690,7 @@ function GameRow({ gdId, game, isOwner }) {
     <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white p-2.5 text-sm">
       {game.court != null && (
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-bold ${game.court === 1 ? 'bg-acid text-ink' : 'bg-gray-100 text-gray-500'}`}>
-          Q{game.court}
+          Q{qn(game.court)}
         </span>
       )}
       <GameKindBadge kind={gameKindOf(game)} className="shrink-0" />

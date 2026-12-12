@@ -68,6 +68,7 @@ import {
   clearStaleSingleGroupMarkers,
   setLuckyLoser,
   setConsolationException,
+  remapModalityMatchCourts,
 } from '../services/matchService';
 import {
   runDraw,
@@ -360,6 +361,20 @@ export function useUpdateModality(tournamentId) {
   return useMutation({
     mutationFn: ({ id, updates }) => updateModality(id, updates, user),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['modalities', tournamentId] }),
+  });
+}
+
+/** Os jogos já marcados vão para as quadras novas da modalidade (docs/26 §17). */
+export function useRemapModalityCourts(tournamentId) {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modalityId, before, after }) => remapModalityMatchCourts(modalityId, before, after, user),
+    onSuccess: (_r, { modalityId }) => {
+      qc.invalidateQueries({ queryKey: ['matches', modalityId] });
+      qc.invalidateQueries({ queryKey: ['all-matches', modalityId] });
+      qc.invalidateQueries({ queryKey: ['telao', tournamentId] });
+    },
   });
 }
 

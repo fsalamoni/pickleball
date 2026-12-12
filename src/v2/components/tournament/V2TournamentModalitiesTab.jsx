@@ -8,7 +8,10 @@ import {
   useDeleteModality,
   useUpdateModality,
   useClearStaleSingleGroupMarkers,
+  useRemapModalityCourts,
 } from '@/modules/tournament/hooks/useTournament';
+import { courtNumbersText, normalizeCourtNumbers } from '@/core/domain/courtNumbers';
+import { ModalityCourtsField, ModalityCourtConflicts, ModalityCourtsBadge } from '@/v2/components/tournament/ModalityCourts';
 import {
   MODALITY_FORMAT,
   MODALITY_FORMAT_LABELS,
@@ -31,6 +34,7 @@ import {
   DEFAULT_MATCH_DURATION_MINUTES,
   MAX_COURT_COUNT,
   computeWindowSlots,
+  buildCourts,
 } from '@/modules/tournament/domain/scheduling';
 import { normalizePhases, validatePhases, defaultPhase, hasSingleGroupStage } from '@/modules/tournament/domain/phases';
 import { formatScoringSummary } from '@/modules/tournament/domain/scoring';
@@ -43,7 +47,7 @@ import DuprSubmitChoice from '@/v2/components/rating/DuprSubmitChoice';
 import { V2Badge, V2Button, V2EmptyState, V2Surface, V2ErrorState } from '@/v2/ui/primitives';
 import { V2NumberInput } from '@/v2/ui/V2NumberInput';
 import { AdaptedClassField, AdaptedModalityBadge, useAdaptedOptions } from '@/v2/components/federations/adapted/AdaptedModality';
-import { t, fmtLista } from '@/core/i18n';
+import { t, tn, fmtLista } from '@/core/i18n';
 import { levelBracketOptions } from '@/core/domain/levelBrackets';
 import { NumberInput } from '@/components/ui/input';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
@@ -52,6 +56,10 @@ import { FEATURE_FLAG } from '@/core/featureFlags';
 const TournamentPlannerDialog = lazy(() => import('@/v2/components/planner/TournamentPlannerDialog'));
 
 const PREVIEW_PLAYER_COUNT = 8;
+
+/** As quadras da modalidade mudaram (números ou contagem)? */
+const quadrasDe = (m) => buildCourts(m?.court_count, m?.court_numbers).map((c) => c.index).join(',');
+const courtsChanged = (antes, depois) => quadrasDe(antes) !== quadrasDe(depois);
 
 const emptyForm = {
   name: '',  format: MODALITY_FORMAT.DOUBLES,
@@ -66,6 +74,7 @@ const emptyForm = {
   seed_count: 0,
   phases: [defaultPhase(MODALITY_FORMAT.DOUBLES, true)],
   court_count: DEFAULT_COURT_COUNT,
+  court_numbers_text: '',
   match_duration_minutes: DEFAULT_MATCH_DURATION_MINUTES,
   play_date: '',
   play_start_time: '',
@@ -97,6 +106,7 @@ function buildFormState(modality) {
     seed_count: stage.seed_count || 0,
     phases: normalizePhases(modality.stages),
     court_count: modality.court_count || DEFAULT_COURT_COUNT,
+    court_numbers_text: courtNumbersText(modality.court_numbers),
     match_duration_minutes: modality.match_duration_minutes || DEFAULT_MATCH_DURATION_MINUTES,
     play_date: modality.play_date || '',
     play_start_time: modality.play_start_time || '',
@@ -152,7 +162,9 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   // à modalidade em edição (a limpeza só roda ao salvar uma edição).
   const clearGroupsMutation = useClearStaleSingleGroupMarkers(editingModality?.id);
   const isEditing = Boolean(editingModality);
-  const saving = createMutation.isPending || updateMutation.isPending;
+  const remapCourts = useRemapModalityCourts(tournament.id);
+  const numerosDoForm = normalizeCourtNumbers(form.court_numbers_text);
+  const saving = createMutation.isPending || updateMutation.isPending || remapCourts.isPending;
 
   function set(field, value) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -281,7 +293,9 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       max_entries: form.has_unlimited_entries ? null : (Number(form.max_entries) || DEFAULT_MAX_ENTRIES),
       entry_fee_cents: Math.round(Number(form.entry_fee_brl) * 100) || 0,
       stages,
-      court_count: Number(form.court_count) || DEFAULT_COURT_COUNT,
+      // Com os números do local, a contagem é o tamanho da lista (docs/26 §17).
+      court_count: normalizeCourtNumbers(form.court_numbers_text)?.length || Number(form.court_count) || DEFAULT_COURT_COUNT,
+      court_numbers: normalizeCourtNumbers(form.court_numbers_text),
       match_duration_minutes: Number(form.match_duration_minutes) || DEFAULT_MATCH_DURATION_MINUTES,
       play_date: form.play_date || null,
       play_start_time: form.play_start_time || null,
@@ -300,6 +314,17 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       if (isEditing) {
         await updateMutation.mutateAsync({ id: editingModality.id, updates: payload });
         toast.success(t('Modalidade atualizada.'));
+        // As quadras mudaram: os jogos já marcados vão para as novas (a
+        // k-ésima antiga vira a k-ésima nova). Falha aqui não desfaz o salvar.
+        if (courtsChanged(editingModality, payload)) {
+          try {
+            const { moved, kept } = await remapCourts.mutateAsync({ modalityId: editingModality.id, before: editingModality, after: payload });
+            if (moved > 0) toast.success(tn(moved, '{n} jogo passou para a quadra nova.', '{n} jogos passaram para as quadras novas.', { n: moved }));
+            if (kept > 0) toast.message(tn(kept, '{n} jogo já sorteado continua na quadra antiga: a quantidade de quadras mudou. Re-sorteie para usar as novas.', '{n} jogos já sorteados continuam nas quadras antigas: a quantidade de quadras mudou. Re-sorteie para usar as novas.', { n: kept }));
+          } catch {
+            toast.message(t('Modalidade salva, mas os jogos já sorteados não mudaram de quadra agora. Salve de novo para tentar.'));
+          }
+        }
         // Auto-correção (opção "a"): se alguma fase salva é GRUPO ÚNICO, remove
         // resíduos de sorteios antigos (marcadores `m.group` + docs de grupo
         // órfãos) para o dado nunca ficar inconsistente. A rotina é idempotente
@@ -501,12 +526,22 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
             </div>
             <div className="space-y-2 md:col-span-1">
               <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Quadras')}</label>
-              <NumberInput type="number" min="1" max={MAX_COURT_COUNT} value={form.court_count} onChange={(e) => set('court_count', e.target.value)} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30" />
+              {/* Com os números do local, a contagem é a da lista: os dois nunca divergem. */}
+              <NumberInput type="number" min="1" max={MAX_COURT_COUNT} value={numerosDoForm ? numerosDoForm.length : form.court_count} disabled={Boolean(numerosDoForm)} onChange={(e) => set('court_count', e.target.value)} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30 disabled:text-gray-500" />
             </div>
             <div className="space-y-2 md:col-span-1">
               <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Min/Jogo')}</label>
               <NumberInput type="number" min="10" max="180" step="5" value={form.match_duration_minutes} onChange={(e) => set('match_duration_minutes', e.target.value)} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30" />
             </div>
+          </div>
+          <div className="mt-4">
+            <ModalityCourtsField
+              value={form.court_numbers_text}
+              onChange={(v) => set('court_numbers_text', v)}
+              form={{ ...form, id: editingModality?.id, court_count: Number(form.court_count) || DEFAULT_COURT_COUNT }}
+              others={modalities.filter((m) => m.id !== editingModality?.id)}
+              tournament={tournament}
+            />
           </div>
         </V2Surface>
 
@@ -559,6 +594,8 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       ) : modalities.length === 0 ? (
         <V2EmptyState icon={Layers} title={t('Nenhuma modalidade')} description={t('Comece criando a primeira modalidade para abrir inscrições.')} />
       ) : (
+        <div className="space-y-4">
+        {isAdmin && <ModalityCourtConflicts modalities={modalities} tournament={tournament} />}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {modalities.map((m) => (
             <V2Surface key={m.id} className="flex flex-col p-5 sm:p-6">
@@ -589,6 +626,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
                       {m.play_start_time && m.play_end_time ? `–${m.play_end_time}` : ''}
                       {m.play_date ? ` · ${m.play_date}` : ''}
                     </div>
+                    <ModalityCourtsBadge modality={m} />
                     {Array.isArray(m.stages) && m.stages.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {m.stages.map((stage, index) => (
@@ -609,6 +647,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
               </div>
             </V2Surface>
           ))}
+        </div>
         </div>
       )}
 

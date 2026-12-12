@@ -104,7 +104,9 @@ describe('detecção da bola', () => {
 
 describe('quadra por quadra no dia de jogo', () => {
   it('as quadras do dia: play_courts, as dos jogos e as já configuradas, sem repetir', () => {
-    expect(gameDayLineCourts({ play_courts: 2 })).toEqual([{ id: 'court-1', index: 1 }, { id: 'court-2', index: 2 }]);
+    expect(gameDayLineCourts({ play_courts: 2 })).toEqual([{ id: 'court-1', index: 1, label: 1 }, { id: 'court-2', index: 2, label: 2 }]);
+    // Com as quadras do local (docs/25 §17), o rótulo é o número do local.
+    expect(gameDayLineCourts({ play_courts: 2, court_numbers: [3, 4] }).map((c) => c.label)).toEqual([3, 4]);
     // Sem play_courts ⇒ ao menos uma quadra; jogo na quadra 4 e configuração na 6 entram.
     expect(gameDayLineCourts({}, { games: [{ court: 4 }, { court: 'x' }, { court: 0 }], docs: [{ id: 'court-6' }, { id: 'lixo' }] })
       .map((c) => c.index)).toEqual([1, 4, 6]);

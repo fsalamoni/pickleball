@@ -66,6 +66,9 @@ describe('implementar um cenário', () => {
     expect(acoes[0].modality.gender_category).toBe('female');
     expect(acoes[1].kind).toBe(PLAN_ACTION.GAME_DAY);
     expect(acoes[1].gameDay).toMatchObject({ date_time: '2026-12-20T19:00', format: 'americano_live', play_courts: 2 });
+    // ao mesmo tempo, cada parte nas suas quadras do local (docs/26 §17)
+    expect(acoes[0].modality.court_numbers).toEqual([1]);
+    expect(acoes[1].gameDay.court_numbers).toEqual([2, 3]);
     expect(acoes[1].people).toHaveLength(4);
     expect(actionsSummary(acoes)).toMatchObject({ modalities: 1, gameDays: 1, registrations: 0, pairsLater: 1 });
   });

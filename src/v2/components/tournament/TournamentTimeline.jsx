@@ -33,6 +33,8 @@ import V2BracketTree from './V2BracketTree';
 import V2Collapsible from './V2Collapsible';
 import { cn } from '@/core/lib/utils';
 import { fmtData, t, tn } from '@/core/i18n';
+import { useRelogio } from '@/core/lib/useRelogio';
+import { startsInText } from '@/v2/components/telao/telaoFormat';
 
 const MAX_ACOMPANHADOS = 10;
 
@@ -453,9 +455,12 @@ export function MyNextMatchStrip({ tournament, onOpen }) {
   const tl = useMemo(() => (data.eu ? buildPersonalTimeline({
     people: [data.eu], registrations: data.registrations, matches: data.matches, modalities: data.modalities, tournament,
   }) : null), [data.eu, data.registrations, data.matches, data.modalities, tournament]);
+  const { ms: agora } = useRelogio();
   if (data.isError || !tl?.next) return null;
   const n = tl.next;
   const adversario = n.perspective === 'a' ? n.sideB.label : n.sideA.label;
+  // "em 25 min": quem está na arena quer saber quanto falta, não só a hora.
+  const falta = !n.live && n.at != null && n.at > agora && n.at - agora <= 3 * 3600000 ? startsInText(n.at, agora) : null;
   return (
     <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-acid/40 bg-acid/10 p-4" role="status">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink text-acid" aria-hidden>
@@ -468,7 +473,8 @@ export function MyNextMatchStrip({ tournament, onOpen }) {
             n.at != null ? tituloDoDia({ at: n.at }).split(' · ')[0] + ` ${hora(n.at)}` : t('Horário a definir'),
             n.modalityName,
             n.roundLabel,
-          ].join(' · ')}
+            falta,
+          ].filter(Boolean).join(' · ')}
         </p>
         <p className="truncate text-sm text-gray-600">
           {n.court && <><MapPin className="mr-1 inline h-3.5 w-3.5" aria-hidden />{n.court} · </>}
