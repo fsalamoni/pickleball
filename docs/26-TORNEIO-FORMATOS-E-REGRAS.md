@@ -721,10 +721,11 @@ modalidade de 1 em diante, então três modalidades simultâneas iam todas para 
   digitada diz o que não entendeu e não salva.
 - **Quadra repetida no mesmo horário**: o formulário e o topo da aba avisam
   (`ModalityCourtConflicts`) quando duas modalidades cujos horários se
-  sobrepõem (`modalityCourtWindow`: data e hora de início + jogos × duração ÷
-  quadras) estão na mesma quadra — marcada de propósito ou por padrão (as duas
-  sem lista, ambas na Quadra 1). Encostar não é sobrepor; sem horário não se
-  afirma conflito. É aviso, não bloqueio: pode ser de propósito.
+  sobrepõem (`modalityCourtWindow`: data, início e fim; sem fim, só a primeira
+  rodada — início + duração do jogo —, para não acusar a modalidade da manhã e
+  a da tarde) estão na mesma quadra — marcada de propósito ou por padrão (as
+  duas sem lista, ambas na Quadra 1). Encostar não é sobrepor; sem horário não
+  se afirma conflito. É aviso, não bloqueio: pode ser de propósito.
 - **Mudou as quadras depois do sorteio**: ao salvar, os jogos ainda NÃO
   encerrados passam para as quadras novas (`remapMatchCourts` +
   `remapModalityMatchCourts`), na mesma posição; jogo encerrado fica onde

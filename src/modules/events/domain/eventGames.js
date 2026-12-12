@@ -194,7 +194,8 @@ export function eventTelaoPlaylist({ tournamentSlides = [], agendaRows = [], scr
     ...(agendaRows || []),
     ...deHoje.map((s) => ({
       key: s.key, name: s.name || null, gameDay: true, startsAt: s.at, courts: [],
-      status: s.at > now ? 'a_comecar' : 'andamento',
+      // O telão do evento não lê os jogos do dia: começado não é "em andamento".
+      status: s.at > now ? 'a_comecar' : 'comecou',
     })),
   ].sort((a, b) => (a.startsAt ?? Infinity) - (b.startsAt ?? Infinity));
   const agenda = linhas.length >= 2 ? [{ key: 'agenda', kind: 'agenda', rows: linhas }] : [];

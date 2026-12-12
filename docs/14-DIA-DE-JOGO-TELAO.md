@@ -457,11 +457,12 @@ quando a última passada terminou e só a fecha ao sair da última tela distante
 
 Com duas partes ou mais, o telão ganha a tela **Programação** (`kind: 'agenda'`):
 uma linha por modalidade (e, no evento, por dia de jogo de hoje), com a hora de
-início, as quadras e a situação (a começar · em andamento · encerrada) —
+início, as quadras e a situação (a começar · em andamento · encerrada; o dia de
+jogo, que o telão não acompanha jogo a jogo, diz só "começou") —
 `tournamentAgendaRows` + `agendaSlide` (`telaoSlides.js`) e, no evento,
 `eventTelaoPlaylist`. Os próximos jogos dizem quanto falta ("em 25 min",
 `startsInText`), e a faixa "Seu próximo jogo" do atleta também, nas três horas
-anteriores ao jogo.
+anteriores ao jogo; no telão, jogo com mais de 5 min de atraso aparece como "Atrasado".
 
 **Zero banco** nos ajustes: `?janela=` e `?distantes=` juntam-se a
 `rodar`/`tempo`/`telas` na URL (**contrato de link**) e na preferência por

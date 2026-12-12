@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { findCourtConflicts } from '@/core/domain/courtNumbers';
 import {
   normalizeSchedulingConfig,
   normalizeTimeString,
@@ -131,6 +132,15 @@ describe('quadras do local: janela, conflito e troca dos jogos já marcados', ()
     expect(w.explicit).toBe(false);
     expect(w.end - w.start).toBe(3 * 3600_000);
     expect(Number.isNaN(modalityCourtWindow({ id: 'x' }).start)).toBe(true);
+  });
+
+  it('sem hora de fim, conta só a primeira rodada: manhã e tarde não conflitam', () => {
+    const manha = modalityCourtWindow({ id: 'a', name: 'A', play_date: '2026-12-12', play_start_time: '09:00', match_duration_minutes: 30 });
+    const tarde = modalityCourtWindow({ id: 'b', name: 'B', play_date: '2026-12-12', play_start_time: '14:00' });
+    const junto = modalityCourtWindow({ id: 'c', name: 'C', play_date: '2026-12-12', play_start_time: '09:00' });
+    expect(manha.end - manha.start).toBe(30 * 60000);
+    expect(findCourtConflicts([manha, tarde])).toEqual([]);
+    expect(findCourtConflicts([manha, junto])).toHaveLength(1);
   });
 
   it('troca a k-ésima quadra pela k-ésima nova, sem mexer no que acabou', () => {

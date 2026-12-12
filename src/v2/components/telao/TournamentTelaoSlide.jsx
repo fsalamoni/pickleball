@@ -73,7 +73,7 @@ function Proximos({ slide }) {
                 {/* Quanto falta: é o que a pessoa no corredor quer saber. */}
                 {!Number.isNaN(hora) && (
                   <div className={cn('text-base font-semibold', hora <= agora ? 'text-amber-300' : 'text-white/60')}>
-                    {startsInText(hora, agora)}
+                    {hora < agora - 5 * 60000 ? t('Atrasado') : startsInText(hora, agora)}
                   </div>
                 )}
               </div>
@@ -101,6 +101,8 @@ const SITUACAO = {
   a_comecar: tk('A começar'),
   andamento: tk('Em andamento'),
   encerrada: tk('Encerrada'),
+  // Dia de jogo: o telão não lê os jogos dele, então não afirma se acabou.
+  comecou: tk('Começou'),
 };
 
 /** A programação: cada parte, a hora, as quadras e a situação (docs/14 §6.4). */

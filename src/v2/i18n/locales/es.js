@@ -793,6 +793,7 @@ export default {
   "Uma modalidade ou um dia de jogo que só começa depois desse prazo aparece de tempos em tempos, com a hora de início. Perto da hora, volta a rodar como as outras.": "Una modalidad o un día de juego que solo empieza después de ese plazo aparece de vez en cuando, con la hora de inicio. Cerca de la hora, vuelve a rotar como las demás.",
   "Começa às {hora} · {falta}": "Empieza a las {hora} · {falta}",
   "Programação": "Programación",
+  "Começou": "Empezó",
   "em {n} min": "en {n} min",
   "em {h} h {m} min": "en {h} h {m} min",
   "em {h} h": "en {h} h",

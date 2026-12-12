@@ -793,6 +793,7 @@ export default {
   "Uma modalidade ou um dia de jogo que só começa depois desse prazo aparece de tempos em tempos, com a hora de início. Perto da hora, volta a rodar como as outras.": "A category or game day that only starts after that window shows up from time to time, with its start time. Close to the time, it rotates like the others again.",
   "Começa às {hora} · {falta}": "Starts at {hora} · {falta}",
   "Programação": "Schedule",
+  "Começou": "Started",
   "em {n} min": "in {n} min",
   "em {h} h {m} min": "in {h} h {m} min",
   "em {h} h": "in {h} h",

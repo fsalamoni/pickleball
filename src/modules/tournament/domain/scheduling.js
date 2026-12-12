@@ -163,11 +163,15 @@ export function modalityCourtWindow(modality, fallbackDate = null) {
   const cfg = normalizeSchedulingConfig(modality || {});
   const ini = buildStartAtISO(cfg.play_date, cfg.play_start_time, fallbackDate);
   const fim = buildStartAtISO(cfg.play_date, cfg.play_end_time, fallbackDate);
+  const start = ini ? Date.parse(ini) : NaN;
+  // Sem hora de fim, só a primeira rodada é certa: uma modalidade da manhã e
+  // outra da tarde, sem fim marcado, NÃO são "o mesmo horário".
+  const end = fim ? Date.parse(fim) : start + cfg.match_duration_minutes * 60000;
   return {
     key: modality?.id || '',
     label: modality?.name || '',
-    start: ini ? Date.parse(ini) : NaN,
-    end: fim ? Date.parse(fim) : NaN,
+    start,
+    end,
     courts: buildCourts(cfg.court_count, cfg.court_numbers).map((c) => c.index),
     explicit: Boolean(cfg.court_numbers),
   };
