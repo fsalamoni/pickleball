@@ -53,6 +53,7 @@ import WithdrawalExceptionPanel from '@/v2/components/tournament/WithdrawalExcep
 import LateArrivalExceptionPanel from '@/v2/components/tournament/LateArrivalExceptionPanel';
 import ConsolationExceptionPanel from '@/v2/components/tournament/ConsolationExceptionPanel';
 import ExceptionBadge from '@/modules/tournament/components/ExceptionBadge';
+import GroupSwapSelect from '@/v2/components/tournament/GroupSwapSelect';
 import { americanoComplementOf } from '@/modules/tournament/domain/americanoExceptions';
 import { t, fmtData, fmtLista } from '@/core/i18n';
 
@@ -766,6 +767,7 @@ function ModalityDrawBlock({ tournament, modality, isAdmin }) {
           modality={modality}
           labelById={labelById}
           hasPlayedScores={playedCount > 0}
+          matches={matches}
           onClose={() => setGroupsEditorOpen(false)}
         />
       )}
@@ -813,7 +815,7 @@ function SideCell({ ids, rawSide, labelById, isAdmin, onSubstitute }) {
   );
 }
 
-function GroupsEditorDialog({ tournament, modality, labelById, hasPlayedScores, onClose }) {
+function GroupsEditorDialog({ tournament, modality, labelById, hasPlayedScores, matches = [], onClose }) {
   const { data: groups = [], isLoading } = useStageGroups(modality.id, 0);
   const moveMutation = useMoveParticipantBetweenGroups();
   const [pendingMove, setPendingMove] = useState(null);
@@ -855,6 +857,7 @@ function GroupsEditorDialog({ tournament, modality, labelById, hasPlayedScores, 
           <DialogTitle>{t('Editar grupos · {name}', { name: modality.name })}</DialogTitle>
           <DialogDescription>
             {t('Mova jogadores entre os grupos. Ao mover, os jogos da fase são regerados com a nova composição')}{hasPlayedScores ? t(' — os placares já lançados nesta fase serão perdidos') : ''}.
+            {' '}{t('Para trocar duas pessoas de grupo, use "Trocar com…": só os jogos delas são refeitos, nos mesmos horários e quadras.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -874,8 +877,19 @@ function GroupsEditorDialog({ tournament, modality, labelById, hasPlayedScores, 
                     <p className="text-xs text-gray-500">{t('Grupo vazio')}</p>
                   ) : (
                     g.participants.map((pid) => (
-                      <div key={pid} className="flex items-center justify-between gap-2">
-                        <span className="min-w-0 truncate text-sm">{labelById.get(pid) || pid}</span>
+                      <div key={pid} className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="min-w-0 flex-1 truncate text-sm">{labelById.get(pid) || pid}</span>
+                        <GroupSwapSelect
+                          tournamentId={tournament.id}
+                          modalityId={modality.id}
+                          stageIndex={0}
+                          groups={groups}
+                          matches={matches}
+                          entrant={{ id: pid, members: [pid] }}
+                          groupName={g.name}
+                          labelOf={(e) => labelById.get(e.id) || e.id}
+                          disabled={moveMutation.isPending}
+                        />
                         <V2Select
                           className="h-8 shrink-0 px-2 text-xs"
                           value={g.name}

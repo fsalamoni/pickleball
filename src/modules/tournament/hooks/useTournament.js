@@ -75,6 +75,7 @@ import {
   redrawGroupMatchesKeepingGroups,
   getStageGroups,
   moveParticipantBetweenGroups,
+  swapGroupEntrants,
 } from '../services/drawService';
 import {
   runPhaseDraw,
@@ -721,6 +722,24 @@ export function useMoveParticipantBetweenGroups() {
     mutationFn: (params) => moveParticipantBetweenGroups(params, user),
     onSuccess: (_data, params) => {
       qc.invalidateQueries({ queryKey: ['stage-groups', params.modalityId] });
+      qc.invalidateQueries({ queryKey: ['matches', params.modalityId] });
+      qc.invalidateQueries({ queryKey: ['all-matches', params.modalityId] });
+      qc.invalidateQueries({ queryKey: ['matches-tournament', params.tournamentId] });
+      qc.invalidateQueries({ queryKey: ['ranking', params.modalityId] });
+      qc.invalidateQueries({ queryKey: ['ranking-structured', params.modalityId] });
+    },
+  });
+}
+
+/** Troca duas pessoas de grupo (fase única ou em várias fases) — docs/26 §18. */
+export function useSwapGroupEntrants() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (params) => swapGroupEntrants(params, user),
+    onSuccess: (_data, params) => {
+      qc.invalidateQueries({ queryKey: ['stage-groups', params.modalityId] });
+      qc.invalidateQueries({ queryKey: ['phase-groups', params.modalityId] });
       qc.invalidateQueries({ queryKey: ['matches', params.modalityId] });
       qc.invalidateQueries({ queryKey: ['all-matches', params.modalityId] });
       qc.invalidateQueries({ queryKey: ['matches-tournament', params.tournamentId] });

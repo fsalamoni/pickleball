@@ -4,7 +4,9 @@
  * agendamento automático dos jogos em quadras e horários.
  */
 
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import {
+  collection, doc, getDocs, query, where, writeBatch, serverTimestamp,
+} from 'firebase/firestore';
 import { db } from '@/core/config/firebase';
 import { createAuditLog } from '@/core/services/auditService';
 import { logger } from '@/core/lib/logger';
@@ -15,7 +17,10 @@ import { stageFormatCompatibility } from '../domain/formatExplain.js';
 import { normalizePhase, plannedGroupCount } from '../domain/phases.js';
 import { balancedParticipantOrder, levelRank } from '../domain/seeding.js';
 import { listRegistrations } from './registrationService.js';
-import { persistMatches, clearStaleSingleGroupMarkers, assertCanDiscardStageMatches } from './matchService.js';
+import {
+  persistMatches, clearStaleSingleGroupMarkers, assertCanDiscardStageMatches, listAllMatchesForModality,
+} from './matchService.js';
+import { planGroupSwap, rebuiltSwapMatch } from '../domain/groupSwap.js';
 import { getModality } from './modalityService.js';
 import { getTournament } from './tournamentService.js';
 import {
@@ -460,4 +465,82 @@ export async function moveParticipantBetweenGroups(params, actor) {
   });
 
   return { matches: draw.matches.length, scheduleWarnings: scheduleWarnings || [] };
+}
+
+/**
+ * TROCA duas pessoas de grupo numa fase já sorteada (docs/26 §18): A vai para
+ * o grupo de B e B para o de A, cada um no lugar do outro. Refaz SÓ os jogos
+ * de A e de B nos dois grupos — mesmos horários e quadras, sem placar —; os
+ * demais jogos (e placares) dos dois grupos e os outros grupos ficam como
+ * estão. Vale para a fase única e para as fases da modalidade em várias fases
+ * (os dois formatos de grupo gravado são lidos por `planGroupSwap`). Grava
+ * tudo num lote só.
+ *
+ * Recusa com o torneio bloqueado e quando a fase seguinte já foi gerada (a
+ * classificação desta fase já foi usada para formá-la).
+ *
+ * @param {{ tournamentId: string, modalityId: string, stageIndex?: number, aId: string, bId: string }} params
+ * @param {object} actor
+ * @returns {Promise<{ from: string, to: string, rebuilt: number, reset: number, kept: number }>}
+ */
+export async function swapGroupEntrants(params, actor) {
+  const { tournamentId, modalityId, stageIndex = 0, aId, bId } = params;
+  const etapa = Number(stageIndex);
+  const modality = await getModality(modalityId);
+  if (!modality) throw new Error(t('Modalidade não encontrada.'));
+  if (modality.tournament_id !== tournamentId) throw new Error(t('Modalidade não pertence ao torneio.'));
+  const tournament = await getTournament(tournamentId);
+  if (tournament?.results_locked) {
+    throw new Error(t('Torneio bloqueado: desbloqueie as alterações para refazer os jogos.'));
+  }
+
+  const snap = await getDocs(query(
+    collection(db, 'tournament_groups'),
+    where('modality_id', '==', modalityId),
+    where('stage_index', '==', etapa),
+  ));
+  const docsGrupo = snap.docs.map((d) => ({ ref: d.ref, data: d.data() }));
+
+  const todos = await listAllMatchesForModality(modalityId);
+  if (todos.some((m) => Number(m.stage_index ?? 0) > etapa)) {
+    throw new Error(t('A fase seguinte já foi gerada com a classificação desta. Para trocar alguém de grupo, desfaça a fase seguinte antes.'));
+  }
+  const jogos = todos.filter((m) => Number(m.stage_index ?? 0) === etapa);
+
+  const plano = planGroupSwap(docsGrupo.map((d) => d.data), jogos, aId, bId);
+  if (!plano.ok) throw new Error(plano.error);
+
+  const batch = writeBatch(db);
+  plano.groups.forEach((g) => {
+    const alvo = docsGrupo.find((d) => d.data.name === g.name);
+    const campos = { participants: g.participants };
+    if (Array.isArray(alvo.data.entrants) && alvo.data.entrants.length > 0) campos.entrants = g.entrants;
+    batch.update(alvo.ref, campos);
+  });
+  plano.matches.forEach((r) => {
+    batch.set(doc(db, 'tournament_matches', r.old.id), {
+      ...rebuiltSwapMatch(r.old, r.side_a_ids, r.side_b_ids),
+      created_at: r.old.created_at || serverTimestamp(),
+      updated_at: serverTimestamp(),
+    });
+  });
+  await batch.commit();
+
+  await createAuditLog({
+    action: 'group_entrants_swapped',
+    actor,
+    details: {
+      tournament_id: tournamentId,
+      modality_id: modalityId,
+      stage_index: etapa,
+      a: aId,
+      b: bId,
+      from: plano.from,
+      to: plano.to,
+      rebuilt: plano.matches.length,
+      reset: plano.reset,
+    },
+  });
+
+  return { from: plano.from, to: plano.to, rebuilt: plano.matches.length, reset: plano.reset, kept: plano.kept };
 }

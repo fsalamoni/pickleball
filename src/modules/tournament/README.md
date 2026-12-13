@@ -257,6 +257,17 @@ apontam quadra repetida no mesmo horário; `remapMatchCourts` +
 `matchService.remapModalityMatchCourts` (hook `useRemapModalityCourts`) levam os
 jogos não encerrados para as quadras novas. Tela: `v2/components/tournament/ModalityCourts.jsx`.
 
+## Trocar duas pessoas de grupo (docs/26 §18)
+
+Editar grupos → "Trocar com…" (`v2/components/tournament/GroupSwapSelect.jsx`,
+nos DOIS ramos da aba de sorteio — guarda `torneioRegras.test.js`). A conta é
+`planGroupSwap` (`domain/groupSwap.js`): cada um no lugar do outro, só os jogos
+dos dois são refeitos (mesmo id, horário e quadra, sem placar —
+`rebuiltSwapMatch`); os demais jogos e grupos ficam. Gravação num lote só em
+`drawService.swapGroupEntrants` (hook `useSwapGroupEntrants`); recusa com o
+torneio bloqueado ou a fase seguinte já gerada. "Mover para" (que regera a
+fase inteira) segue como era.
+
 ## Exceção à regra do Americano (flag `format_exceptions`)
 
 O Americano que não fecha (N com resto 2 ou 3 na divisão por 4) pode usar o

@@ -38,6 +38,7 @@ import WithdrawalExceptionPanel from '@/v2/components/tournament/WithdrawalExcep
 import LateArrivalExceptionPanel from '@/v2/components/tournament/LateArrivalExceptionPanel';
 import ConsolationExceptionPanel from '@/v2/components/tournament/ConsolationExceptionPanel';
 import ExceptionBadge from './ExceptionBadge';
+import GroupSwapSelect from '@/v2/components/tournament/GroupSwapSelect';
 import { stageSupportsAdvance } from '@/modules/tournament/domain/progression';
 import { etapasProgress, etapasResumo, etapaBotaoTexto } from '@/modules/tournament/domain/americanoEtapas';
 import { CollapsibleSection } from '@/components/ui/collapsible-section';
@@ -497,6 +498,7 @@ function PhaseSection({
           groups={groups}
           labelById={labelById}
           hasPlayedScores={playedCount > 0}
+          matches={matches}
           onClose={() => setGroupsEditorOpen(false)}
         />
       )}
@@ -544,7 +546,7 @@ function SideCell({ ids, rawSide, labelById, isAdmin, onSubstitute }) {
   );
 }
 
-function PhaseGroupsEditorDialog({ tournament, modality, stageIndex, groups, labelById, hasPlayedScores, onClose }) {
+function PhaseGroupsEditorDialog({ tournament, modality, stageIndex, groups, labelById, hasPlayedScores, matches = [], onClose }) {
   const moveMutation = useMovePhaseEntrant();
   const [pendingMove, setPendingMove] = useState(null);
   const groupNames = groups.map((g) => g.name);
@@ -590,6 +592,7 @@ function PhaseGroupsEditorDialog({ tournament, modality, stageIndex, groups, lab
           <DialogTitle>{t('Editar grupos · {name}', { name: modality.name })}</DialogTitle>
           <DialogDescription>
             {t('Mova participantes entre os grupos desta fase. Ao mover, os jogos da fase são regerados com a nova composição')}{hasPlayedScores ? t(' — os placares já lançados nesta fase serão perdidos') : ''}.
+            {' '}{t('Para trocar duas pessoas de grupo, use "Trocar com…": só os jogos delas são refeitos, nos mesmos horários e quadras.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -610,8 +613,19 @@ function PhaseGroupsEditorDialog({ tournament, modality, stageIndex, groups, lab
                       <p className="text-xs text-gray-400">{t('Grupo vazio')}</p>
                     ) : (
                       entrants.map((e) => (
-                        <div key={e.id} className="flex items-center justify-between gap-2">
-                          <span className="min-w-0 truncate text-sm">{entrantLabel(e)}</span>
+                        <div key={e.id} className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="min-w-0 flex-1 truncate text-sm">{entrantLabel(e)}</span>
+                          <GroupSwapSelect
+                            tournamentId={tournament.id}
+                            modalityId={modality.id}
+                            stageIndex={stageIndex}
+                            groups={groups}
+                            matches={matches}
+                            entrant={e}
+                            groupName={g.name}
+                            labelOf={entrantLabel}
+                            disabled={moveMutation.isPending}
+                          />
                           <select
                             className="h-8 shrink-0 rounded-md border border-input bg-background px-2 text-xs"
                             value={g.name}
