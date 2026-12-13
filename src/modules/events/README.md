@@ -126,6 +126,11 @@ Ajuda: sete artigos e sete guias dos eventos (`help/domain/helpCenter.js` e
   regra. Ninguém se marca como pago (`declare` só informa); pagamento,
   estorno, dispensa e cancelamento são da organização e dos tesoureiros, com
   motivo e auditoria, e o estorno nunca apaga o pagamento.
+- **Corrigir guarda o antes** (docs/59 §6 e §7.1): `pay_edit` (pagamento) e
+  `entry_edit` (lançamento, só no evento — na `FedLedgerTab` o lápis aparece
+  só com `isEventScope`) exigem motivo, gravam a versão de antes em `edits[]`
+  e `editor_uids` (para a exclusão de conta). Estornado e contas fechadas não
+  se corrigem; previsto segue previsto.
 - **Quem paga por outros diz quem são** (docs/59 §6.1): `event_dues.people`
   e `covered_uids`; uma conta só fica paga em UM lugar (o servidor confere em
   `choose`, `staff_set` e `reopen`), quem foi incluído é avisado e vê

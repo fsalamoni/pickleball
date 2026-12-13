@@ -1655,8 +1655,28 @@ const PSEUDO_SPECS = Object.freeze([
   { label: 'Participações de outras pessoas em eventos (ficam, sem o nome)', col: 'event_dues', wheres: [['covered_uids', 'array-contains']], patch: (d, uid) => { const people = patchArrayItems(d.people, uid, { idKeys: ['uid'], name: ['name'], label: REMOVED_USER }); return people ? { people } : null; } },
   // Contas do evento (docs/59 §7): o lançamento é do evento e fica; sai o nome de quem lançou, estornou ou deu baixa.
   {
-    label: 'Lançamentos nas contas de eventos (ficam, sem o nome)', col: 'event_ledger', wheres: [['created_by', '=='], ['voided_by', '=='], ['settled_by', '==']],
-    patch: (d, uid) => patchFlatFields(d, uid, [{ idField: 'created_by', name: ['created_by_name'] }, { idField: 'voided_by', name: ['voided_by_name'] }, { idField: 'settled_by', name: ['settled_by_name'] }], REMOVED_USER),
+    label: 'Lançamentos nas contas de eventos (ficam, sem o nome)', col: 'event_ledger', wheres: [['created_by', '=='], ['voided_by', '=='], ['settled_by', '=='], ['editor_uids', 'array-contains']],
+    patch: (d, uid) => {
+      const p = patchFlatFields(d, uid, [{ idField: 'created_by', name: ['created_by_name'] }, { idField: 'voided_by', name: ['voided_by_name'] }, { idField: 'settled_by', name: ['settled_by_name'] }, { idField: 'edited_by', name: ['edited_by_name'] }], REMOVED_USER) || {};
+      // As correções (docs/59 §7.1) ficam no histórico, sem o nome de quem corrigiu.
+      const edits = patchArrayItems(d.edits, uid, { idKeys: ['by'], name: ['by_name'], label: REMOVED_USER });
+      if (edits) p.edits = edits;
+      return Object.keys(p).length ? p : null;
+    },
+  },
+  // Quem corrigiu um pagamento de participação (docs/59 §6): a correção fica, sem o nome.
+  {
+    label: 'Correções de pagamentos em eventos (ficam, sem o nome)', col: 'event_dues', wheres: [['editor_uids', 'array-contains']],
+    patch: (d, uid) => {
+      let mudou = false;
+      const payments = (Array.isArray(d.payments) ? d.payments : []).map((p) => {
+        const edits = patchArrayItems(p && p.edits, uid, { idKeys: ['by'], name: ['by_name'], label: REMOVED_USER });
+        if (!edits) return p;
+        mudou = true;
+        return { ...p, edits };
+      });
+      return mudou ? { payments } : null;
+    },
   },
   // Administradores de evento (docs/59 §8): a pessoa sai da lista; o evento fica.
   { label: 'Administração de eventos de clube', col: 'event_admins', wheres: [['uids', 'array-contains']], patch: (d, uid) => (Array.isArray(d.uids) && d.uids.includes(uid) ? { uids: d.uids.filter((u) => u !== uid) } : null) },

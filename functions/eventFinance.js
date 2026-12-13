@@ -115,6 +115,7 @@ function paraTela(d, cfg, now) {
     payments: (d.payments || []).map((p) => ({
       id: p.id, amount_cents: p.amount_cents, method: p.method, note: p.note || '', at_ms: p.at_ms, by_name: p.by_name || '',
       reverted_ms: p.reverted_ms || null, reverted_reason: p.reverted_reason || '',
+      edits: (Array.isArray(p.edits) ? p.edits : []).map((x) => ({ at_ms: x.at_ms || 0, by_name: x.by_name || '', reason: x.reason || '', before: x.before || {} })),
     })),
     declared_ms: d.declared_ms || null,
     declared_note: d.declared_note || '',
@@ -254,6 +255,8 @@ function lancamentoParaTela(e) {
     counterparty: e.counterparty || '', status: e.status, void_reason: e.void_reason || '', planned: e.planned === true,
     planned_amount_cents: e.planned_amount_cents || null, settled_ms: e.settled_ms || null,
     document: e.document ? { name: e.document.name } : null, created_by_name: e.created_by_name || '', created_at_ms: e.created_at_ms || 0,
+    // As correções (docs/59 §7.1), da mais antiga à mais nova: o que era antes, quem mudou e por quê.
+    edits: (Array.isArray(e.edits) ? e.edits : []).map((x) => ({ at_ms: x.at_ms || 0, by_name: x.by_name || '', reason: x.reason || '', changed: x.changed || [], before: x.before || {} })),
   };
 }
 
@@ -459,6 +462,51 @@ async function revert(ctx, actor, data, { alvo, cfg, staff }) {
   return { ok: true, due: paraTela({ id: ref.id, ...d }, cfg, ctx.now) };
 }
 
+/** Quantas correções cada lançamento ou pagamento guarda (as mais novas). */
+const EDITS_MAX = 20;
+
+/**
+ * CORRIGIR um pagamento registrado (valor, forma, observação), com motivo: a
+ * versão de antes fica no próprio pagamento (`edits[]`), a situação da
+ * participação é refeita e quem pagou é avisado quando o valor muda.
+ * Estornado não se corrige (o estorno já o tirou da conta).
+ */
+async function payEdit(ctx, actor, data, { alvo, cfg, staff }) {
+  exigeStaff(staff);
+  exigeAberto(cfg);
+  const razao = motivo(data.reason);
+  const { ref, due } = await lerDue(ctx, alvo, data.dueId);
+  const pagamentos = (due.payments || []).map((p) => ({ ...p }));
+  const p = pagamentos.find((x) => x.id === data.paymentId);
+  if (!p || p.reverted_ms) falha('not-found', 'Pagamento não encontrado.');
+  const valor = Math.trunc(Number(data.amount_cents));
+  if (!(valor > 0 && valor <= P.PRICE_MAX_CENTS)) falha('invalid-argument', 'Valor inválido.');
+  if (!P.PAY_METHODS.includes(data.method)) falha('invalid-argument', 'Forma de pagamento inválida.');
+  const nota = texto(data.note, 200);
+  const antes = { amount_cents: p.amount_cents, method: p.method, note: p.note || '' };
+  if (antes.amount_cents === valor && antes.method === data.method && antes.note === nota) falha('failed-precondition', 'Nada mudou neste pagamento.');
+  Object.assign(p, {
+    amount_cents: valor, method: data.method, note: nota,
+    edits: [...(Array.isArray(p.edits) ? p.edits : []), { at_ms: ctx.now, by: actor.uid, by_name: await nomeDe(ctx, actor.uid), reason: razao, before: antes }].slice(-EDITS_MAX),
+  });
+  const { id: _id, ...resto } = due;
+  // `editor_uids`: para a exclusão de conta achar quem corrigiu.
+  const editores = [...new Set([...(Array.isArray(due.editor_uids) ? due.editor_uids : []), actor.uid])];
+  const d = comDerivados({ ...resto, payments: pagamentos, editor_uids: editores, updated_ms: ctx.now });
+  const batch = ctx.db.batch();
+  batch.set(ref, d);
+  auditoria(ctx, batch, actor, 'event_finance_payment_edited', { target: alvo.key, due_id: due.id, payment_id: p.id, before: antes, after: { amount_cents: valor, method: data.method, note: nota }, reason: razao });
+  if (due.payer_uid && due.payer_uid !== actor.uid && antes.amount_cents !== valor) {
+    aviso(ctx, batch, due.payer_uid, {
+      title: tx('Pagamento corrigido: {evento}', { evento: alvo.title }),
+      message: tx('A organização corrigiu um pagamento seu de {antes} para {depois}. Veja a situação no financeiro do evento.', { antes: reais(antes.amount_cents), depois: reais(valor) }),
+      link: linkDoFinanceiro(alvo),
+    });
+  }
+  await batch.commit();
+  return { ok: true, due: paraTela({ id: ref.id, ...d }, cfg, ctx.now) };
+}
+
 /** Dispensar (não paga), cancelar (não vai mais) e reabrir — sempre com motivo nas duas primeiras. */
 async function marcar(ctx, actor, data, { alvo, cfg, staff }, acao) {
   exigeStaff(staff);
@@ -544,6 +592,57 @@ async function entryVoid(ctx, actor, data, { alvo, cfg, staff }) {
   const batch = ctx.db.batch();
   batch.update(ref, { status: 'void', void_reason: reason, voided_by: actor.uid, voided_by_name: await nomeDe(ctx, actor.uid), voided_at_ms: ctx.now });
   auditoria(ctx, batch, actor, 'event_ledger_void', { target: alvo.key, entry_id: e.id, amount_cents: e.amount_cents, reason });
+  await batch.commit();
+  return { ok: true };
+}
+
+/** Os campos que a correção de um lançamento pode mudar (e que o histórico guarda). */
+const CAMPOS_DO_LANCAMENTO = ['kind', 'category', 'date', 'amount_cents', 'description', 'counterparty'];
+
+/**
+ * CORRIGIR um lançamento (docs/59 §7.1): tipo, categoria, data, valor,
+ * descrição, quem pagou ou recebeu e o anexo — sempre com motivo. A versão de
+ * antes vai para `edits[]` (nunca se perde) e a auditoria leva o antes e o
+ * depois. Estornado não se corrige (lance de novo); previsto segue previsto
+ * (vira realizado em "Aconteceu"); com as contas fechadas, nada muda.
+ * `keep_document: true` mantém o anexo; `entry.document` nulo tira (o arquivo
+ * antigo fica guardado); um arquivo novo da pasta de quem corrige troca.
+ */
+async function entryEdit(ctx, actor, data, { alvo, cfg, staff }) {
+  exigeStaff(staff);
+  exigeAberto(cfg);
+  const { ref, e } = await lerLancamento(ctx, alvo, data.entryId);
+  if (e.status === 'void') falha('failed-precondition', 'Lançamento estornado não se corrige: lance de novo.');
+  const reason = motivoLongo(data.reason, 'da correção');
+  const entrada = data.entry || {};
+  const manter = data.keep_document === true;
+  const r = A.validateEntry({ ...entrada, document: manter ? null : entrada.document }, { hoje: e.planned ? null : A.dateBR(ctx.now), scope: 'event' });
+  if (!r.ok) falha('invalid-argument', Object.values(r.errors)[0]);
+  const v = r.value;
+  const antes = Object.fromEntries(CAMPOS_DO_LANCAMENTO.map((k) => [k, e[k] == null ? '' : e[k]]));
+  const changed = CAMPOS_DO_LANCAMENTO.filter((k) => v[k] !== antes[k]);
+  let document = e.document || null;
+  if (!manter && (v.document || e.document)) {
+    if (v.document) {
+      if (!String(v.document.path).startsWith(`evento-contas/${actor.uid}/`)) falha('permission-denied', 'O arquivo não foi enviado por você. Envie de novo.');
+      // Caminho novo a cada troca: o anexo de antes continua guardado, junto do histórico.
+      document = await ac.oficializar(ctx, v.document, `evento-contas-oficial/${alvo.key}/${ref.id}-${ctx.now.toString(36)}.${extensao(v.document.content_type)}`, false);
+    } else document = null;
+    changed.push('document');
+  }
+  if (!changed.length) falha('failed-precondition', 'Nada mudou neste lançamento.');
+  const nome = await nomeDe(ctx, actor.uid);
+  const versao = { at_ms: ctx.now, by: actor.uid, by_name: nome, reason, changed, before: { ...antes, document_name: (e.document && e.document.name) || '' } };
+  const so = (obj) => Object.fromEntries(changed.filter((k) => k !== 'document').map((k) => [k, obj[k]]));
+  const batch = ctx.db.batch();
+  batch.update(ref, {
+    ...Object.fromEntries(CAMPOS_DO_LANCAMENTO.map((k) => [k, v[k]])), document,
+    edits: [...(Array.isArray(e.edits) ? e.edits : []), versao].slice(-EDITS_MAX),
+    edited_ms: ctx.now, edited_by: actor.uid, edited_by_name: nome,
+    // Para a exclusão de conta achar quem corrigiu (o histórico é um vetor de objetos).
+    editor_uids: [...new Set([...(Array.isArray(e.editor_uids) ? e.editor_uids : []), actor.uid])],
+  });
+  auditoria(ctx, batch, actor, 'event_ledger_edit', { target: alvo.key, entry_id: e.id, changed, before: so(antes), after: so(v), reason });
   await batch.commit();
   return { ok: true };
 }
@@ -767,6 +866,8 @@ const ACOES = {
   entry_add: entryAdd,
   entry_void: entryVoid,
   entry_settle: entrySettle,
+  entry_edit: entryEdit,
+  pay_edit: payEdit,
   file,
   split_apply: splitApply,
   split_clear: splitClear,

@@ -356,3 +356,22 @@ describe('⭐ a cascata com as especificações REAIS', () => {
     ].sort());
   });
 });
+
+describe('correções nas contas de eventos (docs/59 §6 e §7.1)', () => {
+  const { PSEUDO_SPECS } = require('../functions/accountDeletion.js');
+  const spec = (col, campo) => PSEUDO_SPECS.find((s) => s.col === col && s.wheres.some(([f]) => f === campo));
+
+  it('o lançamento corrigido fica, sem o nome de quem corrigiu', () => {
+    const s = spec('event_ledger', 'editor_uids');
+    const d = { created_by: 'y', created_by_name: 'Y', edited_by: 'x', edited_by_name: 'X', editor_uids: ['x', 'y'], edits: [{ by: 'x', by_name: 'X', reason: 'r' }, { by: 'y', by_name: 'Y' }] };
+    expect(s.patch(d, 'x')).toEqual({ edited_by_name: REMOVED_USER, edits: [{ by: 'x', by_name: REMOVED_USER, reason: 'r' }, { by: 'y', by_name: 'Y' }] });
+    expect(s.patch({ created_by: 'y', created_by_name: 'Y' }, 'x')).toBeNull();
+  });
+
+  it('a correção de pagamento fica, sem o nome de quem corrigiu', () => {
+    const s = spec('event_dues', 'editor_uids');
+    const d = { editor_uids: ['x'], payments: [{ id: 'p1', amount_cents: 10, edits: [{ by: 'x', by_name: 'X', before: { amount_cents: 1 } }] }, { id: 'p2' }] };
+    expect(s.patch(d, 'x').payments[0].edits[0]).toEqual({ by: 'x', by_name: REMOVED_USER, before: { amount_cents: 1 } });
+    expect(s.patch(d, 'z')).toBeNull();
+  });
+});
