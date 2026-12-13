@@ -478,8 +478,11 @@ não dispensou nem cancelou.
 - a lista com busca e filtros (falta pagar, pagos, atrasados) e a planilha
   (`duesCsv`, com categorias, extras, pago e o que falta);
 - em cada participação: **Registrar pagamento** (valor, Pix, dinheiro, cartão
-  ou transferência; pagar em parte vale), **Estornar** com motivo (o pagamento
-  fica riscado, nunca apagado), **Dispensar** e **Cancelar** com motivo,
+  ou transferência; pagar em parte vale), **Corrigir** um pagamento já
+  registrado (`pay_edit`: valor, forma e observação, com motivo; o de antes
+  fica no próprio pagamento, em `edits[]`, e aparece embaixo dele; a situação é
+  refeita e quem pagou é avisado quando o valor muda; estornado não se
+  corrige), **Estornar** com motivo (o pagamento fica riscado, nunca apagado), **Dispensar** e **Cancelar** com motivo,
   **Reabrir**, ver o **comprovante** e **Editar** (categorias, extras e um
   ajuste em reais com motivo; negativo é desconto);
 - **+ Participação**: monta a de alguém com conta (`PersonPicker`) ou só com o
@@ -501,7 +504,8 @@ mudar a tabela depois não muda o que cada um já escolheu.
   do comprovante; o arquivo só sai pela ação `proof` (dono, organização ou
   tesoureiro), e quando é a organização que abre, fica na auditoria.
 - Toda escrita da organização audita (`event_finance_saved`,
-  `event_finance_payment`, `event_finance_due_set`, `event_finance_due_*`).
+  `event_finance_payment`, `event_finance_payment_edited` com o antes e o
+  depois, `event_finance_due_set`, `event_finance_due_*`).
 - Avisos: "Pagamento informado" a quem organiza e aos tesoureiros (uma vez por
   informe) e "Pagamento confirmado" / "recebido em parte" a quem pagou.
 - Apagar o evento ou o dia apaga a configuração e as participações (os mesmos
@@ -600,6 +604,26 @@ O que o evento tem a mais que a federação:
   (`EventClosingSummary`) — só os totais, as categorias, o destino e a nota,
   nunca quem pagou o quê — e cada um recebe um aviso ao fechar.
 
+### 7.1 Corrigir um lançamento (2026-12-13)
+
+Lançamento errado (valor, data, categoria, descrição, quem pagou ou recebeu,
+anexo) se **corrige** pelo lápis da linha (`entry_edit`, organização e
+tesoureiros), sem estornar e lançar de novo. É **só do evento**: na federação
+e no clube o lançamento segue sem edição (a prestação de contas é oficial). Regras:
+- **motivo obrigatório** (10 caracteres, a mesma régua do estorno); a versão
+  de antes vai para `edits[]` do lançamento (até 20, as mais novas) com quem,
+  quando, por quê e o que mudou — a lista mostra "Corrigido N×" com o que era
+  antes; a auditoria (`event_ledger_edit`) leva o antes e o depois;
+- a régua é a mesma do lançamento novo (`validateEntry`, `scope: 'event'`):
+  realizado não vai para o futuro; **previsto segue previsto** (a data pode
+  ser futura; vira realizado só em "Aconteceu");
+- **estornado não se corrige** (lance de novo) e, com as **contas fechadas**,
+  nada muda; participação paga (linha automática) se corrige no Caixa;
+- o **anexo** fica até a pessoa tirar ou trocar; o novo vai para um caminho
+  novo em `evento-contas-oficial/{chave}/` e o de antes continua guardado;
+- "Nada mudou" é recusado; depois da correção, o rateio já feito aparece como
+  desatualizado (o mesmo aviso de um lançamento novo).
+
 **Onde mora.** `event_ledger/{id}` (sem regra, só o servidor: `target_key`,
 tipo, categoria, data, valor, descrição, contraparte, anexo, `planned`,
 estorno com motivo e quem fez); o anexo é copiado pelo servidor para
@@ -609,10 +633,12 @@ ficam em `event_finance`. As contas e a prévia saem de UMA régua
 (`ledgerTotals`, `accountsSummary`, `splitBase`, `splitShares`,
 `normalizeWeights`, `normalizeClosing` em `eventFinancePolicy.js` ↔
 `domain/finance.js`, paridade). Auditoria: `event_ledger_add`,
-`event_ledger_void`, `event_ledger_settle`, `event_finance_split`,
-`event_finance_split_cleared`, `event_finance_closed`,
+`event_ledger_void`, `event_ledger_settle`, `event_ledger_edit`,
+`event_finance_split`, `event_finance_split_cleared`, `event_finance_closed`,
 `event_finance_reopened`. Apagar o evento apaga os lançamentos e os anexos; a
-exclusão de conta tira o nome de quem lançou, estornou ou confirmou.
+exclusão de conta tira o nome de quem lançou, estornou, confirmou ou corrigiu
+(o lançamento e a participação guardam `editor_uids` para a exclusão achar
+quem corrigiu; a correção fica, sem o nome).
 
 ## 8. Gerir evento e administradores
 

@@ -285,10 +285,10 @@ regras do evento (`isEventInvitee`).
 | Responder por um convidado (ele avisou por fora) | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`attend_for`, docs/59 §5.2) |
 | Ligar e configurar o financeiro (categorias, extras, Pix, prazo, tesoureiros) | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`eventFinance` `save`) |
 | Escolher a própria participação e informar "Já paguei" com comprovante | ✖ | ✔ quem participa (com o financeiro ligado) | ✔ | ✔ | **Cloud Function** (`choose`, `declare`) |
-| Registrar, estornar, dispensar, cancelar pagamento e montar a participação de alguém | ✖ | ✔ só o tesoureiro nomeado | ✔ | ✔ | **Cloud Function** (`pay`, `revert`, `waive`, `cancel`, `reopen`, `staff_set`) |
+| Registrar, corrigir, estornar, dispensar, cancelar pagamento e montar a participação de alguém | ✖ | ✔ só o tesoureiro nomeado | ✔ | ✔ | **Cloud Function** (`pay`, `pay_edit` com motivo, `revert`, `waive`, `cancel`, `reopen`, `staff_set`) |
 | Ver a lista de quem pagou e os comprovantes | ✖ | ✔ só o tesoureiro (e cada um o próprio) | ✔ | ✔ | **Cloud Function** (`get`, `proof`; a organização abrindo um comprovante fica na auditoria) |
 | Ver o resumo (totais) do financeiro | ✖ | ✔ quem participa, só se a organização escolheu | ✔ | ✔ | **Cloud Function** (`get`) |
-| Lançar, estornar e confirmar receitas e despesas do evento (com anexo e previsão) | ✖ | ✔ só o tesoureiro nomeado | ✔ | ✔ | **Cloud Function** (`entry_add`, `entry_void`, `entry_settle`, `file`; anexo só de `evento-contas/{uid}/`) |
+| Lançar, corrigir, estornar e confirmar receitas e despesas do evento (com anexo e previsão) | ✖ | ✔ só o tesoureiro nomeado | ✔ | ✔ | **Cloud Function** (`entry_add`, `entry_edit` com motivo, `entry_void`, `entry_settle`, `file`; anexo só de `evento-contas/{uid}/`) |
 | Dividir as despesas entre as participações (rateio) | ✖ | ✔ só o tesoureiro nomeado | ✔ | ✔ | **Cloud Function** (`split_apply`, `split_clear`) |
 | Fechar e reabrir as contas do evento | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`close`, `reopen_accounts` com motivo) |
 | Ver a prestação de contas fechada (só totais e categorias) | ✖ | ✔ quem participa, só se a organização escolheu | ✔ | ✔ | **Cloud Function** (`get`) |

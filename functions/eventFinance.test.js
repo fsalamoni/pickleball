@@ -351,6 +351,61 @@ describe('contas do evento no servidor', () => {
     expect((await ver(db, { uid: 'ana' })).ledger).toBeUndefined();
   });
 
+  it('corrigir um lançamento: com motivo, guarda a versão de antes, recusa estornado, previsto segue previsto e fechado congela (docs/59 §7.1)', async () => {
+    const db = cenario();
+    await ligar(db);
+    const { entryId } = await lancar(db, ORG, { kind: 'expense', category: 'court', date: '2026-11-29', amount_cents: 30000, description: 'Quadra', counterparty: 'Arena X' });
+    const corrigir = (actor, extra) => chamar(db, actor, { action: 'entry_edit', entryId, entry: { kind: 'expense', category: 'court', date: '2026-11-29', amount_cents: 28000, description: 'Quadra coberta', counterparty: 'Arena X' }, reason: 'valor da nota fiscal', ...extra });
+    await expect(corrigir({ uid: 'ana' })).rejects.toThrow(/Só a organização/);
+    await expect(corrigir(ORG, { reason: 'curto' })).rejects.toThrow(/motivo/);
+    await expect(corrigir(ORG, { entry: { kind: 'expense', category: 'court', date: '2026-12-10', amount_cents: 28000, description: 'Quadra' } })).rejects.toThrow(/futuro/);
+    await expect(chamar(db, ORG, { action: 'entry_edit', entryId, entry: { kind: 'expense', category: 'court', date: '2026-11-29', amount_cents: 30000, description: 'Quadra', counterparty: 'Arena X' }, reason: 'nada mudou aqui' })).rejects.toThrow(/Nada mudou/);
+    await corrigir({ uid: 'tes' });
+    let g = await ver(db);
+    const x = g.ledger.find((l) => l.id === entryId);
+    expect(x).toMatchObject({ amount_cents: 28000, description: 'Quadra coberta', status: 'posted' });
+    expect(x.edits).toHaveLength(1);
+    expect(x.edits[0]).toMatchObject({ by_name: 'TES', reason: 'valor da nota fiscal', changed: ['amount_cents', 'description'], before: { amount_cents: 30000, description: 'Quadra' } });
+    expect(g.accounts.expense_cents).toBe(28000);
+    expect(auditorias(db)).toContain('event_ledger_edit');
+    // Previsto segue previsto: pode ter data futura, e a correção não o torna realizado.
+    const p = await lancar(db, ORG, { kind: 'income', category: 'sponsorship', date: '2026-12-20', amount_cents: 5000, description: 'Patrocínio', planned: true });
+    await chamar(db, ORG, { action: 'entry_edit', entryId: p.entryId, entry: { kind: 'income', category: 'sponsorship', date: '2026-12-22', amount_cents: 7000, description: 'Patrocínio' }, reason: 'o patrocinador aumentou' });
+    g = await ver(db);
+    expect(g.ledger.find((l) => l.id === p.entryId)).toMatchObject({ planned: true, amount_cents: 7000, date: '2026-12-22' });
+    expect(g.accounts.planned_income_cents).toBe(7000);
+    await chamar(db, ORG, { action: 'entry_void', entryId: p.entryId, reason: 'patrocínio cancelado' });
+    await expect(chamar(db, ORG, { action: 'entry_edit', entryId: p.entryId, entry: { kind: 'income', category: 'sponsorship', date: '2026-12-22', amount_cents: 8000, description: 'Patrocínio' }, reason: 'tentando corrigir' })).rejects.toThrow(/estornado/);
+    await chamar(db, ORG, { action: 'close', destination: 'club' });
+    await expect(corrigir(ORG, { reason: 'depois de fechar' })).rejects.toThrow(/fechad/);
+    // Nada disso chega a quem participa.
+    expect((await ver(db, { uid: 'ana' })).ledger).toBeUndefined();
+  });
+
+  it('corrigir um pagamento: com motivo, refaz a situação, guarda o de antes e avisa quem pagou', async () => {
+    const db = cenario();
+    await ligar(db);
+    await chamar(db, { uid: 'ana' }, { action: 'choose', lines: [{ cat: 'joga', qty: 1 }] });
+    let due = (await chamar(db, ORG, { action: 'get' })).dues[0];
+    due = (await chamar(db, ORG, { action: 'pay', dueId: due.id, amount_cents: 600, method: 'cash' })).due;
+    expect(due.status).toBe('partial');
+    const pid = due.payments[0].id;
+    const corrigir = (actor, extra) => chamar(db, actor, { action: 'pay_edit', dueId: due.id, paymentId: pid, amount_cents: 6000, method: 'pix', note: '', reason: 'digitei sem um zero', ...extra });
+    await expect(corrigir({ uid: 'ana' })).rejects.toThrow(/Só a organização/);
+    await expect(corrigir(ORG, { reason: '' })).rejects.toThrow(/motivo/);
+    await expect(corrigir(ORG, { amount_cents: 600, method: 'cash' })).rejects.toThrow(/Nada mudou/);
+    await expect(corrigir(ORG, { method: 'boleto' })).rejects.toThrow(/Forma/);
+    const r = await corrigir(ORG);
+    expect(r.due).toMatchObject({ status: 'paid', paid_cents: 6000, balance_cents: 0 });
+    expect(r.due.payments).toHaveLength(1);
+    expect(r.due.payments[0]).toMatchObject({ amount_cents: 6000, method: 'pix' });
+    expect(r.due.payments[0].edits[0]).toMatchObject({ reason: 'digitei sem um zero', before: { amount_cents: 600, method: 'cash' } });
+    expect(avisos(db, 'ana').some((a) => /corrigido/i.test(a.title))).toBe(true);
+    expect(auditorias(db)).toContain('event_finance_payment_edited');
+    await chamar(db, ORG, { action: 'revert', dueId: due.id, paymentId: pid, reason: 'pagamento duplicado' });
+    await expect(corrigir(ORG, { amount_cents: 5000 })).rejects.toThrow(/não encontrado/);
+  });
+
   it('rateio: divide pelo peso, soma exata, avisa quem mudou, recusa conta desatualizada e se desfaz', async () => {
     const db = cenario();
     await ligar(db, { categories: AJUSTES.categories.map((c) => ({ ...c, price_cents: 0 })) });

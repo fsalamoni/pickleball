@@ -2125,9 +2125,9 @@ const ATLETA = {
         p(tk('O financeiro é opcional: nasce desligado em cada evento, e um dia de jogo sem dinheiro envolvido fica assim. Em Gerir evento → Financeiro, quem organiza liga o financeiro e nomeia os tesoureiros, que cuidam do dinheiro junto.')),
         list(
           tk('CONFIGURAR — categorias com preço (adulto ou criança, joga ou não), extras com opções, a chave Pix, as instruções, o prazo de pagamento e o que quem participa vê dos totais.'),
-          tk('CAIXA — cada participação com o valor, o que entrou e a situação. "Registrar pagamento" aceita pagamento em partes; estornar pede motivo e nada se apaga. O comprovante abre aqui.'),
+          tk('CAIXA — cada participação com o valor, o que entrou e a situação. "Registrar pagamento" aceita pagamento em partes; estornar pede motivo e nada se apaga. Pagamento registrado errado se corrige em "Corrigir", com motivo. O comprovante abre aqui.'),
           tk('QUEM PAGA POR OUTROS — em "Quem é cada pessoa", quem paga diz por quem paga: uma conta da plataforma ou o nome (com e-mail, se tiver). Quem tem conta é avisado de que a parte dele está paga, vê isso no próprio financeiro e não consegue pagar de novo; quem já tem a própria participação não entra na de outra pessoa. A lista do caixa mostra os nomes e a busca os acha.'),
-          tk('CONTAS — despesas e receitas além das participações (quadra, churrasqueira, patrocínio), com anexo. O que ainda vai acontecer entra como previsto e não conta no saldo.'),
+          tk('CONTAS — despesas e receitas além das participações (quadra, churrasqueira, patrocínio), com anexo. O que ainda vai acontecer entra como previsto e não conta no saldo. O lápis corrige um lançamento errado, com motivo, e guarda a versão de antes.'),
           tk('RATEIO — dividir uma despesa entre os participantes pelo peso de cada categoria; a soma fecha no centavo.'),
           tk('FECHAR — a prestação de contas congela os números e diz o destino da sobra. Reabrir pede motivo.'),
         ),

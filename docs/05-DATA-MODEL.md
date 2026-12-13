@@ -436,7 +436,9 @@ própria pessoa grava `null`, docs/59 §5.2).
 `extras[]` (`id`, `name`, `option`, `qty`, `price_cents`), `adjust_cents`,
 `adjust_reason`, `payments[]` (`id`, `amount_cents`, `method`
 pix|cash|card|transfer, `note`, `at_ms`, `by`, `by_name`, `reverted_ms`,
-`reverted_reason`), `declared_ms`, `declared_note`, `declared_proof`
+`reverted_reason`, `edits[]` — as correções, docs/59 §6: `at_ms`, `by`,
+`by_name`, `reason`, `before` {`amount_cents`, `method`, `note`}),
+`editor_uids` (quem corrigiu pagamento, para a exclusão de conta), `declared_ms`, `declared_note`, `declared_proof`
 (`path` em `uploads/{uid}/private/evento/`, `name`), `waived*`, `cancelled*`
 e os derivados `status`, `amount_cents`, `paid_cents`. Consultas de uma
 igualdade (`target_key`, `payer_uid`), zero índice. Apagados com o evento ou o
@@ -454,9 +456,12 @@ despesas do evento além das participações: `target_key`, `target_kind`,
 `path` em `evento-contas-oficial/{chave}/`, `size`, `content_type`, `sha256`),
 `planned` (previsão), `planned_amount_cents` e `settled_ms`/`settled_by*`
 (quando a previsão aconteceu), `status` posted|void, `void_reason`,
-`voided_*`, `created_by`, `created_by_name`, `created_at_ms`. Consulta de uma
+`voided_*`, `created_by`, `created_by_name`, `created_at_ms`; das correções
+(2026-12-13, docs/59 §7.1, opcionais): `edits[]` (`at_ms`, `by`, `by_name`,
+`reason`, `changed[]`, `before` com os campos de antes e `document_name`, até
+20), `edited_ms`, `edited_by`, `edited_by_name`, `editor_uids`. Consulta de uma
 igualdade (`target_key`), zero índice. Apagados com o evento (e os anexos); na
-exclusão de conta ficam sem o nome de quem lançou, estornou ou confirmou.
+exclusão de conta ficam sem o nome de quem lançou, estornou, confirmou ou corrigiu.
 Storage: `evento-contas/{uid}/` (o envio, só o dono lê; o servidor copia para
 `evento-contas-oficial/`, sem regra).
 

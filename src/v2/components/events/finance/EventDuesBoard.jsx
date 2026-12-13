@@ -82,6 +82,39 @@ function Pagar({ alvo, due, onFim }) {
   );
 }
 
+/** Corrigir um pagamento já registrado (valor, forma, observação), com motivo — docs/59 §6. */
+function CorrigirPagamento({ alvo, due, pagamento, onFim }) {
+  const acao = useEventFinanceAction(alvo);
+  const [valor, setValor] = useState((pagamento.amount_cents / 100).toFixed(2).replace('.', ','));
+  const [forma, setForma] = useState(pagamento.method);
+  const [nota, setNota] = useState(pagamento.note || '');
+  const [motivo, setMotivo] = useState('');
+  const id = `pc-${pagamento.id}`;
+  async function ok(e) {
+    e.preventDefault();
+    const cents = parseBrlCents(valor);
+    if (!(cents > 0)) { toast.error(t('Valor inválido.')); return; }
+    if (motivo.trim().length < 3) { toast.error(t('Escreva o motivo.')); return; }
+    try {
+      await acao.mutateAsync({ action: 'pay_edit', dueId: due.id, paymentId: pagamento.id, amount_cents: cents, method: forma, note: nota, reason: motivo });
+      toast.success(t('Pagamento corrigido.'));
+      onFim();
+    } catch (er) { toast.error(er.message); }
+  }
+  return (
+    <form className="grid gap-2 rounded-2xl bg-paper p-3 sm:grid-cols-[8rem_10rem_1fr]" onSubmit={ok}>
+      <V2Field label={t('Valor (R$)')} htmlFor={`${id}-v`}><V2Input id={`${id}-v`} inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} /></V2Field>
+      <V2Field label={t('Forma')} htmlFor={`${id}-f`}><V2Select id={`${id}-f`} value={forma} onChange={(e) => setForma(e.target.value)} options={PAY_METHODS.map((m) => ({ value: m, label: t(PAY_METHOD_LABELS[m]) }))} /></V2Field>
+      <V2Field label={t('Observação')} htmlFor={`${id}-n`}><V2Input id={`${id}-n`} maxLength={200} value={nota} onChange={(e) => setNota(e.target.value)} /></V2Field>
+      <V2Field label={t('Motivo da correção')} htmlFor={`${id}-m`} required className="sm:col-span-3"><V2Input id={`${id}-m`} maxLength={200} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={t('Ex.: digitei o valor errado')} /></V2Field>
+      <div className="flex justify-end gap-2 sm:col-span-3">
+        <V2Button type="button" size="sm" variant="ghost" onClick={onFim}>{t('Cancelar')}</V2Button>
+        <V2Button type="submit" size="sm" disabled={acao.isPending}>{acao.isPending ? t('Salvando…') : t('Salvar correção')}</V2Button>
+      </div>
+    </form>
+  );
+}
+
 /** Montar (nova) ou corrigir (existente) a participação de alguém. */
 function Montar({ alvo, settings, due, onFim }) {
   const acao = useEventFinanceAction(alvo);
@@ -143,6 +176,7 @@ function Montar({ alvo, settings, due, onFim }) {
 function Linha({ alvo, settings, due, contasFechadas }) {
   const acao = useEventFinanceAction(alvo);
   const [modo, setModo] = useState(null);
+  const [corrigindo, setCorrigindo] = useState(null);
   const fechada = due.status === DUE_STATUS.WAIVED || due.status === DUE_STATUS.CANCELLED;
   const muda = !contasFechadas;
   const marcar = async (action, pergunta) => {
@@ -181,7 +215,18 @@ function Linha({ alvo, settings, due, contasFechadas }) {
               <span className={p.reverted_ms ? 'line-through' : ''}>{`${formatBrlCents(p.amount_cents)} · ${t(PAY_METHOD_LABELS[p.method] || p.method)} · ${dataHora(p.at_ms)} · ${p.by_name}`}{p.note ? ` · ${p.note}` : ''}</span>
               {p.reverted_ms
                 ? <span>{t('estornado: {motivo}', { motivo: p.reverted_reason })}</span>
-                : muda && <button type="button" className="font-semibold text-red-600 underline" onClick={() => estornar(p)}>{t('Estornar')}</button>}
+                : muda && (
+                  <>
+                    <button type="button" className="font-semibold text-ink underline" onClick={() => setCorrigindo(p.id)}>{t('Corrigir')}</button>
+                    <button type="button" className="font-semibold text-red-600 underline" onClick={() => estornar(p)}>{t('Estornar')}</button>
+                  </>
+                )}
+              {p.edits?.length > 0 && (
+                <span className="basis-full text-gray-500">
+                  {p.edits.map((c) => t('corrigido em {data} por {nome}: {motivo} (antes {valor})', { data: dataHora(c.at_ms), nome: c.by_name, motivo: c.reason, valor: formatBrlCents(c.before?.amount_cents || 0) })).join(' · ')}
+                </span>
+              )}
+              {corrigindo === p.id && <div className="basis-full"><CorrigirPagamento alvo={alvo} due={due} pagamento={p} onFim={() => setCorrigindo(null)} /></div>}
             </li>
           ))}
         </ul>

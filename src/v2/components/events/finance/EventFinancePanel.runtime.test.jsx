@@ -44,6 +44,12 @@ const montar = async () => {
   for (let i = 0; i < 5; i += 1) await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });};
 const botao = (texto) => [...document.body.querySelectorAll('button')].find((b) => b.textContent.includes(texto));
 const clicar = async (el) => { await act(async () => { el.click(); }); };
+const digitar = async (el, v) => {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+};
 
 describe('EventFinancePanel · contas do evento', () => {
   it('lançamentos: a participação paga entra sozinha, a previsão aparece marcada e "Aconteceu"; sem extrato bancário', async () => {
@@ -58,6 +64,37 @@ describe('EventFinancePanel · contas do evento', () => {
     expect(botao('Aconteceu')).toBeTruthy();
     expect(botao('Importar extrato')).toBeFalsy();
     expect(botao('Novo lançamento')).toBeTruthy();
+  });
+
+  it('corrigir um lançamento: o formulário vem preenchido, pede o motivo e mostra o histórico (docs/59 §7.1)', async () => {
+    const editado = { ...LEDGER[0], id: 'l2', planned: false, date: '2026-11-28', description: 'Bolas', edits: [{ at_ms: Date.UTC(2026, 10, 29, 15), by_name: 'Org', reason: 'valor da nota fiscal', changed: ['amount_cents'], before: { kind: 'expense', amount_cents: 12000 } }] };
+    respostas.get = staff({ ledger: [...LEDGER, editado] });
+    await montar();
+    await clicar(botao('Lançamentos'));
+    expect(container.textContent).toContain('Corrigido 1×');
+    expect(container.textContent).toContain('valor: R$');
+    await clicar(document.body.querySelector('button[aria-label="Corrigir Aluguel da quadra"]'));
+    const valor = document.body.querySelector('#lc-valor');
+    expect(valor.value).toBe('300,00');
+    await digitar(valor, '280,00');
+    const salvar = botao('Salvar correção');
+    await clicar(salvar);
+    expect(financeAction.mock.calls.some(([a]) => a === 'entry_edit')).toBe(false); // sem motivo, não vai
+    await digitar(document.body.querySelector('#lc-corrigir-motivo'), 'valor da nota fiscal');
+    await clicar(botao('Salvar correção'));
+    const ed = financeAction.mock.calls.find(([a]) => a === 'entry_edit');
+    expect(ed[1]).toMatchObject({ entryId: 'l1', reason: 'valor da nota fiscal', keep_document: false, entry: expect.objectContaining({ amount_cents: 28000, description: 'Aluguel da quadra' }) });
+  });
+
+  it('corrigir um pagamento: valor, forma e motivo vão ao servidor', async () => {
+    respostas.get = staff();
+    await montar();
+    await clicar(botao('Corrigir'));
+    await digitar(document.body.querySelector('#pc-p1-v'), '60,00');
+    await digitar(document.body.querySelector('#pc-p1-m'), 'digitei errado');
+    await clicar(botao('Salvar correção'));
+    const pe = financeAction.mock.calls.find(([a]) => a === 'pay_edit');
+    expect(pe[1]).toMatchObject({ dueId: DUE.id, paymentId: 'p1', amount_cents: 6000, method: 'pix', reason: 'digitei errado' });
   });
 
   it('prestação de contas: saldo e previsto; o rateio e o fechamento chamam o servidor', async () => {
