@@ -16,7 +16,7 @@
 
 import { buildStandings, headToHeadFromMatches } from './ranking.js';
 import { phaseSkip, withdrawalSkip, withoutWithdrawn } from './phaseExceptions.js';
-import { rankByOfficialCriteria } from './tiebreak.js';
+import { rankWithTiebreakReasons } from './tiebreak.js';
 import { groupLetter, computeGroupSizes, assignBalancedGroups } from './grouping.js';
 import {
   PHASE_QUALIFIER_MODE,
@@ -112,7 +112,7 @@ export function rankEntrantsInGroup(entrants, matches, scoringConfig, options = 
   // (dupla formada por classificação), então o confronto do entrant é o
   // confronto de qualquer um dos seus membros.
   const headToHead = headToHeadFromMatches(matches, scoringConfig, { skip });
-  const ordenados = rankByOfficialCriteria(
+  const { ranked: ordenados, reasons } = rankWithTiebreakReasons(
     withStats.map((w) => ({ ...w.stats, __w: w })),
     {
       headToHead,
@@ -124,7 +124,11 @@ export function rankEntrantsInGroup(entrants, matches, scoringConfig, options = 
     },
   );
 
-  return ordenados.map((r, i) => ({ ...r.__w.entrant, stats: r.__w.stats, rank: i + 1 }));
+  // `tiebreak_next`: o critério que pôs esta linha à frente da seguinte — a
+  // tela explica com ele "por que fulano ficou na frente".
+  return ordenados.map((r, i) => ({
+    ...r.__w.entrant, stats: r.__w.stats, rank: i + 1, tiebreak_next: reasons[i] || null,
+  }));
 }
 
 /**

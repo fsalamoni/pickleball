@@ -11,6 +11,7 @@ import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { V2Badge, V2EmptyState, V2ErrorState, V2FilterChip, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
 import { computeLeagueStandings, leagueTiebreakOrder } from '@/modules/leagues/domain/leagueResults';
 import { divisionSummary } from './leagueUi';
+import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
 
 export function DivisionChips({ divisions, value, onChange }) {
   if ((divisions || []).length < 2) return null;
@@ -91,6 +92,12 @@ export default function LeagueStandings({ league, divisions, entries, matches })
           </div>
         )}
       </V2Surface>
+      <TiebreakNotes
+        rows={linhas}
+        order={leagueTiebreakOrder(league.standings?.tiebreak_order)}
+        primary="points"
+        className="mt-0"
+      />
       <p className="px-1 text-xs leading-5 text-gray-500">
         {pontos ? t('Ordem: pontos.') : t('Ordem: aproveitamento.')}{' '}
         {t('Desempate: {criterios}.', { criterios: fmtLista(describeTiebreakOrder(leagueTiebreakOrder(league.standings?.tiebreak_order)).map((c) => t(c.label))) })}

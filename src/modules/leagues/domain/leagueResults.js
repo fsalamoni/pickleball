@@ -8,7 +8,7 @@
  * servidor (`functions/leaguePolicy.js`, paridade).
  */
 import { tk } from '@/core/i18n';
-import { buildHeadToHead, normalizeTiebreakOrder, rankByOfficialCriteria } from '@/core/domain/tiebreak.js';
+import { buildHeadToHead, normalizeTiebreakOrder, rankWithTiebreakReasons } from '@/core/domain/tiebreak.js';
 import { DEFAULT_LEAGUE_POINTS } from './leagueFormats.js';
 
 /**
@@ -161,8 +161,16 @@ export function computeLeagueStandings(entries, matches, config = {}) {
     if (!blocos.has(k)) blocos.set(k, []);
     blocos.get(k).push(r);
   });
+  // `tiebreak_next`: o critério que pôs a linha à frente da seguinte (dentro
+  // de um bloco de mesmos pontos); entre blocos, `'points'` — a tela só
+  // explica os desempates (`TiebreakNotes` com `primary: 'points'`).
   const ordenados = [...blocos.values()]
     .sort((x, y) => (x[0].withdrawn - y[0].withdrawn) || (chave(y[0]) - chave(x[0])))
-    .flatMap((bloco) => rankByOfficialCriteria(bloco, { headToHead, idOf: (r) => r.entry_id, order }));
-  return ordenados.map((r, i) => ({ ...r, position: i + 1 }));
+    .flatMap((bloco) => {
+      const { ranked, reasons } = rankWithTiebreakReasons(bloco, { headToHead, idOf: (r) => r.entry_id, order });
+      return ranked.map((r, i) => ({ ...r, tiebreak_next: i < ranked.length - 1 ? reasons[i] : 'points' }));
+    });
+  return ordenados.map((r, i) => ({
+    ...r, position: i + 1, tiebreak_next: i < ordenados.length - 1 ? r.tiebreak_next : null,
+  }));
 }

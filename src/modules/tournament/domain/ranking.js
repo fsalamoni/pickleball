@@ -5,7 +5,7 @@
  * finalizados (de todas as fases). A classificação é por número de vitórias.
  *
  * Critérios de desempate (em ordem) — os do regulamento (USA Pickleball
- * 15.B.4), com a fonte única em `tiebreak.js`:
+ * 12.C.4), com a fonte única em `tiebreak.js`:
  *   1. Maior número de vitórias
  *   2. CONFRONTO DIRETO entre os empatados
  *   3. Saldo de pontos (pontos a favor − pontos contra)

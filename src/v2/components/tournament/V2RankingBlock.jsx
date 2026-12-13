@@ -11,6 +11,7 @@ import V2BracketTree from './V2BracketTree';
 import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
 import { V2Badge, V2Surface } from '@/v2/ui/primitives';
 import V2Collapsible from './V2Collapsible';
+import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
 import { PhaseExceptionNotes } from '@/modules/tournament/components/ExceptionBadge';
 import { cn } from '@/core/lib/utils';
 import { t } from '@/core/i18n';
@@ -37,7 +38,7 @@ function RankStat({ label, value, strong, tone }) {
   );
 }
 
-function GroupRanking({ group, showName, isTeam = false }) {
+function GroupRanking({ group, showName, isTeam = false, order = null }) {
   return (
     <div>
       {showName && group.name && <div className="mb-1 text-xs font-bold text-ink">{group.name}</div>}
@@ -122,6 +123,8 @@ function GroupRanking({ group, showName, isTeam = false }) {
           );
         })}
       </div>
+
+      {!isTeam && <TiebreakNotes rows={group.rows} order={order} />}
     </div>
   );
 }
@@ -175,6 +178,7 @@ export function V2ModalityRanking({ modality }) {
                     group={group}
                     showName={phase.groups.length > 1 || Boolean(group.name)}
                     isTeam={isTeam}
+                    order={phase.tiebreakOrder}
                   />
                 ))}
               </div>

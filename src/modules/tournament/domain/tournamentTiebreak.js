@@ -12,7 +12,7 @@
  *    um torneio em andamento mudaria classificações já vistas por todo mundo.
  *    Ela vale até o organizador salvar a ordem do torneio; a partir daí as
  *    ordens das fases são ignoradas (ficam no banco, sem efeito).
- * 3. A oficial (USA Pickleball 15.B.4).
+ * 3. A oficial (USA Pickleball 12.C.4).
  *
  * Modalidade de EQUIPES não entra: ela classifica pelos critérios do formato
  * de equipes (confrontos → etapas → pontos → confronto direto).

@@ -171,3 +171,21 @@ describe('dupla eliminação: colocação pela grande final, não por vitórias'
     expect(modalityPlacement({ modality, matches }).get('C').position).toBeNull();
   });
 });
+
+describe('⭐ grupo em andamento: confronto direto só com todos os empatados já se enfrentando (2026-12-13)', () => {
+  // P1, P2, P3 e P4 com 2 vitórias. Entre eles só P1×P2 e P2×P4 aconteceram.
+  // Antes: P3 (sem jogo contra os empatados) contava 0 vitórias na mini-tabela e
+  // caía para trás de P2 (saldo −5) com saldo +15 — "saldo melhor em posição mais baixa".
+  const modality = { id: 'm-andamento', stages: [{ type: 'round_robin' }] };
+  const matches = [
+    jogo('P1', 'P2', 11, 0), jogo('P2', 'P4', 11, 9), jogo('P2', 'P5', 11, 7),
+    jogo('P3', 'P5', 11, 3), jogo('P3', 'P6', 11, 4),
+    jogo('P4', 'P5', 11, 4), jogo('P4', 'P6', 11, 9),
+    jogo('P1', 'P6', 11, 2),
+  ];
+  it('com o recorte incompleto, o saldo decide e a tabela diz por quê', () => {
+    const linhas = phaseStandings({ modality, matches }).groups[0].ranked;
+    expect(linhas.map((e) => e.id).slice(0, 4)).toEqual(['P1', 'P3', 'P4', 'P2']);
+    expect(linhas.find((e) => e.id === 'P3').tiebreak_next).toBe('balance');
+  });
+});

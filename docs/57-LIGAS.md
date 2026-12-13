@@ -195,7 +195,7 @@ degraus sem mudar o que está gravado); dificuldade de treino e níveis de árbi
 
 ### 9.2 Desempate configurável
 
-A regra de desempate do torneio (`tiebreak.js`, USA Pickleball 15.B.4, mini-tabela
+A regra de desempate do torneio (`tiebreak.js`, USA Pickleball 12.C.4, mini-tabela
 recalculada a cada nível) mudou para `src/core/domain/tiebreak.js`; o caminho
 antigo em `modules/tournament/domain/` só reexporta. A liga usa a MESMA função
 (`rankByOfficialCriteria`) dentro de cada bloco de mesmos pontos (ou mesmo
@@ -204,6 +204,14 @@ aproveitamento), e a ordem é configurável com o MESMO editor do torneio
 "Voltar ao padrão"). A tabela diz embaixo a ordem que está valendo. O servidor
 filtra a ordem gravada pelos nove critérios conhecidos (`tiebreakOrder` em
 `functions/leaguePolicy.js`, com paridade).
+
+Desde 2026-12-13 (a mesma correção do torneio, docs/26 §3.2): o confronto
+direto só vale quando todos os empatados já se enfrentaram, o mesmo número de
+vezes (`headToHeadComplete`) — numa liga em andamento quem ainda não jogou com
+os empatados não cai mais para trás de quem tem saldo pior. Embaixo da tabela,
+**"Como os empates foram decididos"** (`TiebreakNotes`) diz, para cada par
+vizinho com os mesmos pontos, o critério que os separou (`computeLeagueStandings`
+grava `tiebreak_next` em cada linha, pela MESMA conta da ordem).
 
 ### 9.3 Inscrição pela organização como exceção
 

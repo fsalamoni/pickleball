@@ -3,7 +3,7 @@
  *
  * ## A ordem, e de onde ela vem
  *
- * É a sequência do regulamento da USA Pickleball (15.B.4), a mesma que os
+ * É a sequência do regulamento da USA Pickleball (12.C.4), a mesma que os
  * circuitos usam:
  *
  *   1. mais **vitórias**;
@@ -75,7 +75,7 @@ export const TIEBREAK_CRITERIA = Object.freeze([
   {
     key: 'head_to_head',
     label: tk('Confronto direto'),
-    help: tk('Entre os empatados, quem venceu mais jogos CONTRA os outros empatados. Com três ou mais, vale a mini-tabela só entre eles. É o critério que a quadra cobra ("eu ganhei dele").'),
+    help: tk('Entre os empatados, quem venceu mais jogos CONTRA os outros empatados. Com três ou mais, vale a mini-tabela só entre eles. Só vale quando todos os empatados já jogaram entre si. É o critério que a quadra cobra ("eu ganhei dele").'),
   },
   {
     key: 'balance',
@@ -114,7 +114,7 @@ export const TIEBREAK_CRITERIA = Object.freeze([
   },
 ].map(rotulos));
 
-/** A ordem OFICIAL (USA Pickleball 15.B.4) — o padrão de quem não configurar. */
+/** A ordem OFICIAL (USA Pickleball 12.C.4) — o padrão de quem não configurar. */
 export const DEFAULT_TIEBREAK_ORDER = Object.freeze([
   'wins', 'head_to_head', 'balance', 'head_to_head_balance', 'points_for', 'points_against',
 ]);
@@ -181,14 +181,15 @@ export function balanceOf(row) {
  *   sideIds: (match: object, side: 'a'|'b') => string[],
  *   result: (match: object) => ({ winner: 'a'|'b'|null, pointsA: number, pointsB: number }|null),
  * }} adapters como ler um jogo (o formato varia entre torneio e dia de jogo)
- * @returns {Map<string, { wins: number, points_for: number, points_against: number }>}
- *   chave `"<id>|<oponente>"`.
+ * @returns {Map<string, { wins: number, points_for: number, points_against: number, games: number }>}
+ *   chave `"<id>|<oponente>"`; `games` = jogos decididos entre os dois.
  */
 export function buildHeadToHead(matches, adapters) {
   const mapa = new Map();
   const somar = (id, oponente, venceu, pf, pa) => {
     const chave = `${id}|${oponente}`;
-    const atual = mapa.get(chave) || { wins: 0, points_for: 0, points_against: 0 };
+    const atual = mapa.get(chave) || { wins: 0, points_for: 0, points_against: 0, games: 0 };
+    atual.games += 1;
     atual.wins += venceu ? 1 : 0;
     atual.points_for += pf;
     atual.points_against += pa;
@@ -237,13 +238,35 @@ export function miniTable(ids, headToHead) {
 }
 
 /**
- * Ordena um bloco de EMPATADOS pelos critérios 2 a 6, recursivamente.
+ * O confronto direto só vale quando o recorte está COMPLETO: cada par de
+ * empatados já se enfrentou, e todos os pares o MESMO número de vezes.
  *
- * Recursivo de propósito: cada vez que um critério separa o bloco em
- * sub-blocos, os que continuam empatados são comparados de novo ENTRE SI —
- * com a mini-tabela recalculada só com eles. É o que o regulamento manda e o
- * que faz "eu ganhei dele" continuar valendo quando um terceiro sai da conta.
+ * 🐞 (2026-12-13) Antes bastava UM jogo entre os empatados. Com o grupo em
+ * andamento — ou no Americano, em que nem todo mundo fica do outro lado da
+ * rede — quem ainda não tinha jogado contra os outros empatados entrava na
+ * mini-tabela com zero vitórias e caía para baixo de quem tinha jogado,
+ * mesmo com saldo muito melhor. Exemplo real do fuzz: A, B e C com 2
+ * vitórias; A venceu B; C não enfrentou nenhum dos dois. Saía A (−5), C
+ * (+15), B — C atrás de A por um jogo que não existiu. A USA Pickleball (Rule
+ * 12.C.4.b) fala em "jogos vencidos ENTRE os empatados": com o recorte
+ * incompleto, essa conta não compara iguais. O critério é PULADO e a decisão
+ * cai no saldo geral; quando o recorte completar (todos jogarem entre si),
+ * o confronto direto volta a valer sozinho.
  */
+export function headToHeadComplete(ids, headToHead) {
+  if (!headToHead || !Array.isArray(ids) || ids.length < 2) return false;
+  let jogos = null;
+  for (let i = 0; i < ids.length; i += 1) {
+    for (let j = i + 1; j < ids.length; j += 1) {
+      const n = Number(headToHead.get(`${ids[i]}|${ids[j]}`)?.games) || 0;
+      if (n === 0) return false;
+      if (jogos === null) jogos = n;
+      else if (n !== jogos) return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Aplica a ORDEM escolhida, critério a critério.
  *
@@ -251,19 +274,31 @@ export function miniTable(ids, headToHead) {
  * critério — comparados agora só entre quem sobrou. É o que faz "eu ganhei
  * dele" continuar valendo quando um terceiro sai da conversa, e termina sempre
  * porque cada sub-bloco é estritamente menor.
+ *
+ * Devolve também o MOTIVO de cada fronteira: `motivos[i]` é o critério que
+ * pôs `linhas[i]` à frente de `linhas[i + 1]` (`'tie'` = empate absoluto,
+ * mantido pela ordem de entrada). É o que a tela usa para explicar a posição.
  */
 function desempatar(bloco, contexto, nivel) {
-  if (bloco.length <= 1) return bloco;
+  if (bloco.length <= 1) return { linhas: bloco, motivos: [] };
   const { ordem } = contexto;
 
   for (let n = Math.max(0, nivel); n < ordem.length; n += 1) {
     const chave = ordem[n];
     const blocos = dividirPorCriterio(bloco, chave, contexto);
     if (blocos && blocos.length > 1) {
-      return blocos.flatMap((sub) => desempatar(sub, contexto, 0));
+      const linhas = [];
+      const motivos = [];
+      blocos.forEach((sub, i) => {
+        const r = desempatar(sub, contexto, 0);
+        if (i > 0) motivos.push(chave);
+        linhas.push(...r.linhas);
+        motivos.push(...r.motivos);
+      });
+      return { linhas, motivos };
     }
   }
-  return bloco;
+  return { linhas: bloco, motivos: bloco.slice(1).map(() => 'tie') };
 }
 
 /**
@@ -277,8 +312,8 @@ function dividirPorCriterio(bloco, chave, contexto) {
   if (chave === 'head_to_head' || chave === 'head_to_head_balance') {
     if (!headToHead) return null;
     const ids = bloco.map(idOf);
+    if (!headToHeadComplete(ids, headToHead)) return null;
     const mini = miniTable(ids, headToHead);
-    if (!ids.some((id) => (mini.get(id)?.played || 0) > 0)) return null;
     const campo = chave === 'head_to_head' ? 'wins' : 'balance';
     return agrupar(bloco, (r) => mini.get(idOf(r))?.[campo] || 0);
   }
@@ -356,8 +391,19 @@ function agrupar(linhas, chave) {
  * @returns {Array<object>} as mesmas linhas, em ordem de classificação
  */
 export function rankByOfficialCriteria(rows, options = {}) {
+  return rankWithTiebreakReasons(rows, options).ranked;
+}
+
+/**
+ * O mesmo `rankByOfficialCriteria`, com o MOTIVO de cada posição:
+ * `reasons[i]` é o critério (chave de `TIEBREAK_CRITERIA`) que pôs
+ * `ranked[i]` à frente de `ranked[i + 1]`, ou `'tie'` no empate absoluto.
+ *
+ * @returns {{ ranked: Array<object>, reasons: string[] }}
+ */
+export function rankWithTiebreakReasons(rows, options = {}) {
   const lista = Array.isArray(rows) ? rows.slice() : [];
-  if (lista.length <= 1) return lista;
+  if (lista.length <= 1) return { ranked: lista, reasons: [] };
   const idOf = options.idOf || ((r) => String(r?.participant_id ?? r?.id ?? ''));
   const contexto = {
     headToHead: options.headToHead || null,
@@ -372,5 +418,37 @@ export function rankByOfficialCriteria(rows, options = {}) {
     .slice()
     .sort((a, b) => (ordemOriginal.get(a) ?? 0) - (ordemOriginal.get(b) ?? 0));
 
-  return desempatar(estabilizar(lista), contexto, 0);
+  const { linhas, motivos } = desempatar(estabilizar(lista), contexto, 0);
+  return { ranked: linhas, reasons: motivos };
+}
+
+/**
+ * As frases "por que fulano ficou à frente" de uma tabela já classificada.
+ * Só as fronteiras entre quem EMPATOU no critério principal (mesmas
+ * vitórias): é aí que a quadra pergunta "mas o meu saldo é melhor". Fronteira
+ * decidida pelo primeiro critério da ordem não precisa de explicação.
+ *
+ * @param {Array<{ label?: string, tiebreak_next?: string|null }>} rows linhas na ordem da tabela
+ * @param {{ order?: string[]|null, primary?: string|null }} [options] a ordem que
+ *   valeu — o 1º critério não é explicado; `primary` troca esse critério (a
+ *   liga ordena por pontos antes do desempate)
+ * @returns {Array<{ above: object, below: object, key: string, label: string }>}
+ */
+export function explainTiebreaks(rows, options = {}) {
+  const lista = Array.isArray(rows) ? rows : [];
+  const primeiro = options.primary || normalizeTiebreakOrder(options.order)[0];
+  const porChave = new Map(TIEBREAK_CRITERIA.map((c) => [c.key, c]));
+  const saida = [];
+  for (let i = 0; i < lista.length - 1; i += 1) {
+    const key = lista[i]?.tiebreak_next;
+    if (!key || key === primeiro) continue;
+    const c = porChave.get(key);
+    saida.push({
+      above: lista[i],
+      below: lista[i + 1],
+      key,
+      label: key === 'tie' ? t('empate em todos os critérios') : (c ? t(c.label) : key),
+    });
+  }
+  return saida;
 }

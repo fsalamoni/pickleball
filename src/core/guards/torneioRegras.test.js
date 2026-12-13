@@ -36,7 +36,7 @@ describe('⭐ o desempate tem UMA fonte', () => {
 
   CONSUMIDORES.forEach((caminho) => {
     it(`⭐ ${caminho.split('/').pop()} classifica por \`tiebreak.js\``, () => {
-      expect(semComentarios(ler(caminho))).toContain('rankByOfficialCriteria');
+      expect(semComentarios(ler(caminho))).toMatch(/rankByOfficialCriteria|rankWithTiebreakReasons/);
     });
 
     it(`${caminho.split('/').pop()} NÃO tem um comparador próprio`, () => {
@@ -53,6 +53,8 @@ describe('⭐ o desempate tem UMA fonte', () => {
     const src = ler('src/core/domain/tiebreak.js');
     expect(src).toContain('head_to_head');
     expect(src).toContain('miniTable');
+    // Confronto direto só com o recorte completo (2026-12-13).
+    expect(src).toContain('headToHeadComplete(ids, headToHead)');
     expect(src).toContain('DEFAULT_TIEBREAK_ORDER');
   });
 });
