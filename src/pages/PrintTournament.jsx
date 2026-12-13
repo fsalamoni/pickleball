@@ -12,6 +12,7 @@ import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
 import { normalizePhases } from '@/modules/tournament/domain/phases';
 import V2BracketTree from '@/v2/components/tournament/V2BracketTree';
 import TiebreakCaption from '@/v2/components/tournament/TiebreakCaption';
+import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
 import { t, fmtData } from '@/core/i18n';
 import ExceptionBadge, { PhaseExceptionNotes } from '@/modules/tournament/components/ExceptionBadge';
 
@@ -287,6 +288,9 @@ function PrintModality({ tournament, modality }) {
                       })}
                     </tbody>
                   </table>
+                  {!modality.team_config && (
+                    <TiebreakNotes rows={group.rows} order={phase.tiebreakOrder} className="mt-1 rounded-none border-0 bg-transparent px-0 py-0 text-[11px] leading-4" />
+                  )}
                 </div>
               ))}
             </div>

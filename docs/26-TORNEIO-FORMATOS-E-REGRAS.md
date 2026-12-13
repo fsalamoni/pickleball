@@ -125,7 +125,7 @@ unificada 2.0–8.0). Ver `grouping.js` e `docs/13-NIVEL-UNIFICADO.md`.
 
 ### 3.1. A ordem oficial
 
-É a sequência do regulamento (USA Pickleball 15.B.4):
+É a sequência do regulamento (USA Pickleball 12.C.4):
 
 1. mais **vitórias**;
 2. **confronto direto** entre os empatados;
@@ -153,6 +153,37 @@ porque A estava na conversa e já saiu.
 
 Quem não se enfrentou (desistência, fase interrompida): o critério é **pulado**,
 nunca inventado.
+
+**O confronto direto só vale com o recorte COMPLETO** (2026-12-13,
+`headToHeadComplete` em `core/domain/tiebreak.js`): todos os empatados já
+jogaram entre si, e o mesmo número de vezes. É a leitura da USA Pickleball
+12.C.4.b ("matches won among the tied teams") num grupo que ainda está
+jogando, no Americano (em que nem todos se enfrentam) e na liga em andamento.
+
+> 🐞 **O que acontecia.** A regra antiga aceitava o confronto direto se
+> *alguém* do bloco tivesse jogado com outro do bloco. Quem ainda não tinha
+> enfrentado nenhum dos empatados entrava na mini-tabela com **zero vitórias**
+> e caía para trás de quem tinha saldo pior. Exemplo real (grupo em
+> andamento): P2, P3 e P4 com 2 vitórias; P2 venceu P4 e P3 não tinha jogado
+> com nenhum dos dois. A tabela mostrava **P2 (saldo −5), P3 (+15), P4 (+9)**.
+> Agora o confronto direto é pulado ali e o saldo decide: **P3, P4, P2**.
+> Medido antes da correção com 3.000 grupos sorteados: no grupo completo, toda
+> "inversão de saldo" era confronto direto legítimo; no grupo incompleto, 70
+> eram este defeito.
+
+### 3.2a. "Por que fulano está na frente?" — a tela explica
+
+Embaixo de cada tabela de grupo (gestão, página pública `/p/:id`, impressão)
+e da tabela da liga aparece **"Como os empates foram decididos"**
+(`v2/components/competition/TiebreakNotes.jsx`): para cada par vizinho com o
+mesmo número de vitórias (na liga, os mesmos pontos), o critério que os
+separou — "Ana à frente de Bia — confronto direto." — ou que seguem empatados
+em tudo. O critério sai da MESMA conta da ordem (`rankWithTiebreakReasons`
+grava `tiebreak_next` em cada linha; `explainTiebreaks` monta o texto), então a
+explicação nunca diverge da tabela. O quadro não aparece quando nenhum empate
+precisou de desempate, nem nas modalidades de equipes (critérios próprios do
+formato de equipes). O telão não mostra o quadro (espaço), mas usa a mesma
+ordem.
 
 ### 3.3. A ordem é do administrador
 

@@ -169,7 +169,7 @@ uma inscrição **cancelada ou em desistência** aparece nos jogos de uma fase d
   - jogo em que os DOIS lados desistiram é apagado, porque não há a quem dar o
     W.O.
 - **Como conta na tabela.** O padrão segue a regra da USA Pickleball
-  (12.C.4.a / 15.B.4.a):
+  (12.C.4.a / 12.C.4.a):
   - `remove_results` (padrão): os jogos com quem desistiu, disputados ou W.O.,
     não contam na classificação de ninguém;
   - `keep_played`: os jogos já disputados continuam valendo para os

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  rankByOfficialCriteria, buildHeadToHead, miniTable, balanceOf, TIEBREAK_CRITERIA,
+  rankByOfficialCriteria, rankWithTiebreakReasons, explainTiebreaks, headToHeadComplete, buildHeadToHead, miniTable, balanceOf, TIEBREAK_CRITERIA,
   DEFAULT_TIEBREAK_ORDER, TIEBREAK_PRESETS, normalizeTiebreakOrder, describeTiebreakOrder,
 } from './tiebreak.js';
 
@@ -279,5 +279,75 @@ describe('⭐ a ordem dos critérios é do ORGANIZADOR', () => {
     const rows = [linha('x', { wins: 1, points_for: 30, points_against: 20 }), linha('y', { wins: 1, points_for: 30, points_against: 20 })];
     expect(ordenar(rows, ['wins', 'balance'])).toEqual(['x', 'y']);
     expect(ordenar([rows[1], rows[0]], ['wins', 'balance'])).toEqual(['y', 'x']);
+  });
+});
+
+describe('⭐ confronto direto só com o recorte COMPLETO (2026-12-13)', () => {
+  it('🐞 três empatados, um sem ter enfrentado os outros: vale o saldo, não o jogo que não houve', () => {
+    // Caso do fuzz (grupo em andamento): A, B e C com 2 vitórias; A venceu B;
+    // C ainda não enfrentou nenhum dos dois. Antes saía A (−5) acima de C (+15).
+    const rows = [linha('a', 2, 30, 35), linha('c', 2, 40, 25), linha('b', 2, 38, 29)];
+    expect(ordem(rows, [jogo('a', 'b', 11, 9)])).toEqual(['c', 'b', 'a']);
+  });
+
+  it('quando o recorte fica completo, o confronto direto volta a valer', () => {
+    const rows = [linha('a', 2, 30, 35), linha('c', 2, 40, 25), linha('b', 2, 38, 29)];
+    const jogos = [jogo('a', 'b', 11, 9), jogo('a', 'c', 11, 8), jogo('b', 'c', 11, 7)];
+    expect(ordem(rows, jogos)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('o recorte menor que sobra volta ao confronto direto se ELE estiver completo', () => {
+    // O saldo separa C; sobram A e B empatados — e eles jogaram entre si.
+    const rows = [linha('a', 2, 30, 20), linha('c', 2, 40, 20), linha('b', 2, 30, 20)];
+    expect(ordem(rows, [jogo('b', 'a', 11, 9)])).toEqual(['c', 'b', 'a']);
+  });
+
+  it('número desigual de jogos entre os pares (Americano, returno pela metade) não é recorte completo', () => {
+    const m = h2h([jogo('a', 'b', 11, 9), jogo('b', 'a', 11, 5), jogo('a', 'c', 11, 2), jogo('b', 'c', 11, 3)]);
+    expect(headToHeadComplete(['a', 'b', 'c'], m)).toBe(false);
+    expect(headToHeadComplete(['a', 'b'], m)).toBe(true);
+    expect(headToHeadComplete(['a'], m)).toBe(false);
+    expect(headToHeadComplete(['a', 'b'], null)).toBe(false);
+  });
+
+  it('o índice conta os jogos de cada par', () => {
+    const m = h2h([jogo('a', 'b', 11, 9), jogo('b', 'a', 11, 5)]);
+    expect(m.get('a|b').games).toBe(2);
+    expect(m.get('b|a').games).toBe(2);
+  });
+});
+
+describe('⭐ o MOTIVO de cada posição', () => {
+  it('diz o critério que separou cada linha da seguinte', () => {
+    const rows = [linha('d', 1, 20, 30), linha('b', 2, 30, 20), linha('a', 2, 25, 26), linha('x', 2, 25, 26)];
+    const jogos = [jogo('a', 'b', 11, 9), jogo('a', 'x', 11, 9), jogo('b', 'x', 11, 9)];
+    const { ranked, reasons } = rankWithTiebreakReasons(rows, { headToHead: h2h(jogos) });
+    expect(ranked.map((r) => r.participant_id)).toEqual(['a', 'b', 'x', 'd']);
+    expect(reasons).toEqual(['head_to_head', 'head_to_head', 'wins']);
+  });
+
+  it('empate absoluto vira "tie"', () => {
+    const { reasons } = rankWithTiebreakReasons([linha('a', 1, 10, 10), linha('b', 1, 10, 10)]);
+    expect(reasons).toEqual(['tie']);
+  });
+
+  it('rankByOfficialCriteria devolve a mesma ordem, só a lista', () => {
+    const rows = [linha('a', 1, 10, 12), linha('b', 1, 20, 12)];
+    expect(rankByOfficialCriteria(rows).map((r) => r.participant_id))
+      .toEqual(rankWithTiebreakReasons(rows).ranked.map((r) => r.participant_id));
+  });
+
+  it('explainTiebreaks explica só os empates no critério principal', () => {
+    const linhas = [
+      { label: 'A', tiebreak_next: 'head_to_head' },
+      { label: 'B', tiebreak_next: 'wins' },
+      { label: 'C', tiebreak_next: 'tie' },
+      { label: 'D', tiebreak_next: null },
+    ];
+    const notas = explainTiebreaks(linhas);
+    expect(notas.map((n) => [n.above.label, n.below.label, n.key])).toEqual([['A', 'B', 'head_to_head'], ['C', 'D', 'tie']]);
+    expect(notas[0].label).toBe('Confronto direto');
+    // Na liga o principal são os pontos: 'wins' passa a ser explicado.
+    expect(explainTiebreaks(linhas, { primary: 'points' }).map((n) => n.key)).toEqual(['head_to_head', 'wins', 'tie']);
   });
 });

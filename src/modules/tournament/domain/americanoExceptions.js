@@ -44,7 +44,7 @@ export const EXCEPTION_KIND = Object.freeze({
 
 /** Desistência: o que acontece com os jogos de quem saiu. Valores gravados. */
 export const WITHDRAWAL_MODE = Object.freeze({
-  // Regra da USA Pickleball (12.C.4.a / 15.B.4.a): os resultados de quem
+  // Regra da USA Pickleball (12.C.4.a / 12.C.4.a): os resultados de quem
   // desistiu não contam na classificação, e ele não avança.
   REMOVE_RESULTS: 'remove_results',
   // Os jogos já disputados valem; os que faltavam são W.O. para o adversário.

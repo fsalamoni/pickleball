@@ -204,7 +204,7 @@ export function describePhaseRules(rawPhase, ctx = {}) {
       ordem.map((c) => c.label).join(' → '),
       mudou
         ? t('Ordem escolhida nas regras gerais do torneio, a mesma para todas as modalidades. Critério que não se aplica (quem não se enfrentou, por exemplo) é PULADO, nunca inventado.')
-        : t('A ordem do regulamento (USA Pickleball 15.B.4). O confronto direto vem logo depois das vitórias — é a reclamação nº 1 de quadra, "mas eu ganhei dele".'),
+        : t('A ordem do regulamento (USA Pickleball 12.C.4). O confronto direto vem logo depois das vitórias — é a reclamação nº 1 de quadra, "mas eu ganhei dele".'),
       mudou,
     );
   }

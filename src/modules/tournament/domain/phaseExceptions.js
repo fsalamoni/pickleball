@@ -10,7 +10,7 @@
  *     repescagem, folga no suíço e no Mexicano). Nada é gravado: o selo sai
  *     da configuração da fase e do tamanho das tabelas.
  *
- * Desistência (regra da USA Pickleball 12.C.4.a / 15.B.4.a): quem desiste,
+ * Desistência (regra da USA Pickleball 12.C.4.a / 12.C.4.a): quem desiste,
  * se retira ou leva W.O. num round robin não conta na classificação — os
  * resultados dele saem da tabela de todos e ele não avança. Os jogos que
  * aconteceram seguem valendo no rating. Quem organiza escolhe:

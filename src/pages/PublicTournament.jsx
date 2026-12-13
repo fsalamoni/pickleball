@@ -28,6 +28,7 @@ import { V2ErrorState } from '@/v2/ui/primitives';
 import BrandMark from '@/v2/ui/BrandMark';
 import V2BracketTree from '@/v2/components/tournament/V2BracketTree';
 import TiebreakCaption from '@/v2/components/tournament/TiebreakCaption';
+import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
 import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
 import { normalizePhases } from '@/modules/tournament/domain/phases';
 import { t, fmtData } from '@/core/i18n';
@@ -477,6 +478,7 @@ function PublicModalityBlock({ tournament, modality }) {
                       <div className="text-xs font-semibold text-ink">{group.name}</div>
                     )}
                     <PublicRankingTable rows={group.rows} />
+                    {!modality.team_config && <TiebreakNotes rows={group.rows} order={phase.tiebreakOrder} />}
                   </div>
                 ))}
               </div>

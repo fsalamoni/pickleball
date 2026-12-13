@@ -13,6 +13,7 @@ import { phaseStandings } from '../domain/phaseStandings.js';
 import { normalizePhase, normalizePhases, supportsGroups } from '../domain/phases.js';
 import { TOURNAMENT_STAGE_TYPE, TOURNAMENT_STAGE_TYPE_LABELS, PHASE_DIVISION_MODE } from '../domain/constants.js';
 import { withdrawalOf } from '../domain/phaseExceptions.js';
+import { effectiveTiebreakOrder } from '../domain/tournamentTiebreak.js';
 
 /* --------------------- Ranking estruturado (por fase/grupo) -------------- */
 
@@ -81,6 +82,8 @@ function rowFromRanked(ranked, regById) {
     sets_lost: Math.round(s.sets_lost || 0),
     points_for: Math.round(s.points_for || 0),
     points_against: Math.round(s.points_against || 0),
+    // O critério que pôs esta linha à frente da seguinte (`TiebreakNotes`).
+    tiebreak_next: ranked.tiebreak_next || null,
   };
 }
 
@@ -157,6 +160,8 @@ export async function computeModalityRankingStructured(modalityId, preloaded = n
       isGrouped: supportsGroups(phase.type) && groups.length > 1,
       groups,
       played: true,
+      // A ordem que valeu nesta fase — `TiebreakNotes` não explica o 1º critério.
+      tiebreakOrder: modality.team_config ? null : effectiveTiebreakOrder(tournament, phase),
       // Exceção à regra da fase (docs/61): as telas mostram o aviso inteiro.
       // O texto sai na tela (`PhaseExceptionNotes` → `describePhaseExceptions`),
       // no idioma de quem lê; aqui vai só o que ele precisa.

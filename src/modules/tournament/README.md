@@ -16,6 +16,13 @@
 > `phase.tiebreak_order` direto (guarda em `torneioRegras.test.js`). A página
 > pública e a impressão escrevem a ordem embaixo da classificação
 > (`v2/components/tournament/TiebreakCaption.jsx`).
+>
+> **Por que cada posição** (2026-12-13): `rankEntrantsInGroup` grava
+> `tiebreak_next` (o critério que separou a linha da seguinte), o
+> `rankingService` o repassa com `tiebreakOrder` da fase, e
+> `v2/components/competition/TiebreakNotes.jsx` mostra "Como os empates foram
+> decididos" na gestão, em `/p/:id` e na impressão. O confronto direto só vale
+> com todos os empatados já se enfrentando (`headToHeadComplete`, docs/26 §3.2).
 
 
 > **Pilar principal da plataforma.** Torneios de ponta a ponta: criação,
