@@ -1,9 +1,29 @@
 import { describe, it, expect } from 'vitest';
 import {
   consentDocId, isDocAccepted, gateDocuments, rolesForUser, documentsForRoles,
-  pendingGateConsents, pendingRoleConsents, buildConsentMap,
+  pendingGateConsents, pendingRoleConsents, buildConsentMap, consentsToResend,
 } from './consent.js';
 import { LEGAL_DOCUMENTS, LEGAL_ROLE, getLegalDocument } from './legalDocuments.js';
+
+describe('consentsToResend', () => {
+  it('só o aceite deste aparelho que o servidor não tem (ou tem em versão menor)', () => {
+    const servidor = [{ doc_key: 'termos-de-uso', version: 1 }, { doc_key: 'privacidade', version: 1 }];
+    const locais = [
+      { doc_key: 'termos-de-uso', version: 1 },
+      { doc_key: 'privacidade', version: 2 },
+      { doc_key: 'riscos-e-responsabilidade', version: 1 },
+    ];
+    expect(consentsToResend(servidor, locais)).toEqual([
+      { key: 'privacidade', version: 2 },
+      { key: 'riscos-e-responsabilidade', version: 1 },
+    ]);
+  });
+
+  it('nada a reenviar quando o servidor já tem tudo', () => {
+    expect(consentsToResend([{ doc_key: 'a', version: 3 }], [{ doc_key: 'a', version: 2 }])).toEqual([]);
+    expect(consentsToResend(undefined, undefined)).toEqual([]);
+  });
+});
 
 describe('consentDocId', () => {
   it('gera id determinístico', () => {

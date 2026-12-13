@@ -77,6 +77,21 @@ export function pendingRoleConsents(consentMap, roles, documents = LEGAL_DOCUMEN
     .filter((d) => !isDocAccepted(consentMap, d));
 }
 
+/**
+ * Aceites que este aparelho registrou (`locais`, `{ doc_key, version }`) e que
+ * o servidor ainda NÃO tem (ou tem em versão menor). 🐞 Sem rede, a escrita do
+ * aceite fica na fila do Firestore e só sai enquanto a aba está aberta:
+ * fechar ou recarregar antes perdia o aceite e o aviso voltava a quem já tinha
+ * aceitado. O que sobra aqui é reenviado quando o servidor responde.
+ */
+export function consentsToResend(serverRecords = [], locais = []) {
+  const servidor = buildConsentMap(serverRecords);
+  const local = buildConsentMap(locais);
+  return Object.entries(local)
+    .filter(([key, v]) => Number(v.version || 0) > Number(servidor[key]?.version || 0))
+    .map(([key, v]) => ({ key, version: v.version }));
+}
+
 /** Constrói o consentMap a partir de uma lista de registros `legal_consents`. */
 export function buildConsentMap(records = []) {
   const map = {};

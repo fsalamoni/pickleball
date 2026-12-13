@@ -56,10 +56,23 @@ português? `legalTranslation.test.js` reprova listando o documento.
   `<main>` (rola como qualquer página). 🐞 Antes cada documento tinha uma caixa,
   o botão só acendia com todas marcadas e ficava preso num rodapé com termos
   rolando por baixo: no celular a pessoa via "2 de 4" com o botão apagado.
-- O aceite é UMA escrita em lote (`recordConsents`); confirmada pelo servidor,
-  entra no cache na hora e o aviso fecha. Não fecha ANTES da confirmação de
-  propósito: sem o registro gravado, a pessoa veria o aviso de novo ao
-  recarregar. A auditoria não segura o aceite.
+- O aceite é UMA escrita em lote (`recordConsents`), a mesma nos avisos, na
+  página do documento e na caixa por papel (`acceptConsentsNow`, em
+  `hooks/useConsents.js`). Confirmada pelo servidor, entra no cache na hora e o
+  aviso fecha. A auditoria não segura o aceite.
+- 🐞 (2026-12-13) O aviso voltava a quem já tinha aceitado e travava em
+  "Registrando…". Duas causas, as duas de conexão: (1) a leitura dos aceites
+  que FALHAVA virava "nada aceito" e o aviso cobria a tela; (2) sem conexão o
+  `commit` do Firestore não termina nem falha (fica na fila esperando a rede).
+  Agora: um aviso só AFIRMA pendência com a leitura respondida
+  (`consentsKnown` de `useMyConsents`; falha não é vazio, docs/27); e o aceite
+  espera o servidor até `ACEITE_ESPERA_MS` (6 s) — passado isso, vale NESTE
+  aparelho (`v2:view:<uid>:legal:aceites`, só chave e versão de cada
+  documento, por conta), o aviso segue, a escrita continua na fila do
+  Firestore e, se não chegar (aba fechada antes), é reenviada quando o
+  servidor responder (`consentsToResend`). Recusa de verdade da regra é erro e
+  não vale no aparelho. Nada no banco mudou: mesma coleção, mesmo documento,
+  aceites antigos seguem valendo.
 - `useRoleConsent(docKey)` — caixa "Li e aceito os Termos do X" + guarda de
   submit + registro, usada em criar torneio, criar arena e ativar professor.
 

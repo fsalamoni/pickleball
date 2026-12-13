@@ -23,13 +23,14 @@ import { t } from '@/core/i18n';
 export default function MarketTermsGate() {
   const { user, isLoadingAuth } = useAuth();
   const navigate = useNavigate();
-  const { consentMap, isLoading, isFetched } = useMyConsents();
+  const { consentMap, consentsKnown } = useMyConsents();
   const accept = useAcceptConsents();
   const pending = useMemo(() => pendingMarketConsents(consentMap), [consentMap]);
   // Só o que se MOSTRA é traduzido; o aceite grava o documento em português.
-  const traducoes = useLegalTranslations(pending.length > 0);
+  const traducoes = useLegalTranslations(consentsKnown && pending.length > 0);
 
-  if (!user || isLoadingAuth || isLoading || !isFetched || pending.length === 0) return null;
+  // Leitura que falhou não é "nada aceito" (docs/27).
+  if (!user || isLoadingAuth || !consentsKnown || pending.length === 0) return null;
 
   const aceitar = async () => {
     if (accept.isPending) return;
