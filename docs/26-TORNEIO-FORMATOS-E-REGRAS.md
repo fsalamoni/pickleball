@@ -737,3 +737,37 @@ modalidade de 1 em diante, então três modalidades simultâneas iam todas para 
   sequência.
 - Zero regra nova: `tournament_modalities` não tem lista fechada de campos.
   Conta das listas no núcleo (`core/domain/courtNumbers.js`).
+
+## 18. Trocar duas pessoas de grupo depois do sorteio (2026-12-13)
+
+O pedido do Flavio: "substituir pessoas que estão em grupos já sorteados por
+outras pessoas de outros grupos e refazer os jogos dos grupos". Antes só dava
+para MOVER alguém (o grupo de origem perde um, o de destino ganha um), e isso
+regerava TODOS os jogos da fase, apagando todos os placares.
+
+- **Onde**: aba Sorteio → **Editar grupos** → em cada pessoa, **"Trocar
+  com…"** lista quem está nos OUTROS grupos. Vale nos dois ramos da aba (fase
+  única e modalidade em várias fases) pelo MESMO componente,
+  `GroupSwapSelect`. "Mover para" continua como era.
+- **O que acontece** (`planGroupSwap`, `tournament/domain/groupSwap.js`): A
+  vai para o grupo de B e B para o de A, cada um no LUGAR do outro, e os jogos
+  dos dois são refeitos trocando um nome pelo outro — "A × X" vira "B × X",
+  no mesmo horário e na mesma quadra. Como num grupo todos se enfrentam, isso
+  devolve exatamente os jogos da nova composição, e a agenda não ganha
+  conflito (cada um passa a jogar só no novo grupo).
+- **Placares**: jogo de A ou de B volta a "agendado" e sem placar (o
+  resultado foi com a outra pessoa). `rebuiltSwapMatch` mantém só a estrutura
+  e o horário (id, fase, grupo, rodada, posição, horário, quadra, marca de
+  exceção) e zera placar, W.O., vencedor, substituto, lucky loser e as etapas
+  do confronto de equipes. Jogo dos dois grupos sem A nem B fica com o placar;
+  os outros grupos não são tocados. A confirmação diz quantos jogos são
+  refeitos e quantos placares voltam a zero ANTES de gravar, pela mesma conta
+  que o serviço usa.
+- **Quem pode ser trocado**: participante do mesmo tipo (atleta por atleta,
+  dupla por dupla; numa dupla os membros também são trocados nos jogos que
+  guardam os atletas). Recusa com o torneio bloqueado e quando a fase
+  seguinte já foi gerada (a classificação desta já foi usada para formá-la).
+- **Gravação**: `swapGroupEntrants` (`drawService.js`) grava num lote só os
+  dois `tournament_groups` (`participants`, e `entrants` quando o grupo os
+  tem) e os jogos refeitos (mesmo id); auditoria `group_entrants_swapped`.
+  Zero campo, coleção, índice ou regra novos.

@@ -1875,6 +1875,26 @@ const ATLETA = {
       ],
     },
     {
+      id: 'trocar-de-grupo',
+      title: tk('Trocar duas pessoas de grupo depois do sorteio'),
+      summary: tk('Uma pessoa de um grupo troca de lugar com outra de outro grupo, e só os jogos das duas são refeitos.'),
+      keywords: ['trocar', 'troca', 'grupo', 'grupos', 'editar grupos', 'substituir', 'mover', 'sorteio'],
+      blocks: [
+        steps(
+          tk('No console do torneio, abra a aba Sorteio e toque em "Editar grupos".'),
+          tk('Na pessoa que vai sair do grupo, abra "Trocar com…" e escolha quem vem de outro grupo.'),
+          tk('Leia a confirmação: ela diz quantos jogos são refeitos e quantos placares voltam a zero. Confirme.'),
+        ),
+        list(
+          tk('Cada uma fica no LUGAR da outra: os jogos dela passam a ser com quem entrou, nos mesmos horários e quadras.'),
+          tk('Jogo das duas que já tinha placar volta a zero — o resultado foi com a outra pessoa.'),
+          tk('Os outros jogos dos dois grupos, com os placares, e os demais grupos não mudam.'),
+          tk('Só dá para trocar enquanto a fase seguinte não foi gerada.'),
+        ),
+        tip(tk('"Mover para" leva alguém a outro grupo sem trazer ninguém de volta — e aí todos os jogos da fase são refeitos.')),
+      ],
+    },
+    {
       id: 'americano-etapas',
       title: tk('Americano aprimorado em etapas'),
       summary: tk('Grupos refeitos a cada etapa e uma classificação só, somando tudo.'),
