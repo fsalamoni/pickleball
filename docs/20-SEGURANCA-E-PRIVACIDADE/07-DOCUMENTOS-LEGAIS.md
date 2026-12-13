@@ -35,6 +35,12 @@
   documento por pessoa, impossível duplicar.
 - Regra do Firestore correta: só o titular e o admin leem.
 - `pendingGateConsents()` / `pendingRoleConsents()` — domínio puro, testado.
+- Conexão ruim não reabre nem trava o aceite (2026-12-13): o aviso só afirma
+  pendência com a leitura dos aceites respondida (`consentsKnown`), e o aceite
+  sem resposta do servidor em 6 s vale no aparelho (só chave e versão de cada
+  documento, por conta, no navegador) enquanto a escrita segue na fila e é
+  reenviada se não chegar. O registro que vale como prova continua sendo o
+  `legal_consents` no servidor. Detalhe em `src/modules/legal/README.md`.
 
 > Consequência para `docs/FUTURO/`: o Feed **não** precisa criar
 > "Diretrizes da Comunidade" — já existe (`diretrizes-comunidade`). O que

@@ -19,16 +19,16 @@ import { t } from '@/core/i18n';
 
 export default function LegalConsentGate() {
   const { user, isLoadingAuth } = useAuth();
-  const { consentMap, isLoading, isFetched } = useMyConsents();
+  const { consentMap, consentsKnown } = useMyConsents();
   const acceptAll = useAcceptConsents();
 
   const pending = useMemo(() => pendingGateConsents(consentMap), [consentMap]);
   // Só o que se MOSTRA é traduzido; o aceite grava o documento em português.
-  const traducoes = useLegalTranslations(pending.length > 0);
+  const traducoes = useLegalTranslations(consentsKnown && pending.length > 0);
 
-  // Só bloqueia quando: flag on, usuário logado, consentimentos carregados e há
-  // pendências. Evita "piscar" durante o carregamento.
-  if (!user || isLoadingAuth || isLoading || !isFetched || pending.length === 0) {
+  // Só bloqueia com a leitura dos aceites RESPONDIDA e pendências. Leitura que
+  // falhou não é "nada aceito" — mostrava o aviso a quem já tinha aceitado.
+  if (!user || isLoadingAuth || !consentsKnown || pending.length === 0) {
     return null;
   }
 

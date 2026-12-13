@@ -528,3 +528,13 @@ Dois tropeços que valem para a próxima vez:
 
 **Zero.** Nenhuma coleção, campo, índice, regra, função ou migração. O lote
 do catálogo passou a gravar **menos** (nada, quando não consegue conferir).
+
+## 12. O aviso de aceite dos termos (2026-12-13)
+
+🐞 O aviso "Antes de continuar" voltava a quem já tinha aceitado: a leitura de
+`legal_consents` que FALHAVA (rede fraca, app voltando do segundo plano) virava
+"nenhum aceite", e o aviso cobria a tela afirmando que faltava aceitar. Agora
+`useMyConsents` devolve `consentsKnown` e os dois avisos (e a decisão do
+`V2Layout`) só afirmam pendência com a leitura respondida. O aceite também não
+prende mais o botão quando o servidor não responde — ver
+`src/modules/legal/README.md`. Banco: zero mudança.

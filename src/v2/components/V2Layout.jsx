@@ -704,14 +704,17 @@ export default function V2Layout({ children }) {
   // usuário via ambos e não conseguia clicar/preencher nada no primeiro acesso.
   // Regra: mostra o consentimento PRIMEIRO; o onboarding só entra quando os
   // consentimentos essenciais estão carregados e sem pendências.
-  const { consentMap, isLoading: consentsLoading, isFetched: consentsFetched } = useMyConsents();
+  const { consentMap, isLoading: consentsLoading, isFetched: consentsFetched, consentsKnown } = useMyConsents();
+  // 🐞 Leitura que FALHOU não é "nada aceito": antes ela cobria a tela com o
+  // aviso para quem já tinha aceitado. Sem resposta do servidor, nada bloqueia.
   const consentGateBlocking = legalCenterOn && !!user && (
-    consentsLoading || !consentsFetched || pendingGateConsents(consentMap).length > 0
+    consentsLoading || !consentsFetched
+    || (consentsKnown && pendingGateConsents(consentMap).length > 0)
   );
   // 🐞 A mesma regra vale para os termos do Mercado: com o cadastro inicial
   // aberto por cima, os termos ficavam na tela e nenhum toque respondia (era o
   // "trava no celular"). Os termos vêm primeiro; o cadastro, depois do aceite.
-  const marketGateBlocking = !consentGateBlocking && marketplaceOn
+  const marketGateBlocking = !consentGateBlocking && marketplaceOn && consentsKnown
     && location.pathname.startsWith('/mercado') && pendingMarketConsents(consentMap).length > 0;
   // Com um aviso de aceite NA TELA, a página atrás não monta: nenhum diálogo
   // dela (um link com `?criar=1`, `?marcar=1`) abre por cima do aviso e o trava.

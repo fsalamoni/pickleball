@@ -7,7 +7,7 @@
  */
 
 import {
-  collection, doc, getDocs, setDoc, query, where, serverTimestamp, writeBatch,
+  collection, doc, getDocs, query, where, serverTimestamp, writeBatch,
 } from 'firebase/firestore';
 import { db } from '@/core/config/firebase';
 import { createAuditLog } from '@/core/services/auditService';
@@ -49,19 +49,9 @@ function auditConsent(actor, record) {
 }
 
 /**
- * Registra (ou atualiza) o aceite de UM documento na versão informada.
- * @param {object} actor - usuário autenticado (.uid)
- * @param {{ key: string, version: number, title?: string }} docMeta
- */
-export async function recordConsent(actor, docMeta) {
-  const record = consentRecord(actor, docMeta);
-  await setDoc(doc(db, COL, record.id), record);
-  await auditConsent(actor, record);
-  return record.id;
-}
-
-/**
- * Registra o aceite de VÁRIOS documentos (os avisos de aceite) numa escrita só.
+ * Registra o aceite de um ou VÁRIOS documentos numa escrita só (avisos de
+ * aceite, página do documento, caixa por papel — `useConsents` não espera
+ * esta promessa além de alguns segundos: sem rede ela não termina).
  * Antes eram duas idas ao servidor por documento, uma depois da outra: no
  * celular com rede fraca o botão ficava minutos em "Registrando…" e parecia
  * travado. A trilha de auditoria segue best-effort e não segura o aceite.

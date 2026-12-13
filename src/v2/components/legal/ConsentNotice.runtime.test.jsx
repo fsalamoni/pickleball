@@ -14,12 +14,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { gateDocuments, marketGateDocuments } from '@/modules/legal/domain/consent';
 
 const mutateAsync = vi.fn(async () => []);
+let consentState;
 
 vi.mock('@/core/lib/FirebaseAuthContext', () => ({
   useAuth: () => ({ user: { uid: 'u1' }, isLoadingAuth: false }),
 }));
 vi.mock('@/modules/legal/hooks/useConsents', () => ({
-  useMyConsents: () => ({ consentMap: {}, isLoading: false, isFetched: true }),
+  useMyConsents: () => consentState,
   useAcceptConsents: () => ({ mutateAsync, isPending: false }),
 }));
 vi.mock('@/modules/legal/hooks/useLegalTranslations', () => ({ useLegalTranslations: () => null }));
@@ -33,6 +34,7 @@ let host;
 let root;
 beforeEach(() => {
   mutateAsync.mockClear();
+  consentState = { consentMap: {}, isLoading: false, isFetched: true, consentsKnown: true };
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -85,6 +87,22 @@ describe.each([
     expect(host.textContent).toContain('você declara que leu e aceita os documentos acima');
     await clicar(aceitar);
     expect(mutateAsync).toHaveBeenCalledWith(meta(docs));
+  });
+
+  it('🐞 leitura dos aceites que FALHOU não mostra o aviso (não é "nada aceito")', async () => {
+    consentState = { consentMap: {}, isLoading: false, isFetched: true, isError: true, consentsKnown: false };
+    await render(montar());
+    expect(botao(rotulo)).toBeUndefined();
+    expect(host.querySelector('summary')).toBeNull();
+  });
+
+  it('quem já aceitou não vê o aviso', async () => {
+    consentState = {
+      ...consentState,
+      consentMap: Object.fromEntries(docs.map((d) => [d.key, { version: d.version }])),
+    };
+    await render(montar());
+    expect(botao(rotulo)).toBeUndefined();
   });
 });
 
