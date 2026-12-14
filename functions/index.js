@@ -1530,9 +1530,12 @@ exports.tournamentScheduleNotify = onDocumentUpdated(
   async (event) => {
     const a = antes(event);
     const d = depois(event);
-    // Só interessa a virada de status (quase toda escrita sai daqui sem ler nada).
-    if (!a || !d || a.status === d.status) return;
+    if (!a || !d) return;
     try {
+      // Data ou status novo baixa a sentinela da passada (docs/60 §5.5).
+      await tournamentSchedule.marcarProximaVirada(fedCtx(), a, d);
+      // O resto só interessa à virada de status (quase toda escrita sai daqui sem ler nada).
+      if (a.status === d.status) return;
       await tournamentSchedule.onTournamentUpdated(fedCtx(), a, d, event.params.tournamentId);
     } catch (err) {
       logger.error('tournamentScheduleNotify falhou', err);

@@ -79,7 +79,9 @@ de **paridade** (`functions/tournamentSchedule.test.js`).
 - `tournamentScheduleWorker` (a cada 5 min): vira `published → registrations_open`
   e `registrations_open → registrations_closed` pela data, gravando
   `schedule_change` e `schedule_changed_ms`. Só toca esses status; encerrado à
-  mão sem data fica encerrado.
+  mão sem data fica encerrado. Só lê os torneios quando a sentinela
+  `platform_settings/tournament_schedule` manda (data devida ou 1 h sem ler;
+  o `tournamentScheduleNotify` a baixa quando uma data muda — docs/60 §5.5).
 - `tournamentScheduleNotify` (gatilho de update em `tournaments`): quando um
   torneio **público** abre, avisa a comunidade uma vez (`tournament_open`,
   marca `registrations_open_notified` antes); quando a virada foi pela data,

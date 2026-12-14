@@ -190,6 +190,8 @@ async function link(ctx, actor, data) {
     await ctx.db.collection('dupr_link_tokens').doc(actor.uid).set({ access_token: accessToken, refresh_token: refreshToken, updated_at_ms: ctx.now });
     const registro = (await linkRef.get()).data();
     await espelhar(ctx, actor.uid, mirrorFields(registro, ctx.now));
+    // Partidas retidas por falta desta conta voltam a ser decididas já (docs/60 §5.6).
+    await require('./duprSubmissions').acordarPassada(ctx);
 
     // Inscreve para receber o rating (o DUPR responde com um RATING_SEED no webhook).
     let inscrito = true;
@@ -227,6 +229,7 @@ async function unlink(ctx, actor) {
   await ctx.db.collection('dupr_link_tokens').doc(actor.uid).delete();
   await linkRef.delete();
   await espelhar(ctx, actor.uid, { dupr_verified: ctx.FieldValue.delete(), dupr_verified_at_ms: ctx.FieldValue.delete() });
+  await require('./duprSubmissions').acordarPassada(ctx);
   await auditoria(ctx, actor, 'dupr_unlinked', { user_id: actor.uid, dupr_id: l.dupr_id });
   return { unlinked: true };
 }

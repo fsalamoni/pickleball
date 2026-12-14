@@ -53,10 +53,10 @@ por mês além das 3 grátis ≈ US$ 2/mês para as 23).
 
 | Função | Frequência | O que custa por passada | Risco | Decisão |
 |---|---|---|---|---|
-| `tournamentScheduleWorker` | 5 min | lê todos os torneios publicados/abertos | médio (8.640 passadas/mês) | etapa 5: sentinela (próxima data devida num documento) |
+| `tournamentScheduleWorker` | 5 min | **lê um documento** (a sentinela); os torneios só com data devida, mudança ou de hora em hora | baixo | feito (§5.5) |
 | `advanceOpenSlotWaitlist` | 10 min | vagas com chamada vencida | baixo | manter |
 | `messagingQueue` | 10 min | fila de e-mail/WhatsApp/SMS | baixo (sai cedo com a fila vazia) | manter |
-| `duprSubmitWorker` | 15 min | com a flag ligada, lê TODAS as partidas encerradas | alto quando ligada | etapa 5: por evento (a partida pede o envio) |
+| `duprSubmitWorker` | 15 min | com a flag ligada, **lê quatro documentos**; as partidas só com resultado novo, envio vencendo ou de 6 em 6 h | baixo | feito (§5.6) |
 | `federationNewsPublish` | 15 min | notícias agendadas | baixo | manter |
 | `catchUpPlatformRankings` | 30 min | **antes**: todos os torneios e ligas; **agora**: 1 documento | resolvido | §5.3 |
 | `marketHousekeeping` | 60 min | pedidos/ofertas vencidos | baixo | manter |
@@ -140,7 +140,7 @@ clique se algo sair do controle — é a etapa 3 (§7.1).
 2. **Leituras do ranking de clube**: cada escrita de jogo ou perfil lê o clube
    inteiro e regravava 4 coleções. → resolvido em §5.4 (filtro, rajadas
    juntas, só a diferença); a leitura do clube a cada recálculo continua.
-3. **Varreduras frequentes** (5 e 15 min) que leem coleções inteiras. → etapa 5.
+3. **Varreduras frequentes** (5 e 15 min) que leem coleções inteiras. → corrigidas na etapa 5 (§5.5 e §5.6).
 4. **Recuperação do ranking a cada 30 min** lendo todos os torneios e ligas.
    → resolvido em §5.3.
 5. **APIs pagas** (OpenAI, SMS/WhatsApp): já têm teto; falta o interruptor.
@@ -286,6 +286,61 @@ Três cortes, detalhados em docs/47 §3:
    linhas que mudaram — num jogo novo, tipicamente as 4–8 pessoas daquele
    jogo, em vez de todo o clube nas 4 coleções.
 
+### 5.5 Prazos do torneio por sentinela (etapa 5)
+
+`tournamentScheduleWorker` lia todos os torneios publicados e abertos a cada
+5 min — e essa lista só cresce, porque torneio esquecido fica "aberto" para
+sempre. Agora a passada lê primeiro `platform_settings/tournament_schedule`
+(`next_due_ms`, `scanned_ms`) e só lê os torneios quando (`motivoDaVarredura`):
+
+- a próxima data de abertura ou encerramento chegou;
+- não há sentinela (primeira passada);
+- passou 1 h da última leitura (conferência — cobre o que escapou).
+
+Quem baixa a sentinela é o gatilho que já existia, `tournamentScheduleNotify`:
+quando um torneio passa a ter uma data a cumprir (publicou, mudou a data,
+abriu à mão), `marcarProximaVirada` grava o mínimo numa transação. A passada,
+ao terminar, recalcula a próxima data e respeita o que o gatilho marcou
+enquanto ela lia. O pior caso (gatilho perdido) é a virada sair na
+conferência, até 1 h depois. Código em `functions/tournamentSchedule.js`,
+testes em `tournamentSchedule.test.js`.
+
+### 5.6 Envio ao DUPR só com motivo (etapa 5)
+
+Com a flag ligada, `duprSubmitWorker` lia todas as partidas encerradas, os
+torneios, o livro e as contas a cada 15 min. Agora lê quatro documentos
+(flag, política, `platform_settings/dupr_submissions` e
+`platform_settings/ranking_worker`) e só faz a passada quando
+(`motivoDaPassada`):
+
+- **um resultado mudou** — todo placar de torneio, dia de jogo e liga passa
+  pelo recálculo do ranking, e a hora dele (`last_run_at`, `running_since`,
+  `last_error_at`) é mais nova que a última passada;
+- **algo do livro venceu** (`next_due_ms`, `proximoVencimento`): fim da
+  carência, nova tentativa de uma falha, partida adiada pelo teto de 60
+  chamadas, apagar que falhou;
+- **alguém acordou a passada** (`acordarPassada`): o admin aprovou, pediu
+  nova tentativa ou destravou; uma conta conectou ou desconectou o DUPR;
+- **a política mudou** (hash em `policy_hash`);
+- **conferência de 6 em 6 h** (assinatura do DUPR vencida, papel de admin no
+  piloto, o que escapou). "Processar agora" sempre roda.
+
+O que muda para quem usa: nada — o envio segue saindo na mesma passada de
+15 min em que sairia. O painel mostra a "Última passada" (a que leu de
+fato) e o motivo dela fica gravado em `last_reason`.
+
+### 5.7 Gatilhos repetidos no mesmo caminho: decidido não juntar
+
+Sete caminhos têm mais de um gatilho (`tournaments` 3, `market_listings` 3,
+`users`, `tournament_matches`, `notifications`, `game_days`,
+`club_event_games` 2 cada). Juntar economizaria uma invocação por escrita
+(US$ 0,40 por milhão) e exigiria apagar as funções antigas — que, até serem
+apagadas, continuam rodando e cobrando. Em troca acoplaria tarefas
+diferentes (ranking da plataforma com ranking de clube, push com e-mail), e
+a falha ou a demora de uma passaria a atrasar a outra. O ganho não paga o
+risco: ficam separados. Rever se o painel de custos mostrar um desses
+caminhos entre os maiores gastos.
+
 ---
 
 ## 6. Próximas etapas
@@ -295,7 +350,7 @@ Três cortes, detalhados em docs/47 §3:
 | ~~2 — ranking de clube~~ | feito (§5.4) | — |
 | ~~3 — ocorrências e interruptores~~ | feito (§4 e §7.1) | — |
 | ~~4 — freio e orçamento~~ | feito (§4.1 e §4.2) | — |
-| **5 — varreduras e gatilhos** | sentinela para `tournamentScheduleWorker` (um documento com a próxima data devida); envio ao DUPR por evento; juntar gatilhos repetidos do mesmo caminho em duas fases (1: a cópia vira inócua; 2: apagar a função antiga **só com o OK do dono, nome a nome**) | menos passadas e menos funções |
+| ~~5 — varreduras e gatilhos~~ | feito (§5.5, §5.6); juntar gatilhos decidido não (§5.7) | — |
 
 ---
 

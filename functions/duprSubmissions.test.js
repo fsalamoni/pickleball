@@ -263,9 +263,45 @@ describe('runSubmissions', () => {
     const s = cenario();
     await sub.runSubmissions(s.ctx(), s.getClient);
     s.db.store.docs.delete('club_event_games/gd_gd1_g1');
-    await sub.runSubmissions(s.ctx(NOW + MIN), s.getClient);
+    // Sem nada novo, a passada seguinte nem lê as partidas (docs/60 §5.6).
+    expect(await sub.runSubmissions(s.ctx(NOW + MIN), s.getClient)).toEqual({ skipped: 'nada_novo' });
+    expect(s.client.deleteMatch).not.toHaveBeenCalled();
+    // Apagar o jogo dispara o recálculo do ranking — é o sinal de "resultado mudou".
+    s.db.store.docs.set('platform_settings/ranking_worker', { last_run_at: NOW + MIN });
+    await sub.runSubmissions(s.ctx(NOW + 2 * MIN), s.getClient);
     expect(s.client.deleteMatch).toHaveBeenCalledWith('pr:gd:gd_gd1_g1', '101');
     expect(s.doc('pr:gd:gd_gd1_g1').status).toBe('deleted');
+  });
+
+  it('a sentinela: conferência de 6 h, política nova, vencimento e conta conectada acordam a passada', async () => {
+    const s = cenario();
+    await sub.runSubmissions(s.ctx(), s.getClient);
+    expect(await sub.runSubmissions(s.ctx(NOW + MIN), s.getClient)).toEqual({ skipped: 'nada_novo' });
+    await sub.acordarPassada(s.ctx(NOW + 2 * MIN));
+    expect((await sub.runSubmissions(s.ctx(NOW + 3 * MIN), s.getClient)).skipped).toBeUndefined();
+    expect(await sub.runSubmissions(s.ctx(NOW + 4 * MIN), s.getClient)).toEqual({ skipped: 'nada_novo' });
+    expect((await sub.runSubmissions(s.ctx(NOW + 3 * MIN + 6 * 60 * MIN), s.getClient)).skipped).toBeUndefined();
+  });
+
+  it('motivoDaPassada e proximoVencimento (puros)', () => {
+    const e = { last_run_ms: NOW, policy_hash: 'p', next_due_ms: null };
+    expect(sub.motivoDaPassada({ estado: undefined, policyHash: 'p', now: NOW })).toBe('primeira');
+    expect(sub.motivoDaPassada({ estado: e, policyHash: 'p', now: NOW + MIN })).toBeNull();
+    expect(sub.motivoDaPassada({ estado: e, policyHash: 'p', now: NOW + MIN, force: true })).toBe('forcada');
+    expect(sub.motivoDaPassada({ estado: e, policyHash: 'outra', now: NOW + MIN })).toBe('politica');
+    expect(sub.motivoDaPassada({ estado: { ...e, next_due_ms: NOW + MIN }, policyHash: 'p', now: NOW + MIN })).toBe('vencimento');
+    expect(sub.motivoDaPassada({ estado: e, rankingMs: NOW + 1, policyHash: 'p', now: NOW + MIN })).toBe('resultados');
+    expect(sub.motivoDaPassada({ estado: e, policyHash: 'p', now: NOW + 6 * 60 * MIN })).toBe('conferencia');
+    const livro = new Map([
+      ['a', { status: 'queued', due_at_ms: NOW + 5 * MIN }],
+      ['b', { status: 'failed', next_try_ms: NOW + 2 * MIN }],
+      ['c', { status: 'failed', next_try_ms: null }],
+      ['d', { status: 'held' }],
+    ]);
+    expect(sub.proximoVencimento(livro, { now: NOW })).toBe(NOW + 2 * MIN);
+    expect(sub.proximoVencimento(livro, { now: NOW, deferred: 1 })).toBe(NOW);
+    expect(sub.proximoVencimento(new Map([['d', { status: 'held' }]]), { now: NOW })).toBeNull();
+    expect(sub.proximoVencimento(new Map([['s', { status: 'sent', delete_error: 'x' }]]), { now: NOW })).toBe(NOW);
   });
 
   it('piloto da política: só partidas com algum admin da plataforma', async () => {

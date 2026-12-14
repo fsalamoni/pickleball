@@ -337,6 +337,51 @@ async function flagLigada(db) {
 
 const ESTADO = ['platform_settings', 'dupr_submissions'];
 const LEASE_MS = 10 * MIN;
+const CONFERENCIA_MS = 6 * 60 * MIN;
+
+/**
+ * Por que a passada precisa ler as partidas agora (`null` = não precisa;
+ * docs/60 §5.6). Antes ela lia TODAS as partidas encerradas, os torneios e o
+ * livro a cada 15 min, mesmo sem nada novo. Agora lê quando: um resultado
+ * mudou (o recálculo do ranking roda a cada placar — `rankingMs`), algo do
+ * livro venceu (carência, nova tentativa, aprovação, conta conectada —
+ * `next_due_ms`), a política mudou, ou na conferência de 6 em 6 horas
+ * (assinatura do DUPR, papel de admin, o que escapou).
+ */
+function motivoDaPassada({ estado, rankingMs = 0, policyHash, now, force = false }) {
+  if (force) return 'forcada';
+  const e = estado || {};
+  if (typeof e.last_run_ms !== 'number') return 'primeira';
+  if (now - e.last_run_ms >= CONFERENCIA_MS) return 'conferencia';
+  if (e.policy_hash !== policyHash) return 'politica';
+  if (typeof e.next_due_ms === 'number' && e.next_due_ms <= now) return 'vencimento';
+  if (rankingMs > e.last_run_ms) return 'resultados';
+  return null;
+}
+
+/** Quando o livro volta a pedir uma passada, pelo que ficou nele (puro). */
+function proximoVencimento(livro, { now, deferred = 0 }) {
+  if (deferred > 0) return now;
+  let prox = Infinity;
+  livro.forEach((d) => {
+    if (!d) return;
+    if (d.status === STATUS.QUEUED && typeof d.due_at_ms === 'number') prox = Math.min(prox, d.due_at_ms);
+    if (d.status === STATUS.FAILED && typeof d.next_try_ms === 'number') prox = Math.min(prox, d.next_try_ms);
+    if (d.status === STATUS.SENT && d.delete_error) prox = Math.min(prox, now);
+  });
+  return Number.isFinite(prox) ? prox : null;
+}
+
+/** Pede uma passada já (ação do admin, conta conectada ou desconectada). */
+async function acordarPassada(ctx) {
+  await ctx.db.collection(ESTADO[0]).doc(ESTADO[1]).set({ next_due_ms: ctx.now, woken_ms: ctx.now }, { merge: true });
+}
+
+/** A última vez que o ranking recalculou (ou tentou): todo placar passa por lá. */
+function rankingMsDe(w) {
+  const d = w || {};
+  return Math.max(toMillis(d.last_run_at), toMillis(d.running_since), toMillis(d.last_error_at));
+}
 
 /**
  * Uma passada do livro. `getClient` só é chamado se houver algo a enviar.
@@ -351,6 +396,10 @@ async function runSubmissions(ctx, getClient, { force = false } = {}) {
   const policy = normalizeDuprPolicy(polSnap.exists ? polSnap.data() : null);
   if (!ligada || policy.mode === DUPR_MODE.OFF) return { skipped: ligada ? 'policy_off' : 'flag_off' };
   const estado = db.collection(ESTADO[0]).doc(ESTADO[1]);
+  const policyHash = hashDe(policy);
+  const [estSnap, rankSnap] = await Promise.all([estado.get(), db.collection('platform_settings').doc('ranking_worker').get()]);
+  const motivo = motivoDaPassada({ estado: estSnap.data(), rankingMs: rankingMsDe(rankSnap.data()), policyHash, now, force });
+  if (!motivo) return { skipped: 'nada_novo' };
   const pegou = await db.runTransaction(async (tx) => {
     const s = await tx.get(estado);
     if (s.exists && Number(s.data().lease_until_ms) > now) return false;
@@ -359,13 +408,13 @@ async function runSubmissions(ctx, getClient, { force = false } = {}) {
   });
   if (!pegou) return { skipped: 'running' };
   try {
-    return await passada(ctx, getClient, policy, force);
+    return await passada(ctx, getClient, policy, force, { policyHash, motivo });
   } finally {
     await estado.set({ lease_until_ms: 0 }, { merge: true });
   }
 }
 
-async function passada(ctx, getClient, policy, force) {
+async function passada(ctx, getClient, policy, force, { policyHash = null, motivo = null } = {}) {
   const { db, now } = ctx;
   const [tmSnap, cegSnap, tSnap, livroSnap, linksSnap] = await Promise.all([
     db.collection('tournament_matches').where('status', 'in', FINISHED).get(),
@@ -451,7 +500,18 @@ async function passada(ctx, getClient, policy, force) {
     });
     await batch.commit();
   }
-  await db.collection('platform_settings').doc('dupr_submissions').set({ last_run_ms: now, last_result: resumo }, { merge: true });
+  const vence = proximoVencimento(final, { now, deferred: resumo.deferred });
+  const estado = db.collection(ESTADO[0]).doc(ESTADO[1]);
+  // Quem acordou a passada enquanto ela lia pode não ter entrado na conta.
+  await db.runTransaction(async (tx) => {
+    const e = (await tx.get(estado)).data() || {};
+    const acordou = typeof e.woken_ms === 'number' && e.woken_ms >= now;
+    const next = acordou ? Math.min(vence ?? Infinity, e.next_due_ms) : vence;
+    tx.set(estado, {
+      last_run_ms: now, last_result: resumo, last_reason: motivo, policy_hash: policyHash,
+      next_due_ms: Number.isFinite(next) ? next : null,
+    }, { merge: true });
+  });
   return resumo;
 }
 
@@ -492,6 +552,7 @@ async function approve(ctx, actor, data) {
   const { ref, doc } = await lerLinha(ctx, data);
   if (doc.status !== STATUS.APPROVAL) falha('failed-precondition', 'Essa partida não está aguardando aprovação.');
   await ref.update({ status: STATUS.QUEUED, approved: true, approved_by: actor.uid, due_at_ms: ctx.now, updated_at_ms: ctx.now });
+  await acordarPassada(ctx);
   await auditar(ctx, actor, 'dupr_submission_approved', { identifier: doc.identifier });
   return { ok: true };
 }
@@ -502,6 +563,7 @@ async function retry(ctx, actor, data) {
   const { ref, doc } = await lerLinha(ctx, data);
   if (doc.status !== STATUS.FAILED) falha('failed-precondition', 'Só dá para tentar de novo uma partida que falhou.');
   await ref.update({ attempts: 0, next_try_ms: ctx.now, updated_at_ms: ctx.now });
+  await acordarPassada(ctx);
   await auditar(ctx, actor, 'dupr_submission_retry', { identifier: doc.identifier });
   return { ok: true };
 }
@@ -529,6 +591,7 @@ async function unblock(ctx, actor, data) {
   const { ref, doc } = await lerLinha(ctx, data);
   if (!doc.blocked) falha('failed-precondition', 'Essa partida não está travada.');
   await ref.delete();
+  await acordarPassada(ctx);
   await auditar(ctx, actor, 'dupr_submission_unblocked', { identifier: doc.identifier });
   return { ok: true };
 }
@@ -536,5 +599,6 @@ async function unblock(ctx, actor, data) {
 module.exports = {
   COL, STATUS, MAX_TRIES, MAX_CALLS, JANELA_NOVAS, SubmissionError,
   buildCandidates, planEntry, reconcile, applyResult, runSubmissions,
+  motivoDaPassada, proximoVencimento, acordarPassada, rankingMsDe,
   runNow, approve, retry, remove, unblock, dataSP,
 };

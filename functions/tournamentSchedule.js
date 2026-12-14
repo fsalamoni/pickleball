@@ -32,16 +32,68 @@ function dueScheduleChange(t, agora) {
   return null;
 }
 
+/**
+ * A próxima data em que este torneio vai precisar virar (ms), ou `null`.
+ * Datas já vencidas contam como "agora" (a passada ainda não as virou).
+ */
+function proximaVirada(t) {
+  if (!t || t.archived === true) return null;
+  const abre = instante(t.registration_opens_ms);
+  const fecha = instante(t.registration_closes_ms);
+  if (t.status === OPEN) return fecha;
+  if (t.status !== PUBLISHED) return null;
+  if (abre != null && fecha != null) return Math.min(abre, fecha);
+  return abre ?? fecha;
+}
+
+// Sentinela (docs/60 §5.5): a passada só lê os torneios quando há uma data
+// devida, quando um torneio mudou de data/status (o gatilho baixa a sentinela)
+// ou na conferência de hora em hora — antes lia todos os publicados e abertos
+// a cada 5 min, e essa lista só cresce (torneio esquecido fica "aberto").
+const SENTINELA = ['platform_settings', 'tournament_schedule'];
+const CONFERENCIA_MS = 60 * 60 * 1000;
+
+/** Por que a passada precisa ler os torneios agora (`null` = não precisa). */
+function motivoDaVarredura(sentinela, agora) {
+  const s = sentinela || {};
+  if (typeof s.scanned_ms !== 'number') return 'sem_sentinela';
+  if (agora - s.scanned_ms >= CONFERENCIA_MS) return 'conferencia';
+  if (typeof s.next_due_ms === 'number' && agora >= s.next_due_ms) return 'data_devida';
+  return null;
+}
+
+const refSentinela = (ctx) => ctx.db.collection(SENTINELA[0]).doc(SENTINELA[1]);
+
+/** Gatilho: um torneio passou a ter uma data a cumprir — baixa a sentinela. */
+async function marcarProximaVirada(ctx, antes, depois) {
+  const proxima = proximaVirada(depois);
+  if (proxima == null || proxima === proximaVirada(antes)) return;
+  const ref = refSentinela(ctx);
+  await ctx.db.runTransaction(async (tr) => {
+    const s = (await tr.get(ref)).data() || {};
+    const atual = typeof s.next_due_ms === 'number' ? s.next_due_ms : Infinity;
+    tr.set(ref, { next_due_ms: Math.min(atual, proxima), touched_ms: ctx.now }, { merge: true });
+  });
+}
+
 /** Vira o status dos torneios com a data vencida. Devolve quantos virou. */
 async function runScheduleWorker(ctx) {
+  const ref = refSentinela(ctx);
+  if (!motivoDaVarredura((await ref.get()).data(), ctx.now)) return 0;
+  const inicio = ctx.now;
   const snaps = await Promise.all([PUBLISHED, OPEN].map((s) => ctx.db.collection('tournaments').where('status', '==', s).get()));
   let virados = 0;
+  let proxima = Infinity;
   for (const snap of snaps) {
     for (const d of snap.docs) {
-      const mudanca = dueScheduleChange(d.data(), ctx.now);
+      const t = d.data();
+      const mudanca = dueScheduleChange(t, ctx.now);
+      const depois = mudanca ? { ...t, status: mudanca === 'open' ? OPEN : CLOSED } : t;
+      const p = proximaVirada(depois);
+      if (p != null) proxima = Math.min(proxima, p);
       if (!mudanca) continue;
       await d.ref.update({
-        status: mudanca === 'open' ? OPEN : CLOSED,
+        status: depois.status,
         schedule_change: mudanca,
         schedule_changed_ms: ctx.now,
         updated_at: ctx.Timestamp.fromMillis(ctx.now),
@@ -49,6 +101,13 @@ async function runScheduleWorker(ctx) {
       virados += 1;
     }
   }
+  // Quem o gatilho marcou durante a leitura pode não ter entrado na conta.
+  await ctx.db.runTransaction(async (tr) => {
+    const s = (await tr.get(ref)).data() || {};
+    const marcado = typeof s.touched_ms === 'number' && s.touched_ms >= inicio && typeof s.next_due_ms === 'number';
+    const next = marcado ? Math.min(proxima, s.next_due_ms) : proxima;
+    tr.set(ref, { next_due_ms: Number.isFinite(next) ? next : null, scanned_ms: ctx.now }, { merge: true });
+  });
   return virados;
 }
 
@@ -116,4 +175,7 @@ async function onTournamentUpdated(ctx, antes, depois, id) {
   }
 }
 
-module.exports = { dueScheduleChange, runScheduleWorker, onTournamentUpdated };
+module.exports = {
+  dueScheduleChange, runScheduleWorker, onTournamentUpdated,
+  proximaVirada, motivoDaVarredura, marcarProximaVirada,
+};
