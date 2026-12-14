@@ -26,7 +26,6 @@ const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
 const firestoreGatilhos = require('firebase-functions/v2/firestore');
 const agenda = require('firebase-functions/v2/scheduler');
-const { onMessagePublished } = require('firebase-functions/v2/pubsub');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const logger = require('firebase-functions/logger');
 const ops = require('./ops');
@@ -1265,20 +1264,6 @@ exports.opsIncidents = onCall(
   },
 );
 
-// Alerta do orçamento do Google Cloud (docs/60 §4.4 e §8.1): o orçamento
-// publica no tópico `orcamento-picklerush` (o deploy cria o tópico); só a
-// mensagem que cruzou um limite vira ocorrência (P2 em alerta comum, P1 a
-// partir de 90%). Mensagem fora do formato é ignorada.
-exports.budgetAlert = onMessagePublished(
-  { topic: 'orcamento-picklerush', region: REGION, maxInstances: 1, memory: '256MiB', retry: false },
-  async (event) => {
-    let dados = null;
-    try { dados = event.data.message.json; } catch { dados = null; }
-    const oc = ops.ocorrenciaDoOrcamento(dados);
-    if (oc) await ops.registrarOcorrencia(oc);
-  },
-);
-
 // =====================================================================
 // Torneio: ligar o jogador provisório de uma inscrição à CONTA do atleta,
 // trocando também nome, nível, categoria, foto e o e-mail OFICIAL (que o
@@ -1530,9 +1515,12 @@ exports.tournamentScheduleNotify = onDocumentUpdated(
   async (event) => {
     const a = antes(event);
     const d = depois(event);
-    // Só interessa a virada de status (quase toda escrita sai daqui sem ler nada).
-    if (!a || !d || a.status === d.status) return;
+    if (!a || !d) return;
     try {
+      // Data ou status novo baixa a sentinela da passada (docs/60 §5.5).
+      await tournamentSchedule.marcarProximaVirada(fedCtx(), a, d);
+      // O resto só interessa à virada de status (quase toda escrita sai daqui sem ler nada).
+      if (a.status === d.status) return;
       await tournamentSchedule.onTournamentUpdated(fedCtx(), a, d, event.params.tournamentId);
     } catch (err) {
       logger.error('tournamentScheduleNotify falhou', err);

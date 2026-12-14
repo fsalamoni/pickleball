@@ -627,6 +627,7 @@ export default {
   "Vai de novo na próxima passada.": "It goes again in the next run.",
   "{c} enviadas, {u} atualizadas, {d} apagadas, {f} com erro.": "{c} sent, {u} updated, {d} deleted, {f} with errors.",
   "Última passada: {quando}.": "Last run: {quando}.",
+  "A passada roda quando há resultado novo ou envio vencendo, e confere tudo a cada 6 horas.": "A run happens when there is a new result or a submission coming due, and everything is checked every 6 hours.",
   "Ainda sem escolha: vale o padrão da plataforma. Só vão as partidas em que todos os jogadores conectaram o DUPR.": "No choice yet: the platform default applies. Only matches where every player connected DUPR are sent.",
   "Enviar os resultados ao DUPR": "Send the results to DUPR",
   "Este tipo de partida não vai ao DUPR (regra da plataforma).": "This type of match doesn't go to DUPR (platform rule).",

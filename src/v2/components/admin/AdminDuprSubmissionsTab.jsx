@@ -85,6 +85,7 @@ export default function AdminDuprSubmissionsTab() {
           {query.data?.lastRun && (
             <p className="text-xs text-gray-500">
               {t('Última passada: {quando}.', { quando: hora(query.data.lastRun.at) })} {resumoDaPassada(query.data.lastRun.result)}
+              {' '}{t('A passada roda quando há resultado novo ou envio vencendo, e confere tudo a cada 6 horas.')}
             </p>
           )}
         </div>

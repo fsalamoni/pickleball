@@ -53,10 +53,10 @@ por mês além das 3 grátis ≈ US$ 2/mês para as 23).
 
 | Função | Frequência | O que custa por passada | Risco | Decisão |
 |---|---|---|---|---|
-| `tournamentScheduleWorker` | 5 min | lê todos os torneios publicados/abertos | médio (8.640 passadas/mês) | etapa 5: sentinela (próxima data devida num documento) |
+| `tournamentScheduleWorker` | 5 min | **lê um documento** (a sentinela); os torneios só com data devida, mudança ou de hora em hora | baixo | feito (§5.5) |
 | `advanceOpenSlotWaitlist` | 10 min | vagas com chamada vencida | baixo | manter |
 | `messagingQueue` | 10 min | fila de e-mail/WhatsApp/SMS | baixo (sai cedo com a fila vazia) | manter |
-| `duprSubmitWorker` | 15 min | com a flag ligada, lê TODAS as partidas encerradas | alto quando ligada | etapa 5: por evento (a partida pede o envio) |
+| `duprSubmitWorker` | 15 min | com a flag ligada, **lê quatro documentos**; as partidas só com resultado novo, envio vencendo ou de 6 em 6 h | baixo | feito (§5.6) |
 | `federationNewsPublish` | 15 min | notícias agendadas | baixo | manter |
 | `catchUpPlatformRankings` | 30 min | **antes**: todos os torneios e ligas; **agora**: 1 documento | resolvido | §5.3 |
 | `marketHousekeeping` | 60 min | pedidos/ofertas vencidos | baixo | manter |
@@ -100,9 +100,6 @@ Os seis endereços públicos (`onRequest`) recebem pedidos de qualquer um:
 `setGlobalOptions({ maxInstances: 3 })` limita cada função a 3 instâncias
 simultâneas: é o teto natural contra uma enxurrada de pedidos virar fatura.
 
-Desde a etapa 4 há também **uma função de Pub/Sub**, `budgetAlert`, que só
-roda quando o orçamento do Google Cloud publica um alerta (§4.2).
-
 ### 2.4 Workflows do GitHub (8)
 
 O repositório é público, então **minutos do Actions não custam**. O custo que
@@ -140,7 +137,7 @@ clique se algo sair do controle — é a etapa 3 (§7.1).
 2. **Leituras do ranking de clube**: cada escrita de jogo ou perfil lê o clube
    inteiro e regravava 4 coleções. → resolvido em §5.4 (filtro, rajadas
    juntas, só a diferença); a leitura do clube a cada recálculo continua.
-3. **Varreduras frequentes** (5 e 15 min) que leem coleções inteiras. → etapa 5.
+3. **Varreduras frequentes** (5 e 15 min) que leem coleções inteiras. → corrigidas na etapa 5 (§5.5 e §5.6).
 4. **Recuperação do ranking a cada 30 min** lendo todos os torneios e ligas.
    → resolvido em §5.3.
 5. **APIs pagas** (OpenAI, SMS/WhatsApp): já têm teto; falta o interruptor.
@@ -155,8 +152,8 @@ a gravidade decide quando alguém é avisado. Código em `functions/ops.js`
 
 | Classe | De onde vem hoje | Quem é avisado e quando |
 |---|---|---|
-| **P1 — agora** | a vigilância achou função apagada; o deploy das funções falhou (`scripts/functions-health.cjs`); o **freio de laço** pulou um gatilho (§4.1); o **orçamento** chegou a 90% ou passou (§4.2); P2 que segue repetindo há mais de 1 h | todo admin da plataforma, na hora (aviso no sino, marcado como essencial — sai também por e-mail/celular quando a mensageria estiver ligada); repete no máximo a cada 6 h enquanto continuar |
-| **P2 — quando repete** | gatilho ou tarefa agendada que **terminou com erro** (o `vigiar` em volta de `onDocument*`/`onSchedule`); alerta do orçamento abaixo de 90% (§4.2) | ao chegar a **3 na mesma hora**, uma vez por janela de 1 h |
+| **P1 — agora** | a vigilância achou função apagada; o deploy das funções falhou (`scripts/functions-health.cjs`); o **freio de laço** pulou um gatilho (§4.1); P2 que segue repetindo há mais de 1 h | todo admin da plataforma, na hora (aviso no sino, marcado como essencial — sai também por e-mail/celular quando a mensageria estiver ligada); repete no máximo a cada 6 h enquanto continuar |
+| **P2 — quando repete** | gatilho ou tarefa agendada que **terminou com erro** (o `vigiar` em volta de `onDocument*`/`onSchedule`) | ao chegar a **3 na mesma hora**, uma vez por janela de 1 h |
 | **P3 — acumula** | qualquer `logger.error` de qualquer módulo; erro inesperado numa chamada da tela (`onCall`/`onRequest`; recusa de permissão ou de dado inválido, `HttpsError`, não conta); erro de tela relatado em `/api/erro` | ninguém; com **10 na mesma hora** vira P2 e avisa |
 | **P4 — só registro** | reservado (nada usa ainda) | só no painel |
 
@@ -195,16 +192,17 @@ documento (placar, contador de vagas), e o laço real passa disso em segundos.
 Agendas e chamadas pela tela não têm freio. Regra pura em `freado`
 (`functions/ops.js`), testada em `functions/ops.test.js`.
 
-### 4.2 Alerta do orçamento (etapa 4)
+### 4.2 Alerta do orçamento: pelo e-mail do próprio Google
 
-A função `budgetAlert` escuta o tópico do Pub/Sub `orcamento-picklerush`
-(o deploy cria o tópico). Quando o orçamento do Google Cloud (§8.1) publica
-que um limite foi cruzado, ela abre uma ocorrência: **P1** a partir de 90%
-("quase no orçamento") e ao passar de 100% ("passou do orçamento"), **P2**
-nos limites abaixo de 90%; o detalhe leva moeda, gasto e orçamento. As
-mensagens de rotina do orçamento (sem limite cruzado) são ignoradas. Sem o
-orçamento criado pelo dono, a função existe e não faz nada. Regra pura em
-`ocorrenciaDoOrcamento`.
+A etapa 4 trouxe uma função de Pub/Sub (`budgetAlert`) para o alerta do
+orçamento virar ocorrência no painel. O deploy de 2026-12-14 provou que a
+conta de serviço do deploy **não pode criar tópico do Pub/Sub** ("Unexpected
+error creating Pub/Sub topic", três tentativas), e a vigilância tentaria
+recriá-la a cada 30 min, abrindo um P1 a cada vez. A função saiu: o alerta do
+orçamento chega pelo **e-mail do próprio Google** aos administradores do
+faturamento (§8.1), que é o canal certo para dinheiro e não depende de nada
+daqui. Voltar a ter o alerta no painel exige dar à conta do deploy o papel
+**Editor do Pub/Sub** — não compensa enquanto o e-mail resolver.
 
 ### 4.3 Conferências que seguem por relógio
 
@@ -286,6 +284,61 @@ Três cortes, detalhados em docs/47 §3:
    linhas que mudaram — num jogo novo, tipicamente as 4–8 pessoas daquele
    jogo, em vez de todo o clube nas 4 coleções.
 
+### 5.5 Prazos do torneio por sentinela (etapa 5)
+
+`tournamentScheduleWorker` lia todos os torneios publicados e abertos a cada
+5 min — e essa lista só cresce, porque torneio esquecido fica "aberto" para
+sempre. Agora a passada lê primeiro `platform_settings/tournament_schedule`
+(`next_due_ms`, `scanned_ms`) e só lê os torneios quando (`motivoDaVarredura`):
+
+- a próxima data de abertura ou encerramento chegou;
+- não há sentinela (primeira passada);
+- passou 1 h da última leitura (conferência — cobre o que escapou).
+
+Quem baixa a sentinela é o gatilho que já existia, `tournamentScheduleNotify`:
+quando um torneio passa a ter uma data a cumprir (publicou, mudou a data,
+abriu à mão), `marcarProximaVirada` grava o mínimo numa transação. A passada,
+ao terminar, recalcula a próxima data e respeita o que o gatilho marcou
+enquanto ela lia. O pior caso (gatilho perdido) é a virada sair na
+conferência, até 1 h depois. Código em `functions/tournamentSchedule.js`,
+testes em `tournamentSchedule.test.js`.
+
+### 5.6 Envio ao DUPR só com motivo (etapa 5)
+
+Com a flag ligada, `duprSubmitWorker` lia todas as partidas encerradas, os
+torneios, o livro e as contas a cada 15 min. Agora lê quatro documentos
+(flag, política, `platform_settings/dupr_submissions` e
+`platform_settings/ranking_worker`) e só faz a passada quando
+(`motivoDaPassada`):
+
+- **um resultado mudou** — todo placar de torneio, dia de jogo e liga passa
+  pelo recálculo do ranking, e a hora dele (`last_run_at`, `running_since`,
+  `last_error_at`) é mais nova que a última passada;
+- **algo do livro venceu** (`next_due_ms`, `proximoVencimento`): fim da
+  carência, nova tentativa de uma falha, partida adiada pelo teto de 60
+  chamadas, apagar que falhou;
+- **alguém acordou a passada** (`acordarPassada`): o admin aprovou, pediu
+  nova tentativa ou destravou; uma conta conectou ou desconectou o DUPR;
+- **a política mudou** (hash em `policy_hash`);
+- **conferência de 6 em 6 h** (assinatura do DUPR vencida, papel de admin no
+  piloto, o que escapou). "Processar agora" sempre roda.
+
+O que muda para quem usa: nada — o envio segue saindo na mesma passada de
+15 min em que sairia. O painel mostra a "Última passada" (a que leu de
+fato) e o motivo dela fica gravado em `last_reason`.
+
+### 5.7 Gatilhos repetidos no mesmo caminho: decidido não juntar
+
+Sete caminhos têm mais de um gatilho (`tournaments` 3, `market_listings` 3,
+`users`, `tournament_matches`, `notifications`, `game_days`,
+`club_event_games` 2 cada). Juntar economizaria uma invocação por escrita
+(US$ 0,40 por milhão) e exigiria apagar as funções antigas — que, até serem
+apagadas, continuam rodando e cobrando. Em troca acoplaria tarefas
+diferentes (ranking da plataforma com ranking de clube, push com e-mail), e
+a falha ou a demora de uma passaria a atrasar a outra. O ganho não paga o
+risco: ficam separados. Rever se o painel de custos mostrar um desses
+caminhos entre os maiores gastos.
+
 ---
 
 ## 6. Próximas etapas
@@ -294,8 +347,8 @@ Três cortes, detalhados em docs/47 §3:
 |---|---|---|
 | ~~2 — ranking de clube~~ | feito (§5.4) | — |
 | ~~3 — ocorrências e interruptores~~ | feito (§4 e §7.1) | — |
-| ~~4 — freio e orçamento~~ | feito (§4.1 e §4.2) | — |
-| **5 — varreduras e gatilhos** | sentinela para `tournamentScheduleWorker` (um documento com a próxima data devida); envio ao DUPR por evento; juntar gatilhos repetidos do mesmo caminho em duas fases (1: a cópia vira inócua; 2: apagar a função antiga **só com o OK do dono, nome a nome**) | menos passadas e menos funções |
+| ~~4 — freio e orçamento~~ | freio feito (§4.1); orçamento pelo e-mail do Google (§4.2) | — |
+| ~~5 — varreduras e gatilhos~~ | feito (§5.5, §5.6); juntar gatilhos decidido não (§5.7) | — |
 
 ---
 
@@ -341,10 +394,8 @@ nunca confiam no corpo; relato de erro de tela com corpo de até 16 KB e limite 
    **Criar orçamento**.
 2. Escopo: o projeto do PickleRush. Valor: o gasto mensal que você considera
    normal (se não sabe, comece com o valor da última fatura + 50%).
-3. Alertas em 50%, 90% e 100% (e-mail para você).
-4. Em **Gerenciar notificações**, marque "Conectar um tópico do Pub/Sub" e
-   escolha o tópico `orcamento-picklerush` (o deploy já o criou). A função
-   `budgetAlert` passa a abrir a ocorrência no painel e avisar no sino (§4.2).
+3. Alertas em 50%, 90% e 100%. O Google manda o e-mail aos administradores
+   do faturamento; não precisa conectar tópico do Pub/Sub (§4.2).
 
 Lembre: o projeto é compartilhado com o outro aplicativo, então o orçamento
 cobre os dois.
@@ -362,7 +413,10 @@ falta de permissão, há dois caminhos (um basta):
 
 Quando o passo falha, o próprio log do deploy mostra o tamanho atual do
 repositório de imagens e quais permissões faltam à conta de deploy (só
-leitura; o deploy nunca se dá papel).
+leitura; o deploy nunca se dá papel). Medido em 2026-12-14: **3,46 GB** de
+imagens, política atual "apagar com mais de 100.000 dias" (ou seja, nenhuma),
+e a conta do deploy sem nenhuma das três permissões de limpeza — o passo
+segue pendente do dono.
 
 ### 8.3 Avisos por e-mail dos erros (dispensável)
 

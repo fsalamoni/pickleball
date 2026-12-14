@@ -49,6 +49,63 @@ describe('runScheduleWorker', () => {
   });
 });
 
+describe('sentinela da passada', () => {
+  const SENT = 'platform_settings/tournament_schedule';
+  const torneios = {
+    'tournaments/espera': { status: 'published', registration_opens_ms: NOW + H, registration_closes_ms: NOW + 3 * H },
+    'tournaments/aberto': { status: 'registrations_open', registration_closes_ms: NOW + 2 * H },
+  };
+
+  it('proximaVirada: a data que ainda vai virar o status', () => {
+    expect(s.proximaVirada({ status: 'published', registration_opens_ms: 5, registration_closes_ms: 9 })).toBe(5);
+    expect(s.proximaVirada({ status: 'published', registration_closes_ms: 9 })).toBe(9);
+    expect(s.proximaVirada({ status: 'registrations_open', registration_opens_ms: 5, registration_closes_ms: 9 })).toBe(9);
+    expect(s.proximaVirada({ status: 'registrations_closed', registration_closes_ms: 9 })).toBeNull();
+    expect(s.proximaVirada({ status: 'published', registration_opens_ms: 5, archived: true })).toBeNull();
+  });
+
+  it('motivoDaVarredura: sem sentinela, data devida e conferência de hora em hora', () => {
+    expect(s.motivoDaVarredura(undefined, NOW)).toBe('sem_sentinela');
+    expect(s.motivoDaVarredura({ scanned_ms: NOW - 60_000, next_due_ms: NOW + H }, NOW)).toBeNull();
+    expect(s.motivoDaVarredura({ scanned_ms: NOW - 60_000, next_due_ms: null }, NOW)).toBeNull();
+    expect(s.motivoDaVarredura({ scanned_ms: NOW - 60_000, next_due_ms: NOW }, NOW)).toBe('data_devida');
+    expect(s.motivoDaVarredura({ scanned_ms: NOW - H, next_due_ms: NOW + H }, NOW)).toBe('conferencia');
+  });
+
+  it('a primeira passada lê tudo e grava a próxima data; a seguinte não lê os torneios', async () => {
+    const db = createFakeDb(torneios);
+    expect(await s.runScheduleWorker(ctx(db))).toBe(0);
+    expect(db.store.docs.get(SENT)).toMatchObject({ next_due_ms: NOW + H, scanned_ms: NOW });
+    const lidos = db.store.log.length;
+    db.store.docs.set('tournaments/novo', { status: 'registrations_open', registration_closes_ms: NOW - 1 });
+    expect(await s.runScheduleWorker(ctx(db, NOW + 5 * 60_000))).toBe(0); // ninguém avisou a sentinela
+    expect(db.store.docs.get('tournaments/novo').status).toBe('registrations_open');
+    expect(db.store.log.length).toBe(lidos);
+    expect(await s.runScheduleWorker(ctx(db, NOW + H))).toBe(2); // data devida: abre "espera", fecha "novo"
+    expect(db.store.docs.get(SENT).next_due_ms).toBe(NOW + 2 * H);
+  });
+
+  it('o gatilho baixa a sentinela e a passada seguinte vira o torneio', async () => {
+    const db = createFakeDb(torneios);
+    await s.runScheduleWorker(ctx(db));
+    const antes = { status: 'registrations_open', registration_closes_ms: NOW + 2 * H };
+    const depois = { ...antes, registration_closes_ms: NOW + 60_000 };
+    db.store.docs.set('tournaments/aberto', depois);
+    await s.marcarProximaVirada(ctx(db, NOW + 1000), antes, depois);
+    expect(db.store.docs.get(SENT).next_due_ms).toBe(NOW + 60_000);
+    expect(await s.runScheduleWorker(ctx(db, NOW + 2 * 60_000))).toBe(1);
+    expect(db.store.docs.get('tournaments/aberto').status).toBe('registrations_closed');
+  });
+
+  it('o gatilho não escreve quando a data não mudou', async () => {
+    const db = createFakeDb({});
+    const t = { status: 'registrations_open', registration_closes_ms: NOW + H };
+    await s.marcarProximaVirada(ctx(db), t, { ...t, name: 'outro nome' });
+    await s.marcarProximaVirada(ctx(db), t, { ...t, status: 'registrations_closed' });
+    expect(db.store.docs.has(SENT)).toBe(false);
+  });
+});
+
 describe('onTournamentUpdated', () => {
   const seed = () => createFakeDb({
     'tournaments/t1': { status: 'registrations_open', visibility: 'public', name: 'Copa', creator_uid: 'dono' },

@@ -187,7 +187,9 @@ exportação CSV não enxergam o piloto.
 livro, um documento por partida em `dupr_submissions/{identifier}`
 (`functions/duprSubmissions.js`, testes em `duprSubmissions.test.js`).
 
-* **Quando roda**: a varredura `duprSubmitWorker` (a cada 15 min) e o botão
+* **Quando roda**: a varredura `duprSubmitWorker` (a cada 15 min, mas só lê as
+  partidas quando há resultado novo, envio vencendo, ação do admin, conta
+  conectada, política nova ou 6 h sem ler — docs/60 §5.6) e o botão
   **Processar agora** (ação `submissions_run`). Só com a flag `dupr_official_sync`
   ligada **e** a política fora de *Desligado*; um lease em
   `platform_settings/dupr_submissions` impede duas passadas ao mesmo tempo. Cada

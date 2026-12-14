@@ -627,6 +627,7 @@ export default {
   "Vai de novo na próxima passada.": "Se envía de nuevo en la próxima pasada.",
   "{c} enviadas, {u} atualizadas, {d} apagadas, {f} com erro.": "{c} enviados, {u} actualizados, {d} borrados, {f} con error.",
   "Última passada: {quando}.": "Última pasada: {quando}.",
+  "A passada roda quando há resultado novo ou envio vencendo, e confere tudo a cada 6 horas.": "La pasada se ejecuta cuando hay un resultado nuevo o un envío por vencer, y revisa todo cada 6 horas.",
   "Ainda sem escolha: vale o padrão da plataforma. Só vão as partidas em que todos os jogadores conectaram o DUPR.": "Aún sin elección: vale el valor por defecto de la plataforma. Solo se envían los partidos en que todos los jugadores conectaron DUPR.",
   "Enviar os resultados ao DUPR": "Enviar los resultados a DUPR",
   "Este tipo de partida não vai ao DUPR (regra da plataforma).": "Este tipo de partido no va a DUPR (regla de la plataforma).",
