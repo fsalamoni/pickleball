@@ -92,6 +92,7 @@ while ((fm = fre.exec(fsrc))) {
   if (fn === 'onSchedule') { tipo = 'agendada'; detalhe = (corpo.match(/schedule:\s*'([^']+)'/) || [])[1] || ''; }
   else if (fn.startsWith('onDocument')) { tipo = 'gatilho Firestore'; detalhe = (corpo.match(/document:\s*'([^']+)'/) || [])[1] || ''; }
   else if (fn === 'onCall' || fn === 'marketCallable') { tipo = 'chamável (callable)'; }
+  else if (fn === 'onMessagePublished') { tipo = 'Pub/Sub'; detalhe = (corpo.match(/topic:\s*'([^']+)'/) || [])[1] || ''; }
   else tipo = fn;
   funcs.push(`| \`${nome}\` | ${tipo} | ${detalhe ? `\`${detalhe}\`` : ''} |`);
 }

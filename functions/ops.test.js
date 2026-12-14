@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const ops = require('./ops.js');
 const {
   limparMensagem, assinatura, proximoEstado, registrarOcorrencia, instalarNoLogger,
-  vigiar, esvaziar, pausado, acaoDoPainel, P1_REAVISO_MS, JANELA_MS,
+  vigiar, esvaziar, pausado, acaoDoPainel, P1_REAVISO_MS, JANELA_MS, freado, ocorrenciaDoOrcamento,
 } = ops;
 
 const MIN = 60 * 1000;
@@ -164,6 +164,51 @@ describe('ligações: logger.error e vigiar', () => {
   it('fábrica sem handler no fim passa direto', () => {
     const fabrica = vi.fn(() => 'x');
     expect(vigiar(fabrica)({ a: 1 })).toBe('x');
+  });
+});
+
+describe('freio de laço e orçamento', () => {
+  beforeEach(() => ops.__reset());
+
+  it('freado: conta por documento numa janela de 1 min', () => {
+    const m = new Map();
+    for (let i = 0; i < 3; i += 1) expect(freado(m, 'a', 3, T0 + i)).toBe(false);
+    expect(freado(m, 'a', 3, T0 + 10)).toBe(true);
+    expect(freado(m, 'b', 3, T0 + 10)).toBe(false); // outro documento, outra conta
+    expect(freado(m, 'a', 3, T0 + MIN)).toBe(false); // janela nova
+  });
+
+  it('gatilho que passa do limite no MESMO documento é pulado e abre P1', async () => {
+    const db = bancoFalso();
+    instalarNoLogger({ error: vi.fn(), warn: vi.fn() }, { db: () => db });
+    const h = vi.fn(async () => 'ok');
+    const gatilho = vigiar((opts, fn) => fn, { freio: 2 })({}, h);
+    await gatilho({ document: 'x/1' });
+    await gatilho({ document: 'x/2' });
+    await gatilho({ document: 'x/1' });
+    expect(h).toHaveBeenCalledTimes(3);
+    expect(await gatilho({ document: 'x/1' })).toBeUndefined();
+    expect(h).toHaveBeenCalledTimes(3);
+    const [doc] = Array.from(db.docs.values());
+    expect(doc.gravidade).toBe('P1');
+    expect(doc.mensagem).toMatch(/^freio de laço/);
+  });
+
+  it('sem freio (agenda, chamada) nunca pula', async () => {
+    const h = vi.fn(async () => 'ok');
+    const f = vigiar((opts, fn) => fn)({}, h);
+    for (let i = 0; i < 5; i += 1) await f({ document: 'x/1' }); // eslint-disable-line no-await-in-loop
+    expect(h).toHaveBeenCalledTimes(5);
+  });
+
+  it('orçamento: só a mensagem que cruzou um limite vira ocorrência', () => {
+    expect(ocorrenciaDoOrcamento({ costAmount: 10, budgetAmount: 100 })).toBeNull();
+    expect(ocorrenciaDoOrcamento(null)).toBeNull();
+    expect(ocorrenciaDoOrcamento({ alertThresholdExceeded: 0.5, costAmount: 50, budgetAmount: 100, currencyCode: 'BRL' }))
+      .toMatchObject({ origem: 'orcamento', gravidade: 'P2', detalhe: 'BRL 50.00 de 100.00' });
+    expect(ocorrenciaDoOrcamento({ alertThresholdExceeded: 0.9 }).gravidade).toBe('P1');
+    const estourou = ocorrenciaDoOrcamento({ alertThresholdExceeded: 1.2 });
+    expect(estourou).toMatchObject({ gravidade: 'P1', mensagem: 'o gasto do mês passou do orçamento' });
   });
 });
 

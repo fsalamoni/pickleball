@@ -33,7 +33,9 @@ porque a escrita não pode ser do navegador.
 
 - **Erro vira ocorrência** (`functions/ops.js`, docs/60 §4): `index.js`
   envolve `onDocument*`/`onSchedule` com `ops.vigiar` (handler que termina
-  com erro ⇒ P2), `onCall`/`onRequest` com `vigiar` P3 (`HttpsError` não
+  com erro ⇒ P2; nos gatilhos do banco, também o **freio de laço**: o mesmo
+  documento disparando a mesma função mais de 60 vezes em 1 min é pulado e
+  abre P1, docs/60 §4.1), `onCall`/`onRequest` com `vigiar` P3 (`HttpsError` não
   conta) e instala `ops.instalarNoLogger` (todo `logger.error` de qualquer
   módulo ⇒ P3). Ranking, gamificação e push seguem capturando o erro, logando e
   retornando (o próximo ciclo refaz) — o `logger.error` já registra. Exceções
@@ -425,6 +427,8 @@ Ocorrências (`OpsIncidentsPanel`).
 | `proximoEstado` (pura) | janela de 1 h; P2 avisa com 3, P3 vira P2 com 10, P2 com mais de 1 h vira P1, P1 reavisa a cada 6 h; resolvida que volta reabre |
 | `avisarAdmins` | `notifications` para cada `users.role == 'platform_admin'`, `type: 'ops_incident'`, `origin: 'server'`, `essential` no P1, link `/admin/painel?tab=ocorrencias` |
 | `pausado(db, chave)` | lê `platform_settings/ops.paused` com cache de 60 s; falha de leitura ⇒ não pausado |
+| `freado` (pura) | conta por documento numa janela de 1 min; usada pelo `vigiar` com `freio` (60 nos gatilhos do banco) |
+| `budgetAlert` | Pub/Sub `orcamento-picklerush` (o deploy cria o tópico; o dono o liga ao orçamento do GCP, docs/60 §8.1); `ocorrenciaDoOrcamento` (pura): sem limite cruzado nada, abaixo de 90% P2, a partir de 90% P1; `retry: false`, `maxInstances: 1` |
 | P1 de fora | `scripts/functions-health.cjs` (vigilância e deploy, no GitHub Actions) registra P1 quando falta função ou o deploy das funções falha |
 
 Interruptores lidos: `avatarAi` (só `generate`), `messagingOnNotificationCreate`

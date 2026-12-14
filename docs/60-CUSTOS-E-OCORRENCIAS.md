@@ -100,6 +100,9 @@ Os seis endereços públicos (`onRequest`) recebem pedidos de qualquer um:
 `setGlobalOptions({ maxInstances: 3 })` limita cada função a 3 instâncias
 simultâneas: é o teto natural contra uma enxurrada de pedidos virar fatura.
 
+Desde a etapa 4 há também **uma função de Pub/Sub**, `budgetAlert`, que só
+roda quando o orçamento do Google Cloud publica um alerta (§4.2).
+
 ### 2.4 Workflows do GitHub (8)
 
 O repositório é público, então **minutos do Actions não custam**. O custo que
@@ -152,8 +155,8 @@ a gravidade decide quando alguém é avisado. Código em `functions/ops.js`
 
 | Classe | De onde vem hoje | Quem é avisado e quando |
 |---|---|---|
-| **P1 — agora** | a vigilância achou função apagada; o deploy das funções falhou (`scripts/functions-health.cjs`); P2 que segue repetindo há mais de 1 h | todo admin da plataforma, na hora (aviso no sino, marcado como essencial — sai também por e-mail/celular quando a mensageria estiver ligada); repete no máximo a cada 6 h enquanto continuar |
-| **P2 — quando repete** | gatilho ou tarefa agendada que **terminou com erro** (o `vigiar` em volta de `onDocument*`/`onSchedule`) | ao chegar a **3 na mesma hora**, uma vez por janela de 1 h |
+| **P1 — agora** | a vigilância achou função apagada; o deploy das funções falhou (`scripts/functions-health.cjs`); o **freio de laço** pulou um gatilho (§4.1); o **orçamento** chegou a 90% ou passou (§4.2); P2 que segue repetindo há mais de 1 h | todo admin da plataforma, na hora (aviso no sino, marcado como essencial — sai também por e-mail/celular quando a mensageria estiver ligada); repete no máximo a cada 6 h enquanto continuar |
+| **P2 — quando repete** | gatilho ou tarefa agendada que **terminou com erro** (o `vigiar` em volta de `onDocument*`/`onSchedule`); alerta do orçamento abaixo de 90% (§4.2) | ao chegar a **3 na mesma hora**, uma vez por janela de 1 h |
 | **P3 — acumula** | qualquer `logger.error` de qualquer módulo; erro inesperado numa chamada da tela (`onCall`/`onRequest`; recusa de permissão ou de dado inválido, `HttpsError`, não conta); erro de tela relatado em `/api/erro` | ninguém; com **10 na mesma hora** vira P2 e avisa |
 | **P4 — só registro** | reservado (nada usa ainda) | só no painel |
 
@@ -176,6 +179,34 @@ Regras que valem para todas:
 - **Só o servidor grava; só o admin lê**: `ops_incidents` não tem regra no
   `firestore.rules` (o cliente não alcança) e a tela lê pela chamada
   `opsIncidents`, que confere o admin da plataforma.
+
+### 4.1 Freio de laço (etapa 4)
+
+Um gatilho que grava no próprio documento que o disparou pode se disparar sem
+fim — cada volta é uma execução e uma escrita cobradas, e a fatura cresce
+sem nenhum erro aparecer. Todo gatilho do banco (`onDocumentWritten/Created/
+Updated/Deleted`, em `functions/index.js`) passa pelo `vigiar` com
+`freio: 60`: se o **mesmo documento** disparar a mesma função mais de 60
+vezes em 1 minuto naquela instância, as execuções seguintes daquele minuto
+**são puladas** e abre uma ocorrência **P1** com o caminho do documento no
+detalhe. Outro documento não é afetado; no minuto seguinte a conta zera.
+60 por minuto fica muito acima de qualquer rajada legítima no mesmo
+documento (placar, contador de vagas), e o laço real passa disso em segundos.
+Agendas e chamadas pela tela não têm freio. Regra pura em `freado`
+(`functions/ops.js`), testada em `functions/ops.test.js`.
+
+### 4.2 Alerta do orçamento (etapa 4)
+
+A função `budgetAlert` escuta o tópico do Pub/Sub `orcamento-picklerush`
+(o deploy cria o tópico). Quando o orçamento do Google Cloud (§8.1) publica
+que um limite foi cruzado, ela abre uma ocorrência: **P1** a partir de 90%
+("quase no orçamento") e ao passar de 100% ("passou do orçamento"), **P2**
+nos limites abaixo de 90%; o detalhe leva moeda, gasto e orçamento. As
+mensagens de rotina do orçamento (sem limite cruzado) são ignoradas. Sem o
+orçamento criado pelo dono, a função existe e não faz nada. Regra pura em
+`ocorrenciaDoOrcamento`.
+
+### 4.3 Conferências que seguem por relógio
 
 Frequência das conferências de segurança que continuam por relógio (porque o
 fato a observar é "algo deixou de existir", que não gera evento):
@@ -263,7 +294,7 @@ Três cortes, detalhados em docs/47 §3:
 |---|---|---|
 | ~~2 — ranking de clube~~ | feito (§5.4) | — |
 | ~~3 — ocorrências e interruptores~~ | feito (§4 e §7.1) | — |
-| **4 — freio e orçamento** | freio de laço (gatilho que dispara a si mesmo mais de N vezes por minuto para e abre P1); função que recebe o alerta do orçamento (Pub/Sub) e abre P1 com o percentual | proteção contra fatura surpresa |
+| ~~4 — freio e orçamento~~ | feito (§4.1 e §4.2) | — |
 | **5 — varreduras e gatilhos** | sentinela para `tournamentScheduleWorker` (um documento com a próxima data devida); envio ao DUPR por evento; juntar gatilhos repetidos do mesmo caminho em duas fases (1: a cópia vira inócua; 2: apagar a função antiga **só com o OK do dono, nome a nome**) | menos passadas e menos funções |
 
 ---
@@ -288,11 +319,12 @@ uma queda de rede). Nada é apagado.
 
 ### 7.2 App Check
 
-Nenhuma função exige App Check hoje. Ligar exige registrar o app no console
-(reCAPTCHA Enterprise, com custo por verificação acima da cota grátis) e
-quebra quem usa versão antiga do PWA até atualizar. **Recomendação**: começar
-em modo de observação só nas chamadas que gastam dinheiro (`avatarAi`,
-mensageria) — decisão do dono (§8.4).
+Nenhuma função exige App Check, **por decisão** (2026-12-14): as chamadas que
+gastam dinheiro já têm limite por pessoa, reserva em transação, teto mensal
+da plataforma e interruptor de emergência (§7.1, §7.3); o App Check exigiria
+uma chave do reCAPTCHA Enterprise (custo por verificação acima da cota
+grátis) e deixaria de fora celulares antigos que já deram tela branca. Rever
+se as ocorrências mostrarem abuso nessas chamadas.
 
 ### 7.3 Limites que já existem
 
@@ -311,8 +343,8 @@ nunca confiam no corpo; relato de erro de tela com corpo de até 16 KB e limite 
    normal (se não sabe, comece com o valor da última fatura + 50%).
 3. Alertas em 50%, 90% e 100% (e-mail para você).
 4. Em **Gerenciar notificações**, marque "Conectar um tópico do Pub/Sub" e
-   crie o tópico `orcamento-picklerush`. A etapa 4 liga uma função a esse
-   tópico para abrir uma ocorrência P1 no painel.
+   escolha o tópico `orcamento-picklerush` (o deploy já o criou). A função
+   `budgetAlert` passa a abrir a ocorrência no painel e avisar no sino (§4.2).
 
 Lembre: o projeto é compartilhado com o outro aplicativo, então o orçamento
 cobre os dois.
@@ -328,13 +360,19 @@ falta de permissão, há dois caminhos (um basta):
   Registry** (IAM → a conta do segredo `FIREBASE_SERVICE_ACCOUNT` →
   Adicionar papel). O deploy seguinte instala a política sozinho.
 
-### 8.3 Avisos por e-mail dos erros (opcional)
+Quando o passo falha, o próprio log do deploy mostra o tamanho atual do
+repositório de imagens e quais permissões faltam à conta de deploy (só
+leitura; o deploy nunca se dá papel).
 
-Google Cloud Console → **Error Reporting** → **Configurar notificações** →
-seu e-mail. Até a etapa 3, é o único aviso de erro novo em produção.
+### 8.3 Avisos por e-mail dos erros (dispensável)
+
+Desde a etapa 3 o erro de tela vira ocorrência (P3, e P2 com aviso no sino a
+10 por hora), então o e-mail do Error Reporting não é mais necessário. Quem
+quiser mesmo assim: Google Cloud Console → **Error Reporting** →
+**Configurar notificações** → seu e-mail.
 
 ### 8.4 Decisões
 
-- App Check em modo de observação nas chamadas pagas (§7.2): sim ou não.
+- App Check: decidido "não agora" (§7.2).
 - Apagar as funções duplicadas depois da junção da etapa 5: a lista sai
   nome a nome para o seu OK, como já é feito com as aposentadas.
