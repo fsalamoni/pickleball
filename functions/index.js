@@ -26,6 +26,7 @@ const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
 const firestoreGatilhos = require('firebase-functions/v2/firestore');
 const agenda = require('firebase-functions/v2/scheduler');
+const { onMessagePublished } = require('firebase-functions/v2/pubsub');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const logger = require('firebase-functions/logger');
 const ops = require('./ops');
@@ -33,10 +34,12 @@ const ops = require('./ops');
 // Ocorrências (docs/60 §4): todo `logger.error` vira ocorrência P3, e agenda
 // ou gatilho que termina com erro vira P2 — agrupadas, classificadas e
 // avisadas ao admin pela gravidade. Ninguém olha o log de uma agenda.
-const onDocumentWritten = ops.vigiar(firestoreGatilhos.onDocumentWritten);
-const onDocumentCreated = ops.vigiar(firestoreGatilhos.onDocumentCreated);
-const onDocumentUpdated = ops.vigiar(firestoreGatilhos.onDocumentUpdated);
-const onDocumentDeleted = ops.vigiar(firestoreGatilhos.onDocumentDeleted);
+// docs/60 §4.3: o mesmo documento disparando mais de 60 vezes por minuto é laço (pula e abre P1).
+const FREIO = { freio: 60 };
+const onDocumentWritten = ops.vigiar(firestoreGatilhos.onDocumentWritten, FREIO);
+const onDocumentCreated = ops.vigiar(firestoreGatilhos.onDocumentCreated, FREIO);
+const onDocumentUpdated = ops.vigiar(firestoreGatilhos.onDocumentUpdated, FREIO);
+const onDocumentDeleted = ops.vigiar(firestoreGatilhos.onDocumentDeleted, FREIO);
 const onSchedule = ops.vigiar(agenda.onSchedule);
 const { isEligible } = require('./ranking');
 const {
@@ -1259,6 +1262,20 @@ exports.opsIncidents = onCall(
     const r = await ops.acaoDoPainel(db, req.auth.uid, req.data || {}, Date.now(), { name: token.name || '', email: token.email || '' });
     if (r && r.ok === false) throw new HttpsError('invalid-argument', ERROS_OPS[r.error] || 'Ação desconhecida.');
     return r;
+  },
+);
+
+// Alerta do orçamento do Google Cloud (docs/60 §4.4 e §8.1): o orçamento
+// publica no tópico `orcamento-picklerush` (o deploy cria o tópico); só a
+// mensagem que cruzou um limite vira ocorrência (P2 em alerta comum, P1 a
+// partir de 90%). Mensagem fora do formato é ignorada.
+exports.budgetAlert = onMessagePublished(
+  { topic: 'orcamento-picklerush', region: REGION, maxInstances: 1, memory: '256MiB', retry: false },
+  async (event) => {
+    let dados = null;
+    try { dados = event.data.message.json; } catch { dados = null; }
+    const oc = ops.ocorrenciaDoOrcamento(dados);
+    if (oc) await ops.registrarOcorrencia(oc);
   },
 );
 

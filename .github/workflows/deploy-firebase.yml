@@ -378,6 +378,19 @@ jobs:
           RC=$?
           echo "$OUT"
           if [ $RC -ne 0 ]; then
+            # Diagnóstico (docs/60 §8.2): tamanho do repositório e quais
+            # permissões faltam à conta de deploy. Só lê; nunca concede papel.
+            if command -v gcloud >/dev/null 2>&1; then
+              gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet >/dev/null 2>&1
+              TOKEN=$(gcloud auth print-access-token 2>/dev/null)
+              REPO="https://artifactregistry.googleapis.com/v1/projects/$FIREBASE_PROJECT_ID/locations/southamerica-east1/repositories/gcf-artifacts"
+              echo "--- Diagnóstico do Artifact Registry ---"
+              curl -s -H "Authorization: Bearer $TOKEN" "$REPO" | grep -E '"(sizeBytes|cleanupPolicyDryRun)"' || echo "(sem leitura do repositório)"
+              curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+                -d '{"permissions":["artifactregistry.repositories.update","artifactregistry.versions.delete","artifactregistry.packages.delete"]}' \
+                "$REPO:testIamPermissions"
+              echo
+            fi
             echo "::warning title=Limpeza das imagens das funções::Não deu para configurar a política de limpeza do Artifact Registry (veja o log). Sem ela, as imagens de cada deploy se acumulam e são cobradas. Configure uma vez: docs/60-CUSTOS-E-OCORRENCIAS.md §8."
             {
               echo "## ⚠️ Política de limpeza das imagens não configurada"

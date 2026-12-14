@@ -218,18 +218,64 @@ function instalarNoLogger(logger, { db }) {
   logger.error = novo;
 }
 
+const FREIO_JANELA_MS = 60 * 1000;
+
+/**
+ * Conta os disparos do mesmo documento numa janela de 1 min e diz se passou
+ * do limite. Um gatilho que escreve no próprio documento dispara de novo para
+ * sempre (a fatura sobe sem ninguém ver); rajada legítima toca documentos
+ * DIFERENTES, por isso a conta é por documento.
+ */
+function freado(disparos, chave, limite, agora) {
+  if (disparos.size > 500) {
+    for (const [k, v] of disparos) if (agora - v.inicio >= FREIO_JANELA_MS) disparos.delete(k);
+  }
+  const atual = disparos.get(chave);
+  if (!atual || agora - atual.inicio >= FREIO_JANELA_MS) {
+    disparos.set(chave, { inicio: agora, n: 1 });
+    return false;
+  }
+  atual.n += 1;
+  return atual.n > limite;
+}
+
+/**
+ * O que um aviso do orçamento do Google Cloud (Pub/Sub) vira. O Google manda
+ * a mensagem várias vezes por dia; só a que traz `alertThresholdExceeded`
+ * cruzou um limite. Sem números na mensagem: ela é a assinatura que agrupa.
+ */
+function ocorrenciaDoOrcamento(dados) {
+  const limite = Number(dados && dados.alertThresholdExceeded);
+  if (!Number.isFinite(limite) || limite <= 0) return null;
+  const custo = Number(dados.costAmount);
+  const orcamento = Number(dados.budgetAmount);
+  const detalhe = Number.isFinite(custo) && Number.isFinite(orcamento)
+    ? `${dados.currencyCode || ''} ${custo.toFixed(2)} de ${orcamento.toFixed(2)}`.trim()
+    : undefined;
+  if (limite >= 1) return { origem: 'orcamento', mensagem: 'o gasto do mês passou do orçamento', gravidade: 'P1', detalhe };
+  if (limite >= 0.9) return { origem: 'orcamento', mensagem: 'o gasto do mês está quase no orçamento', gravidade: 'P1', detalhe };
+  return { origem: 'orcamento', mensagem: 'o gasto do mês passou de um alerta do orçamento', gravidade: 'P2', detalhe };
+}
+
 /**
  * Embrulha uma fábrica de função (`onSchedule`, `onDocumentWritten`…): o
  * handler que termina com erro vira ocorrência P2, e toda execução espera os
  * registros antes de terminar. `ignorar(err)` diz o que não é ocorrência (o
  * `HttpsError` de uma callable é resposta à pessoa, não defeito).
  */
-function vigiar(fabrica, { gravidade = 'P2', ignorar = () => false } = {}) {
+function vigiar(fabrica, { gravidade = 'P2', ignorar = () => false, freio = 0 } = {}) {
   return (...args) => {
     const i = args.length - 1;
     const handler = args[i];
     if (typeof handler !== 'function') return fabrica(...args);
+    const disparos = new Map(); // documento → { inicio, n } (por função e instância)
     args[i] = async (...ev) => {
+      const docPath = freio && ev[0] && typeof ev[0].document === 'string' ? ev[0].document : null;
+      if (docPath && freado(disparos, docPath, freio, Date.now())) {
+        registrarDepois({ mensagem: `freio de laço: o mesmo documento disparou mais de ${freio} vezes em 1 min; execução pulada`, gravidade: 'P1', detalhe: docPath });
+        await esvaziar();
+        return undefined;
+      }
       try {
         return await handler(...ev);
       } catch (err) {
@@ -331,7 +377,7 @@ async function acaoDoPainel(db, uid, data, agora = Date.now(), ator = {}) {
 
 module.exports = {
   COL, GRAVIDADES, JANELA_MS, P2_LIMIAR, P3_PARA_P2, P2_PARA_P1_MS, P1_REAVISO_MS, INTERRUPTORES,
-  limparMensagem, assinatura, proximoEstado, mensagemDosArgs,
+  limparMensagem, assinatura, proximoEstado, mensagemDosArgs, freado, ocorrenciaDoOrcamento,
   registrarOcorrencia, registrarDepois, esvaziar, instalarNoLogger, vigiar, pausado, acaoDoPainel,
   __reset: () => {
     estado.pendentes = []; estado.ultimaGravacao.clear(); estado.acumulado.clear();
