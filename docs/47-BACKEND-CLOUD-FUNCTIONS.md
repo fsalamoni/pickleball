@@ -428,7 +428,6 @@ Ocorrências (`OpsIncidentsPanel`).
 | `avisarAdmins` | `notifications` para cada `users.role == 'platform_admin'`, `type: 'ops_incident'`, `origin: 'server'`, `essential` no P1, link `/admin/painel?tab=ocorrencias` |
 | `pausado(db, chave)` | lê `platform_settings/ops.paused` com cache de 60 s; falha de leitura ⇒ não pausado |
 | `freado` (pura) | conta por documento numa janela de 1 min; usada pelo `vigiar` com `freio` (60 nos gatilhos do banco) |
-| `budgetAlert` | Pub/Sub `orcamento-picklerush` (o deploy cria o tópico; o dono o liga ao orçamento do GCP, docs/60 §8.1); `ocorrenciaDoOrcamento` (pura): sem limite cruzado nada, abaixo de 90% P2, a partir de 90% P1; `retry: false`, `maxInstances: 1` |
 | P1 de fora | `scripts/functions-health.cjs` (vigilância e deploy, no GitHub Actions) registra P1 quando falta função ou o deploy das funções falha |
 
 Interruptores lidos: `avatarAi` (só `generate`), `messagingOnNotificationCreate`

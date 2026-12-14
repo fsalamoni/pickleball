@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const ops = require('./ops.js');
 const {
   limparMensagem, assinatura, proximoEstado, registrarOcorrencia, instalarNoLogger,
-  vigiar, esvaziar, pausado, acaoDoPainel, P1_REAVISO_MS, JANELA_MS, freado, ocorrenciaDoOrcamento,
+  vigiar, esvaziar, pausado, acaoDoPainel, P1_REAVISO_MS, JANELA_MS, freado,
 } = ops;
 
 const MIN = 60 * 1000;
@@ -167,7 +167,7 @@ describe('ligações: logger.error e vigiar', () => {
   });
 });
 
-describe('freio de laço e orçamento', () => {
+describe('freio de laço', () => {
   beforeEach(() => ops.__reset());
 
   it('freado: conta por documento numa janela de 1 min', () => {
@@ -201,15 +201,6 @@ describe('freio de laço e orçamento', () => {
     expect(h).toHaveBeenCalledTimes(5);
   });
 
-  it('orçamento: só a mensagem que cruzou um limite vira ocorrência', () => {
-    expect(ocorrenciaDoOrcamento({ costAmount: 10, budgetAmount: 100 })).toBeNull();
-    expect(ocorrenciaDoOrcamento(null)).toBeNull();
-    expect(ocorrenciaDoOrcamento({ alertThresholdExceeded: 0.5, costAmount: 50, budgetAmount: 100, currencyCode: 'BRL' }))
-      .toMatchObject({ origem: 'orcamento', gravidade: 'P2', detalhe: 'BRL 50.00 de 100.00' });
-    expect(ocorrenciaDoOrcamento({ alertThresholdExceeded: 0.9 }).gravidade).toBe('P1');
-    const estourou = ocorrenciaDoOrcamento({ alertThresholdExceeded: 1.2 });
-    expect(estourou).toMatchObject({ gravidade: 'P1', mensagem: 'o gasto do mês passou do orçamento' });
-  });
 });
 
 describe('interruptores e painel', () => {

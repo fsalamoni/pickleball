@@ -100,9 +100,6 @@ Os seis endereços públicos (`onRequest`) recebem pedidos de qualquer um:
 `setGlobalOptions({ maxInstances: 3 })` limita cada função a 3 instâncias
 simultâneas: é o teto natural contra uma enxurrada de pedidos virar fatura.
 
-Desde a etapa 4 há também **uma função de Pub/Sub**, `budgetAlert`, que só
-roda quando o orçamento do Google Cloud publica um alerta (§4.2).
-
 ### 2.4 Workflows do GitHub (8)
 
 O repositório é público, então **minutos do Actions não custam**. O custo que
@@ -155,8 +152,8 @@ a gravidade decide quando alguém é avisado. Código em `functions/ops.js`
 
 | Classe | De onde vem hoje | Quem é avisado e quando |
 |---|---|---|
-| **P1 — agora** | a vigilância achou função apagada; o deploy das funções falhou (`scripts/functions-health.cjs`); o **freio de laço** pulou um gatilho (§4.1); o **orçamento** chegou a 90% ou passou (§4.2); P2 que segue repetindo há mais de 1 h | todo admin da plataforma, na hora (aviso no sino, marcado como essencial — sai também por e-mail/celular quando a mensageria estiver ligada); repete no máximo a cada 6 h enquanto continuar |
-| **P2 — quando repete** | gatilho ou tarefa agendada que **terminou com erro** (o `vigiar` em volta de `onDocument*`/`onSchedule`); alerta do orçamento abaixo de 90% (§4.2) | ao chegar a **3 na mesma hora**, uma vez por janela de 1 h |
+| **P1 — agora** | a vigilância achou função apagada; o deploy das funções falhou (`scripts/functions-health.cjs`); o **freio de laço** pulou um gatilho (§4.1); P2 que segue repetindo há mais de 1 h | todo admin da plataforma, na hora (aviso no sino, marcado como essencial — sai também por e-mail/celular quando a mensageria estiver ligada); repete no máximo a cada 6 h enquanto continuar |
+| **P2 — quando repete** | gatilho ou tarefa agendada que **terminou com erro** (o `vigiar` em volta de `onDocument*`/`onSchedule`) | ao chegar a **3 na mesma hora**, uma vez por janela de 1 h |
 | **P3 — acumula** | qualquer `logger.error` de qualquer módulo; erro inesperado numa chamada da tela (`onCall`/`onRequest`; recusa de permissão ou de dado inválido, `HttpsError`, não conta); erro de tela relatado em `/api/erro` | ninguém; com **10 na mesma hora** vira P2 e avisa |
 | **P4 — só registro** | reservado (nada usa ainda) | só no painel |
 
@@ -195,16 +192,17 @@ documento (placar, contador de vagas), e o laço real passa disso em segundos.
 Agendas e chamadas pela tela não têm freio. Regra pura em `freado`
 (`functions/ops.js`), testada em `functions/ops.test.js`.
 
-### 4.2 Alerta do orçamento (etapa 4)
+### 4.2 Alerta do orçamento: pelo e-mail do próprio Google
 
-A função `budgetAlert` escuta o tópico do Pub/Sub `orcamento-picklerush`
-(o deploy cria o tópico). Quando o orçamento do Google Cloud (§8.1) publica
-que um limite foi cruzado, ela abre uma ocorrência: **P1** a partir de 90%
-("quase no orçamento") e ao passar de 100% ("passou do orçamento"), **P2**
-nos limites abaixo de 90%; o detalhe leva moeda, gasto e orçamento. As
-mensagens de rotina do orçamento (sem limite cruzado) são ignoradas. Sem o
-orçamento criado pelo dono, a função existe e não faz nada. Regra pura em
-`ocorrenciaDoOrcamento`.
+A etapa 4 trouxe uma função de Pub/Sub (`budgetAlert`) para o alerta do
+orçamento virar ocorrência no painel. O deploy de 2026-12-14 provou que a
+conta de serviço do deploy **não pode criar tópico do Pub/Sub** ("Unexpected
+error creating Pub/Sub topic", três tentativas), e a vigilância tentaria
+recriá-la a cada 30 min, abrindo um P1 a cada vez. A função saiu: o alerta do
+orçamento chega pelo **e-mail do próprio Google** aos administradores do
+faturamento (§8.1), que é o canal certo para dinheiro e não depende de nada
+daqui. Voltar a ter o alerta no painel exige dar à conta do deploy o papel
+**Editor do Pub/Sub** — não compensa enquanto o e-mail resolver.
 
 ### 4.3 Conferências que seguem por relógio
 
@@ -349,7 +347,7 @@ caminhos entre os maiores gastos.
 |---|---|---|
 | ~~2 — ranking de clube~~ | feito (§5.4) | — |
 | ~~3 — ocorrências e interruptores~~ | feito (§4 e §7.1) | — |
-| ~~4 — freio e orçamento~~ | feito (§4.1 e §4.2) | — |
+| ~~4 — freio e orçamento~~ | freio feito (§4.1); orçamento pelo e-mail do Google (§4.2) | — |
 | ~~5 — varreduras e gatilhos~~ | feito (§5.5, §5.6); juntar gatilhos decidido não (§5.7) | — |
 
 ---
@@ -396,10 +394,8 @@ nunca confiam no corpo; relato de erro de tela com corpo de até 16 KB e limite 
    **Criar orçamento**.
 2. Escopo: o projeto do PickleRush. Valor: o gasto mensal que você considera
    normal (se não sabe, comece com o valor da última fatura + 50%).
-3. Alertas em 50%, 90% e 100% (e-mail para você).
-4. Em **Gerenciar notificações**, marque "Conectar um tópico do Pub/Sub" e
-   escolha o tópico `orcamento-picklerush` (o deploy já o criou). A função
-   `budgetAlert` passa a abrir a ocorrência no painel e avisar no sino (§4.2).
+3. Alertas em 50%, 90% e 100%. O Google manda o e-mail aos administradores
+   do faturamento; não precisa conectar tópico do Pub/Sub (§4.2).
 
 Lembre: o projeto é compartilhado com o outro aplicativo, então o orçamento
 cobre os dois.
@@ -417,7 +413,10 @@ falta de permissão, há dois caminhos (um basta):
 
 Quando o passo falha, o próprio log do deploy mostra o tamanho atual do
 repositório de imagens e quais permissões faltam à conta de deploy (só
-leitura; o deploy nunca se dá papel).
+leitura; o deploy nunca se dá papel). Medido em 2026-12-14: **3,46 GB** de
+imagens, política atual "apagar com mais de 100.000 dias" (ou seja, nenhuma),
+e a conta do deploy sem nenhuma das três permissões de limpeza — o passo
+segue pendente do dono.
 
 ### 8.3 Avisos por e-mail dos erros (dispensável)
 

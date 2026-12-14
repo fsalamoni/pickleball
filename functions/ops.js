@@ -240,24 +240,6 @@ function freado(disparos, chave, limite, agora) {
 }
 
 /**
- * O que um aviso do orçamento do Google Cloud (Pub/Sub) vira. O Google manda
- * a mensagem várias vezes por dia; só a que traz `alertThresholdExceeded`
- * cruzou um limite. Sem números na mensagem: ela é a assinatura que agrupa.
- */
-function ocorrenciaDoOrcamento(dados) {
-  const limite = Number(dados && dados.alertThresholdExceeded);
-  if (!Number.isFinite(limite) || limite <= 0) return null;
-  const custo = Number(dados.costAmount);
-  const orcamento = Number(dados.budgetAmount);
-  const detalhe = Number.isFinite(custo) && Number.isFinite(orcamento)
-    ? `${dados.currencyCode || ''} ${custo.toFixed(2)} de ${orcamento.toFixed(2)}`.trim()
-    : undefined;
-  if (limite >= 1) return { origem: 'orcamento', mensagem: 'o gasto do mês passou do orçamento', gravidade: 'P1', detalhe };
-  if (limite >= 0.9) return { origem: 'orcamento', mensagem: 'o gasto do mês está quase no orçamento', gravidade: 'P1', detalhe };
-  return { origem: 'orcamento', mensagem: 'o gasto do mês passou de um alerta do orçamento', gravidade: 'P2', detalhe };
-}
-
-/**
  * Embrulha uma fábrica de função (`onSchedule`, `onDocumentWritten`…): o
  * handler que termina com erro vira ocorrência P2, e toda execução espera os
  * registros antes de terminar. `ignorar(err)` diz o que não é ocorrência (o
@@ -377,7 +359,7 @@ async function acaoDoPainel(db, uid, data, agora = Date.now(), ator = {}) {
 
 module.exports = {
   COL, GRAVIDADES, JANELA_MS, P2_LIMIAR, P3_PARA_P2, P2_PARA_P1_MS, P1_REAVISO_MS, INTERRUPTORES,
-  limparMensagem, assinatura, proximoEstado, mensagemDosArgs, freado, ocorrenciaDoOrcamento,
+  limparMensagem, assinatura, proximoEstado, mensagemDosArgs, freado,
   registrarOcorrencia, registrarDepois, esvaziar, instalarNoLogger, vigiar, pausado, acaoDoPainel,
   __reset: () => {
     estado.pendentes = []; estado.ultimaGravacao.clear(); estado.acumulado.clear();
