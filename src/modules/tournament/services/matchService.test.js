@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { SPORT } from '@/core/domain/sports';
 
 // I/O mockado: verifica que a rotina de limpeza só escreve quando há marcadores
 // obsoletos e registra auditoria. A decisão de QUAIS jogos limpar é pura
@@ -201,6 +202,17 @@ describe('autoAdvanceBracket — a chave anda sozinha', () => {
     expect(h.batchSet.mock.calls[0][1]).toMatchObject({
       round: 2, position: 1, side_a_ids: ['a'], side_b_ids: ['d'], status: 'scheduled',
     });
+    expect(h.batchSet.mock.calls[0][1]).not.toHaveProperty('sport'); // pickleball não grava nada
+  });
+
+  it('o jogo novo leva a cópia do esporte da modalidade (docs/62 §5H)', async () => {
+    h.getDoc
+      .mockResolvedValueOnce(exists({ id: 'mod1', sport: SPORT.TENNIS, stages: [{ type: 'knockout' }] }))
+      .mockResolvedValueOnce(exists({ id: 't1' }));
+    const rodada1 = [jogo('m1', 1, 1, 'a', 'b', 'a'), jogo('m2', 1, 2, 'c', 'd', 'b')];
+    h.getDocs.mockResolvedValue(snap(rodada1));
+    await autoAdvanceBracket({ tournamentId: 't1', modalityId: 'mod1', stageIndex: 0 }, { uid: 'admin' });
+    expect(h.batchSet.mock.calls[0][1]).toMatchObject({ sport: SPORT.TENNIS, round: 2 });
   });
 
   it('não faz nada fora do mata-mata', async () => {

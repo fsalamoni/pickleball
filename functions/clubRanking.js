@@ -503,6 +503,9 @@ async function recomputeClubInternalRankings(db, clubId) {
     if (n) n.is_club = false, n.club_id = g.club_id, allMatches.push(n);
   });
   tournamentMatches.forEach((g) => {
+    // Jogo de modalidade de OUTRO esporte (o jogo leva a cópia do esporte;
+    // pickleball não grava nada): fora do que é só de pickleball (docs/62 §5H).
+    if (g.sport) return;
     // Enriquece o match com o club_id do torneio (se houver) ANTES de normalizar.
     const t = g.tournament_id ? tournamentById.get(g.tournament_id) : null;
     const enriched = { ...g, tournament_club_id: t ? t.club_id || null : null };

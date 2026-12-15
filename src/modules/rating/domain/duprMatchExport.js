@@ -21,6 +21,7 @@
 
 import { toMillis } from '@/modules/tournament/domain/participation';
 import { tk } from '@/core/i18n';
+import { isDefaultSport } from '@/core/domain/sports';
 
 /** Máximo de games que o DUPR aceita por partida. */
 export const DUPR_MAX_GAMES = 5;
@@ -197,6 +198,7 @@ export function normalizeExportMatches({
   // 1) Jogos de torneio (id de inscrição → uids via inscrições).
   tournamentMatches.forEach((m) => {
     if (m.team_confrontation) return; // espelhado por etapa em club_event_games
+    if (!isDefaultSport(m)) return; // o DUPR é só do pickleball (docs/62 §5H)
     if (m.winner_side !== 'a' && m.winner_side !== 'b') return;
     const a = registrationSideUids(m.side_a_ids, regById);
     const b = registrationSideUids(m.side_b_ids, regById);

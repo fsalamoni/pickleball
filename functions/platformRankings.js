@@ -183,6 +183,9 @@ function normalizeMatches({
     // Confrontos de EQUIPES não pontuam aqui: cada etapa já é espelhada com os
     // uids reais em `club_event_games`, e contariam duas vezes.
     if (m.team_confrontation) return;
+    // Jogo de modalidade de OUTRO esporte (o jogo leva a cópia do esporte;
+    // pickleball não grava nada): fora do que é só de pickleball (docs/62 §5H).
+    if (m.sport) return;
     if (report) report.torneio.lidas += 1;
     if (m.winner_side !== 'a' && m.winner_side !== 'b') {
       if (report) somar(report.torneio.por_motivo, MOTIVO_FORA.SEM_VENCEDOR);

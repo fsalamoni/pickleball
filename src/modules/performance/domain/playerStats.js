@@ -8,6 +8,7 @@
  */
 
 import { MODALITY_FORMAT, TOURNAMENT_STATUS, TOURNAMENT_STAGE_TYPE } from '@/modules/tournament/domain/constants';
+import { isDefaultSport } from '@/core/domain/sports';
 
 /**
  * Estruturas que geram jogos 2×2 (duplas) MESMO com inscrição individual: a
@@ -102,7 +103,12 @@ function accumulate(bucket, ranking) {
  * }}
  */
 export function buildPlayerStats(history) {
-  const groups = Array.isArray(history) ? history : [];
+  // Os esportes não se misturam (docs/62 §1 e §5H): até a etapa 7 estes números
+  // são os de PICKLEBALL — a categoria de outro esporte fica fora (ela segue
+  // no histórico de torneios). Modalidade que não carregou conta como antes.
+  const groups = (Array.isArray(history) ? history : [])
+    .map((g) => ({ ...g, entries: (g?.entries || []).filter((e) => isDefaultSport(e?.modality)) }))
+    .filter((g) => g.entries.length > 0);
 
   const totals = emptyBucket();
   const byFormat = {};

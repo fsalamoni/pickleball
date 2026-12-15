@@ -121,6 +121,9 @@ exports.recomputeRankingOnTournamentChange = onDocumentWritten(
 exports.recomputeRankingOnTournamentMatch = onDocumentWritten(
   { ...GATILHO_RANKING, document: 'tournament_matches/{matchId}' },
   async (event) => {
+    // Jogo de modalidade de outro esporte não entra em ranking de pickleball
+    // (docs/62 §5H): não vale um recálculo.
+    if ((depois(event) || antes(event) || {}).sport) return;
     if (!mudouResultado(antes(event), depois(event), CAMPOS_PARTIDA_TORNEIO)) return;
     await pedirRecalculo('tournament-match', { matchId: event.params.matchId });
   },
@@ -769,6 +772,7 @@ exports.recomputeClubRankingOnTournamentMatch = onDocumentWritten(
     const before = event.data && event.data.before && event.data.before.exists ? event.data.before.data() : null;
     const payload = data || before;
     if (!payload) return;
+    if (payload.sport) return; // outro esporte: fora do ranking do clube (docs/62 §5H)
     if (!jogoMudouRanking(before, data, CAMPOS_PARTIDA, DECIDIDO.partida)) return;
     // Resolve registration → uids
     const regIds = []

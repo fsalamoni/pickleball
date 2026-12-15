@@ -253,6 +253,13 @@ Perfis públicos pesquisáveis, privacidade, exportação de dados do titular,
   (`game_days.scoring`, `core/domain/sportScoring.js`, `useDayScoring`), e
   tênis de mesa e squash começam em simples (`defaultKindOf`). Ver
   `docs/62-MULTI-ESPORTES.md` §5C a §5G.
+- **Modalidade de torneio com esporte** (multi esportes, etapa 6, módulo
+  `tournament`): `tournament_modalities.sport` (opcional; pickleball não grava),
+  escolhido em "Nova modalidade" e travado depois de inscritos ou jogos; cada
+  jogo leva a cópia (`tournament_matches.sport`) e fica fora do ranking da
+  plataforma, do DUPR, do ranking do clube, do ranking da casa, do ranking
+  oficial da federação e dos números de pickleball do atleta. Categorias e
+  placar do esporte no torneio ainda não existem. Ver `docs/62` §5H.
 
 ### chat/ — mensagens
 Conversas 1:1 e em grupo; gera avisos de mensagem e convite.

@@ -2129,4 +2129,9 @@ export default {
   "{a} e {b} seguem empatados em todos os critérios.": "{a} y {b} siguen empatados en todos los criterios.",
   "{a} à frente de {b} — {criterio}.": "{a} por delante de {b} — {criterio}.",
   "O confronto direto só conta quando todos os empatados já jogaram entre si.": "El enfrentamiento directo solo cuenta cuando todos los empatados ya jugaron entre sí.",
+  "Esta modalidade já tem inscritos ou jogos: o esporte não muda mais. Crie outra modalidade para o outro esporte.": "Esta modalidad ya tiene inscritos o partidos: el deporte ya no cambia. Crea otra modalidad para el otro deporte.",
+  "Esporte da modalidade": "Deporte de la modalidad",
+  "Com inscritos ou jogos, o esporte da modalidade não muda mais.": "Con inscritos o partidos, el deporte de la modalidad ya no cambia.",
+  "Cada modalidade é de um esporte: o mesmo torneio pode ter categorias de esportes diferentes.": "Cada modalidad es de un deporte: el mismo torneo puede tener categorías de deportes distintos.",
+  "Por enquanto, só as modalidades de pickleball vão para o ranking da plataforma e o DUPR, e têm o formato de equipes.": "Por ahora, solo las modalidades de pickleball van al ranking de la plataforma y al DUPR, y tienen el formato por equipos.",
 };

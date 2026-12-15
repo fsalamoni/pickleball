@@ -43,7 +43,7 @@ export function matchHasResult(m) {
 const KEEP_FIELDS = [
   'id', 'tournament_id', 'modality_id', 'stage_index', 'stage_type', 'group', 'bracket',
   'round', 'position', 'scheduled_at', 'court', 'court_index', 'slot', 'exception',
-  'created_at',
+  'created_at', 'sport',
 ];
 
 function serializeIds(ids) {

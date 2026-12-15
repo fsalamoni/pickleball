@@ -62,6 +62,7 @@ describe('duplicatedModalityFields', () => {
       stages: [{ type: 'group' }],
       court_count: 2,
       notes: 'obs',
+      sport: 'x',
       created_at: 'x',
     };
     const out = duplicatedModalityFields(modality);
@@ -71,6 +72,7 @@ describe('duplicatedModalityFields', () => {
     expect(out.name).toBe('Duplas M');
     expect(out.max_entries).toBe(16);
     expect(out.stages).toEqual([{ type: 'group' }]);
+    expect(out).toMatchObject({ sport: 'x' }); // a cópia é do mesmo esporte (docs/62 §5H)
   });
 });
 

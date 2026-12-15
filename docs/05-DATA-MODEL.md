@@ -202,7 +202,10 @@ quando a política deixa essa escolha com ele (`docs/51` §8); `null`/ausente =
 padrão da plataforma. `court_numbers` (opcional, inteiros 1–50): as quadras do
 LOCAL que a modalidade usa; com a lista, a contagem é o tamanho dela e os jogos
 gravam `court: "Quadra 3"`/`court_index: 3`. Ausente = Quadra 1, 2…
-(`docs/26` §17).
+(`docs/26` §17). `sport` (opcional, id do catálogo de esportes): o esporte da
+modalidade; ausente ou `null` = pickleball, que nunca é gravado; não muda
+depois de inscritos ou jogos, e a modalidade de outro esporte não tem
+`team_config`, `dupr_submit` nem `adapted_class` (`docs/62` §5H).
 
 #### `stages[]` — a configuração de cada fase
 
@@ -267,6 +270,10 @@ organizador do torneio e as partes da inscrição) e a prova de posse em
 ### `tournament_matches/{id}`
 Jogo: modalidade, fase/rodada, duplas/jogadores, placar por set, status
 (`scheduled | started | finished`), quadra, horário, duração.
+Opcional `sport`: a CÓPIA do esporte da modalidade, posta quando o jogo nasce
+(pickleball não grava). É por ela que ranking, DUPR e estatísticas de
+pickleball deixam o jogo de outro esporte de fora sem ler a modalidade
+(`docs/62` §5H).
 Opcional `exception` (só no jogo de complemento do Americano com exceção,
 flag `format_exceptions`): `{ kind: 'americano_complement', pair: [id, id],
 borrowed: [id, id], opponents, count }` — ver `docs/61-SUGESTAO-E-EXCECOES.md` §5.

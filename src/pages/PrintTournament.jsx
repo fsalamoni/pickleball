@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
+import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Printer, Trophy } from 'lucide-react';
@@ -220,7 +221,7 @@ function PrintModality({ tournament, modality }) {
       <h2 className="font-semibold text-sm border-b border-ink pb-1 mb-2">
         {modality.name} —{' '}
         <span className="font-normal text-gray-500">
-          {MODALITY_FORMAT_LABELS[modality.format] || modality.format}
+          {isDefaultSport(modality) ? '' : `${sportLabel(sportOf(modality))} · `}{MODALITY_FORMAT_LABELS[modality.format] || modality.format}
         </span>
       </h2>
 

@@ -92,6 +92,8 @@ export function duplicatedModalityFields(modality = {}) {
     play_start_time: modality.play_start_time,
     play_end_time: modality.play_end_time,
     notes: modality.notes || '',
+    // O esporte vai junto (`createModality` só grava o que não é pickleball).
+    sport: modality.sport,
   };
 }
 

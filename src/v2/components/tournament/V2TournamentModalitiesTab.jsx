@@ -52,6 +52,10 @@ import { levelBracketOptions } from '@/core/domain/levelBrackets';
 import { NumberInput } from '@/components/ui/input';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
+import { isDefaultSport, isSport, sportOf } from '@/core/domain/sports';
+import { useSports } from '@/core/lib/useSports';
+import { useNewSportChoice } from '@/core/lib/useActiveSport';
+import { SportBadges, SportPicker } from '@/v2/components/sports/SportChips';
 
 const TournamentPlannerDialog = lazy(() => import('@/v2/components/planner/TournamentPlannerDialog'));
 
@@ -63,6 +67,7 @@ const courtsChanged = (antes, depois) => quadrasDe(antes) !== quadrasDe(depois);
 
 const emptyForm = {
   name: '',  format: MODALITY_FORMAT.DOUBLES,
+  sport: '', // '' = o esporte de uma coisa nova (useNewSportChoice)
   skill_level: SKILL_LEVEL.INTERMEDIATE,
   gender_category: GENDER_CATEGORY.OPEN,
   age_category: AGE_CATEGORY.OPEN,
@@ -94,6 +99,7 @@ function buildFormState(modality) {
     team_enabled: !!modality.team_config,
     team_config: modality.team_config || defaultTeamConfig(),
     name: modality.name || '',
+    sport: sportOf(modality),
     format: modality.format || MODALITY_FORMAT.DOUBLES,
     skill_level: modality.skill_level || SKILL_LEVEL.INTERMEDIATE,
     gender_category: modality.gender_category || GENDER_CATEGORY.OPEN,
@@ -165,6 +171,14 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   const remapCourts = useRemapModalityCourts(tournament.id);
   const numerosDoForm = normalizeCourtNumbers(form.court_numbers_text);
   const saving = createMutation.isPending || updateMutation.isPending || remapCourts.isPending;
+  // O esporte é da MODALIDADE (docs/62 §5H): um torneio pode ter categorias de
+  // esportes diferentes. Com um esporte só liberado nada aparece nem é gravado.
+  const { choicesFor } = useSports();
+  const esporteNovo = useNewSportChoice();
+  const esporte = isSport(form.sport) ? form.sport : esporteNovo.sport;
+  const esportes = choicesFor([esporte]);
+  // Equipes (formato MLP), pickleball adaptado e DUPR são só do pickleball.
+  const outroEsporte = !isDefaultSport({ sport: esporte });
 
   function set(field, value) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -260,7 +274,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
     }
 
     // Formato de equipes (flag): valida a config antes de montar o payload.
-    const teamOn = teamsEnabled && form.team_enabled;
+    const teamOn = teamsEnabled && form.team_enabled && !outroEsporte;
     if (teamOn) {
       const teamCheck = normalizeTeamConfig(form.team_config);
       if (!teamCheck.valid) {
@@ -286,6 +300,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
 
     const payload = {
       name: form.name.trim(),
+      sport: esporte,
       format: form.format,
       skill_level: form.skill_level,
       gender_category: form.gender_category,
@@ -304,10 +319,10 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       // Equipes: grava a config quando marcado; senão null (limpa se desmarcado).
       team_config: teamOn ? form.team_config : null,
       // Pickleball adaptado (federação com o módulo `adapted`): vazio = não é adaptada.
-      adapted_class: form.adapted_class || null,
-      adapted_class_label: form.adapted_class ? form.adapted_class_label || null : null,
+      adapted_class: outroEsporte ? null : form.adapted_class || null,
+      adapted_class_label: !outroEsporte && form.adapted_class ? form.adapted_class_label || null : null,
       // Enviar ao DUPR (escolha de quem cria; null = vale o padrão da plataforma).
-      dupr_submit: typeof form.dupr_submit === 'boolean' ? form.dupr_submit : null,
+      dupr_submit: !outroEsporte && typeof form.dupr_submit === 'boolean' ? form.dupr_submit : null,
     };
 
     try {
@@ -377,6 +392,18 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
         </div>
 
         <V2Surface className="p-5 sm:p-6">
+          {esportes.length > 1 && (
+            <div className="mb-4 space-y-2">
+              <span className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Esporte')}</span>
+              <SportPicker multiple={false} options={esportes} value={esporte} onChange={(id) => setForm((f) => ({ ...f, sport: id, team_enabled: false }))} label={t('Esporte da modalidade')} />
+              <p className="text-xs text-gray-500">
+                {isEditing
+                  ? t('Com inscritos ou jogos, o esporte da modalidade não muda mais.')
+                  : t('Cada modalidade é de um esporte: o mesmo torneio pode ter categorias de esportes diferentes.')}
+                {outroEsporte && ` ${t('Por enquanto, só as modalidades de pickleball vão para o ranking da plataforma e o DUPR, e têm o formato de equipes.')}`}
+              </p>
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Nome (ex.: Duplas Mistas Inic.) *')}</label>
@@ -385,17 +412,17 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
             <div className="space-y-2">
               <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Formato')}</label>
               <select
-                value={form.team_enabled ? 'team' : form.format}
+                value={form.team_enabled && !outroEsporte ? 'team' : form.format}
                 onChange={(e) => handleFormatSelect(e.target.value)}
                 className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30"
               >
                 {Object.entries(MODALITY_FORMAT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                {teamsEnabled && <option value="team">{t('Equipes')}</option>}
+                {teamsEnabled && !outroEsporte && <option value="team">{t('Equipes')}</option>}
               </select>
             </div>
           </div>
 
-          {teamsEnabled && form.team_enabled && (
+          {teamsEnabled && form.team_enabled && !outroEsporte && (
             <div className="mt-4">
               <TeamModalityConfig value={form.team_config} onChange={(tc) => set('team_config', tc)} />
             </div>
@@ -423,7 +450,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
               </select>
             </div>
           </div>
-          {(adaptadas.length > 0 || form.adapted_class) && (
+          {!outroEsporte && (adaptadas.length > 0 || form.adapted_class) && (
             <div className="mt-4">
               <AdaptedClassField options={adaptadas} value={form.adapted_class} label={form.adapted_class_label} onChange={(id, label) => setForm((f) => ({ ...f, adapted_class: id, adapted_class_label: label }))} />
             </div>
@@ -498,14 +525,14 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
               </div>
             </div>
           )}
-          <DuprSubmitChoice
+          {!outroEsporte && <DuprSubmitChoice
             id="modalidade-dupr"
             className="mt-5 border-t border-gray-100 pt-4"
             bucket={modalityDuprBucket(form)}
             value={form.dupr_submit}
             disabled={saving}
             onChange={(v) => set('dupr_submit', v)}
-          />
+          />}
         </V2Surface>
 
         <V2Surface className="p-5 sm:p-6">
@@ -602,6 +629,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
               <div className="flex flex-col justify-between flex-1">
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                    <SportBadges sports={[sportOf(m)]} />
                     <V2Badge tone={m.team_config ? 'acid' : 'neutral'}>{m.team_config ? t('Equipes') : MODALITY_FORMAT_LABELS[m.format]}</V2Badge>
                     <V2Badge tone="neutral">{SKILL_LEVEL_LABELS[m.skill_level]}</V2Badge>
                     <V2Badge tone="neutral">{GENDER_CATEGORY_LABELS[m.gender_category]}</V2Badge>

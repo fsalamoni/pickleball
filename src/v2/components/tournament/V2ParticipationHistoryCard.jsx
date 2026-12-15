@@ -1,4 +1,6 @@
 import React from 'react';
+import { sportOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 import { Link } from 'react-router-dom';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { History, Trophy, MapPin, CalendarDays, Users, ChevronRight } from 'lucide-react';
@@ -75,6 +77,7 @@ function EntryRow({ entry }) {
         <div className="min-w-0">
           <div className="font-bold text-ink">{name}</div>
           <div className="mt-1 flex flex-wrap gap-1">
+            {modality && <SportBadges sports={[sportOf(modality)]} />}
             {modality?.format && <V2Badge tone="neutral">{MODALITY_FORMAT_LABELS[modality.format] || modality.format}</V2Badge>}
             {modality?.gender_category && <V2Badge tone="neutral">{GENDER_CATEGORY_LABELS[modality.gender_category] || modality.gender_category}</V2Badge>}
             {modality?.skill_level && <V2Badge tone="neutral">{SKILL_LEVEL_LABELS[modality.skill_level] || modality.skill_level}</V2Badge>}

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -446,7 +447,7 @@ function PublicModalityBlock({ tournament, modality }) {
         <CardTitle className="text-base flex items-center justify-between">
           <span>{modality.name}</span>
           <Badge variant="secondary" className="text-xs">
-            {MODALITY_FORMAT_LABELS[modality.format] || modality.format}
+            {isDefaultSport(modality) ? '' : `${sportLabel(sportOf(modality))} · `}{MODALITY_FORMAT_LABELS[modality.format] || modality.format}
           </Badge>
         </CardTitle>
       </CardHeader>

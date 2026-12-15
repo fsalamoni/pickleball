@@ -68,6 +68,7 @@ import {
 import { planDirectEntries } from '../domain/directEntry.js';
 import { headToHeadFromMatches } from '../domain/ranking.js';
 import { t } from '@/core/i18n';
+import { sportField, sportOf } from '@/core/domain/sports';
 
 const GROUPS_COL = 'tournament_groups';
 
@@ -652,6 +653,7 @@ export async function createAmericanoComplement(params, actor) {
   if (plano.error) throw new Error(t(plano.error));
 
   const payloads = plano.matches.map((m) => ({
+    ...sportField(sportOf(modality)),
     id: doc(collection(db, 'tournament_matches')).id,
     tournament_id: tournamentId,
     modality_id: modalityId,

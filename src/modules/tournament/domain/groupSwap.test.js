@@ -110,11 +110,14 @@ describe('rebuiltSwapMatch', () => {
       round: 2, position: 3, scheduled_at: 'x', court: 'Quadra 1', court_index: 0, slot: 4,
       status: MATCH_STATUS.FINISHED, games: [{ a: 11, b: 3 }], winner_side: 'a', sets_a: 1, sets_b: 0,
       walkover: null, wo_reason: 'x', lucky_loser_out: 'q', substitutes: [{ out: 'a', in: 'b' }],
+      sport: 'x',
     };
     const novo = rebuiltSwapMatch(old, ['b3'], ['a1']);
     expect(novo).toMatchObject({ id: 'm1', round: 2, slot: 4, court: 'Quadra 1', side_a: 'b3', status: MATCH_STATUS.SCHEDULED, games: [] });
     ['winner_side', 'sets_a', 'wo_reason', 'lucky_loser_out', 'substitutes'].forEach((k) => expect(novo[k]).toBeUndefined());
     expect(matchHasResult(novo)).toBe(false);
+    // A cópia do esporte da modalidade segue no jogo refeito (docs/62 §5H).
+    expect(novo).toMatchObject({ sport: 'x' });
   });
 
   it('confronto de equipes nasce de novo como confronto, sem etapas', () => {

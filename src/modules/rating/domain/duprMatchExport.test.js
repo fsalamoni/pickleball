@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { SPORT } from '@/core/domain/sports';
 import {
   DUPR_CSV_HEADERS,
   DUPR_MATCH_TYPE,
@@ -74,6 +75,17 @@ describe('formatDuprDate', () => {
  * ------------------------------------------------------------------------- */
 
 describe('normalizeExportMatches', () => {
+  it('jogo de modalidade de outro esporte não vai à planilha do DUPR (docs/62 §5H)', () => {
+    const out = normalizeExportMatches({
+      tournamentMatches: [{
+        id: 'm1', tournament_id: 't1', modality_id: 'mod1', sport: SPORT.PADEL,
+        side_a_ids: ['regA'], side_b_ids: ['regB'], winner_side: 'a', games: [{ a: 6, b: 2 }],
+      }],
+      regById, tournamentById,
+    });
+    expect(out).toEqual([]);
+  });
+
   it('normaliza jogo de torneio de duplas resolvendo inscrições → uids', () => {
     const out = normalizeExportMatches({
       tournamentMatches: [{

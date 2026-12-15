@@ -63,6 +63,10 @@ describe('buildCandidates', () => {
     expect(out).toEqual([]);
   });
 
+  it('jogo de modalidade de outro esporte nunca vai ao DUPR (docs/62 §5H)', () => {
+    expect(sub.buildCandidates({ ...base, tournamentMatches: [jogoTorneio({ sport: 'outro' })] })).toEqual([]);
+  });
+
   it('jogador sem conta marca a partida (ela fica retida, não some)', () => {
     const [c] = sub.buildCandidates({ ...base, tournamentMatches: [jogoTorneio({ side_b_ids: ['r3'] })] });
     expect(c.semConta).toBe(true);

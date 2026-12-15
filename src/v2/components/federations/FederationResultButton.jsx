@@ -20,6 +20,7 @@ import { RESULT_STATUS, fedResultDocId } from '@/modules/federations/domain/cons
 import { V2Button } from '@/v2/ui/primitives';
 import { quando } from './federationUi';
 import { t } from '@/core/i18n';
+import { isDefaultSport } from '@/core/domain/sports';
 
 export default function FederationResultButton({ tournament, modality, className }) {
   const { user } = useAuth();
@@ -29,7 +30,7 @@ export default function FederationResultButton({ tournament, modality, className
   const registrations = useRegistrations(st.approved ? modality?.id : null);
   const enviados = useTournamentFederationResults(st.approved ? tournament?.id : null);
   const enviar = useFederationMutation(() => sendFederationResult({ tournament, modality, matches: matches.data || [], registrations: registrations.data || [], uid: user?.uid }));
-  if (!st.approved) return null;
+  if (!st.approved || !isDefaultSport(modality)) return null;
   const completa = matches.isSuccess && isModalityComplete(modality, matches.data || []);
   const atual = (enviados.data || []).find((r) => r.id === fedResultDocId(st.federationId, tournament.id, modality.id)) || null;
   const pronto = matches.isSuccess && registrations.isSuccess;

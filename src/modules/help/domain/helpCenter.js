@@ -1889,6 +1889,25 @@ const ATLETA = {
       ],
     },
     {
+      // Só aparece com pelo menos um esporte além do pickleball liberado (docs/62 §5H).
+      id: 'torneio-esportes',
+      flags: [...SPORT_FLAGS],
+      title: tk('Torneio com modalidades de outros esportes'),
+      summary: tk('Cada modalidade do torneio diz o seu esporte.'),
+      keywords: ['esporte', 'esportes', 'beach tennis', 'tênis', 'torneio', 'modalidade', 'categoria', 'ranking', 'dupr'],
+      blocks: [
+        p(tk('No torneio, o esporte é de cada MODALIDADE. O mesmo torneio pode ter, por exemplo, duplas de pickleball e duplas de beach tennis. Quem não escolhe nada cria uma modalidade de pickleball, como sempre.')),
+        list(
+          tk('AO CRIAR — em "Nova modalidade", escolha o esporte no topo. O campo já vem no seu esporte ativo.'),
+          tk('DEPOIS — o esporte muda ao editar a modalidade, enquanto ela não tiver inscritos nem jogos. Depois disso não muda mais: crie outra modalidade para o outro esporte.'),
+          tk('NA TELA — a modalidade mostra o selo do esporte na lista, na página dela, na página pública e na impressão.'),
+        ),
+        p(tk('Inscrições, sorteio, fases, chaves, horários, quadras e telão funcionam igual em todo esporte.')),
+        warn(tk('Por enquanto, só as modalidades de pickleball vão para o ranking da plataforma, o DUPR e o ranking oficial de federação, e só elas têm o formato de equipes. Os números de "Meu desempenho" e do perfil também são os de pickleball. Troféus e histórico de torneios valem em todo esporte.')),
+        tip(tk('A faixa de nível e o placar da modalidade ainda usam os nomes e as regras do pickleball. Enquanto isso, escreva a categoria do esporte no nome da modalidade (por exemplo, "Beach tennis · Categoria C").')),
+      ],
+    },
+    {
       id: 'torneio-rascunho-e-prazos',
       title: tk('Rascunho, publicação e prazos das inscrições'),
       summary: tk('Quem vê o torneio antes de publicar, e como as inscrições abrem e encerram sozinhas.'),

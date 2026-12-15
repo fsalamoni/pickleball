@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { SPORT } from '@/core/domain/sports';
 import { Timestamp } from 'firebase/firestore';
 import {
   HOUSE_ALL, HOUSE_EVENT_KIND, HOUSE_FORMAT_TOURNAMENT, HOUSE_TOURNAMENT_WEIGHT,
@@ -205,6 +206,13 @@ describe('⭐ uma categoria de torneio → colocação final', () => {
     expect(registrationHousePeople(REGS[1]).map((p) => p.user_id)).toEqual(['caio']);
     expect(registrationHousePeople({ kind: 'team', members: [{ user_id: 'x', name: 'X' }, { name: 'sem conta' }] })
       .map((p) => p.user_id)).toEqual(['x']);
+  });
+
+  it('categoria de outro esporte não soma no ranking da casa (docs/62 §1)', () => {
+    const eventos = tournamentHouseEvents({
+      tournament: TORNEIO, modalities: [KO, { ...KO, id: 'outra', sport: SPORT.SQUASH }], registrations: REGS, matches: CHAVE,
+    });
+    expect(eventos).toHaveLength(1);
   });
 
   it('os dois da dupla levam os pontos da dupla, cada um', () => {

@@ -15,6 +15,7 @@ import {
   where,
   orderBy,
   serverTimestamp,
+  limit,
 } from 'firebase/firestore';
 import { db } from '@/core/config/firebase';
 import { createAuditLog } from '@/core/services/auditService';
@@ -23,12 +24,15 @@ import {
   SKILL_LEVEL,
   GENDER_CATEGORY,
   AGE_CATEGORY,
+  REGISTRATION_STATUS,
 } from '../domain/constants.js';
 import { DEFAULT_MAX_ENTRIES, normalizeMaxEntries } from '../domain/capacity.js';
 import { normalizeScoringConfig } from '../domain/scoring.js';
 import { normalizeSchedulingConfig } from '../domain/scheduling.js';
 import { normalizePhases } from '../domain/phases.js';
 import { normalizeTeamConfig } from '../domain/teamFormat.js';
+import { sportField, sportOf, sportPatch } from '@/core/domain/sports';
+import { t } from '@/core/i18n';
 
 /** Campos de agendamento mantidos na modalidade. */
 const SCHEDULING_FIELDS = [
@@ -41,6 +45,25 @@ const SCHEDULING_FIELDS = [
 ];
 
 const COL = 'tournament_modalities';
+
+/**
+ * O que só existe no pickleball e sai da modalidade de outro esporte
+ * (docs/62 §5H): equipes (o formato é o da MLP), envio ao DUPR e a categoria
+ * de pickleball adaptado da federação.
+ */
+const SO_DO_PICKLEBALL = Object.freeze({
+  team_config: null, dupr_submit: null, adapted_class: null, adapted_class_label: null,
+});
+const soDoPickleball = (sport) => (sportField(sport).sport ? SO_DO_PICKLEBALL : {});
+
+/** A modalidade já tem inscrição ativa ou jogo? (é o que trava a troca de esporte) */
+async function modalityInUse(id) {
+  const [jogos, inscricoes] = await Promise.all([
+    getDocs(query(collection(db, 'tournament_matches'), where('modality_id', '==', id), limit(1))),
+    getDocs(query(collection(db, 'tournament_registrations'), where('modality_id', '==', id))),
+  ]);
+  return !jogos.empty || inscricoes.docs.some((d) => d.data().status !== REGISTRATION_STATUS.CANCELLED);
+}
 
 export async function createModality(tournamentId, data, actor) {
   const id = doc(collection(db, COL)).id;
@@ -79,6 +102,9 @@ export async function createModality(tournamentId, data, actor) {
     adapted_class_label: data.adapted_class ? data.adapted_class_label || null : null,
     /** Enviar os resultados ao DUPR (escolha de quem cria; null = padrão da plataforma). `docs/51` §8. */
     dupr_submit: typeof data.dupr_submit === 'boolean' ? data.dupr_submit : null,
+    /** O esporte (docs/62 §5H): pickleball não grava nada; outro esporte tira o que é só do pickleball. */
+    ...sportField(data.sport),
+    ...soDoPickleball(data.sport),
     created_at: serverTimestamp(),
     updated_at: serverTimestamp(),
   };
@@ -112,6 +138,20 @@ export async function updateModality(id, updates, actor) {
     normalizedUpdates.team_config = normalizedUpdates.team_config
       ? normalizeTeamConfig(normalizedUpdates.team_config).value
       : null;
+  }
+  // O esporte (docs/62 §5H): sem mudança, nada é gravado (pickleball segue sem
+  // o campo); com inscritos ou jogos ele não muda mais — nível, placar e
+  // ranking daquela gente são do esporte em que se inscreveram.
+  if (Object.hasOwn(normalizedUpdates, 'sport')) {
+    const novo = sportPatch(normalizedUpdates.sport);
+    delete normalizedUpdates.sport;
+    const atual = await getModality(id);
+    if (sportOf(atual) !== sportOf(novo)) {
+      if (await modalityInUse(id)) {
+        throw new Error(t('Esta modalidade já tem inscritos ou jogos: o esporte não muda mais. Crie outra modalidade para o outro esporte.'));
+      }
+      Object.assign(normalizedUpdates, novo, soDoPickleball(novo.sport));
+    }
   }
   await updateDoc(doc(db, COL, id), { ...normalizedUpdates, updated_at: serverTimestamp() });
   await createAuditLog({
