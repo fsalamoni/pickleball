@@ -122,3 +122,23 @@ describe('dia de jogo com esporte (etapa 4, docs/62 §5C)', () => {
   });
 });
 
+describe('o nível do esporte no dia de jogo (etapa 4, docs/62 §5D)', () => {
+  // O nível de um esporte não vale no outro. Duas portas por onde o nível de
+  // pickleball voltaria a entrar num dia de outro esporte, sem erro nenhum:
+  it('⭐ nenhuma tela monta a lista de níveis do dia por conta própria: é dayLevelScale(dia)', () => {
+    const naMao = /PLAY_GROUP_(LEVEL_STEPS|GAP_OPTIONS)/;
+    const quem = fontes.filter((c) => /^src\/v2\//.test(c) && naMao.test(semComentarios(ler(c))));
+    expect(quem, `use dayLevelScale(gameDay) (games/domain/dayLevels.js):\n  ${quem.join('\n  ')}`).toEqual([]);
+  });
+
+  it('⭐ quem pede o nível dos participantes diz de que dia é', () => {
+    const chamada = /fetchUnifiedLevelsByParticipant\(([^()]*(?:\([^()]*\))?[^()]*)\)/g;
+    const semDia = [];
+    fontes.filter((c) => /^src\/(modules|v2)\//.test(c) && !/unifiedLevelService\.js$/.test(c)).forEach((c) => {
+      [...semComentarios(ler(c)).matchAll(chamada)].forEach((m) => {
+        if (!m[1].includes(',')) semDia.push(`${c}: ${m[0]}`);
+      });
+    });
+    expect(semDia, `passe o dia: fetchUnifiedLevelsByParticipant(participantes, gameDay):\n  ${semDia.join('\n  ')}`).toEqual([]);
+  });
+});

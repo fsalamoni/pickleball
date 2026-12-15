@@ -199,6 +199,31 @@ describe('cartão Grupos', () => {
     }
   });
 
+  it('⭐ dia de outro esporte: faixas e seletores falam os níveis DAQUELE esporte, sem o atalho "Por nível"', async () => {
+    const { SPORT } = await import('@/core/domain/sports');
+    const { sportLevelValue, sportLevelLabel } = await import('@/core/domain/sportLevels');
+    const gameDay = { id: 'gd1', format: 'play', sport: SPORT.BADMINTON };
+    const v = (id) => sportLevelValue(SPORT.BADMINTON, id);
+    const nome = (id) => sportLevelLabel(SPORT.BADMINTON, id);
+
+    await renderCard({ gameDay }, { grupos: [] });
+    expect(container.textContent).not.toContain('Por nível');
+    expect(container.textContent).toContain('Por tipo de dupla');
+
+    await renderCard({ gameDay, participants: quatro('a', v('c')) }, {
+      grupos: [{ id: 'a', name: 'Alfa', color: 'rose', level_min: v('c'), level_max: v('a') }],
+    });
+    expect(container.textContent).toContain(`${nome('c')} a ${nome('a')}`);
+    expect(container.textContent).not.toContain('Nível 3.5');
+
+    await click(porRotulo('Editar o grupo Alfa'));
+    const min = container.querySelector('#grupo-nivel-min');
+    const opcoes = [...min.querySelectorAll('option')].map((o) => o.textContent);
+    ['beginner', 'c', 'b', 'a', 'main'].forEach((id) => expect(opcoes).toContain(nome(id)));
+    expect(opcoes).not.toContain('3.0');
+    expect(Number(min.value)).toBe(v('c'));
+  });
+
   it('criar do zero abre o editor inline, sem modal', async () => {
     await renderCard({}, { grupos: [] });
     await click(botao('Criar um grupo'));

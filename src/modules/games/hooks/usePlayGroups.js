@@ -14,6 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { isPlayFormat } from '@/modules/clubs/domain/gameDayFormats';
 import { fetchUnifiedLevelsByParticipant } from '@/modules/rating/services/unifiedLevelService';
+import { sportOf } from '@/core/domain/sports';
 import {
   normalizePlayGroupsConfig, isPlayGroupsActive, withLevels,
 } from '../domain/playGroups';
@@ -56,12 +57,14 @@ export function usePlayGroups(gameDay) {
  * engole nada — e falhando, `data` fica indefinido e quem usa cai no nível
  * declarado, o mesmo que o serviço faz.
  */
-export function useParticipantLevels(participants, { enabled = true } = {}) {
+export function useParticipantLevels(participants, { enabled = true, gameDay = null } = {}) {
+  // O ESPORTE do dia entra na chave: o nível de um esporte não vale no outro.
+  const sport = sportOf(gameDay);
   const comConta = (participants || []).filter((p) => p?.id && p?.user_id);
   const chave = comConta.map((p) => `${p.id}:${p.user_id}`).sort().join('|');
   return useQuery({
-    queryKey: ['game-days', 'participant-levels', chave],
-    queryFn: () => fetchUnifiedLevelsByParticipant(comConta),
+    queryKey: ['game-days', 'participant-levels', sport, chave],
+    queryFn: () => fetchUnifiedLevelsByParticipant(comConta, { sport }),
     enabled: enabled && comConta.length > 0,
     staleTime: 60_000,
   });
@@ -80,7 +83,7 @@ export function useParticipantLevels(participants, { enabled = true } = {}) {
  */
 export function usePlayGroupsContext({ gameDay, participants, games, courtGroups }) {
   const grupos = usePlayGroups(gameDay);
-  const niveis = useParticipantLevels(participants, { enabled: grupos.ativo });
+  const niveis = useParticipantLevels(participants, { enabled: grupos.ativo, gameDay });
   const nivelData = niveis.data;
   const decorados = useMemo(
     () => (grupos.ativo ? withLevels(participants, nivelData) : participants),

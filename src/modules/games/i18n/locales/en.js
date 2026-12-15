@@ -1129,4 +1129,9 @@ export default {
   "Só o ranking do dia": "Ranking of the day only",
   "As quadras escolhidas não recebem todas {esporte}. Escolha quadras desse esporte.": "Not all the chosen courts take {esporte}. Choose courts for that sport.",
   "As quadras escolhidas não têm um esporte em comum. Escolha quadras do mesmo esporte.": "The chosen courts have no sport in common. Choose courts for the same sport.",
+  "{de} ou mais": "{de} or higher",
+  "Até {ate}": "Up to {ate}",
+  "Diferença máx. de {n}": "Max. difference of {n}",
+  "{n} níveis": "{n} levels",
+  "Nenhum grupo cobre {niveis} — quem estiver aí fica sem grupo.": "No group covers {niveis} — anyone there is left without a group.",
 };

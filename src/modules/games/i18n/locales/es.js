@@ -1129,4 +1129,9 @@ export default {
   "Só o ranking do dia": "Solo el ranking del día",
   "As quadras escolhidas não recebem todas {esporte}. Escolha quadras desse esporte.": "No todas las canchas elegidas reciben {esporte}. Elige canchas de ese deporte.",
   "As quadras escolhidas não têm um esporte em comum. Escolha quadras do mesmo esporte.": "Las canchas elegidas no tienen un deporte en común. Elige canchas del mismo deporte.",
+  "{de} ou mais": "{de} o más",
+  "Até {ate}": "Hasta {ate}",
+  "Diferença máx. de {n}": "Diferencia máx. de {n}",
+  "{n} níveis": "{n} niveles",
+  "Nenhum grupo cobre {niveis} — quem estiver aí fica sem grupo.": "Ningún grupo cubre {niveis}: quien esté ahí se queda sin grupo.",
 };

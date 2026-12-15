@@ -28,7 +28,8 @@ com qualquer uma das seis flags `sport_*` ligada — `docs/62-MULTI-ESPORTES.md`
 "Esportes que você joga e o nível em cada um" (Começar aqui, depois de "Nível,
 rating e ranking"; sugerido em "Ajuda para esta tela" ao editar o perfil) e
 "Dia de jogo e convite de outros esportes" (Atleta, antes de "Organizar o seu
-próprio dia de jogo").
+próprio dia de jogo"; explica também o nível do esporte no sorteio e nos
+grupos do Play).
 Em 2026-12-09 entraram 3 (Atleta, depois de "Quando o número de inscritos não é o ideal"): "Exceções à regra" (`format_exceptions`), "Sugerir modalidades" e "Sugerir duplas e grupos" (`format_planner`) — `docs/61` §15. Em 2026-11-30 entraram os 7 dos eventos de clube (Atleta, depois de
 "Clubes, mensagens e comunidade"): "Eventos do clube: participar e organizar",
 sem flag, e seis atrás das flags dos eventos (`event_invite_links`,

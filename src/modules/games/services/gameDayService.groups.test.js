@@ -455,6 +455,18 @@ describe('o grupo de quem chega', () => {
     expect(await resolveEntryGroup(dia, { id: 'p', user_id: 'u', play_level: 6 })).toBe('ini');
   });
 
+  it('⭐ dia de outro esporte: o código de nível do cadastro (pickleball) não escolhe o grupo', async () => {
+    // O texto do cadastro cai num grupo pela régua do pickleball; no outro esporte, só o nível DELE decide.
+    const { SPORT } = await import('@/core/domain/sports');
+    const deOutro = { ...dia, sport: SPORT.PADEL };
+    const doCadastro = { id: 'p', user_id: 'u', play_level: '3.0' };
+    expect(await resolveEntryGroup(dia, doCadastro)).toBe('ini');
+    expect(await resolveEntryGroup(deOutro, doCadastro)).toBeNull();
+    expect(await resolveEntryGroup(deOutro, { id: 'p', play_level: 3 })).toBe('ini');
+    h.levels = { p: 3 };
+    expect(await resolveEntryGroup(deOutro, doCadastro)).toBe('ini');
+  });
+
   it('nunca põe sozinho num grupo fechado, e sem nível fica sem grupo', async () => {
     expect(await resolveEntryGroup(dia, { id: 'p', play_level: 6 })).toBeNull();
     expect(await resolveEntryGroup(dia, { id: 'p' })).toBeNull();

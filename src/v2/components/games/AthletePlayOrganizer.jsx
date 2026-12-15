@@ -35,7 +35,7 @@ import {
   buildPlayHistory, forecastPlayMatchesBalanced, forecastPlayByCourtBalanced, applyPlayEntryOrder,
 } from '@/modules/games/domain/playRotation.js';
 import {
-  NO_GROUP, groupIdOf, profileMismatch, linkedPartnerInOtherGroup, PLAY_GROUP_LEVEL_STEPS,
+  NO_GROUP, groupIdOf, profileMismatch, linkedPartnerInOtherGroup,
 } from '@/modules/games/domain/playGroups';
 import { buildGroupedPlayView, makeGroupsDrawer, courtHasMatch } from '@/modules/games/domain/playGroupsDraw';
 import { usePlayGroupsContext } from '@/modules/games/hooks/usePlayGroups';
@@ -43,6 +43,7 @@ import { PlayGroupBadge, PlayGroupBadgeById, NoGroupBadge } from '@/v2/component
 import GroupSelect from '@/v2/components/games/playGroups/GroupSelect';
 import { useSetPlayParticipantGroup } from '@/modules/games/hooks/usePlayGroupMutations';
 import PlayGroupsCard from '@/v2/components/games/playGroups/PlayGroupsCard';
+import { dayLevelScale } from '@/modules/games/domain/dayLevels';
 import {
   GAME_KIND, courtKindsFromGames, fillableCourts, gameKindOf, hasSinglesCourt,
   kindOfCourt, sideSizeForKind, slotsForKind,
@@ -260,6 +261,8 @@ export function PlayParticipantsSection({
   const [guestName, setGuestName] = useState('');
   const desfazivel = useDesfazivel();
   const [guestLevel, setGuestLevel] = useState('');
+  // O nível do convidado é escolhido na escala do ESPORTE do dia (docs/62 §5D).
+  const escala = useMemo(() => dayLevelScale(gameDay), [gameDay]);
   const [guestGender, setGuestGender] = useState('');
   const [guestGroup, setGuestGroup] = useState(undefined); // undefined = automático
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -384,7 +387,9 @@ export function PlayParticipantsSection({
                         <PlayGroupBadgeById groupId={groupIdOf(p, configGrupos)} config={configGrupos} mostrarSemGrupo size="xs" />
                       )}
                       <span>{t(GD_PARTICIPANT_SOURCE_LABELS[p.source]) || t('Atleta')}</span>
-                      {p.play_level && <span>· {t('Nível {n}', { n: p.play_level })}</span>}
+                      {(escala.sport ? escala.label(p.play_level) : p.play_level) && (
+                        <span>· {escala.sport ? escala.label(p.play_level) : t('Nível {n}', { n: p.play_level })}</span>
+                      )}
                       {genderLabel(p.play_gender) && <span>· {genderLabel(p.play_gender)}</span>}
                       {partnerName && (
                         <span className="inline-flex items-center gap-1 text-blue-600">
@@ -468,7 +473,9 @@ export function PlayParticipantsSection({
                       disabled={atLimit}
                     >
                       <option value="">{t('Nível não informado')}</option>
-                      {PLAY_GROUP_LEVEL_STEPS.map((n) => <option key={n} value={n}>{t('Nível {n}', { n: n.toFixed(1) })}</option>)}
+                      {escala.steps.map((n) => (
+                        <option key={n.value} value={n.value}>{escala.sport ? n.label : t('Nível {n}', { n: n.label })}</option>
+                      ))}
                     </select>
                     <select
                       aria-label={t('Sexo do convidado')}

@@ -588,3 +588,11 @@ pickleball**: grave por `sportField(id)` (criação) e `sportPatch(id)`
 - Só o pickleball: `publishGameDayToRanking`, `getMyGameDayGames`, o ranking da
   casa, o balanço do jogo, a escolha do DUPR e o controle de linhas (guarda
   `src/core/guards/multiEsportes.test.js`).
+- **Nível** (`docs/62` §5D): o nível de um esporte não vale no outro.
+  `fetchUnifiedLevelsByParticipant(participantes, dia)` leva SEMPRE o dia (há
+  guarda de fonte): em dia de outro esporte devolve o nível declarado naquele
+  esporte. A lista de níveis que a tela oferece é `dayLevelScale(dia)`
+  (`domain/dayLevels.js`); nunca use `PLAY_GROUP_LEVEL_STEPS` numa tela.
+  `declaredLevelFor` decide o que o participante guarda (o código do cadastro
+  não é gravado em dia de outro esporte) e `updateGameDay({ sport })` limpa as
+  faixas dos grupos e o `play_level` dos participantes.

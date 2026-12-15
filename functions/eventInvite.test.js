@@ -106,6 +106,19 @@ describe('link: quem recebe', () => {
     expect(p.my).toMatchObject({ status: 'maybe', organizer: false });
   });
 
+  it('⭐ o nível do cadastro (de pickleball) só entra no dia de pickleball; no de outro esporte fica vazio', async () => {
+    const entrar = async (diaExtra) => {
+      const db = cenario();
+      db.store.docs.set('users/fora', { ...db.store.docs.get('users/fora'), level: 'advanced' });
+      db.store.docs.set('game_days/gdc', { ...db.store.docs.get('game_days/gdc'), ...diaExtra });
+      const { link } = await chamar(db, ORG, { action: 'link_create', ...EV });
+      await chamar(db, FORA, { action: 'date_join', token: link.token, dateId: 'd1' });
+      return sub(db, 'game_days/gdc/participants/')[0].play_level;
+    };
+    expect(await entrar({})).toBe('advanced');
+    expect(await entrar({ sport: 'padel' })).toBeNull();
+  });
+
   it('na data com dia de jogo: presença + participante + passagem; sem dia de jogo, só a presença', async () => {
     const db = cenario();
     const { link } = await chamar(db, ORG, { action: 'link_create', ...EV });

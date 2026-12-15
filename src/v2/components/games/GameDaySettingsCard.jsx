@@ -416,6 +416,11 @@ export default function GameDaySettingsCard({ gameDay }) {
                   ? t('Este dia já tem partidas: o esporte não muda mais.')
                   : t('Por enquanto, só os dias de pickleball vão para o ranking da plataforma, o DUPR e o controle de linhas. O ranking do dia vale em todo esporte.')}
               </p>
+              {!temPartidas && (
+                <p className="text-xs text-gray-500">
+                  {t('O sorteio equilibra pelo nível de cada pessoa NESTE esporte. Trocar o esporte limpa as faixas de nível dos grupos e o nível escolhido para os convidados: o nível de um esporte não vale no outro.')}
+                </p>
+              )}
             </div>
           )}
           {isDefaultSport(gameDay) && (

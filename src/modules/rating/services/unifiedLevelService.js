@@ -16,6 +16,7 @@
 import { collection, documentId, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/core/config/firebase';
 import { logger } from '@/core/lib/logger';
+import { isDefaultSport, sportLevelsOf, sportOf } from '@/core/domain/sports';
 import { resolveUnifiedLevel } from '../domain/unifiedLevel.js';
 
 /** O `in` do Firestore aceita no máximo 30 valores por consulta. */
@@ -118,16 +119,40 @@ export async function fetchUnifiedLevelValues(uids = [], options = {}) {
  * grupo, sem empurrá-lo para nenhuma das pontas.
  *
  * @param {Array<{ id: string, user_id?: string|null }>} participants
+ * @param {object|null} [day] o dia de jogo: é ele que diz o ESPORTE. Sem ele
+ *   (ou num dia de pickleball) vale a régua unificada de sempre.
  * @returns {Promise<Record<string, number>>} id do participante → nível
  */
-export async function fetchUnifiedLevelsByParticipant(participants = []) {
+export async function fetchUnifiedLevelsByParticipant(participants = [], day = null) {
   const comConta = (participants || []).filter((p) => p?.id && p?.user_id);
   if (comConta.length === 0) return {};
+  // Dia de OUTRO esporte: vale o nível declarado NAQUELE esporte, e quem não
+  // declarou fica sem nível — o de pickleball nunca entra (docs/62 §5D).
+  if (!isDefaultSport(day)) return sportLevelsByParticipant(comConta, sportOf(day));
   const porUid = await fetchUnifiedLevelValues(comConta.map((p) => p.user_id), { side: 'doubles' });
   const out = {};
   comConta.forEach((p) => {
     const v = porUid[p.user_id];
     if (Number.isFinite(v)) out[p.id] = v;
+  });
+  return out;
+}
+
+/**
+ * O nível de cada participante num dia de OUTRO esporte: o que a pessoa
+ * declarou naquele esporte (`athlete_profiles.sport_levels`), já como número
+ * do sorteio. O catálogo de níveis entra por import dinâmico — ele não pode
+ * pesar no pacote inicial.
+ */
+async function sportLevelsByParticipant(comConta, sport) {
+  const [{ sportLevelValue }, perfis] = await Promise.all([
+    import('@/core/domain/sportLevels'),
+    readByIds('athlete_profiles', [...new Set(comConta.map((p) => p.user_id))]),
+  ]);
+  const out = {};
+  comConta.forEach((p) => {
+    const v = sportLevelValue(sport, sportLevelsOf(perfis.get(p.user_id))[sport]);
+    if (v !== null) out[p.id] = v;
   });
   return out;
 }

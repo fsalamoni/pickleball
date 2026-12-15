@@ -821,4 +821,6 @@ export default {
   "Quais esportes você joga?": "Which sports do you play?",
   "{esporte}: {termo}": "{esporte}: {termo}",
   "Diga a categoria ou classe em que você joga hoje, como o seu clube, o seu professor ou a federação classificam você. Dá para mudar quando quiser.": "Tell us the category or class you play in today, as your club, your coach or the federation rank you. You can change it whenever you want.",
+  "O sorteio equilibra pelo nível de cada pessoa NESTE esporte. Trocar o esporte limpa as faixas de nível dos grupos e o nível escolhido para os convidados: o nível de um esporte não vale no outro.": "The draw balances by each person's level in THIS sport. Changing the sport clears the groups' level ranges and the level chosen for guests: a level in one sport does not count in another.",
+  "{termo} de": "{termo} from",
 };

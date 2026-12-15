@@ -97,6 +97,15 @@ formulário — então `intermediario` e `avancado` caíam os dois no padrão 3.
 1.0, um número de outra escala. Agora os IDs do formulário são convertidos, e o
 nível unificado, quando existe, tem prioridade.
 
+### 3.3 Dia de jogo de outro esporte (2026-12-15)
+
+A régua unificada é de **pickleball**. Num dia de jogo de outro esporte
+(`game_days.sport`) ela não é usada: `fetchUnifiedLevelsByParticipant(
+participantes, dia)` devolve o nível que cada pessoa declarou NAQUELE esporte,
+convertido para um número de 2 a 8 pela posição na lista do esporte
+(`sportLevelValue`). Quem não declarou fica sem nível. DUPR, rating e ELO não
+entram. Ver `docs/62-MULTI-ESPORTES.md` §5D.
+
 ---
 
 ## 4. As garantias que NÃO podem ser quebradas
@@ -180,7 +189,8 @@ import { fetchUnifiedLevelsByParticipant } from '@/modules/rating/services/unifi
 // Best-effort: um sorteio precisa acontecer mesmo com o ranking fora do ar.
 let levels = null;
 try {
-  levels = await fetchUnifiedLevelsByParticipant(participants);
+  // O segundo argumento é o DIA: é ele que diz o esporte (§3.3).
+  levels = await fetchUnifiedLevelsByParticipant(participants, gameDay);
 } catch {
   levels = null;
 }
