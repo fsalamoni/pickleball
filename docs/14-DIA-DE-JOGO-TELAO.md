@@ -71,6 +71,10 @@ enxergam o dia (não só o dono). Abre em outra aba de propósito: o uso é numa
 segunda tela, com a aba original seguindo aberta para o organizador continuar
 lançando resultados.
 
+Quando o dia é de outro esporte de raquete (`game_days.sport`, 2026-12-15), o
+telão mostra o esporte ao lado do formato; num dia de pickleball nada muda
+(`docs/62-MULTI-ESPORTES.md` §5C).
+
 ### 2.1 Onde a rota vive, e por quê
 
 Em `src/App.jsx`, **fora do `V2Layout`** — sem menu e sem cabeçalho da

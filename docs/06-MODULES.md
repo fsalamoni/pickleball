@@ -238,6 +238,12 @@ Perfis públicos pesquisáveis, privacidade, exportação de dados do titular,
   mostram (a lista filtra por esporte) e quem joga mais de um escolhe o
   esporte ativo no topo (`core/lib/useActiveSport.js`, zero banco). Ver
   `docs/62-MULTI-ESPORTES.md` §5B.
+- **Dia de jogo e convite com esporte** (multi esportes, etapa 4, módulo
+  `games`): `game_days.sport` e `open_games.sport` (opcionais; pickleball não
+  grava nada), escolha na criação e nas configurações do dia, selo do esporte
+  nas listas e filtro por esporte no "Jogar". Só o dia de pickleball vai ao
+  ranking da plataforma, ao DUPR e ao controle de linhas. Ver
+  `docs/62-MULTI-ESPORTES.md` §5C.
 
 ### chat/ — mensagens
 Conversas 1:1 e em grupo; gera avisos de mensagem e convite.

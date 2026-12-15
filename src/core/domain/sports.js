@@ -81,6 +81,25 @@ export function sportOf(doc) {
   return typeof s === 'string' && s ? s : DEFAULT_SPORT;
 }
 
+/**
+ * O campo `sport` de um documento NOVO (dia de jogo, convite), pronto para
+ * espalhar: o pickleball não grava nada — com as flags de esporte desligadas
+ * o documento é o de sempre (regra 2). Id desconhecido também não grava.
+ */
+export function sportField(id) {
+  return isSport(id) && id !== DEFAULT_SPORT ? { sport: id } : {};
+}
+
+/** O mesmo campo numa EDIÇÃO: voltar ao pickleball apaga a marca (`null`). */
+export function sportPatch(id) {
+  return { sport: sportField(id).sport || null };
+}
+
+/** O documento é de pickleball? (sem esporte gravado = pickleball) */
+export function isDefaultSport(doc) {
+  return sportOf(doc) === DEFAULT_SPORT;
+}
+
 /** Só os conhecidos, sem repetição, na ordem do catálogo. Para GRAVAR. */
 export function normalizeSports(list) {
   const set = new Set(Array.isArray(list) ? list : []);

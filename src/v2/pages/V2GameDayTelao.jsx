@@ -95,6 +95,7 @@ import { useWakeLock } from '@/core/lib/useWakeLock';
 import { useRelogio } from '@/core/lib/useRelogio';
 import TelaoLineTicker from '@/v2/components/linecall/TelaoLineTicker';
 import { t } from '@/core/i18n';
+import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
 
 /** De quanto em quanto tempo o painel se atualiza sozinho. */
 const REFRESH_MS = 15_000;
@@ -1030,7 +1031,10 @@ export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
     );
   }
 
-  const rotuloFormato = t(GAME_DAY_FORMAT_LABELS[gameDay.format]) || t('Americano');
+  const rotuloFormato = [
+    t(GAME_DAY_FORMAT_LABELS[gameDay.format]) || t('Americano'),
+    ...(isDefaultSport(gameDay) ? [] : [sportLabel(sportOf(gameDay))]),
+  ].join(' · ');
 
   // Quando nada mais ocupa a coluna larga (Play, ou grade que ainda não tem
   // ranking), os cards de quadra CRESCEM para preencher a altura em paisagem.

@@ -30,7 +30,10 @@ const estado = {
 };
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('@/core/lib/FeatureFlagsContext', () => ({ useFeatureFlag: () => true }));
+vi.mock('@/core/lib/FeatureFlagsContext', () => ({
+  useFeatureFlag: () => true,
+  useFeatureFlags: () => ({ flags: {} }), // esportes: nenhum liberado
+}));
 vi.mock('@/core/lib/FirebaseAuthContext', () => ({ useAuth: () => auth }));
 vi.mock('@/modules/arenas/hooks/useArenas', () => ({
   useMyManagedArenas: () => ({ data: [] }),

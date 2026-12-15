@@ -30,10 +30,12 @@ import { layoutById } from '@/modules/linecall/domain/cameraLayouts';
 import { todayISO } from '@/modules/arenas/domain/calendar';
 import LineCourtsBoard from '@/v2/components/linecall/LineCourtsBoard';
 import { t } from '@/core/i18n';
+import { isDefaultSport } from '@/core/domain/sports';
 
 export default function GameDayLineControlCard({ gameDay }) {
   // Flag desligada: nem os hooks de baixo rodam (zero consulta).
-  const ligada = useFeatureFlag(FEATURE_FLAG.LINE_CONTROL);
+  // As regras julgadas são as do pickleball (docs/53): em outro esporte, nada.
+  const ligada = useFeatureFlag(FEATURE_FLAG.LINE_CONTROL) && isDefaultSport(gameDay);
   if (!ligada || !gameDay?.id) return null;
   return <LineControlCard gameDay={gameDay} />;
 }

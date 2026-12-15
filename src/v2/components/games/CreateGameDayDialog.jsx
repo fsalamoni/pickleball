@@ -23,6 +23,8 @@ import { useCreateGameDay } from '@/modules/games/hooks/useGameDays';
 import { useGameDayFormatChoices } from '@/modules/games/hooks/useGameDayFormatChoices';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { t } from '@/core/i18n';
+import { useNewSportChoice } from '@/core/lib/useActiveSport';
+import { SportPicker } from '@/v2/components/sports/SportChips';
 
 const EMPTY_FORM = {
   title: '', visibility: GAME_DAY_VISIBILITY.PRIVATE, date: '', time: '',
@@ -74,12 +76,14 @@ export default function CreateGameDayDialog({ open, onOpenChange, onCreated }) {
 
   const set = (k, v) => setForm((s) => ({ ...s, [k]: v }));
   const busy = create.isPending;
+  // ESPORTE do dia (docs/62, etapa 4): só pergunta com mais de um liberado.
+  const esporte = useNewSportChoice();
 
   const handleSubmit = async () => {
     if (!form.title.trim()) { toast.error(t('Dê um nome ao seu dia de jogo.')); return; }
     if (!form.time) { toast.error(t('Informe o horário de início.')); return; }
     try {
-      const { id } = await create.mutateAsync(form);
+      const { id } = await create.mutateAsync({ ...form, sport: esporte.sport });
       toast.success(
         form.visibility === GAME_DAY_VISIBILITY.PUBLIC
           ? t('Dia de jogo criado! Um convite foi publicado em "Procura-se jogo".')
@@ -108,6 +112,20 @@ export default function CreateGameDayDialog({ open, onOpenChange, onCreated }) {
             <Label className="text-xs">{t('Nome*')}</Label>
             <Input value={form.title} onChange={(e) => set('title', e.target.value)} maxLength={80} placeholder={t('Ex.: Dia de jogo de sábado')} />
           </div>
+
+          {esporte.options.length > 1 && (
+            <div>
+              <Label className="text-xs">{t('Esporte')}</Label>
+              <SportPicker
+                className="mt-1"
+                multiple={false}
+                options={esporte.options}
+                value={esporte.sport}
+                onChange={esporte.setSport}
+                label={t('Esporte do dia de jogo')}
+              />
+            </div>
+          )}
 
           <div data-dica="dia-de-jogo-visibilidade">
             <Label className="text-xs">{t('Visibilidade')}</Label>

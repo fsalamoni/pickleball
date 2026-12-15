@@ -42,9 +42,11 @@ import {
 } from '@/modules/games/domain/gameDayRoles';
 import {
   ARENA_SIGNUP_MODE, ARENA_SIGNUP_MODE_LABELS, ARENA_SIGNUP_MODE_HINTS,
-  normalizeArenaGameDayInput, arenaGameDaySlots, arenaGameDaySingleWindow,
+  normalizeArenaGameDayInput, arenaGameDaySlots, arenaGameDaySingleWindow, arenaGameDaySports,
 } from '@/modules/games/domain/arenaGameDay';
 import { useArenaCourts } from '@/modules/arenas/hooks/useArenas';
+import { sportOf } from '@/core/domain/sports';
+import { SportPicker } from '@/v2/components/sports/SportChips';
 import { useArenaBookings } from '@/modules/arenas/hooks/useBookings';
 import {
   useCreateArenaGameDay, useUpdateArenaGameDay,
@@ -179,12 +181,23 @@ export default function ArenaGameDayDialog({
       : f.selecionadas,
   }));
 
+  // Os esportes que TODAS as quadras marcadas recebem (docs/62, etapa 4).
+  const esportes = useMemo(
+    () => arenaGameDaySports(form.selecionadas, courts),
+    [form.selecionadas, courts],
+  );
+
   /** O que vai para o domínio — a tela guarda estado de tela, não de banco. */
   const paraEntrada = () => ({
     title: form.title,
     date: form.date,
     notes: form.notes,
     format: form.format,
+    // Só na criação se escolhe: depois o esporte mora nas configurações do
+    // dia, e editar aqui o mantém (a mesma conta do serviço).
+    ...(editando
+      ? { sport: sportOf(gameDay) }
+      : (esportes.includes(form.sport) ? { sport: form.sport } : {})),
     signup_mode: form.signup_mode,
     capacity: form.capacity,
     manage_mode: form.manage_mode,
@@ -282,6 +295,22 @@ export default function ArenaGameDayDialog({
                   <option key={f} value={f}>{t(GAME_DAY_FORMAT_LABELS[f]) || f}</option>
                 ))}
               </select>
+            </div>
+          )}
+
+          {/* ESPORTE do dia: entre os que TODAS as quadras marcadas recebem. Com
+              um só (a arena só de pickleball), nada aparece. */}
+          {!editando && esportes.length > 1 && (
+            <div>
+              <Label>{t('Esporte')}</Label>
+              <SportPicker
+                className="mt-1"
+                multiple={false}
+                options={esportes}
+                value={sportOf(previa.value)}
+                onChange={(id) => set({ sport: id })}
+                label={t('Esporte do dia de jogo')}
+              />
             </div>
           )}
 

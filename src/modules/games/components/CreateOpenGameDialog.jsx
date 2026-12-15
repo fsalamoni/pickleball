@@ -15,6 +15,9 @@ import { levelBracketOptions } from '@/core/domain/levelBrackets';
 import { OPEN_GAME_FORMAT_LABELS, normalizeOpenGameInput } from '../domain/openGames.js';
 import { useCreateOpenGame } from '../hooks/useOpenGames.js';
 import { t } from '@/core/i18n';
+import { DEFAULT_SPORT } from '@/core/domain/sports';
+import { useNewSportChoice } from '@/core/lib/useActiveSport';
+import { SportPicker } from '@/v2/components/sports/SportChips';
 
 export default function CreateOpenGameDialog({ open, onOpenChange }) {
   const { user, userProfile } = useAuth();
@@ -27,10 +30,14 @@ export default function CreateOpenGameDialog({ open, onOpenChange }) {
   const [format, setFormat] = useState('any');
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState({});
+  // ESPORTE do convite: começa no esporte ativo da pessoa. Com um esporte só
+  // liberado na plataforma não há pergunta, e o convite é o de sempre.
+  const { sport, setSport, options: enabled } = useNewSportChoice();
+  const dePickleball = sport === DEFAULT_SPORT;
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const input = { date, when_text: whenText, city, state: stateUf, level, format, notes };
+    const input = { date, when_text: whenText, city, state: stateUf, level, format, notes, sport };
     const check = normalizeOpenGameInput(input);
     if (!check.valid) {
       setErrors(check.errors);
@@ -96,7 +103,15 @@ export default function CreateOpenGameDialog({ open, onOpenChange }) {
             </div>
           </div>
 
+          {enabled.length > 1 && (
+            <div className="space-y-2">
+              <Label>{t('Esporte')}</Label>
+              <SportPicker multiple={false} options={enabled} value={sport} onChange={setSport} label={t('Esporte do convite')} />
+            </div>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
+            {dePickleball && (
             <div className="space-y-2">
               <Label htmlFor="level">{t('Nível')}</Label>
               <select
@@ -111,6 +126,7 @@ export default function CreateOpenGameDialog({ open, onOpenChange }) {
                 ))}
               </select>
             </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="format">{t('Formato')}</Label>
               <select

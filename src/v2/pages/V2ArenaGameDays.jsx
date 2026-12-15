@@ -50,6 +50,8 @@ import { isGameDayOpenToParticipants } from '@/modules/games/domain/gameDayRoles
 import ArenaGameDayDialog from '@/v2/components/games/ArenaGameDayDialog';
 import GameDayModule, { GameDayModuleTools } from '@/v2/components/games/GameDayModule';
 import { t } from '@/core/i18n';
+import { sportOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 
 function hojeISO() {
   const d = new Date();
@@ -118,6 +120,7 @@ function CartaoDoDia({ gameDay, arenaId, onOpen, apagado }) {
         <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
           {isOpenMatchGameDay(gameDay) && <V2Badge tone="acid">{t('Jogo aberto')}</V2Badge>}
           <V2Badge tone="neutral">{GAME_DAY_FORMAT_LABELS[gameDay.format] || gameDay.format}</V2Badge>
+          <SportBadges sports={[sportOf(gameDay)]} />
         </div>
       </div>
       <p className="mt-2 text-sm text-gray-500">{arenaGameDayWhenText(gameDay)}</p>
@@ -359,6 +362,7 @@ function DetalheDaArena({ arena, gameDayId }) {
             <div className="flex flex-wrap items-center gap-2">
               <h1 className={PAGE_TITLE}>{gameDay.title}</h1>
               <V2Badge tone="neutral">{GAME_DAY_FORMAT_LABELS[gameDay.format] || gameDay.format}</V2Badge>
+              <SportBadges sports={[sportOf(gameDay)]} />
               {gameDay.status === 'archived' && <V2Badge tone="red">{t('Arquivado')}</V2Badge>}
             </div>
             <p className="mt-1 text-sm text-gray-500">{arenaGameDayWhenText(gameDay)}</p>

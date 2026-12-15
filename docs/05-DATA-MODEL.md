@@ -1043,6 +1043,10 @@ Dia de jogo criado por um atleta (primo do dia de jogo dos clubes, sem clube don
   12); a quadra k do dia (`games.court = k`) é `court_numbers[k-1]`, só no
   rótulo. Ausente = 1, 2, 3… (`docs/25` §17)
 - `open_game_id` — convite público vinculado em `open_games` (`kind='game_day'`)
+- `sport?` (2026-12-15, multi esportes etapa 4) — id do esporte do dia quando
+  NÃO é pickleball; ausente ou `null` = pickleball. Grave por
+  `sportField`/`sportPatch` e leia por `sportOf(doc)`. Só o dia de pickleball
+  vai ao ranking da plataforma e ao DUPR. Ver `docs/62-MULTI-ESPORTES.md` §5C.
 - `publish_to_ranking`, `published_count`, `published_at`, `published_by`
 - `status: 'active'|'archived'`, `created_at_ms`
 - `dupr_submit` (**opcional**, `true|false|null`) — enviar os resultados ao
@@ -3189,6 +3193,8 @@ da plataforma (auditoria `affiliate_link_*`).
 - `rating_history`: leitura pública; cliente não escreve.
 - `open_games` (convites do "Procura-se jogo"): lê conta logada; cria quem
   assina em `created_by`; atualiza/apaga o autor ou admin; `status` `open|closed`.
+  `sport?` (2026-12-15): como em `game_days`, só quando não é pickleball; o
+  convite de outro esporte não leva `level` (`docs/62` §5C).
 - `arena_unavailabilities`: leitura pública; cria/edita/apaga gestor da arena
   ou admin (`source: 'game_day'` quando vem do dia de jogo).
 

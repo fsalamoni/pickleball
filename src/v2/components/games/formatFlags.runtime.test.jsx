@@ -20,6 +20,7 @@ const flags = vi.hoisted(() => ({ valores: {} }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock('@/core/lib/FeatureFlagsContext', () => ({
   useFeatureFlag: (chave) => flags.valores[chave] === true,
+  useFeatureFlags: () => ({ flags: {} }), // esportes: nenhum liberado
 }));
 vi.mock('@/core/lib/FirebaseAuthContext', () => ({
   useAuth: () => ({ user: { uid: 'u1' }, userProfile: { city: 'Porto Alegre', state: 'RS' } }),
@@ -43,7 +44,10 @@ vi.mock('@/modules/games/hooks/useGameDays', () => ({
   usePublishGameDayRanking: () => semMutacao,
   useUnpublishGameDayRanking: () => semMutacao,
 }));
-vi.mock('@/modules/arenas/hooks/useArenas', () => ({ useMyManagedArenas: () => ({ data: [] }) }));
+vi.mock('@/modules/arenas/hooks/useArenas', () => ({
+  useMyManagedArenas: () => ({ data: [] }),
+  useArenaCourts: () => ({ data: [] }),
+}));
 vi.mock('@/modules/clubs/hooks/useClubs', () => ({ useMyMembership: () => ({ data: null }) }));
 vi.mock('@/modules/athletes/hooks/useAthletes', () => ({ useAthletes: () => ({ data: [] }) }));
 vi.mock('@/modules/rating/services/unifiedLevelService', () => ({

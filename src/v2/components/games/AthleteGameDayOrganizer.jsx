@@ -48,6 +48,7 @@ import {
 } from '@/modules/games/hooks/useGameDays';
 import { previewGameDayPublication } from '@/modules/games/domain/gameDayRanking';
 import { t } from '@/core/i18n';
+import { isDefaultSport } from '@/core/domain/sports';
 
 /**
  * Organiza UM dia de jogo do atleta: participantes, jogos (sorteio/manual +
@@ -832,7 +833,20 @@ export function DailyRankingSection({ gameDay, participants }) {
 
 /* -------------------------------- Ranking -------------------------------- */
 
-export function RankingSection({ gameDay, participants }) {
+/**
+ * Publicar no ranking da plataforma é só do pickleball por enquanto (docs/62):
+ * os esportes não se misturam no ranking. Nos outros, a seção diz isso.
+ */
+export function RankingSection(props) {
+  if (isDefaultSport(props.gameDay)) return <PlatformRankingSection {...props} />;
+  return (
+    <p className="rounded-2xl border border-gray-200 bg-paper/60 p-3 text-xs text-gray-500">
+      {t('Por enquanto, só os dias de jogo de pickleball vão para o ranking da plataforma. O ranking do dia vale normalmente.')}
+    </p>
+  );
+}
+
+function PlatformRankingSection({ gameDay, participants }) {
   const { data: meta } = useGameDayRankingMeta(gameDay.id);
   const { data: games = [], isSuccess: jogosCarregados } = useGameDayGames(gameDay.id);
   const publish = usePublishGameDayRanking();

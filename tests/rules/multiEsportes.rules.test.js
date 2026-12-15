@@ -119,3 +119,28 @@ describe('esportes e nível por esporte da pessoa (etapa 3, zero regra nova)', (
     await assertFails(setDoc(doc(como(ATLETA), 'users', ATLETA), { ...escolha, role: 'platform_admin' }, { merge: true }));
   });
 });
+
+// Etapa 4 (docs/62 §5C): o dia de jogo e o convite dizem o esporte. O campo é
+// opcional e entra pelas regras de sempre: quem cria grava, mais ninguém.
+describe('o esporte do dia de jogo e do convite (etapa 4, zero regra nova)', () => {
+  const dia = { title: 'Racha', created_by: ATLETA, member_uids: [ATLETA], visibility: 'public', date: '2026-12-20' };
+
+  it('quem cria o dia de jogo grava e troca o esporte', async () => {
+    const db = como(ATLETA);
+    await assertSucceeds(setDoc(doc(db, 'game_days', 'gd_bt'), { ...dia, sport: 'beach_tennis' }));
+    await assertSucceeds(updateDoc(doc(db, 'game_days', 'gd_bt'), { sport: 'padel' }));
+    await assertSucceeds(updateDoc(doc(db, 'game_days', 'gd_bt'), { sport: null }));
+  });
+
+  it('quem só participa não troca o esporte do dia', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'game_days', 'gd_alheio'), { ...dia, created_by: DONO, member_uids: [DONO, ATLETA] });
+    });
+    await assertFails(updateDoc(doc(como(ATLETA), 'game_days', 'gd_alheio'), { sport: 'beach_tennis' }));
+  });
+
+  it('o convite leva o esporte, e só quem o criou o muda', async () => {
+    await assertSucceeds(setDoc(doc(como(ATLETA), 'open_games', 'og_bt'), { created_by: ATLETA, status: 'open', sport: 'beach_tennis' }));
+    await assertFails(updateDoc(doc(como(GESTOR), 'open_games', 'og_bt'), { sport: 'padel' }));
+  });
+});

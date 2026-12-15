@@ -82,6 +82,10 @@ import { useAthletes } from '@/modules/athletes/hooks/useAthletes';
 import { useGameDayFormatChoices } from '@/modules/games/hooks/useGameDayFormatChoices';
 import { duprBucket } from '@/modules/rating/domain/duprPolicy';
 import DuprSubmitChoice from '@/v2/components/rating/DuprSubmitChoice';
+import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
+import { useSports } from '@/core/lib/useSports';
+import { useArenaCourts } from '@/modules/arenas/hooks/useArenas';
+import { arenaGameDaySports } from '@/modules/games/domain/arenaGameDay';
 import { t, tn } from '@/core/i18n';
 
 const CAMPOS_DE_IDENTIDADE = [
@@ -127,6 +131,16 @@ export default function GameDaySettingsCard({ gameDay }) {
   const opcoesDeFormato = useGameDayFormatChoices({
     current: gameDay?.format || GAME_DAY_FORMAT.AMERICANO,
   });
+
+  // ESPORTE do dia (docs/62, etapa 4). No dia da ARENA a escolha é entre os
+  // esportes que as quadras do dia recebem; nos outros, entre os liberados. O
+  // esporte que o dia já tem entra sempre (a flag não esconde o que está gravado).
+  const { choicesFor } = useSports();
+  const { data: quadrasDaArena } = useArenaCourts(gameDay?.arena_id || null);
+  const esporteAtual = sportOf(gameDay);
+  const opcoesDeEsporte = gameDay?.arena_id
+    ? [...new Set([...arenaGameDaySports(gameDay.arena_slots, quadrasDaArena || []), esporteAtual])]
+    : choicesFor([esporteAtual]);
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(null);
@@ -386,6 +400,25 @@ export default function GameDaySettingsCard({ gameDay }) {
               </p>
             </div>
           ) : null}
+          {opcoesDeEsporte.length > 1 && (
+            <div className="space-y-2">
+              <Label htmlFor={`gds-esp-${gdId}`}>{t('Esporte')}</Label>
+              <V2Select
+                id={`gds-esp-${gdId}`}
+                value={esporteAtual}
+                disabled={formatoTravado}
+                onChange={(e) => gravar({ sport: e.target.value }, t('Esporte atualizado.'))}
+              >
+                {opcoesDeEsporte.map((id) => <option key={id} value={id}>{sportLabel(id)}</option>)}
+              </V2Select>
+              <p className="text-xs text-gray-500">
+                {temPartidas
+                  ? t('Este dia já tem partidas: o esporte não muda mais.')
+                  : t('Por enquanto, só os dias de pickleball vão para o ranking da plataforma, o DUPR e o controle de linhas. O ranking do dia vale em todo esporte.')}
+              </p>
+            </div>
+          )}
+          {isDefaultSport(gameDay) && (
           <DuprSubmitChoice
             id={`gds-dupr-${gdId}`}
             bucket={duprBucket({ origin: 'game_day', gameDayFormat: format })}
@@ -393,6 +426,7 @@ export default function GameDaySettingsCard({ gameDay }) {
             disabled={update.isPending}
             onChange={(v) => gravar({ dupr_submit: v }, v ? t('Os resultados vão ao DUPR.') : t('Os resultados não vão ao DUPR.'))}
           />
+          )}
         </section>
 
         {/* --------------------------------------------- 2. quem organiza */}

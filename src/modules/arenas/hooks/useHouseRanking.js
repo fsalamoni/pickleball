@@ -18,6 +18,7 @@
  */
 import { useMemo } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { isDefaultSport } from '@/core/domain/sports';
 import { useArenaGameDays } from '@/modules/games/hooks/useArenaGameDays';
 import { useArenaLinkedGameDays } from '@/modules/games/hooks/useGameDayLink';
 import { listGameDayGames, listGameDayParticipants } from '@/modules/games/services/gameDayService';
@@ -69,7 +70,9 @@ export function useHouseRanking(arenaId, { season = new Date().getFullYear(), fo
   const vinculadosQ = useArenaLinkedGameDays(ativo ? arenaId : null);
   const diasQ = useMemo(() => {
     const todos = new Map();
-    [...(diasDaArenaQ.data || []), ...(vinculadosQ.data || [])].forEach((g) => todos.set(g.id, g));
+    // Os esportes não se misturam no ranking (docs/62 §1): por enquanto o da
+    // casa soma só os dias de pickleball.
+    [...(diasDaArenaQ.data || []), ...(vinculadosQ.data || [])].filter(isDefaultSport).forEach((g) => todos.set(g.id, g));
     return {
       data: [...todos.values()],
       isError: diasDaArenaQ.isError,

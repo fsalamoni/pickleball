@@ -52,6 +52,7 @@ import {
   deleteGameDay, leaveGameDay,
 } from './gameDayService.js';
 import { t, tx } from '@/core/i18n';
+import { sportOf } from '@/core/domain/sports';
 
 const COL = 'game_days';
 const SUB_PARTICIPANTS = 'participants';
@@ -269,7 +270,11 @@ export async function updateArenaGameDay(gameDayId, input, actor, { courts = [],
   const atual = await getGameDay(gameDayId);
   if (!atual?.arena_id) throw new Error(t('Dia de jogo de arena não encontrado.'));
 
-  const { valid, errors, value } = normalizeArenaGameDayInput({ ...atual, ...input }, { courts });
+  const { valid, errors, value } = normalizeArenaGameDayInput(
+    // Editar o dia nunca troca o esporte calado: ele muda só nas configurações.
+    { ...atual, sport: sportOf(atual), ...input },
+    { courts },
+  );
   if (!valid) throw new Error(Object.values(errors)[0] || t('Dados inválidos.'));
 
   const livre = await checkArenaGameDaySlots(atual.arena_id, value, { ignoreId: gameDayId, bookings });
@@ -277,6 +282,8 @@ export async function updateArenaGameDay(gameDayId, input, actor, { courts = [],
 
   await updateDoc(doc(db, COL, gameDayId), {
     ...value,
+    // Dia que já tinha esporte e voltou ao pickleball: a marca sai.
+    ...(atual.sport && !value.sport ? { sport: null } : {}),
     play_courts: Math.max(1, value.arena_slots.length),
     updated_at: serverTimestamp(),
   });

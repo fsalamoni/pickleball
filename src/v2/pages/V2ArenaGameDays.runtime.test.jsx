@@ -21,7 +21,10 @@ const auth = { user: { uid: 'gestor-1' }, userProfile: {}, isPlatformAdmin: fals
 const estado = { arena: null, geridas: [], dias: [], participantes: [], gameDay: null };
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('@/core/lib/FeatureFlagsContext', () => ({ useFeatureFlag: () => flags.on }));
+vi.mock('@/core/lib/FeatureFlagsContext', () => ({
+  useFeatureFlag: () => flags.on,
+  useFeatureFlags: () => ({ flags: {} }), // esportes: nenhum liberado
+}));
 vi.mock('@/core/lib/FirebaseAuthContext', () => ({ useAuth: () => auth }));
 vi.mock('@/modules/arenas/hooks/useArenas', () => ({
   useArena: () => ({ data: estado.arena, isLoading: false }),

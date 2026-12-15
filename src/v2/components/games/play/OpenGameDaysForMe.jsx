@@ -19,6 +19,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Dices, Search } from 'lucide-react';
 import { usePlayDiscovery } from '@/modules/games/hooks/usePlayDiscovery';
 import { PLAY_KIND, playItemsForMe } from '@/modules/games/domain/playDiscovery';
+import { useMySports } from '@/core/lib/useActiveSport';
 import { useRegionalList } from '@/core/lib/useMyRegion';
 import { distanceLabel } from '@/core/domain/region';
 import { useRelogio } from '@/core/lib/useRelogio';
@@ -36,10 +37,11 @@ export default function OpenGameDaysForMe() {
   const { ms: agora } = useRelogio(60_000);
   const hoje = hojeLocal(new Date(agora));
   const jogos = usePlayDiscovery({ hoje, agora });
+  const sports = useMySports();
 
   const disponiveis = useMemo(
-    () => playItemsForMe(jogos.itens).filter((i) => !i.estou && i.kind !== PLAY_KIND.CONVITE),
-    [jogos.itens],
+    () => playItemsForMe(jogos.itens, { sports }).filter((i) => !i.estou && i.kind !== PLAY_KIND.CONVITE),
+    [jogos.itens, sports],
   );
   const regional = useRegionalList(disponiveis, lugarDe);
   const mostrados = regional.itens.slice(0, LIMITE);

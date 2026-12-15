@@ -96,3 +96,29 @@ describe('esportes e nível por esporte da PESSOA (etapa 3, docs/62 §5B)', () =
     expect(quem, `use lazy()/import() para o catálogo de níveis:\n  ${quem.join('\n  ')}`).toEqual([]);
   });
 });
+
+describe('dia de jogo com esporte (etapa 4, docs/62 §5C)', () => {
+  // Os esportes não se misturam no ranking: enquanto o ranking de cada esporte
+  // não existe, tudo o que SOMA jogos de dia de jogo é só do pickleball. Quem
+  // tirar um destes filtros põe jogo de beach tennis no rating de pickleball.
+  const SO_PICKLEBALL = [
+    ['src/modules/games/services/gameDayService.js', /async function publishGameDayToRanking[\s\S]{0,400}?isDefaultSport\(gameDay\)/],
+    ['src/modules/games/services/gameDayService.js', /async function getMyGameDayGames[\s\S]*?isDefaultSport\(/],
+    ['src/modules/arenas/hooks/useHouseRanking.js', /isDefaultSport/],
+    ['src/modules/training/services/recentPlayService.js', /isDefaultSport/],
+    ['src/v2/components/games/AthleteGameDayOrganizer.jsx', /isDefaultSport\(props\.gameDay\)/],
+    ['src/v2/components/games/GameDayLineControlCard.jsx', /isDefaultSport\(gameDay\)/],
+    ['src/v2/components/games/GameDaySettingsCard.jsx', /isDefaultSport\(gameDay\) && \(\s*<DuprSubmitChoice/],
+  ];
+
+  it.each(SO_PICKLEBALL)('%s segue só do pickleball', (arquivo, marca) => {
+    expect(marca.test(semComentarios(ler(arquivo)))).toBe(true);
+  });
+
+  it('o dia e o convite gravam o esporte só por sportField/sportPatch (pickleball não grava nada)', () => {
+    const naMao = /\bsport:\s*(input|form|patch|gameDay)\.sport\b/;
+    const quem = fontes.filter((c) => /src\/modules\/games\//.test(c) && naMao.test(semComentarios(ler(c))));
+    expect(quem, `grave por sportField(id)/sportPatch(id):\n  ${quem.join('\n  ')}`).toEqual([]);
+  });
+});
+

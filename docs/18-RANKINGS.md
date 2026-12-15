@@ -544,3 +544,13 @@ Visão geral → "W.O. no ranking" (`WalkoverPolicyCard`).
 Fontes: o DUPR não recebe W.O. (não há placar); USA Pickleball, regra 12.C.4.a
 (jogos de quem desiste não contam para a classificação).
 
+## 13. Só o pickleball vai ao ranking da plataforma (2026-12-15)
+
+Com os outros esportes de raquete chegando (`docs/62-MULTI-ESPORTES.md`), o
+dia de jogo pode ser de outro esporte (`game_days.sport`). **Os esportes não se
+misturam em ranking, rating nem nível**, e o ranking de cada esporte ainda não
+existe. Até ele existir, o dia de outro esporte não é publicado:
+`publishGameDayToRanking` recusa, e a tela troca o botão por um aviso. Sem
+publicação não há espelho em `club_event_games`, então nenhum motor (ELO,
+2.0–8.0, duplas, DUPR, ranking do clube) recebe o jogo. O ranking do DIA segue
+valendo em todo esporte. Ver `docs/62` §5C.
