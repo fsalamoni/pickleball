@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Timestamp } from 'firebase/firestore';
 import { toast } from 'sonner';
@@ -14,7 +14,10 @@ import { useAuth } from '@/core/lib/FirebaseAuthContext';
 
 import {
   birthDateToBrtDate, missingRegistrationFields, parseDuprRating, validateRequiredProfile, normalizeFullName,
+  sportsFormErrors, missingPickleballLevel,
 } from '@/core/lib/profileValidation';
+import { DEFAULT_SPORT, normalizeSports, sportsOf, sportLevelsOf } from '@/core/domain/sports';
+import { useSports } from '@/core/lib/useSports';
 import { BR_UFS, isBrazilUF } from '@/core/domain/ufs';
 import { PICKLEBALL_EXPERIENCE_LABELS } from '@/modules/tournament/domain/constants';
 import { ATHLETE_GENDER_LABELS } from '@/modules/athletes/domain/constants';
@@ -33,6 +36,10 @@ import { t, tk } from '@/core/i18n';
 import { useDuprMode } from '@/modules/rating/hooks/useDuprMode';
 import { duprRatingToInput } from '@/core/domain/duprRating';
 import { DuprIdInput, DuprRatingInput, duprRatingBlocksSave } from '@/v2/components/rating/DuprFields';
+
+// Os esportes e o nível em cada um (docs/62 §5B): só com mais de um esporte
+// liberado. Preguiçoso, para o catálogo de níveis não entrar no pacote inicial.
+const SportsFields = lazy(() => import('@/v2/components/sports/SportsFields'));
 
 /** Quando a pessoa adiou os interesses — no navegador, por uid (zero banco). */
 const PREF_ADIADO = 'onboarding:adiado';
@@ -69,7 +76,9 @@ function passosPara(faltando, essencial) {
  * Passos:
  *  pessoal.    Dados pessoais (nome, nascimento, telefone, gênero, cidade/UF);
  *  jogo.       Preferências de jogo (experiência, lado da quadra e — com o
- *              cadastro essencial — a categoria em que joga);
+ *              cadastro essencial — a categoria em que joga); com mais de um
+ *              esporte liberado, também os esportes que a pessoa joga e o
+ *              nível em cada um (quem não joga pickleball pula o passo `nivel`);
  *  interesses. Interesses na plataforma (ao menos um);
  *  nivel.      Nível: convite opcional ao nivelamento; com o cadastro
  *              essencial, obrigatório (ao menos a autoindicação), com o DUPR
@@ -89,6 +98,8 @@ export default function V2OnboardingWizard() {
     pickleballExperience: '', courtSide: '', competitionGender: '',
   });
   const [interests, setInterests] = useState([]);
+  const [esportes, setEsportes] = useState({ sports: [DEFAULT_SPORT], levels: {} });
+  const { multi } = useSports();
   const [levelMode, setLevelMode] = useState(null); // null | 'choose'
   const [levelCode, setLevelCode] = useState('');
   const duprOficial = useDuprMode().official;
@@ -115,6 +126,7 @@ export default function V2OnboardingWizard() {
       competitionGender: userProfile?.competition_gender || '',
     });
     setInterests(sanitizeInterests(userProfile?.interests));
+    setEsportes({ sports: sportsOf(userProfile), levels: sportLevelsOf(userProfile) });
     setLevelCode(userProfile?.leveling_level || '');
     setDuprId(userProfile?.dupr_id || '');
     setDuprRating(duprRatingToInput(userProfile?.dupr_rating));
@@ -134,6 +146,9 @@ export default function V2OnboardingWizard() {
   if (!openLatch) return null;
 
   const passo = passos[indice] || PASSOS[0];
+  // Com as flags de esporte desligadas ninguém é perguntado e nada é gravado.
+  const pedeEsportes = multi || sportsOf(userProfile).some((s) => s !== DEFAULT_SPORT);
+  const semPickleball = pedeEsportes && !esportes.sports.includes(DEFAULT_SPORT);
   const ultimo = indice >= passos.length - 1;
 
   function set(field, value) {
@@ -185,6 +200,9 @@ export default function V2OnboardingWizard() {
     if (essencial && !CATEGORIAS.some((c) => c.value === form.competitionGender)) {
       next.competitionGender = t('Escolha a categoria em que você joga.');
     }
+    const sports = normalizeSports(esportes.sports);
+    const errosDosEsportes = pedeEsportes ? sportsFormErrors(sports, esportes.levels) : {};
+    if (Object.keys(errosDosEsportes).length > 0) next.esportes = errosDosEsportes;
     if (Object.keys(next).length > 0) { setErrors(next); return; }
     setBusy(true);
     try {
@@ -192,8 +210,16 @@ export default function V2OnboardingWizard() {
         pickleball_experience: form.pickleballExperience,
         court_side: form.courtSide,
         ...(essencial ? { competition_gender: form.competitionGender } : {}),
+        ...(pedeEsportes ? { sports, sport_levels: sportLevelsOf({ sport_levels: esportes.levels }, sports) } : {}),
       });
-      if (ultimo) await finish();
+      // Quem não joga pickleball não passa pelo nível de pickleball — e quem
+      // voltou atrás e marcou pickleball de novo volta a passar.
+      const semNivel = passos.filter((p) => p !== 'nivel');
+      let restantes = passos;
+      if (semPickleball) restantes = semNivel;
+      else if (pedeEsportes && !passos.includes('nivel') && missingPickleballLevel({ ...userProfile, sports })) restantes = [...semNivel, 'nivel'];
+      if (restantes !== passos) setPassos(restantes);
+      if (indice >= restantes.length - 1) await finish();
       else avancar();
     } catch (err) {
       toast.error(err?.message || t('Não foi possível salvar. Tente novamente.'));
@@ -408,7 +434,19 @@ export default function V2OnboardingWizard() {
 
         {passo === 'jogo' && (
           <div className="space-y-3">
-            <V2Field label={t('Tempo de experiência em pickleball')} htmlFor="onb_exp" error={errors.pickleballExperience} required>
+            {pedeEsportes && (
+              <Suspense fallback={null}>
+                <SportsFields
+                  sports={esportes.sports}
+                  levels={esportes.levels}
+                  gender={form.competitionGender}
+                  errors={errors.esportes}
+                  idPrefix="onb-esporte"
+                  onChange={setEsportes}
+                />
+              </Suspense>
+            )}
+            <V2Field label={semPickleball ? t('Tempo de experiência no seu esporte') : t('Tempo de experiência em pickleball')} htmlFor="onb_exp" error={errors.pickleballExperience} required>
               <V2Select id="onb_exp" value={form.pickleballExperience} onChange={(e) => set('pickleballExperience', e.target.value)}>
                 <option value="">{t('Selecione uma opção')}</option>
                 {Object.entries(PICKLEBALL_EXPERIENCE_LABELS).map(([value, label]) => (

@@ -12,7 +12,7 @@ import { t } from '@/core/i18n';
 export const PASSOS = Object.freeze(['pessoal', 'jogo', 'interesses', 'nivel']);
 export const CAMPOS_DO_PASSO = Object.freeze({
   pessoal: ['platform_name', 'birth_date', 'phone', 'gender', 'city', 'state'],
-  jogo: ['pickleball_experience', 'court_side', 'competition_gender'],
+  jogo: ['pickleball_experience', 'court_side', 'competition_gender', 'sport_levels'],
   interesses: ['interests'],
   nivel: ['level'],
 });

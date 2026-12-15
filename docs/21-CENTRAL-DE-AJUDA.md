@@ -15,16 +15,18 @@ garimpar o que não interessa.
 
 | Parte | Público | Artigos |
 |---|---|---|
-| **Começar aqui** | todos | 11 |
+| **Começar aqui** | todos | 12 |
 | **Atleta** | quem joga | 93 |
 | **Arena** | quem tem quadra | 14 |
 | **Professor** | quem dá aula | 8 |
 | **Conta e privacidade** | todos | 9 |
 
-135 artigos no total (134 recontados no código em 2026-12-09, mais 1 em
-2026-12-15), 60 atrás de flag (§4). Em 2026-12-15 entrou 1 (Arena, depois de
-"Estrutura, preços e regras"): "Esportes de cada quadra", que aparece com
-qualquer uma das seis flags `sport_*` ligada — `docs/62-MULTI-ESPORTES.md`.
+136 artigos no total (134 recontados no código em 2026-12-09, mais 2 em
+2026-12-15), 61 atrás de flag (§4). Em 2026-12-15 entraram 2, que aparecem
+com qualquer uma das seis flags `sport_*` ligada — `docs/62-MULTI-ESPORTES.md`:
+"Esportes de cada quadra" (Arena, depois de "Estrutura, preços e regras") e
+"Esportes que você joga e o nível em cada um" (Começar aqui, depois de "Nível,
+rating e ranking"; sugerido em "Ajuda para esta tela" ao editar o perfil).
 Em 2026-12-09 entraram 3 (Atleta, depois de "Quando o número de inscritos não é o ideal"): "Exceções à regra" (`format_exceptions`), "Sugerir modalidades" e "Sugerir duplas e grupos" (`format_planner`) — `docs/61` §15. Em 2026-11-30 entraram os 7 dos eventos de clube (Atleta, depois de
 "Clubes, mensagens e comunidade"): "Eventos do clube: participar e organizar",
 sem flag, e seis atrás das flags dos eventos (`event_invite_links`,

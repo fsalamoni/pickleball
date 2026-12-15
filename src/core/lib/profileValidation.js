@@ -1,5 +1,6 @@
 import { isBrazilUF } from '../domain/ufs.js';
 import { readDuprRating, isValidDuprRating } from '../domain/duprRating.js';
+import { DEFAULT_SPORT, sportsOf, sportLevelsOf } from '../domain/sports.js';
 import { t, tk } from '../i18n/index.js';
 
 export function calculateAge(birthDateValue, referenceDate = new Date()) {
@@ -101,6 +102,36 @@ export function hasDeclaredLevel(profile) {
   return isValidDuprRating(profile?.dupr_rating);
 }
 
+/**
+ * Falta o nível de PICKLEBALL? Só de quem joga pickleball — e sem esporte
+ * gravado a pessoa joga pickleball (docs/62). Quem escolheu só outros
+ * esportes declara a categoria de cada um (`sport_levels`).
+ */
+export function missingPickleballLevel(profile) {
+  return sportsOf(profile).includes(DEFAULT_SPORT) && !hasDeclaredLevel(profile);
+}
+
+/** Algum esporte que a pessoa escolheu (fora o pickleball) está sem nível declarado? */
+export function missingSportLevels(profile) {
+  const sports = sportsOf(profile);
+  const levels = sportLevelsOf(profile, sports);
+  return sports.some((s) => s !== DEFAULT_SPORT && !levels[s]);
+}
+
+/**
+ * Os erros do formulário "esportes que você joga" (perfil e cadastro): ao
+ * menos um esporte, e o nível de cada um que não é pickleball. A chave do erro
+ * é o id do esporte (ou `sports`).
+ */
+export function sportsFormErrors(sports = [], levels = {}) {
+  const errors = {};
+  if (sports.length === 0) errors.sports = t('Escolha pelo menos um esporte.');
+  sports.forEach((s) => {
+    if (s !== DEFAULT_SPORT && !levels?.[s]) errors[s] = t('Escolha o seu nível neste esporte.');
+  });
+  return errors;
+}
+
 /** Como cada campo do cadastro se chama na tela (e no painel do admin). */
 export const REGISTRATION_FIELD_LABELS = Object.freeze({
   platform_name: tk('Nome completo'),
@@ -114,6 +145,7 @@ export const REGISTRATION_FIELD_LABELS = Object.freeze({
   interests: tk('Interesses'),
   competition_gender: tk('Categoria em que joga'),
   level: tk('Nível'),
+  sport_levels: tk('Nível nos outros esportes'),
 });
 
 /**
@@ -154,7 +186,8 @@ export function missingRegistrationFields(profile, { essencial = false } = {}) {
 
   if (essencial) {
     if (!CATEGORIAS.has(profile.competition_gender)) missing.push('competition_gender');
-    if (!hasDeclaredLevel(profile)) missing.push('level');
+    if (missingPickleballLevel(profile)) missing.push('level');
+    if (missingSportLevels(profile)) missing.push('sport_levels');
   }
 
   return missing;

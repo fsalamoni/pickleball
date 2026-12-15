@@ -95,6 +95,23 @@ e a leitura é uma só (`readDuprRating`, `core/domain/duprRating.js`):
 - O perfil marca categoria e nível como obrigatórios, e o painel do admin passa
   a contá-los.
 
+## Outros esportes (2026-12-15, multi esportes etapa 3)
+
+Com uma flag `sport_*` ligada, o passo do jogo pergunta **quais esportes a
+pessoa joga** e o **nível em cada um** que não é pickleball (categoria ou
+classe, com o nome do esporte). A fonte da exigência continua sendo
+`missingRegistrationFields`:
+
+- o nível de pickleball só é exigido de quem joga pickleball
+  (`missingPickleballLevel`); quem não joga pula o passo do nível;
+- cada outro esporte marcado exige o seu nível (`missingSportLevels`, campo
+  `sport_levels`), sempre na tela e, para completar o cadastro, com a flag
+  `essential_profile`;
+- quem nunca escolheu esportes é do pickleball: nada muda para quem já tinha
+  cadastro, e com as flags de esporte desligadas ninguém é perguntado.
+
+Detalhes em `docs/62-MULTI-ESPORTES.md` §5B.
+
 ## Ligar
 
 Painel admin → Funcionalidades → grupo **Atleta, rating e social** →

@@ -17,7 +17,9 @@ Centro de Treino (`docs/40-CENTRO-DE-TREINO.md`) entra por aqui.
 
 1. **Cabeçalho** — foto, nome, nível na régua 2.0–8.0 (quando não é só o
    rating interno), cidade, "Membro desde", **Editar perfil** (âncora
-   `perfil-editar`) e "Ver perfil público". Igual em toda seção.
+   `perfil-editar`) e "Ver perfil público". Igual em toda seção. Quem marcou
+   esportes além do pickleball vê os seus esportes com o nível de cada um
+   (`AthleteSports`, `docs/62-MULTI-ESPORTES.md` §5B).
 2. **Precisa de você** (`userAreaPending`) — pedidos de reserva das arenas que
    a pessoa gere, pedidos de aula esperando resposta, convites de clube e de
    evento ainda não respondidos, dúvidas de treino esperando por ela e treinos

@@ -11,6 +11,7 @@ import { calculateAge } from '@/core/lib/profileValidation';
 import { isValidDuprRating } from '@/core/domain/duprRating';
 import { ATHLETE_PRIVACY_FIELDS } from './constants.js';
 import { publicAvatar } from '@/modules/avatar/domain/publicAvatar.js';
+import { normalizeSports, sportLevelsOf } from '@/core/domain/sports';
 
 function trimmed(value) {
   return String(value ?? '').trim();
@@ -81,6 +82,11 @@ export function buildAthletePublicProfile(uid, profile = {}, clubs = [], options
   // Professor: campos só são projetados quando o atleta se declara professor.
   const isCoach = profile.is_coach === true;
 
+  // Esportes (docs/62 §5B): só vão ao espelho quando a pessoa ESCOLHEU os
+  // dela. Quem nunca escolheu não ganha campo nenhum (sem esporte gravado =
+  // pickleball) — com as flags de esporte desligadas, o espelho é o de sempre.
+  const sports = normalizeSports(profile.sports);
+
   return {
     uid,
     platform_name: name,
@@ -103,6 +109,7 @@ export function buildAthletePublicProfile(uid, profile = {}, clubs = [], options
     level: profile.level || null,
     leveling_level: profile.leveling_level || null,
     pickleball_experience: profile.pickleball_experience || null,
+    ...(sports.length > 0 ? { sports, sport_levels: sportLevelsOf(profile, sports) } : {}),
     photo_url: profile.photo_url || '',
     // Avatar (docs/58): só com o avatar como foto; a receita desenha o avatar vivo.
     avatar: publicAvatar(profile),

@@ -15,6 +15,7 @@ import { V2Avatar, V2Button, V2Surface, PAGE_TITLE } from '@/v2/ui/primitives';
 import V2DuprRatingBadge from '@/v2/components/rating/V2DuprRatingBadge';
 import { useDuprMode } from '@/modules/rating/hooks/useDuprMode';
 import { memberSince } from '@/modules/athletes/domain/userArea';
+import AthleteSports from '@/v2/components/sports/AthleteSports';
 import { t } from '@/core/i18n';
 
 export function MiniStat({ label, value }) {
@@ -97,6 +98,8 @@ export default function ProfileShowcase({ me: meRanking, editDica }) {
                 <V2DuprRatingBadge uid={user?.uid} />
               </div>
             )}
+            {/* Os esportes da pessoa e o nível em cada um (docs/62). */}
+            <AthleteSports athlete={userProfile} className="mt-4 justify-center sm:justify-start" />
           </div>
         </div>
       </V2Surface>

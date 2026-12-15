@@ -31,7 +31,7 @@ test.afterAll(async ({}, info) => { // eslint-disable-line no-empty-pattern
 });
 
 /** Cadastro completo, para a conta entrar direto no aplicativo. */
-const perfil = (conta, nome) => semear(`users/${conta.uid}`, {
+const perfil = (conta, nome, extra = {}) => semear(`users/${conta.uid}`, {
   uid: conta.uid,
   email: conta.email,
   role: 'user',
@@ -48,6 +48,7 @@ const perfil = (conta, nome) => semear(`users/${conta.uid}`, {
   court_side: 'left',
   interests: ['play_tournaments'],
   onboarding_completed_at: new Date(),
+  ...extra,
 });
 
 async function entrar(page, conta) {
@@ -152,4 +153,30 @@ test('@emuladores esportes: o atleta reserva escolhendo o esporte e ele aparece 
   const reserva = page.locator('main').getByText('Arena de Dois Esportes').first();
   await expect(reserva).toBeVisible();
   await expect(page.locator('main').getByText('Padel').first()).toBeVisible();
+});
+
+/**
+ * ⭐ Etapa 3 (docs/62 §5B): a pessoa diz o nível que tem no esporte dela, pela
+ * conta dela e com as regras valendo, e o perfil público mostra. O teste não
+ * mexe em flag: o esporte que a pessoa JÁ tem gravado aparece para ela mesmo
+ * com a flag desligada.
+ */
+test('@emuladores esportes: o atleta muda o nível do seu esporte no perfil e o perfil público mostra', async ({ page, isMobile }) => {
+  const atleta = await criarConta('atleta');
+  await perfil(atleta, 'Atleta de Dois Esportes', { sports: ['pickleball', 'tennis'], sport_levels: { tennis: 'c3' } });
+
+  await entrar(page, atleta);
+  await page.goto('/perfil/editar');
+  const nivel = page.locator('#perfil-esporte-tennis');
+  await expect(nivel).toHaveValue('c3');
+  await nivel.selectOption('c2');
+  await page.getByRole('button', { name: 'Salvar esportes' }).click();
+  await expect(page.getByText('Esportes salvos.')).toBeVisible();
+
+  // Quem joga mais de um esporte tem o seletor do esporte ativo no topo
+  // (no celular ele mora na gaveta do menu).
+  if (!isMobile) await expect(page.getByRole('combobox', { name: 'Esporte ativo' })).toBeVisible();
+
+  await page.goto(`/atleta/${atleta.uid}`);
+  await expect(page.locator('main').getByText('Tênis · 2ª classe').first()).toBeVisible();
 });

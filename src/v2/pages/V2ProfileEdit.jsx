@@ -37,6 +37,7 @@ import { useDuprMode } from '@/modules/rating/hooks/useDuprMode';
 import DuprConnectCard from '@/v2/components/rating/DuprConnectCard';
 import { DuprIdInput, DuprRatingInput, duprRatingBlocksSave } from '@/v2/components/rating/DuprFields';
 import { duprRatingToInput } from '@/core/domain/duprRating';
+import ProfileSportsCard from '@/v2/components/profile/ProfileSportsCard';
 
 export default function V2ProfileEdit() {
   const { user, userProfile, updateUserProfile } = useAuth();
@@ -541,6 +542,9 @@ export default function V2ProfileEdit() {
         )}
 
         <V2ParticipationHistoryCard />
+
+        {/* Esportes que a pessoa joga (docs/62): some com as flags de esporte desligadas. */}
+        <ProfileSportsCard />
 
         {/* Leveling */}
         <V2Surface collapsible collapseId="perfil-nivelamento" data-dica="perfil-nivel" eyebrow={t('Nivelamento')} title={t('Seu nível competitivo')}

@@ -812,4 +812,13 @@ export default {
   "{n} jogos já sorteados continuam nas quadras antigas: a quantidade de quadras mudou. Re-sorteie para usar as novas.": ["{n} match already drawn stays on the old courts: the number of courts changed. Redraw to use the new ones.", "{n} matches already drawn stay on the old courts: the number of courts changed. Redraw to use the new ones."],
   "Todos os esportes": "All sports",
   "Filtrar por esporte": "Filter by sport",
+  "Tempo de experiência no seu esporte": "Experience in your sport",
+  "Esportes salvos.": "Sports saved.",
+  "Esportes que você joga": "Sports you play",
+  "Marque todos os esportes que você joga. Eles aparecem no seu perfil e ajudam a mostrar o que é do seu esporte.": "Mark every sport you play. They show on your profile and help us show what belongs to your sport.",
+  "Salvar esportes": "Save sports",
+  "Esporte ativo": "Active sport",
+  "Quais esportes você joga?": "Which sports do you play?",
+  "{esporte}: {termo}": "{esporte}: {termo}",
+  "Diga a categoria ou classe em que você joga hoje, como o seu clube, o seu professor ou a federação classificam você. Dá para mudar quando quiser.": "Tell us the category or class you play in today, as your club, your coach or the federation rank you. You can change it whenever you want.",
 };
