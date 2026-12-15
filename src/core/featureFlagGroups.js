@@ -15,6 +15,15 @@ import { tk } from './i18n/engine.js';
 /** Grupos "normais" (fora Arena V3), na ordem de exibição. */
 export const FLAG_GROUPS = Object.freeze([
   {
+    // Uma flag por esporte (docs/62). O pickleball não tem flag: sempre ligado.
+    id: 'sports',
+    label: tk('Esportes'),
+    keys: [
+      FEATURE_FLAG.SPORT_BEACH_TENNIS, FEATURE_FLAG.SPORT_TENNIS, FEATURE_FLAG.SPORT_PADEL,
+      FEATURE_FLAG.SPORT_BADMINTON, FEATURE_FLAG.SPORT_TABLE_TENNIS, FEATURE_FLAG.SPORT_SQUASH,
+    ],
+  },
+  {
     // O painel do grupo traz também a política do DUPR (público e envio de
     // partidas), que mora em `platform_settings/dupr_policy`.
     id: 'dupr',

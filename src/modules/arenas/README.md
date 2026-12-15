@@ -44,12 +44,15 @@
 - `price_overrides[]` (com `court_id` opcional)
 - `onboarding_complete.{fotos,precos,horarios,compartilhar}`
 - `linked_club_ids[]` (Fase 8a)
+- `sports[]` (opcional) — cópia dos esportes das quadras ativas, gravada pelo
+  serviço; ausente = pickleball (ver "Esportes da quadra" abaixo)
 
 ### `arena_managers/{arenaId_uid}` (id determinista)
 - `role` (`owner|manager`)
 
 ### `arena_courts/{id}`
 - `court_type`, `surface_type`, `is_active`, `sort_order`
+- `sports[]` (opcional) — os esportes que a quadra recebe; ausente = pickleball
 
 ### `arena_court_schedules/{id}`
 - Janelas recorrentes por quadra
@@ -135,6 +138,29 @@ import { useArenaModules } from '@/modules/arenas/hooks/useArenaModules';
 - `PARTNER_INVITES` — parceria professor↔arena
 - `ATHLETE_SELF_CHECKIN` — auto check-in
 - `ARENA_MODULE_*` (51 sub-flags) — sub-módulos V3
+
+## Esportes da quadra (multi esportes, etapa 1 — 2026-12-15)
+
+Doc: `docs/62-MULTI-ESPORTES.md`. Cada esporte além do pickleball tem a sua
+flag (`sport_*`, grupo "Esportes" do painel, desligadas por padrão).
+
+- **A quadra é a fonte**: `arena_courts.sports[]` (opcional; ausente =
+  pickleball). Uma quadra pode receber mais de um esporte.
+- `normalizeCourtInput` só mexe em `sports` quando a tela manda o campo, e o
+  formulário (`V2CourtsTab`) só mostra o seletor quando há mais de uma opção.
+  Com todas as flags desligadas, nada novo é gravado.
+- `surfaceChoices(esportes, pisoAtual)` dá os pisos do formulário (areia,
+  saibro e grama sintética entraram com os outros esportes).
+- `arenas.sports[]` é a **cópia** das quadras ativas
+  (`arenaSportsFromCourts`), gravada por `syncArenaSports` depois de criar,
+  editar ou excluir quadra. Serve ao filtro por esporte da lista de arenas.
+  Nunca escreva esse campo por outro caminho, e nunca o leia direto: use
+  `sportsOf(arena)` (`core/domain/sports.js`).
+- Leia o esporte sempre por `sportsOf(doc)`; mostre por `SportBadges` e
+  escolha por `SportPicker` (`v2/components/sports/SportChips.jsx`). O guarda
+  `src/core/guards/multiEsportes.test.js` reprova id de esporte escrito à mão.
+- Reserva, dia de jogo, jogo aberto, aulas e loja da arena **ainda não sabem
+  de esporte** (etapas seguintes do doc 62).
 
 ## Wave B (Sprint 14, 2026-07-27) — página pública completa
 

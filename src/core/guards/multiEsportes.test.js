@@ -1,0 +1,77 @@
+/**
+ * MULTI ESPORTES TEM UMA FONTE SÓ (docs/62).
+ *
+ * O que nenhum teste de comportamento pega, porque cada tela, isolada,
+ * funciona:
+ *
+ *  1. **Os ids de esporte só são escritos no catálogo** (`core/domain/sports.js`).
+ *     Uma tela com a própria lista (`['padel', 'tennis']`) não dá erro: ela só
+ *     fica de fora quando entra um esporte novo, ou oferece um esporte com a
+ *     flag desligada.
+ *  2. **Ninguém escreve o próprio "sem esporte = pickleball".** A leitura é
+ *     `sportOf(doc)` / `sportsOf(doc)`. Um `doc.sport || 'x'` escrito à mão é a
+ *     cópia que um dia diverge — e aí um jogo antigo cai no esporte errado.
+ *  3. **Uma flag por esporte, todas no grupo "Esportes" do painel**, e o
+ *     pickleball sem flag.
+ *
+ * Mesmo estilo de `playGrupos.test.js`: lê o código-fonte.
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { semComentarios } from './afirmaVazio.js';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { FLAG_GROUPS, flagGroupId } from '@/core/featureFlagGroups';
+import { SPORT_IDS, SPORT_META, DEFAULT_SPORT } from '@/core/domain/sports';
+
+const ler = (p) => readFileSync(p, 'utf8');
+
+function varrer(raiz, filtro) {
+  const achados = [];
+  const visitar = (dir) => {
+    for (const nome of readdirSync(dir)) {
+      if (nome === 'node_modules') continue;
+      const caminho = join(dir, nome);
+      if (statSync(caminho).isDirectory()) visitar(caminho);
+      else if (filtro(caminho)) achados.push(caminho);
+    }
+  };
+  visitar(raiz);
+  return achados.sort();
+}
+
+const ehTeste = (c) => /\.test\.(js|jsx)$/.test(c);
+const codigo = (c) => /\.(js|jsx)$/.test(c) && !ehTeste(c);
+const CATALOGO = 'src/core/domain/sports.js';
+const fontes = [...varrer('src', codigo), ...varrer('functions', codigo)].filter((c) => c !== CATALOGO);
+
+describe('⭐ o catálogo de esportes é a fonte única', () => {
+  it('nenhum arquivo fora do catálogo escreve o id de um esporte', () => {
+    const ids = SPORT_IDS.filter((id) => id !== DEFAULT_SPORT).join('|');
+    const literal = new RegExp(`['"\`](${ids})['"\`]`);
+    const quem = fontes.filter((c) => literal.test(semComentarios(ler(c))));
+    expect(quem, `use SPORT.X de core/domain/sports.js em vez do id escrito à mão:\n  ${quem.join('\n  ')}`).toEqual([]);
+  });
+
+  it('ninguém escreve o próprio padrão nem compara o esporte com texto: é sportOf/sportsOf', () => {
+    const naMao = /\.sports?\s*(\|\||\?\?)|\.sport\s*[!=]==\s*['"`]/;
+    const quem = fontes.filter((c) => naMao.test(semComentarios(ler(c))));
+    expect(quem, `leia o esporte por sportOf(doc)/sportsOf(doc):\n  ${quem.join('\n  ')}`).toEqual([]);
+  });
+});
+
+describe('uma flag por esporte, no grupo Esportes', () => {
+  it('o grupo "sports" do painel tem exatamente as flags do catálogo, na ordem dele', () => {
+    const doCatalogo = SPORT_IDS.map((id) => SPORT_META[id].flag).filter(Boolean);
+    const grupo = FLAG_GROUPS.find((g) => g.id === 'sports');
+    expect(grupo.keys).toEqual(doCatalogo);
+    doCatalogo.forEach((f) => expect(flagGroupId(f)).toBe('sports'));
+  });
+
+  it('toda flag `sport_*` é de um esporte do catálogo (flag órfã não liga nada)', () => {
+    const doCatalogo = new Set(SPORT_IDS.map((id) => SPORT_META[id].flag));
+    Object.values(FEATURE_FLAG).filter((k) => k.startsWith('sport_')).forEach((k) => {
+      expect(doCatalogo.has(k), k).toBe(true);
+    });
+  });
+});

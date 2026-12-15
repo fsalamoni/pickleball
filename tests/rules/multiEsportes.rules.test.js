@@ -1,0 +1,65 @@
+/**
+ * MULTI ESPORTES, etapa 1 (docs/62): a quadra diz quais esportes recebe e a
+ * arena guarda a cópia. A etapa promete ZERO regra nova — este teste prova
+ * que as regras de sempre deixam passar exatamente as duas escritas que o
+ * serviço faz (`updateArenaCourt` e `syncArenaSports`), para o gestor que NÃO
+ * é o dono inclusive, e seguem recusando quem não gere a arena.
+ */
+import { readFileSync } from 'node:fs';
+import { beforeAll, afterAll, beforeEach, describe, it } from 'vitest';
+import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
+import { doc, setDoc, updateDoc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
+
+const DONO = 'dono_uid';
+const GESTOR = 'gestor_uid';
+const ATLETA = 'atleta_uid';
+const ARENA = 'arena_1';
+const QUADRA = 'quadra_1';
+const ESPORTES = ['pickleball', 'beach_tennis'];
+
+let testEnv;
+
+beforeAll(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: 'picklerush-multi-esportes-test',
+    firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+  });
+});
+afterAll(async () => { await testEnv?.cleanup(); });
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    for (const uid of [DONO, GESTOR, ATLETA]) await setDoc(doc(db, 'users', uid), { uid, role: 'user' });
+    await setDoc(doc(db, 'arenas', ARENA), { name: 'Arena 1', owner_id: DONO });
+    for (const uid of [DONO, GESTOR]) {
+      await setDoc(doc(db, 'arena_managers', `${ARENA}_${uid}`), { arena_id: ARENA, user_id: uid });
+    }
+    await setDoc(doc(db, 'arena_courts', QUADRA), { arena_id: ARENA, name: 'Quadra 1', court_type: 'outdoor', is_active: true });
+  });
+});
+
+const como = (uid) => testEnv.authenticatedContext(uid).firestore();
+
+describe('esportes da quadra e a cópia na arena (zero regra nova)', () => {
+  it.each([['o dono', DONO], ['o gestor que não é dono', GESTOR]])('%s marca os esportes da quadra e copia para a arena', async (_n, uid) => {
+    const db = como(uid);
+    await assertSucceeds(updateDoc(doc(db, 'arena_courts', QUADRA), {
+      name: 'Quadra de areia', surface_type: 'sand', sports: ESPORTES, updated_at: serverTimestamp(),
+    }));
+    await assertSucceeds(updateDoc(doc(db, 'arenas', ARENA), { sports: ESPORTES }));
+  });
+
+  it('o gestor cria uma quadra já com os esportes', async () => {
+    await assertSucceeds(addDoc(collection(como(GESTOR), 'arena_courts'), {
+      arena_id: ARENA, name: 'Quadra 2', court_type: 'indoor', is_active: true, sports: ['padel'],
+    }));
+  });
+
+  it('quem não gere a arena não mexe nos esportes da quadra nem da arena', async () => {
+    const db = como(ATLETA);
+    await assertFails(updateDoc(doc(db, 'arena_courts', QUADRA), { sports: ['tennis'] }));
+    await assertFails(updateDoc(doc(db, 'arenas', ARENA), { sports: ['tennis'] }));
+  });
+});

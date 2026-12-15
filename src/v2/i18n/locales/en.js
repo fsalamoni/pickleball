@@ -810,4 +810,6 @@ export default {
   "Modalidade salva, mas os jogos já sorteados não mudaram de quadra agora. Salve de novo para tentar.": "Category saved, but the matches already drawn did not change court this time. Save again to retry.",
   "{n} jogos passaram para as quadras novas.": ["{n} match moved to the new court.", "{n} matches moved to the new courts."],
   "{n} jogos já sorteados continuam nas quadras antigas: a quantidade de quadras mudou. Re-sorteie para usar as novas.": ["{n} match already drawn stays on the old courts: the number of courts changed. Redraw to use the new ones.", "{n} matches already drawn stay on the old courts: the number of courts changed. Redraw to use the new ones."],
+  "Todos os esportes": "All sports",
+  "Filtrar por esporte": "Filter by sport",
 };

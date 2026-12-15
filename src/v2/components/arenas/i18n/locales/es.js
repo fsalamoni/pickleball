@@ -1849,4 +1849,6 @@ export default {
   "Voltar": "Volver",
   "Voltar ao ar": "Reactivar",
   "Voltar ao estoque": "Volver al stock",
+  "Esportes desta quadra": "Deportes de esta cancha",
+  "Marque todos os esportes que se jogam nela. A mesma quadra pode receber mais de um.": "Marca todos los deportes que se juegan en ella. La misma cancha puede recibir más de uno.",
 };
