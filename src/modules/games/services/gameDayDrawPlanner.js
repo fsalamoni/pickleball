@@ -87,6 +87,8 @@ export function formatHonorsFixedPairs(format) {
  * @param {'doubles'|'singles'} [opts.kind] tipo de jogo (Onda CF). Simples
  *                                        só existe no Americano: Mexicano e Rei
  *                                        da Quadra são duplas por definição.
+ * @param {string|null} [opts.sport]     o ESPORTE do dia (`sportOf(dia)`): decide
+ *                                        de qual esporte é o nível que equilibra.
  * @returns {Promise<{
  *   payload: Array, removeIds: string[], orderBase: number, kind: string,
  *   label: string, fixedPairs: Array, fixedPairsIgnored: boolean,
@@ -102,6 +104,7 @@ export async function buildGameDayDraw({
   courts = null,
   seed = null,
   kind = GAME_KIND.DOUBLES,
+  sport = null,
 } = {}) {
   const ids = (participants || []).map((p) => p.id).filter(Boolean);
   const semente = seed || `gd-${Date.now()}`;
@@ -124,7 +127,7 @@ export async function buildGameDayDraw({
   // critério de equilíbrio de força.
   let levels = null;
   try {
-    levels = await fetchUnifiedLevelsByParticipant(participants);
+    levels = await fetchUnifiedLevelsByParticipant(participants, { sport });
   } catch {
     levels = null;
   }

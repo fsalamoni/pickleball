@@ -1640,7 +1640,7 @@ const ATLETA = {
       flags: [...SPORT_FLAGS],
       title: tk('Dia de jogo e convite de outros esportes'),
       summary: tk('Como dizer o esporte do dia de jogo e achar os jogos do seu esporte.'),
-      keywords: ['esporte', 'esportes', 'beach tennis', 'tênis', 'dia de jogo', 'procura-se jogo', 'convite', 'ranking'],
+      keywords: ['esporte', 'esportes', 'beach tennis', 'tênis', 'dia de jogo', 'procura-se jogo', 'convite', 'ranking', 'nível', 'grupos'],
       blocks: [
         p(tk('O dia de jogo e o convite do Procura-se jogo dizem de qual esporte são. Quem não escolhe nada cria um dia de pickleball, como sempre.')),
         list(
@@ -1650,8 +1650,9 @@ const ATLETA = {
         ),
         p(tk('No "Jogar", cada dia e cada convite mostra o selo do esporte. O Procura-se jogo tem o filtro por esporte, que abre no seu esporte ativo. O início sugere só os jogos dos esportes que você marcou no perfil (sem nenhum marcado, os de pickleball). O que você já combinou continua aparecendo, seja qual for o esporte.')),
         p(tk('Formatos, fila, placar, ranking do dia e telão funcionam igual em todo esporte.')),
+        p(tk('NÍVEL — num dia de outro esporte, o sorteio equilibra pelo nível que cada pessoa declarou NAQUELE esporte, no cadastro ou no perfil. Quem ainda não declarou joga normalmente, só entra sem nível na conta. Nos grupos do Play, as faixas e a diferença máxima usam os níveis do esporte, com os nomes dele (categoria, classe, rating), e o nível do convidado avulso é escolhido na mesma lista. Trocar o esporte do dia limpa essas faixas e o nível dos convidados: o nível de um esporte não vale no outro.')),
         link('/dia-de-jogo', tk('Ver dias de jogo')),
-        warn(tk('Por enquanto, só os dias de jogo de pickleball vão para o ranking da plataforma, o DUPR e o controle de linhas. Nos outros esportes vale o ranking do dia, e o sorteio equilibra as duplas pelo nível que a pessoa tem na plataforma, até o nível de cada esporte chegar ao dia de jogo.')),
+        warn(tk('Por enquanto, só os dias de jogo de pickleball vão para o ranking da plataforma, o DUPR e o controle de linhas. Nos outros esportes vale o ranking do dia.')),
       ],
     },
     {

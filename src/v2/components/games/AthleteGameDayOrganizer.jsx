@@ -48,7 +48,7 @@ import {
 } from '@/modules/games/hooks/useGameDays';
 import { previewGameDayPublication } from '@/modules/games/domain/gameDayRanking';
 import { t } from '@/core/i18n';
-import { isDefaultSport } from '@/core/domain/sports';
+import { isDefaultSport, sportOf } from '@/core/domain/sports';
 
 /**
  * Organiza UM dia de jogo do atleta: participantes, jogos (sorteio/manual +
@@ -393,6 +393,7 @@ function GamesSection({ gameDay, participants, isOwner }) {
         format, participants, games, replaceUnscored,
         rounds: effectiveRounds, courts: effectiveCourts,
         kind: simples ? GAME_KIND.SINGLES : GAME_KIND.DOUBLES,
+        sport: sportOf(gameDay),
       });
       await appendGames.mutateAsync({
         removeIds: res.removeIds, games: res.payload, orderBase: res.orderBase,

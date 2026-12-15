@@ -401,7 +401,8 @@ async function noDia(ctx, gdId, uid, u, { jogar = true } = {}) {
       via_link: true,
       created_at: ctx.Timestamp.fromMillis(ctx.now),
       created_at_ms: ctx.now,
-      play_level: u.level || u.leveling_level || null,
+      // Dia de outro esporte: o nível do cadastro é do pickleball e não vale (docs/62 §5D).
+      play_level: gd.sport ? null : (u.level || u.leveling_level || null),
       play_gender: generoDe(u),
       available_since: ctx.now,
       available_tie: Math.random(),

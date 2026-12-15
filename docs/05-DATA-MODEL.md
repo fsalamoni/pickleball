@@ -1047,6 +1047,11 @@ Dia de jogo criado por um atleta (primo do dia de jogo dos clubes, sem clube don
   NÃO é pickleball; ausente ou `null` = pickleball. Grave por
   `sportField`/`sportPatch` e leia por `sportOf(doc)`. Só o dia de pickleball
   vai ao ranking da plataforma e ao DUPR. Ver `docs/62-MULTI-ESPORTES.md` §5C.
+  Em dia de outro esporte, `participants.play_level` fica `null` para quem tem
+  conta (o código do cadastro é de pickleball) e guarda o número do nível do
+  esporte para o convidado avulso; `play_groups[].level_min/level_max/
+  max_level_gap` guardam os números dos níveis do esporte, e trocar o esporte
+  os limpa (`docs/62` §5D). Nenhum campo novo.
 - `publish_to_ranking`, `published_count`, `published_at`, `published_by`
 - `status: 'active'|'archived'`, `created_at_ms`
 - `dupr_submit` (**opcional**, `true|false|null`) — enviar os resultados ao

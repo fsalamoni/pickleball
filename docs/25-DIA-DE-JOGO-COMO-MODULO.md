@@ -771,8 +771,13 @@ escolhidas; o dia de clube nasce de pickleball e troca nas configurações.
 Formato, fila, placar, ranking do dia e telão não mudam com o esporte. O que
 muda: o dia de outro esporte **não vai ao ranking da plataforma, ao DUPR nem
 ao controle de linhas**, e a tela diz isso (linha "Ranking da plataforma" das
-regras e a seção de publicar). Tudo em `docs/62-MULTI-ESPORTES.md` §5C,
-inclusive o que ainda falta (o nível de cada esporte no sorteio).
+regras e a seção de publicar). Tudo em `docs/62-MULTI-ESPORTES.md` §5C.
+
+**O nível é o do esporte do dia** (`docs/62` §5D). Num dia de outro esporte o
+sorteio equilibra pelo nível que cada pessoa declarou naquele esporte, os
+grupos do Play e o nível do convidado avulso usam a lista de níveis do esporte
+(`dayLevelScale`), e trocar o esporte limpa as faixas dos grupos e o nível
+guardado nos participantes. Num dia de pickleball nada muda.
 
 ## Atualização 2026-09-30 — entrar pelo próprio dia de jogo
 

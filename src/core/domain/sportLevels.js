@@ -99,3 +99,49 @@ export function sportLevelRank(sport, id) {
 export function sportsWithoutLevel(sports = [], levels = {}) {
   return sports.filter((s) => hasSportLevels(s) && sportLevelRank(s, levels?.[s]) === null);
 }
+
+/* ------------------- o nível do esporte na conta do sorteio ------------------- */
+
+// Os sorteios do dia de jogo comparam NÚMEROS numa régua de 2 a 8 (docs/13).
+// O nível declarado de um esporte entra nela pela posição: o mais fraco vale 2,
+// o mais forte 8. Serve só para comparar gente DENTRO do mesmo esporte — nunca
+// vira nível de pickleball nem o contrário (docs/62 §5D).
+const EIXO_MIN = 2;
+const EIXO_MAX = 8;
+const passo = (sport) => (EIXO_MAX - EIXO_MIN) / (SPORT_LEVELS[sport].length - 1);
+const arred = (n) => Math.round(n * 100) / 100;
+
+/** O nível do esporte como número do sorteio; desconhecido = `null`. */
+export function sportLevelValue(sport, id) {
+  const rank = sportLevelRank(sport, id);
+  return rank === null ? null : arred(EIXO_MIN + rank * passo(sport));
+}
+
+/** Os níveis do esporte para um seletor de faixa, do mais fraco ao mais forte. */
+export function sportLevelSteps(sport) {
+  if (!hasSportLevels(sport)) return [];
+  return SPORT_LEVELS[sport].map((n, i) => ({ value: arred(EIXO_MIN + i * passo(sport)), label: rotulo(n) }));
+}
+
+/** O nome do nível mais próximo de um número do sorteio. */
+export function sportLevelNear(sport, value) {
+  const n = Number(value);
+  if (!hasSportLevels(sport) || value == null || value === '' || !Number.isFinite(n)) return '';
+  const lista = SPORT_LEVELS[sport];
+  const i = Math.round((n - EIXO_MIN) / passo(sport));
+  return rotulo(lista[Math.min(lista.length - 1, Math.max(0, i))]);
+}
+
+/**
+ * "Até N níveis de diferença" como número do sorteio. Leva meio degrau de
+ * folga: os valores são arredondados, e sem ela quem está a exatos N níveis
+ * seria barrado por um centésimo.
+ */
+export function sportLevelGap(sport, n) {
+  return hasSportLevels(sport) ? arred((n + 0.5) * passo(sport)) : null;
+}
+
+/** Quantos níveis de diferença um valor gravado por `sportLevelGap` representa. */
+export function sportLevelGapCount(sport, gap) {
+  return hasSportLevels(sport) ? Math.max(1, Math.round(Number(gap) / passo(sport) - 0.5)) : null;
+}

@@ -296,6 +296,13 @@ Quem precisa delas é um componente-filho (`ParticipantGroupSelect`, `MeuGrupo`,
   chegar e não vira alarme.
 - **Sexo não informado** não preenche vaga de formação mista nem de mesmo sexo
   exigida: o cartão diz quantos faltam informar.
+- **Dia de outro esporte** (2026-12-15, `docs/62` §5D): as faixas e a
+  diferença máxima usam os níveis DAQUELE esporte, com os nomes dele
+  (`dayLevelScale`; o `GroupEditor`, `describeGroupRules` e
+  `groupsConfigWarnings` recebem `scale`). O nível de cada pessoa é o que ela
+  declarou no esporte. O atalho "Por nível" não é oferecido (as faixas prontas
+  são de pickleball), e trocar o esporte do dia limpa as faixas e a diferença
+  dos grupos. No pickleball nada mudou.
 - **Dia de Play que já tinha gente** não é redistribuído sozinho: criar grupos
   não mexe em ninguém até quem organiza tocar em "Distribuir por nível" (com
   prévia).

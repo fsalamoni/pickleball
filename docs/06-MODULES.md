@@ -242,8 +242,10 @@ Perfis públicos pesquisáveis, privacidade, exportação de dados do titular,
   `games`): `game_days.sport` e `open_games.sport` (opcionais; pickleball não
   grava nada), escolha na criação e nas configurações do dia, selo do esporte
   nas listas e filtro por esporte no "Jogar". Só o dia de pickleball vai ao
-  ranking da plataforma, ao DUPR e ao controle de linhas. Ver
-  `docs/62-MULTI-ESPORTES.md` §5C.
+  ranking da plataforma, ao DUPR e ao controle de linhas. Em dia de outro
+  esporte o sorteio e os grupos do Play usam o nível declarado naquele esporte
+  (`dayLevelScale`, `fetchUnifiedLevelsByParticipant(participantes, dia)`). Ver
+  `docs/62-MULTI-ESPORTES.md` §5C e §5D.
 
 ### chat/ — mensagens
 Conversas 1:1 e em grupo; gera avisos de mensagem e convite.

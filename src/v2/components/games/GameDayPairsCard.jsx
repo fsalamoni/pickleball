@@ -23,6 +23,7 @@ import { useParticipantLevels } from '@/modules/games/hooks/usePlayGroups';
 import { formatHonorsFixedPairs } from '@/modules/games/domain/gameDayRules';
 import { genderOfParticipant, withLevels } from '@/modules/games/domain/playGroups';
 import { playLevelOrNull } from '@/modules/games/domain/gamePlay';
+import { dayLevelScale } from '@/modules/games/domain/dayLevels';
 import { t } from '@/core/i18n';
 
 const PairsSuggestDialog = lazy(() => import('@/v2/components/planner/PairsSuggestDialog'));
@@ -39,16 +40,22 @@ function PairsCard({ gameDay }) {
   const lista = useMemo(() => participantes.data || [], [participantes.data]);
   const { podeGerenciar } = useGameDayRoles(gameDay, lista);
   const [aberto, setAberto] = useState(false);
-  const niveis = useParticipantLevels(lista, { enabled: podeGerenciar && aberto });
+  const niveis = useParticipantLevels(lista, { enabled: podeGerenciar && aberto, gameDay });
   const vincular = useSetPlayParticipantPartners(gameDay.id);
 
-  const people = useMemo(() => withLevels(lista, niveis.data).map((p) => ({
-    id: p.id,
-    name: p.name || t('Atleta'),
-    photo_url: p.photo_url || null,
-    gender: genderOfParticipant(p),
-    level: playLevelOrNull(p),
-  })), [lista, niveis.data]);
+  // Num dia de outro esporte o nível aparece com o NOME dele naquele esporte.
+  const escala = useMemo(() => dayLevelScale(gameDay), [gameDay]);
+  const people = useMemo(() => withLevels(lista, niveis.data).map((p) => {
+    const level = playLevelOrNull(p);
+    return {
+      id: p.id,
+      name: p.name || t('Atleta'),
+      photo_url: p.photo_url || null,
+      gender: genderOfParticipant(p),
+      level,
+      ...(escala.sport && level != null ? { levelLabel: escala.label(level) } : {}),
+    };
+  }), [lista, niveis.data, escala]);
   const combinadas = useMemo(() => {
     const ids = new Set(lista.map((p) => p.id));
     return lista

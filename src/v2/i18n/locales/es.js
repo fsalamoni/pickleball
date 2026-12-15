@@ -821,4 +821,6 @@ export default {
   "Quais esportes você joga?": "¿Qué deportes juegas?",
   "{esporte}: {termo}": "{esporte}: {termo}",
   "Diga a categoria ou classe em que você joga hoje, como o seu clube, o seu professor ou a federação classificam você. Dá para mudar quando quiser.": "Indica la categoría o clase en la que juegas hoy, tal como te clasifican tu club, tu profesor o la federación. Puedes cambiarla cuando quieras.",
+  "O sorteio equilibra pelo nível de cada pessoa NESTE esporte. Trocar o esporte limpa as faixas de nível dos grupos e o nível escolhido para os convidados: o nível de um esporte não vale no outro.": "El sorteo equilibra por el nivel de cada persona en ESTE deporte. Cambiar el deporte borra los rangos de nivel de los grupos y el nivel elegido para los invitados: el nivel de un deporte no vale en otro.",
+  "{termo} de": "{termo} desde",
 };

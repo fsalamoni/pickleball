@@ -36,6 +36,7 @@ import {
   normalizePlayGroup,
 } from '@/modules/games/domain/playGroups';
 import { explainGroups } from '@/modules/games/domain/playGroupsDraw';
+import { dayLevelScale } from '@/modules/games/domain/dayLevels';
 import { useAssignPlayGroups, useSetPlayGroups } from '@/modules/games/hooks/usePlayGroupMutations';
 import { PlayGroupBadge, NoGroupBadge } from './PlayGroupBadge';
 import GroupEditor from './GroupEditor';
@@ -95,8 +96,8 @@ function StatusLinha({ ex }) {
   );
 }
 
-function Chips({ group }) {
-  const chips = describeGroupRules(group);
+function Chips({ group, scale }) {
+  const chips = describeGroupRules(group, scale);
   if (chips.length === 0) return null;
   return (
     <ul className="mt-2 flex flex-wrap gap-1.5">
@@ -110,7 +111,7 @@ function Chips({ group }) {
 }
 
 function LinhaDoGrupo({
-  group, ex, indice, total, politica, podeConfigurar, salvando, onEditar, onPausar, onMover, onRemover,
+  group, ex, indice, total, politica, podeConfigurar, salvando, onEditar, onPausar, onMover, onRemover, scale,
 }) {
   return (
     <li className={cn('rounded-lg border border-gray-100 bg-white p-3', group.paused && 'opacity-80')}>
@@ -155,7 +156,7 @@ function LinhaDoGrupo({
           </div>
         )}
       </div>
-      <Chips group={group} />
+      <Chips group={group} scale={scale} />
       {ex && <StatusLinha ex={ex} />}
     </li>
   );
@@ -199,8 +200,11 @@ function SugestaoDaTurma({ sugestao, salvando, onUsar }) {
   );
 }
 
-function Convite({ podeConfigurar, salvando, onModelo, onZero, sugestao = null, onSugestao }) {
+function Convite({ podeConfigurar, salvando, onModelo, onZero, sugestao = null, onSugestao, scale }) {
   if (!podeConfigurar) return null;
+  // O modelo "Por nível" traz as faixas da régua do pickleball: num dia de
+  // outro esporte ele não é oferecido (as faixas são escolhidas no grupo).
+  const modelos = PLAY_GROUP_TEMPLATES.filter((m) => !(scale?.sport && m.id === 'by_level'));
   return (
     <div className="space-y-4">
       <div>
@@ -211,7 +215,7 @@ function Convite({ podeConfigurar, salvando, onModelo, onZero, sugestao = null, 
       </div>
       {sugestao && <SugestaoDaTurma sugestao={sugestao} salvando={salvando} onUsar={onSugestao} />}
       <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100 bg-white">
-        {PLAY_GROUP_TEMPLATES.map((modelo) => (
+        {modelos.map((modelo) => (
           <li key={modelo.id} className="flex flex-wrap items-center gap-3 p-3">
             <div className="min-w-[12rem] flex-1">
               <p className="text-sm font-semibold text-ink">{t(modelo.label)}</p>
@@ -279,6 +283,8 @@ export default function PlayGroupsCard({
 }) {
   const setGroups = useSetPlayGroups(gameDay.id);
   const assign = useAssignPlayGroups(gameDay.id);
+  // A escala de nível é a do ESPORTE do dia (docs/62 §5D).
+  const escala = useMemo(() => dayLevelScale(gameDay), [gameDay]);
   const [editando, setEditando] = useState(null); // id do grupo | NOVO
   const [distribuindo, setDistribuindo] = useState(false);
   const [removendo, setRemovendo] = useState(null); // grupo
@@ -293,13 +299,14 @@ export default function PlayGroupsCard({
   );
   const exDe = (id) => explicacoes.find((e) => e.id === id) || null;
   const avisos = useMemo(
-    () => groupsConfigWarnings(config, { courts, participants }),
-    [config, courts, participants],
+    () => groupsConfigWarnings(config, { courts, participants, scale: escala }),
+    [config, courts, participants, escala],
   );
   const sugerirOn = useFeatureFlag(FEATURE_FLAG.FORMAT_PLANNER);
   const sugestao = useMemo(
-    () => (sugerirOn && podeConfigurar && !temGrupos ? suggestRosterGroups({ participants, courts }) : null),
-    [sugerirOn, podeConfigurar, temGrupos, participants, courts],
+    // Só no pickleball: a sugestão corta a régua 2.0–8.0 e dá nome aos grupos por ela.
+    () => (sugerirOn && podeConfigurar && !temGrupos && !escala.sport ? suggestRosterGroups({ participants, courts }) : null),
+    [sugerirOn, podeConfigurar, temGrupos, participants, courts, escala],
   );
 
   if (!grupos.configuravel) return null;
@@ -415,11 +422,13 @@ export default function PlayGroupsCard({
             onZero={() => setEditando(NOVO)}
             sugestao={sugestao}
             onSugestao={usarSugestao}
+            scale={escala}
           />
         )}
 
         {!temGrupos && editando === NOVO && (
           <GroupEditor
+            scale={escala}
             isNew
             group={novoGrupo()}
             courts={courts}
@@ -445,6 +454,7 @@ export default function PlayGroupsCard({
               {config.groups.map((g, i) => (editando === g.id ? (
                 <li key={g.id} className="rounded-lg border border-gray-200 bg-paper p-4">
                   <GroupEditor
+                    scale={escala}
                     group={g}
                     courts={courts}
                     otherNames={config.groups.filter((x) => x.id !== g.id).map((x) => x.name)}
@@ -456,6 +466,7 @@ export default function PlayGroupsCard({
               ) : (
                 <LinhaDoGrupo
                   key={g.id}
+                  scale={escala}
                   group={g}
                   ex={exDe(g.id)}
                   indice={i}
@@ -477,6 +488,7 @@ export default function PlayGroupsCard({
               {editando === NOVO && (
                 <li className="rounded-lg border border-gray-200 bg-paper p-4">
                   <GroupEditor
+                    scale={escala}
                     isNew
                     group={novoGrupo()}
                     courts={courts}

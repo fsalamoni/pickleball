@@ -40,7 +40,8 @@ const LEFT_LABEL = {
 /**
  * @param {{
  *   open: boolean, onOpenChange: (v: boolean) => void, description?: string,
- *   people: Array<{ id: string, name: string, gender?: string|null, level?: number|null, photo_url?: string, city?: string, state?: string }>,
+ *   people: Array<{ id: string, name: string, gender?: string|null, level?: number|null, levelLabel?: string, photo_url?: string, city?: string, state?: string }>,
+ *   (`levelLabel`: o nível já escrito, para o dia de outro esporte — sem ele o número aparece como rating)
  *   carregando?: boolean, falhou?: boolean, onRetry?: () => void,
  *   initialSelected?: string[], initialKind?: string, initialFixed?: Array<[string, string]>,
  *   excluir?: Map<string, string>, implementLabel: string, confirmText: (n: number) => string,
@@ -70,7 +71,9 @@ export default function PairsSuggestDialog({
 
   const nome = (id) => byId.get(id)?.name || t('Atleta');
   const nivel = (id) => {
-    const v = byId.get(id)?.level;
+    const p = byId.get(id);
+    const v = p?.level;
+    if (p?.levelLabel) return p.levelLabel;
     return Number.isFinite(v) ? formatDuprRating(v) : '—';
   };
   const escolhidos = selecionados.map((id) => byId.get(id)).filter(Boolean);
@@ -139,7 +142,7 @@ export default function PairsSuggestDialog({
             excluir={excluir}
             selecionados={escolhidos.map((p) => ({ ...p, uid: p.id, user_id: undefined }))}
             onChange={(lista) => { setSelecionados(lista.map((p) => p.uid)); limpar(); }}
-            detalhe={(p) => [p.level != null && Number.isFinite(p.level) ? formatDuprRating(p.level) : null, p.city].filter(Boolean).join(' · ')}
+            detalhe={(p) => [p.levelLabel || (p.level != null && Number.isFinite(p.level) ? formatDuprRating(p.level) : null), p.city].filter(Boolean).join(' · ')}
             rotulo={t('Quem entra')}
           />
         </V2Surface>

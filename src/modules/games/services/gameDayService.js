@@ -271,6 +271,13 @@ export async function updateGameDay(id, patch, actor) {
     if (current.publish_to_ranking && sportOf(editable) !== sportOf(current)) {
       throw new Error(t('Este dia já está no ranking da plataforma: o esporte não muda mais.'));
     }
+    // O nível de um esporte não vale no outro: as faixas e a diferença máxima
+    // dos grupos do Play saem junto com o esporte (docs/62 §5D).
+    if (sportOf(editable) !== sportOf(current) && Array.isArray(current.play_groups) && current.play_groups.length) {
+      editable.play_groups = current.play_groups.map((g) => ({
+        ...g, level_min: null, level_max: null, max_level_gap: null,
+      }));
+    }
   }
   // O controle de linhas NÃO passa por aqui: é quadra por quadra, em
   // `game_days/{id}/line_courts` (docs/53 §1). `line_control` no dia é legado.
@@ -288,6 +295,9 @@ export async function updateGameDay(id, patch, actor) {
     delete editable.visibility;
   }
   await updateDoc(doc(db, COL, id), { ...editable, updated_at: serverTimestamp() });
+  // …e o nível guardado em cada participante (o código do cadastro ou o que
+  // foi escolhido para o convidado) também era do esporte anterior.
+  if ('sport' in editable && sportOf(editable) !== sportOf(current)) await clearDeclaredLevels(id);
 
   // Sincroniza o convite público (open_games) conforme a visibilidade resultante.
   const merged = { ...current, ...editable, id };
@@ -477,6 +487,20 @@ export async function joinPublicGameDay(gameDay, user, profile) {
 
 /* ------------------------------ Participantes ---------------------------- */
 
+/** Apaga o `play_level` de quem tem um (o dia mudou de esporte). Best-effort. */
+async function clearDeclaredLevels(gdId) {
+  try {
+    const snap = await getDocs(collection(db, COL, gdId, SUB_PARTICIPANTS));
+    const comNivel = snap.docs.filter((d) => d.data().play_level != null);
+    if (comNivel.length === 0) return;
+    const batch = writeBatch(db);
+    comNivel.forEach((d) => batch.update(d.ref, { play_level: null }));
+    await batch.commit();
+  } catch (err) {
+    logger.warn('clearDeclaredLevels falhou — os níveis antigos ficaram:', err);
+  }
+}
+
 export async function listGameDayParticipants(gdId) {
   if (!db || !gdId) return [];
   const snap = await getDocs(collection(db, COL, gdId, SUB_PARTICIPANTS));
@@ -493,7 +517,24 @@ export async function listGameDayParticipants(gdId) {
  * organização e para quem entra sozinho pelo jogo aberto (Onda CA). Forma que
  * diverge não dá erro: dá o Play sem `available_since` ordenando a fila errado.
  */
-export function buildGameDayParticipant(pid, entry = {}) {
+/**
+ * O nível que o participante guarda (`play_level`), no ESPORTE do dia. O código
+ * de nível do cadastro (texto) é do pickleball: num dia de outro esporte ele
+ * não é gravado — o nível de quem tem conta sai do perfil na hora do sorteio
+ * (`fetchUnifiedLevelsByParticipant`). O NÚMERO fica: é o que quem organiza
+ * escolheu para o convidado avulso, já na escala do esporte do dia (docs/62 §5D).
+ */
+export function declaredLevelFor(gameDay, level) {
+  if (level == null || level === '') return null;
+  return isDefaultSport(gameDay) || typeof level === 'number' ? level : null;
+}
+
+/**
+ * @param {string} pid
+ * @param {object} entry
+ * @param {object|null} [gameDay] o dia: diz o ESPORTE de que é o nível gravado.
+ */
+export function buildGameDayParticipant(pid, entry = {}, gameDay = null) {
   const source = entry.source || (entry.user_id ? GD_PARTICIPANT_SOURCE.INVITED : GD_PARTICIPANT_SOURCE.GUEST);
   const now = Date.now();
   return {
@@ -505,7 +546,7 @@ export function buildGameDayParticipant(pid, entry = {}) {
     created_at: serverTimestamp(),
     created_at_ms: now,
     // Campos do formato Play (aditivos; inertes nos demais formatos).
-    play_level: entry.play_level ?? null,
+    play_level: declaredLevelFor(gameDay, entry.play_level),
     play_gender: entry.play_gender ?? null,
     available_since: now,
     available_tie: Math.random(),
@@ -549,8 +590,10 @@ export async function resolveEntryGroup(gameDay, entry) {
     if (!isPlayGroupsActive(gameDay, true)) return null;
     const flags = await lerFlags();
     if (flags[PERMANENT_FEATURE.PLAY_GROUPS] !== true) return null;
-    const niveis = await fetchUnifiedLevelsByParticipant([entry]).catch(() => ({}));
-    return groupForEntry(normalizePlayGroupsConfig(gameDay), withLevels([entry], niveis)[0]);
+    const niveis = await fetchUnifiedLevelsByParticipant([entry], gameDay).catch(() => ({}));
+    // O código de nível do cadastro só vale no pickleball (`declaredLevelFor`).
+    const noEsporte = { ...entry, play_level: declaredLevelFor(gameDay, entry.play_level) };
+    return groupForEntry(normalizePlayGroupsConfig(gameDay), withLevels([noEsporte], niveis)[0]);
   } catch (err) {
     logger.warn('resolveEntryGroup falhou — entra sem grupo:', err);
     return null;
@@ -578,7 +621,10 @@ export async function addGameDayParticipant(gdId, entry, actor, { gameDay = null
     const grupoAuto = await resolveEntryGroup(gameDay, { ...entry, id: pid });
     if (grupoAuto) entrada = { ...entry, play_group_id: grupoAuto };
   }
-  const participante = buildGameDayParticipant(pid, entrada);
+  // Sem o dia em mãos, um nível em TEXTO pede a leitura dele: é o esporte do
+  // dia que diz se aquele código (de pickleball) pode ser gravado.
+  const dia = gameDay || (typeof entry.play_level === 'string' ? await getGameDay(gdId).catch(() => null) : null);
+  const participante = buildGameDayParticipant(pid, entrada, dia);
   const { source } = participante;
   await setDoc(doc(db, COL, gdId, SUB_PARTICIPANTS, pid), participante);
   if (entry.user_id) {
@@ -1137,7 +1183,7 @@ export async function createNextPlayGame(gdId, actor, { court = null, kind = nul
   // as duplas, então é buscado ANTES de escolher; sem grupos, só depois — como
   // sempre foi, e sem uma leitura a mais quando a criação nem sai.
   const nivelPorParticipante = grupos
-    ? await fetchUnifiedLevelsByParticipant(participantsBrutos).catch(() => ({}))
+    ? await fetchUnifiedLevelsByParticipant(participantsBrutos, gd).catch(() => ({}))
     : null;
   const participants = grupos ? withLevels(participantsBrutos, nivelPorParticipante) : participantsBrutos;
 
@@ -1171,7 +1217,7 @@ export async function createNextPlayGame(gdId, actor, { court = null, kind = nul
   const byId = new Map(participants.map((p) => [p.id, p]));
   const nivelDepois = grupos
     ? nivelPorParticipante
-    : await fetchUnifiedLevelsByParticipant(participants).catch(() => ({}));
+    : await fetchUnifiedLevelsByParticipant(participants, gd).catch(() => ({}));
   const escolhidos = ids
     .map((id) => byId.get(id))
     .filter(Boolean)
@@ -1273,7 +1319,7 @@ export async function createPlayRoundForFreeCourts(gdId, actor, { courtKinds = n
   // sem grupos, só depois — como sempre foi, e sem uma leitura a mais quando a
   // rodada nem sai.
   const nivelAntes = grupos
-    ? await fetchUnifiedLevelsByParticipant(participantsBrutos).catch(() => ({}))
+    ? await fetchUnifiedLevelsByParticipant(participantsBrutos, gd).catch(() => ({}))
     : null;
   const participants = grupos ? withLevels(participantsBrutos, nivelAntes) : participantsBrutos;
   const view = computePlayOrder({ participants, games });
@@ -1299,7 +1345,7 @@ export async function createPlayRoundForFreeCourts(gdId, actor, { courtKinds = n
 
   const byId = new Map(participants.map((p) => [p.id, p]));
   const nivelPorParticipante = nivelAntes
-    ?? await fetchUnifiedLevelsByParticipant(participants).catch(() => ({}));
+    ?? await fetchUnifiedLevelsByParticipant(participants, gd).catch(() => ({}));
   const contarParceria = makePartnerRepeatCounter(historico);
 
   const batch = writeBatch(db);
@@ -2142,7 +2188,7 @@ export async function createNextAmericanoLiveGame(gdId, actor, { court = null, k
   // Nível na régua unificada, só em memória (nada é gravado no participante).
   // Best-effort: sem ele o sorteio acontece igual, apenas sem o critério
   // terciário de equilíbrio de força.
-  const niveis = await fetchUnifiedLevelsByParticipant(participants).catch(() => ({}));
+  const niveis = await fetchUnifiedLevelsByParticipant(participants, gd).catch(() => ({}));
 
   const tipo = kindForCourt(kind, games, targetCourt, gd.play_courts || 1);
   const escolha = drawNextAmericanoLiveMatch(order, { games, levels: niveis, kind: tipo });
@@ -2190,7 +2236,7 @@ export async function createAmericanoLiveRoundForFreeCourts(gdId, actor, { court
   if (livres.length === 0) throw new Error(t('Todas as quadras já estão em jogo.'));
 
   const { order } = computePlayOrder({ participants, games });
-  const niveis = await fetchUnifiedLevelsByParticipant(participants).catch(() => ({}));
+  const niveis = await fetchUnifiedLevelsByParticipant(participants, gd).catch(() => ({}));
 
   // Mesma conta de tipo por quadra da previsão da tela (ver Play acima).
   const tipos = mergeCourtKinds(courtKindsFromGames(games, totalCourts), courtKinds);

@@ -10,14 +10,15 @@
 > A implementação é por etapas (§7). **Este documento descreve o que o código
 > faz hoje**, e a seção de cada etapa entra quando a etapa é publicada.
 >
-> **O que existe hoje (etapas 1 a 3 e a primeira parte da 4).** O catálogo de
+> **O que existe hoje (etapas 1 a 3 e as duas primeiras partes da 4).** O catálogo de
 > esportes, uma flag por esporte no painel do admin, a quadra que diz quais
 > esportes recebe (com os pisos de cada esporte), os esportes na página da
 > arena, o filtro por esporte na lista de arenas, a reserva que escolhe e
 > guarda o esporte, o atleta que diz quais esportes joga, declara o nível em
-> cada um e escolhe o esporte ativo, e o dia de jogo e o convite do
-> "Procura-se jogo" que dizem o esporte. Torneios, ligas e ranking por esporte
-> **ainda não existem**: seguem só de pickleball.
+> cada um e escolhe o esporte ativo, o dia de jogo e o convite do
+> "Procura-se jogo" que dizem o esporte, e o sorteio do dia e os grupos do Play
+> que usam o nível de cada pessoa NAQUELE esporte. Torneios, ligas e ranking
+> por esporte **ainda não existem**: seguem só de pickleball.
 
 ## 1. As regras de ouro
 
@@ -331,12 +332,80 @@ O ranking do DIA, os formatos, a fila, o placar e o telão valem em todo
 esporte. Guarda de fonte em `multiEsportes.test.js`: tirar um desses filtros
 reprova.
 
-**Limite conhecido, até a segunda parte da etapa 4.** O sorteio de um dia de
-outro esporte ainda equilibra as duplas pelo nível que a pessoa tem na
-plataforma (a régua 2.0–8.0 do pickleball). Isso só afeta a divisão das duplas
-do dia e não entra em ranking nenhum. Faltam também: o nível do esporte no
-participante e nos grupos do Play, o simples ou duplas padrão de cada esporte,
-o jogo aberto da arena com esporte e "Encontrar jogadores" por esporte.
+O nível que o sorteio usa num dia de outro esporte está em §5D.
+
+## 5D. O nível do esporte no dia de jogo (etapa 4, segunda parte)
+
+O nível de um esporte **não vale no outro**. Num dia de pickleball nada muda:
+a régua unificada 2.0–8.0 de sempre (`docs/13`). Num dia de outro esporte, o
+sorteio, os grupos do Play e o convidado avulso usam o nível DAQUELE esporte.
+
+**O número do sorteio.** Os motores de sorteio comparam números. O nível
+declarado de um esporte (`sport_levels`, §5B) entra na conta pela posição na
+lista do esporte: o nível mais fraco vale 2, o mais forte vale 8, e os do meio
+ficam igualmente espaçados (`sportLevelValue`, em `core/domain/sportLevels.js`).
+O número só serve para comparar pessoas dentro do mesmo esporte; nunca vira
+nível de pickleball, nunca aparece na tela como número e não entra em ranking.
+
+**De onde vem o nível de cada pessoa.** `fetchUnifiedLevelsByParticipant(
+participantes, dia)` recebe o DIA. Em dia de pickleball (ou sem o dia) é a
+régua unificada. Em dia de outro esporte lê só o perfil público
+(`athlete_profiles.sport_levels`, por `sportLevelsOf`) e devolve o nível
+declarado naquele esporte. **Quem não declarou fica sem nível**, e nível
+desconhecido não barra ninguém: o DUPR, o rating e o nível de pickleball da
+pessoa nunca entram. Toda chamada passa o dia (guarda de fonte em
+`multiEsportes.test.js`).
+
+**O que o participante guarda (`play_level`).** Zero campo novo; muda o que é
+gravado num dia de outro esporte (`declaredLevelFor`):
+
+| Quem | Dia de pickleball | Dia de outro esporte |
+|---|---|---|
+| Pessoa com conta | o código de nível do cadastro, como sempre | **nada** (`null`): o código é de pickleball. O nível sai do perfil na hora do sorteio |
+| Convidado avulso (sem conta) | o número 2.0–8.0 escolhido por quem organiza | o número do nível do esporte escolhido por quem organiza, na lista do esporte |
+
+O mesmo vale para quem entra pelo link de convite do evento
+(`functions/eventInvite.js`).
+
+**Trocar o esporte do dia limpa o que era do esporte anterior**
+(`updateGameDay`): as faixas de nível e a diferença máxima dos grupos do Play
+(`level_min`, `level_max`, `max_level_gap` viram `null`; nome, cor, formação,
+quadras e pessoas do grupo ficam) e o `play_level` de cada participante. A
+tela avisa antes, embaixo do seletor de esporte. A limpeza dos participantes
+é em lote e, se falhar, a troca do esporte não é desfeita.
+
+**A escala de nível do dia** é uma só, `dayLevelScale(dia)`
+(`modules/games/domain/dayLevels.js`), e nenhuma tela monta a lista de níveis
+por conta própria:
+
+- pickleball: os degraus 2.0 a 8.0 e as diferenças de 0,5 a 2,0, bit a bit
+  como antes;
+- outro esporte: os níveis do esporte com os nomes dele (categoria, classe,
+  rating), e a diferença máxima em "1, 2 ou 3 níveis". O número gravado para
+  "N níveis" leva meio degrau de folga (`sportLevelGap`), porque os números
+  são arredondados e sem a folga quem está a exatos N níveis seria barrado.
+
+Quem usa a escala: o editor de grupo (`GroupEditor`), os chips e os avisos do
+cartão de grupos (`describeGroupRules` e `groupsConfigWarnings` com `scale`:
+duas faixas de níveis vizinhos não são buraco; só há aviso quando um nível do
+esporte fica sem grupo), o nível do convidado avulso e a linha do participante
+no Play, e o diálogo de sugerir duplas (mostra o nome do nível).
+
+**O que não é oferecido num dia de outro esporte**, de propósito: o atalho
+"Por nível" (os três grupos prontos têm faixas de pickleball) e a "Sugestão
+para a turma de hoje" do planejador (os cortes são de pickleball).
+
+**Limites conhecidos.**
+
+- O dia de jogo que nasce de um **jogo aberto** da arena segue de pickleball
+  até a terceira parte da etapa 4 (o jogo aberto ainda não diz o esporte).
+- O **simples ou duplas** padrão de cada esporte fica para a etapa 5, junto
+  com o placar de cada esporte. Hoje toda quadra começa em duplas e quem
+  organiza troca, como no pickleball.
+- A **data de evento de clube** ainda não pergunta o esporte ao ser criada
+  (etapa 8): o dia nasce de pickleball e o esporte troca nas configurações.
+- O diálogo de sugerir duplas mostra a SOMA dos níveis de cada dupla como
+  número de comparação; num dia de outro esporte esse número não é um nível.
 
 ## 6. As peças de tela (`src/v2/components/sports/`)
 
@@ -359,7 +428,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 1 | Fundação (catálogo, flags) e quadras | **publicada** (§2 a §6) |
 | 2 | Reserva por esporte | **publicada** (§5A) |
 | 3 | Atleta: esportes que joga, nível por esporte e esporte ativo | **publicada** (§5B) |
-| 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | **primeira parte publicada** (§5C): dia de jogo e convite com esporte. Falta: nível do esporte no dia, jogo aberto e "Encontrar jogadores" |
+| 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | **duas partes publicadas**: dia de jogo e convite com esporte (§5C) e o nível do esporte no sorteio e nos grupos do Play (§5D). Falta: jogo aberto e "Encontrar jogadores" |
 | 5 | Placar de cada esporte (games e sets) | a fazer |
 | 6 | Torneio e liga | a fazer |
 | 7 | Ranking e desempenho por esporte | a fazer |
@@ -374,7 +443,8 @@ fica só no ranking do dia), "Encontrar jogadores", o professor, o clube, a
 federação, o Mercado e os textos gerais da plataforma. Ligar uma flag hoje
 serve para as arenas marcarem as quadras e receberem reservas do esporte,
 para cada pessoa dizer que joga o esporte e em que nível, e para criar dias
-de jogo e convites do esporte. A lista de espera de horário
+de jogo e convites do esporte, com o sorteio e os grupos do Play no nível do
+esporte. A lista de espera de horário
 (`booking_waitlist`) e as métricas da arena ainda não separam por esporte.
 
 ## 8. Dados
@@ -390,9 +460,12 @@ de jogo e convites do esporte. A lista de espera de horário
 | `athlete_profiles/{uid}` | `sports`, `sport_levels` | como em `users` | opcional (etapa 3); só quando a pessoa escolheu esportes |
 | `game_days/{id}` | `sport` | id | opcional (etapa 4); ausente ou `null` = pickleball; pickleball nunca é gravado |
 | `open_games/{id}` | `sport` | id | opcional (etapa 4); como no dia de jogo. O convite de um dia de jogo copia o do dia |
+| `game_days/{id}/participants/{id}` | `play_level` | texto ou número | campo que já existia. Em dia de outro esporte (§5D): `null` para quem tem conta; para o convidado avulso, o número do nível do esporte |
+| `game_days/{id}` | `play_groups[].level_min`, `level_max`, `max_level_gap` | número | campos que já existiam. Em dia de outro esporte guardam os números dos níveis do esporte (§5D) |
 
-Nenhuma coleção nova, nenhum índice, nenhuma regra, nenhuma Cloud Function.
-Nada do que existia foi migrado.
+Nenhuma coleção nova, nenhum índice, nenhuma regra, nenhuma Cloud Function
+nova (a `eventInvite` só deixou de gravar o nível de pickleball em dia de
+outro esporte). Nada do que existia foi migrado.
 
 ## 9. Guardas e testes
 
@@ -440,6 +513,18 @@ Nada do que existia foi migrado.
   jogo segue só do pickleball; o dia e o convite gravam por
   `sportField`/`sportPatch`) e o emulador (quem cria grava e troca o esporte
   do dia e do convite; quem só participa não).
+- Etapa 4, segunda parte: `sportLevels.test.js` (o mais fraco vale 2 e o
+  mais forte 8 em todo esporte; "até N níveis" deixa passar N e barra N+1),
+  `modules/games/domain/dayLevels.test.js` (a escala de pickleball é a de
+  antes; a do esporte, os chips e os avisos de faixa),
+  `gameDayService.sportLevels.test.js` (o que o participante guarda; trocar o
+  esporte limpa grupos e participantes), o guarda `multiEsportes.test.js`
+  (todo sorteio passa o dia; nenhuma tela monta a lista de níveis por conta
+  própria),
+  `unifiedLevelService.sport.test.js` (o nível sai do esporte do dia, nunca do
+  pickleball), `playGroups.runtime.test.jsx` (o cartão e o editor de grupos
+  num dia de outro esporte) e `functions/eventInvite.test.js` (a entrada pelo
+  link).
 - `tests/e2e/esportes.spec.js` (navegador de verdade, `@emuladores`): o gestor
   marca o esporte da quadra, a arena entra no filtro da lista e, com a flag
   desligada de novo, o esporte sai do filtro e o gravado continua na página
@@ -456,7 +541,8 @@ também explica a reserva por esporte. Etapa 3: artigo "Esportes que você joga
 e o nível em cada um" (parte Começar aqui, mesmas flags), sugerido em "Ajuda
 para esta tela" ao editar o perfil. Etapa 4: artigo "Dia de jogo e convite
 de outros esportes" (parte Atleta, antes de "Organizar o seu próprio dia de
-jogo", mesmas flags).
+jogo", mesmas flags); desde a segunda parte ele explica o nível do esporte no
+sorteio e nos grupos do Play.
 
 ## 11. Fontes da pesquisa
 

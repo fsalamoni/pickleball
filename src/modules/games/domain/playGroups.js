@@ -593,9 +593,12 @@ const nivelTxt = (n) => Number(n).toFixed(1);
  * partida que nunca sai. Cada aviso tem `key` estável, `tone` e `text`.
  *
  * @param {{ groups: object[] }} config
- * @param {{ courts?: number, participants?: object[] }} ctx
+ * @param {{ courts?: number, participants?: object[], scale?: object|null }} ctx
+ *   `scale`: a escala de nível do dia (`dayLevelScale`). Num dia de outro
+ *   esporte os níveis são degraus: só há buraco entre duas faixas quando
+ *   existe um nível do esporte ENTRE elas.
  */
-export function groupsConfigWarnings(config, { courts = 1, participants = [] } = {}) {
+export function groupsConfigWarnings(config, { courts = 1, participants = [], scale = null } = {}) {
   const grupos = config?.groups || [];
   if (grupos.length === 0) return [];
   const avisos = [];
@@ -619,10 +622,16 @@ export function groupsConfigWarnings(config, { courts = 1, participants = [] } =
   if (faixas.length >= 2) {
     let ate = faixas[0][1];
     for (let i = 1; i < faixas.length; i += 1) {
-      if (faixas[i][0] > ate + EPS) {
+      const de = ate;
+      const fora = scale?.sport
+        ? scale.steps.filter((s) => s.value > de + EPS && s.value < faixas[i][0] - EPS)
+        : null;
+      if (faixas[i][0] > ate + EPS && (!fora || fora.length > 0)) {
         avisos.push({
           key: `faixa-${nivelTxt(ate)}-${nivelTxt(faixas[i][0])}`, tone: 'amber',
-          text: t('Nenhum grupo cobre os níveis de {de} a {ate} — quem estiver nessa faixa fica sem grupo.', { de: nivelTxt(ate), ate: nivelTxt(faixas[i][0]) }),
+          text: fora
+            ? t('Nenhum grupo cobre {niveis} — quem estiver aí fica sem grupo.', { niveis: fora.map((s) => s.label).join(', ') })
+            : t('Nenhum grupo cobre os níveis de {de} a {ate} — quem estiver nessa faixa fica sem grupo.', { de: nivelTxt(ate), ate: nivelTxt(faixas[i][0]) }),
         });
       }
       ate = Math.max(ate, faixas[i][1]);
@@ -669,14 +678,21 @@ export function groupsConfigWarnings(config, { courts = 1, participants = [] } =
  * O que está configurado num grupo, em frases curtas (para chips). Grupo sem
  * nenhuma regra devolve lista vazia — o padrão não precisa ser repetido.
  *
+ * @param {object} group
+ * @param {{ range?: Function, gapChip?: Function }|null} [scale] a escala de
+ *   nível do DIA (`dayLevelScale`): num dia de outro esporte é ela que escreve
+ *   a faixa e a diferença, com os nomes dos níveis do esporte.
  * @returns {Array<{ key: string, label: string }>}
  */
-export function describeGroupRules(group) {
+export function describeGroupRules(group, scale = null) {
   if (!group) return [];
   const chips = [];
   const add = (key, label) => chips.push({ key, label });
 
-  if (group.level_min != null && group.level_max != null) {
+  if (scale?.range) {
+    const faixa = scale.range(group.level_min, group.level_max);
+    if (faixa) add('nivel', faixa);
+  } else if (group.level_min != null && group.level_max != null) {
     add('nivel', t('Nível {de}–{ate}', { de: nivelTxt(group.level_min), ate: nivelTxt(group.level_max) }));
   } else if (group.level_min != null) {
     add('nivel', t('Nível {de}+', { de: nivelTxt(group.level_min) }));
@@ -685,7 +701,11 @@ export function describeGroupRules(group) {
   }
   if (group.gender !== GROUP_GENDER.ANY) add('sexo', t(GROUP_GENDER_LABELS[group.gender]));
   if (group.formation !== GROUP_FORMATION.FREE) add('formacao', t(GROUP_FORMATION_LABELS[group.formation]));
-  if (group.max_level_gap != null) add('gap', t('Diferença máx. de nível {n}', { n: nivelTxt(group.max_level_gap) }));
+  if (group.max_level_gap != null) {
+    add('gap', scale?.gapChip
+      ? scale.gapChip(group.max_level_gap)
+      : t('Diferença máx. de nível {n}', { n: nivelTxt(group.max_level_gap) }));
+  }
   if ((group.formation !== GROUP_FORMATION.FREE || group.max_level_gap != null) && group.strict) {
     add('exige', t('Exige essas regras'));
   }

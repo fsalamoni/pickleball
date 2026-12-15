@@ -16,14 +16,14 @@ import { cn } from '@/core/lib/utils';
 import { V2Button, V2Field, V2FilterChip, V2Input, V2Select, V2Toggle } from '@/v2/ui/primitives';
 import {
   GROUP_FORMATION, GROUP_FORMATION_HINTS, GROUP_FORMATION_LABELS, GROUP_GENDER, GROUP_GENDER_LABELS,
-  GROUP_JOIN, PLAY_GROUP_COLORS, PLAY_GROUP_GAP_OPTIONS, PLAY_GROUP_LEVEL_STEPS, PLAY_GROUP_LIMITS,
+  GROUP_JOIN, PLAY_GROUP_COLORS, PLAY_GROUP_LIMITS,
   normalizePlayGroup,
 } from '@/modules/games/domain/playGroups';
+import { dayLevelScale } from '@/modules/games/domain/dayLevels';
 import { themeOf } from './playGroupTheme';
 import { t, tn } from '@/core/i18n';
 import { useCourtNumber } from '@/v2/components/games/courtNumbersContext';
 
-const nivelTxt = (n) => Number(n).toFixed(1);
 const toNum = (v) => (v === '' || v == null ? null : Number(v));
 
 function Secao({ titulo, children }) {
@@ -39,10 +39,13 @@ function Secao({ titulo, children }) {
  * @param {{
  *   group: object, courts: number, otherNames: string[], isNew?: boolean,
  *   saving?: boolean, onSave: (group: object) => void, onCancel: () => void,
- * }} props
+ *   scale?: object,
+ * }} props `scale` é a escala de nível do dia (`dayLevelScale`): sem ela vale
+ *   a régua do pickleball.
  */
-export default function GroupEditor({ group, courts, otherNames, isNew = false, saving = false, onSave, onCancel }) {
+export default function GroupEditor({ group, courts, otherNames, isNew = false, saving = false, onSave, onCancel, scale = null }) {
   const qn = useCourtNumber();
+  const escala = scale || dayLevelScale(null);
   const [rascunho, setRascunho] = useState(group);
   const [erro, setErro] = useState('');
   const set = (campo, valor) => { setRascunho((r) => ({ ...r, [campo]: valor })); setErro(''); };
@@ -107,14 +110,14 @@ export default function GroupEditor({ group, courts, otherNames, isNew = false, 
           {t('Serve para sugerir e conferir — distribuir por nível, receber quem chega. Quem organiza pode pôr qualquer pessoa em qualquer grupo.')}
         </p>
         <div className="grid grid-cols-2 gap-3">
-          <V2Field label={t('Nível de')} htmlFor="grupo-nivel-min">
+          <V2Field label={escala.sport ? t('{termo} de', { termo: escala.term }) : t('Nível de')} htmlFor="grupo-nivel-min">
             <V2Select
               id="grupo-nivel-min"
               value={rascunho.level_min ?? ''}
               onChange={(e) => set('level_min', toNum(e.target.value))}
             >
               <option value="">{t('Qualquer')}</option>
-              {PLAY_GROUP_LEVEL_STEPS.map((n) => <option key={n} value={n}>{nivelTxt(n)}</option>)}
+              {escala.steps.map((n) => <option key={n.value} value={n.value}>{n.label}</option>)}
             </V2Select>
           </V2Field>
           <V2Field label={t('até')} htmlFor="grupo-nivel-max">
@@ -124,7 +127,7 @@ export default function GroupEditor({ group, courts, otherNames, isNew = false, 
               onChange={(e) => set('level_max', toNum(e.target.value))}
             >
               <option value="">{t('Qualquer')}</option>
-              {PLAY_GROUP_LEVEL_STEPS.map((n) => <option key={n} value={n}>{nivelTxt(n)}</option>)}
+              {escala.steps.map((n) => <option key={n.value} value={n.value}>{n.label}</option>)}
             </V2Select>
           </V2Field>
         </div>
@@ -161,7 +164,7 @@ export default function GroupEditor({ group, courts, otherNames, isNew = false, 
             onChange={(e) => set('max_level_gap', toNum(e.target.value))}
           >
             <option value="">{t('Sem limite')}</option>
-            {PLAY_GROUP_GAP_OPTIONS.map((n) => <option key={n} value={n}>{t('até {n}', { n: nivelTxt(n) })}</option>)}
+            {escala.gaps.map((n) => <option key={n.value} value={n.value}>{t('até {n}', { n: n.label })}</option>)}
           </V2Select>
         </V2Field>
         <V2Toggle
