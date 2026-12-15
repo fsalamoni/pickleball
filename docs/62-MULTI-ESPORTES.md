@@ -268,8 +268,9 @@ pessoa troca o esporte ativo. Quem joga um só, ou nunca escolheu, não vê
 seletor, e as listas abrem como sempre. Esporte ativo que a plataforma deixou
 de oferecer não vira filtro invisível.
 
-**O que a etapa 3 não fez, de propósito:** "Encontrar jogadores" segue pelo
-ranking de pickleball (o pareamento por esporte depende das etapas 4 e 7); o
+**O que a etapa 3 não fez, de propósito:** "Encontrar jogadores" seguia pelo
+ranking de pickleball (desde a terceira parte da etapa 4 ele tem o esporte,
+§5E); o
 admin vê os esportes da pessoa mas não os edita; e as listas de Jogar,
 torneios, professores e ranking só ganham o filtro por esporte quando esses
 módulos souberem de esporte (etapas 4, 6, 7 e 8).
@@ -306,8 +307,8 @@ do formato quando não é pickleball. O convite público de um dia de jogo
 **O "Jogar" por esporte.** Cada item de `buildPlayList` carrega `sport`.
 
 - "Procura-se jogo" tem o filtro por esporte (`useSportFilter`, abre no
-  esporte ativo; `playItemsOfSport`). As vagas de jogo aberto das arenas só
-  aparecem em "todos" e em pickleball (o jogo aberto ainda não diz o esporte).
+  esporte ativo; `playItemsOfSport`). As vagas de jogo aberto das arenas
+  entram no mesmo filtro desde a terceira parte (§5E).
 - O início ("Jogar" e "Jogar agora") e "Com vaga para você" sugerem só os
   esportes da pessoa (`useMySports` + `playItemsForMe({ sports })`). Quem
   nunca marcou esporte é de pickleball (regra 1). **O que a pessoa já tem
@@ -397,8 +398,8 @@ para a turma de hoje" do planejador (os cortes são de pickleball).
 
 **Limites conhecidos.**
 
-- O dia de jogo que nasce de um **jogo aberto** da arena segue de pickleball
-  até a terceira parte da etapa 4 (o jogo aberto ainda não diz o esporte).
+- O dia de jogo que nasce de um **jogo aberto** da arena já era do esporte
+  das quadras, mas a vitrine não dizia. Resolvido na terceira parte (§5E).
 - O **simples ou duplas** padrão de cada esporte fica para a etapa 5, junto
   com o placar de cada esporte. Hoje toda quadra começa em duplas e quem
   organiza troca, como no pickleball.
@@ -406,6 +407,66 @@ para a turma de hoje" do planejador (os cortes são de pickleball).
   (etapa 8): o dia nasce de pickleball e o esporte troca nas configurações.
 - O diálogo de sugerir duplas mostra a SOMA dos níveis de cada dupla como
   número de comparação; num dia de outro esporte esse número não é um nível.
+
+## 5E. O jogo aberto da arena e "Encontrar jogadores" por esporte (etapa 4, terceira parte)
+
+**O jogo aberto diz o esporte.** `arena_open_slots.sport` é a cópia do esporte
+do dia de jogo do jogo aberto (opcional; pickleball não grava nada). Leia por
+`sportOf(vaga)`.
+
+- O esporte sai das QUADRAS escolhidas, como no dia de jogo da arena
+  (`arenaGameDaySports`): todas recebem um só, é ele; recebem mais de um, o
+  formulário (`OpenMatchForm`) mostra o `SportPicker` com essas opções; não
+  têm esporte em comum, o formulário avisa e não publica.
+- Quem grava: `createOpenMatch` (`...sportField(dia.value.sport)`),
+  `updateOpenMatch` (`...sportPatch(dia.value.sport)`, sempre) e
+  `linkOpenSlotToGameDay`. Editar sem pedir esporte mantém o do dia. Com
+  partidas, o esporte não muda mais (mesma trava do formato).
+- Trocar o esporte pelas configurações do dia (`updateGameDay({ sport })`)
+  espelha na vitrine e **limpa a faixa de nível** dela: o número de um nível
+  não quer dizer a mesma coisa em outro esporte.
+- Achado desta parte: antes dela, um jogo aberto publicado em quadras de um
+  só esporte que não é pickleball já criava o dia de jogo com esse esporte,
+  mas a vitrine não dizia e conferia a faixa pelo nível de pickleball. Nada
+  foi migrado: a vitrine antiga recebe o esporte na próxima edição.
+
+**A faixa de nível é a do esporte.** `min_level`/`max_level` seguem números
+no eixo 2 a 8. Em jogo aberto de outro esporte são os números dos níveis
+daquele esporte (`dayLevelScale(vaga)`: os passos do seletor e o nome de cada
+número).
+
+- O nível de quem entra é o declarado NAQUELE esporte. Na tela, uma fonte só:
+  `useMyLevelFor()` (`modules/rating/hooks/useMyLevelFor.js`) devolve
+  `levelFor(doc)`: pickleball usa a régua unificada de sempre; outro esporte,
+  `sportLevelValue(esporte, sportLevelsOf(perfil)[esporte])`. Nenhuma tela de
+  jogo aberto usa `useMyUnifiedLevel` direto (guarda).
+- `slotLevelFit(vaga, nivel, fmt)`, `slotLevelRangeLabel(vaga, fmt)` e
+  `slotActionState(vaga, { level, fmt })` aceitam o nível como número ou como
+  função da vaga, e `fmt` escreve o nome do nível (`dayLevelScale(vaga).label`).
+- O serviço confere de novo ao entrar (`joinOpenSlot`, `nivelDoAtleta`), com
+  o nível do esporte lido do banco.
+- Nível desconhecido não barra ninguém, como sempre.
+- O servidor da fila (`functions/openSlotWaitlist.js`) não mudou: ele não
+  confere nível.
+
+**Onde aparece.** O selo do esporte fica ao lado do título da vaga
+(`OpenSlotCard`, painel da arena). O filtro por esporte do "Procura-se jogo"
+vale também para as vagas das arenas (`OpenSlotsDiscovery sport`).
+
+**"Encontrar jogadores" por esporte.** A tela ganhou o seletor de esporte
+(`useSportFilter`, abre no esporte ativo; sem esporte liberado nada aparece e
+a tela é a de sempre).
+
+- Pickleball: a tela de sempre, pelo ranking e pela régua 2.0 a 8.0.
+- Outro esporte: `SportPlayersFinder` (`v2/components/sports/`) sobre
+  `sportPlayers` (`athletes/domain/sportPlayers.js`, puro): quem marcou o
+  esporte no perfil público, com o nível declarado nele. "Nível parecido"
+  mostra quem está a até um nível do meu (`sportLevelGap(esporte, 1)`) e só
+  filtra quando o meu nível é conhecido; "Na minha região" usa a região de
+  sempre. A lista sai do diretório de atletas (`useAthletes`), sem consulta
+  nova.
+- Nada de ranking, rating ou DUPR entra nesta lista (guarda): os esportes não
+  se misturam, e o ranking por esporte é da etapa 7.
 
 ## 6. As peças de tela (`src/v2/components/sports/`)
 
@@ -417,6 +478,7 @@ para a turma de hoje" do planejador (os cortes são de pickleball).
 | `SportsFields` | os esportes de uma PESSOA e o nível em cada um (cadastro e perfil); controlado, não grava nada |
 | `AthleteSports` | os esportes de uma pessoa com o nível, como selos (perfil público, Minha área, lista de atletas, admin) |
 | `ActiveSportSwitcher` | o seletor do esporte ativo (cabeçalho e gaveta do celular) |
+| `SportPlayersFinder` | "Encontrar jogadores" num esporte que não é pickleball (§5E) |
 
 As duas primeiras moram em `SportChips.jsx`. Toda tela que escolher ou mostrar
 esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
@@ -428,7 +490,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 1 | Fundação (catálogo, flags) e quadras | **publicada** (§2 a §6) |
 | 2 | Reserva por esporte | **publicada** (§5A) |
 | 3 | Atleta: esportes que joga, nível por esporte e esporte ativo | **publicada** (§5B) |
-| 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | **duas partes publicadas**: dia de jogo e convite com esporte (§5C) e o nível do esporte no sorteio e nos grupos do Play (§5D). Falta: jogo aberto e "Encontrar jogadores" |
+| 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | **publicada** em três partes: dia de jogo e convite com esporte (§5C), o nível do esporte no sorteio e nos grupos do Play (§5D) e o jogo aberto da arena e "Encontrar jogadores" por esporte (§5E) |
 | 5 | Placar de cada esporte (games e sets) | a fazer |
 | 6 | Torneio e liga | a fazer |
 | 7 | Ranking e desempenho por esporte | a fazer |
@@ -438,13 +500,14 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 11 | Revisão geral | a fazer |
 
 **O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** o
-jogo aberto, o torneio, a liga, os rankings (o dia de jogo de outro esporte
-fica só no ranking do dia), "Encontrar jogadores", o professor, o clube, a
+torneio, a liga, os rankings (o dia de jogo de outro esporte
+fica só no ranking do dia), o professor, o clube, a
 federação, o Mercado e os textos gerais da plataforma. Ligar uma flag hoje
 serve para as arenas marcarem as quadras e receberem reservas do esporte,
 para cada pessoa dizer que joga o esporte e em que nível, e para criar dias
-de jogo e convites do esporte, com o sorteio e os grupos do Play no nível do
-esporte. A lista de espera de horário
+de jogo, jogos abertos e convites do esporte, com o sorteio, os grupos do
+Play e a faixa do jogo aberto no nível do esporte, e para achar quem joga o
+esporte em "Encontrar jogadores". A lista de espera de horário
 (`booking_waitlist`) e as métricas da arena ainda não separam por esporte.
 
 ## 8. Dados
@@ -460,6 +523,8 @@ esporte. A lista de espera de horário
 | `athlete_profiles/{uid}` | `sports`, `sport_levels` | como em `users` | opcional (etapa 3); só quando a pessoa escolheu esportes |
 | `game_days/{id}` | `sport` | id | opcional (etapa 4); ausente ou `null` = pickleball; pickleball nunca é gravado |
 | `open_games/{id}` | `sport` | id | opcional (etapa 4); como no dia de jogo. O convite de um dia de jogo copia o do dia |
+| `arena_open_slots/{id}` | `sport` | id | opcional (etapa 4, §5E); cópia do esporte do dia de jogo do jogo aberto; pickleball nunca é gravado |
+| `arena_open_slots/{id}` | `min_level`, `max_level` | número | campos que já existiam. Em jogo aberto de outro esporte guardam os números dos níveis do esporte (§5E) |
 | `game_days/{id}/participants/{id}` | `play_level` | texto ou número | campo que já existia. Em dia de outro esporte (§5D): `null` para quem tem conta; para o convidado avulso, o número do nível do esporte |
 | `game_days/{id}` | `play_groups[].level_min`, `level_max`, `max_level_gap` | número | campos que já existiam. Em dia de outro esporte guardam os números dos níveis do esporte (§5D) |
 
@@ -525,6 +590,18 @@ outro esporte). Nada do que existia foi migrado.
   pickleball), `playGroups.runtime.test.jsx` (o cartão e o editor de grupos
   num dia de outro esporte) e `functions/eventInvite.test.js` (a entrada pelo
   link).
+- Etapa 4, terceira parte: `arenas/domain/openMatch.test.js` (a faixa com o
+  nível como função e o nome do nível do esporte),
+  `openMatchService.linked.test.js` (a vitrine e o dia nascem com o esporte e
+  o pickleball não grava nada; a peneira usa o nível do esporte; editar sem
+  pedir não troca; com partidas trava; trocar pelo dia espelha e limpa a
+  faixa), `openMatchGameDay.runtime.test.jsx` (o formulário e os cartões num
+  jogo aberto de outro esporte), `playDiscovery.test.js`,
+  `athletes/domain/sportPlayers.test.js`,
+  `v2/pages/findPlayersPorEsporte.runtime.test.jsx` e o guarda
+  `multiEsportes.test.js` (as telas de jogo aberto não usam o nível de
+  pickleball direto; o serviço grava por `sportField`/`sportPatch`; a lista
+  de jogadores por esporte não lê ranking).
 - `tests/e2e/esportes.spec.js` (navegador de verdade, `@emuladores`): o gestor
   marca o esporte da quadra, a arena entra no filtro da lista e, com a flag
   desligada de novo, o esporte sai do filtro e o gravado continua na página
@@ -542,7 +619,8 @@ e o nível em cada um" (parte Começar aqui, mesmas flags), sugerido em "Ajuda
 para esta tela" ao editar o perfil. Etapa 4: artigo "Dia de jogo e convite
 de outros esportes" (parte Atleta, antes de "Organizar o seu próprio dia de
 jogo", mesmas flags); desde a segunda parte ele explica o nível do esporte no
-sorteio e nos grupos do Play.
+sorteio e nos grupos do Play, e desde a terceira o jogo aberto da arena e
+"Encontrar jogadores" por esporte.
 
 ## 11. Fontes da pesquisa
 

@@ -219,8 +219,9 @@ raquete, cada um atrás da sua flag `sport_*` (grupo "Esportes" do painel). O
 catálogo é `src/core/domain/sports.js` e documento sem esporte gravado é de
 pickleball. A implementação é por etapas; o que cada flag libera hoje está em
 `docs/62-MULTI-ESPORTES.md` (até aqui: quadras, reserva, os esportes e níveis
-de cada pessoa com o esporte ativo, o dia de jogo e o convite com esporte, e
-o sorteio do dia e os grupos do Play no nível do esporte; ranking da
+de cada pessoa com o esporte ativo, o dia de jogo e o convite com esporte, o
+sorteio do dia e os grupos do Play no nível do esporte, o jogo aberto da
+arena com esporte e "Encontrar jogadores" por esporte; ranking da
 plataforma e DUPR seguem só no pickleball).
 
 ## 10. Build, testes e deploy

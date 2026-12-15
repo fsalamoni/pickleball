@@ -44,7 +44,7 @@ import {
 import { isArenaGameDay } from '../domain/arenaGameDay.js';
 import { isClubGameDay } from '../domain/clubGameDay.js';
 import { useMyClubs } from '@/modules/clubs/hooks/useClubs';
-import { useMyUnifiedLevel } from '@/modules/rating/hooks/useMyUnifiedLevel';
+import { useMyLevelFor } from '@/modules/rating/hooks/useMyLevelFor';
 import { useOpenGames } from './useOpenGames.js';
 import { useMyGameDays } from './useGameDays.js';
 
@@ -123,7 +123,7 @@ export function usePlayDiscovery({ hoje, agora, enabled = true }) {
   const vagasQ = useGlobalOpenSlots({ limit: 100 }, { enabled: vagasOn });
   // O nível na régua 2.0–8.0 decide se a pessoa cabe na faixa do jogo aberto.
   // Em cache pela página da arena e pelo Procura-se jogo.
-  const { level: nivel } = useMyUnifiedLevel();
+  const { levelFor: nivel } = useMyLevelFor();
   // Já em cache pela agenda da tela inicial: não custa leitura a mais.
   const meusQ = useMyGameDays({ enabled });
 

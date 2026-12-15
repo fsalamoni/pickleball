@@ -37,7 +37,7 @@ import { useMyOpenGames, useCloseOpenGame } from '@/modules/games/hooks/useOpenG
 import { usePlayDiscovery } from '@/modules/games/hooks/usePlayDiscovery';
 import { OPEN_GAME_FORMAT_LABELS, OPEN_GAME_STATUS } from '@/modules/games/domain/openGames';
 import { PLAY_KIND, playItemsOfSport } from '@/modules/games/domain/playDiscovery';
-import { DEFAULT_SPORT, sportOf } from '@/core/domain/sports';
+import { sportOf } from '@/core/domain/sports';
 import { useSportFilter } from '@/core/lib/useActiveSport';
 import { SportPicker, SportBadges } from '@/v2/components/sports/SportChips';
 import { hojeLocal } from '@/modules/home/domain/freshness';
@@ -246,8 +246,8 @@ export default function V2OpenGames() {
           )}
 
           {/* Os jogos com vaga que as ARENAS publicaram — entrar e fila ali mesmo. */}
-          {/* Jogo aberto ainda não guarda esporte: sem esporte gravado = pickleball. */}
-          {(!sport || sport === DEFAULT_SPORT) && <OpenSlotsDiscovery />}
+          {/* Cada jogo aberto diz o esporte do dia de jogo dele (docs/62 §5E). */}
+          <OpenSlotsDiscovery sport={sport} />
 
           {(convites.itens.length > 0 || convites.fora > 0) && (
             <section>

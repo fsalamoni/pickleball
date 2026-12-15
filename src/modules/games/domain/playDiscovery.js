@@ -61,6 +61,7 @@ import {
 import { isClubGameDay } from './clubGameDay.js';
 import { t, tn } from '@/core/i18n';
 import { sportOf } from '@/core/domain/sports.js';
+import { dayLevelScale } from './dayLevels.js';
 
 export const PLAY_KIND = Object.freeze({
   DIA: 'dia',
@@ -184,7 +185,8 @@ const vagasTexto = (n) => (n == null ? null : tn(n, '{n} vaga', '{n} vagas'));
  *   arenasById?: Map<string, object>,
  *   uid?: string|null,
  *   meusDias?: Set<string>,        ids dos dias de jogo em que eu já estou
- *   nivel?: number|null,           o meu nível na régua 2.0–8.0 (jogo aberto)
+ *   nivel?: number|null|Function,  o meu nível na régua 2.0–8.0 (jogo aberto), ou o
+ *                                  `levelFor` de `useMyLevelFor` (o nível no esporte da vaga)
  *   hoje: string, agora: number,
  * }} fontes
  * @returns {Array<{
@@ -295,7 +297,7 @@ export function buildPlayList({
     const estou = Boolean(uid) && (s.participants || []).includes(uid);
     const livres = getAvailableSpots(s);
     if (livres <= 0 && !estou) return;
-    const fit = estou ? { ok: true } : slotLevelFit(s, nivel);
+    const fit = estou ? { ok: true } : slotLevelFit(s, nivel, dayLevelScale(s).label);
     const arena = arenasById.get?.(s.arena_id);
     itens.push({
       key: `vaga:${s.id}`,

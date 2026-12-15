@@ -22,7 +22,7 @@
 | Feature flags ligáveis (`FEATURE_FLAG`) | 32 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1109 |
+| Arquivos de teste (`*.test.js(x)`) | 1111 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 68 |
 
@@ -41,7 +41,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | `admin` | 13 | 7 | 2 | 3 | · | 2 | sim |
 | `analytics` | 1 | · | 1 | 1 | · | · | sim |
 | `arenas` | 63 | 24 | 17 | 6 | · | 2 | sim |
-| `athletes` | 8 | 1 | 2 | 1 | · | · | sim |
+| `athletes` | 9 | 1 | 2 | 1 | · | · | sim |
 | `avatar` | 6 | 2 | 2 | · | · | 2 | sim |
 | `career` | 11 | 2 | 2 | · | · | 2 | sim |
 | `chat` | 2 | 1 | 1 | 1 | · | · | sim |
@@ -67,7 +67,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | `planner` | 7 | 1 | 2 | · | · | 2 | sim |
 | `progression` | 37 | 21 | 27 | 14 | · | 2 | sim |
 | `promo` | 2 | 1 | 1 | · | · | · | sim |
-| `rating` | 19 | 9 | 10 | 2 | · | 2 | sim |
+| `rating` | 19 | 9 | 11 | 2 | · | 2 | sim |
 | `search` | 1 | · | · | · | · | · | sim |
 | `sharing` | 1 | · | · | 2 | · | · | sim |
 | `social` | 1 | 1 | 2 | 1 | · | · | sim |

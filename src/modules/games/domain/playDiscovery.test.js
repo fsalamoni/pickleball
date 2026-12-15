@@ -281,3 +281,26 @@ describe('⭐ os dias de jogo dos CLUBES da pessoa', () => {
     expect(lista).toHaveLength(1);
   });
 });
+
+describe('⭐ jogo aberto de outro esporte no "Jogar" (docs/62 §5E)', async () => {
+  const { SPORT } = await import('@/core/domain/sports');
+  const { sportLevelSteps } = await import('@/core/domain/sportLevels');
+  const PASSOS = sportLevelSteps(SPORT.PADEL);
+  const vagas = [
+    { id: 'padel', sport: SPORT.PADEL, arena_id: 'A', date: '2026-10-01', start: '19:00', total_spots: 4, participants: [], min_level: PASSOS[3].value },
+    { id: 'pickle', arena_id: 'A', date: '2026-10-01', start: '20:00', total_spots: 4, participants: [], min_level: 3.5 },
+  ];
+  // O `levelFor` de `useMyLevelFor`: 4.0 no pickleball, o 2º degrau no padel.
+  const nivel = (s) => (s.sport === SPORT.PADEL ? PASSOS[1].value : 4.0);
+
+  it('cada vaga é conferida com o MEU nível no esporte dela, e o motivo diz o nome do nível', () => {
+    const lista = buildPlayList({ agora, hoje, vagas, nivel });
+    expect(lista.map((i) => [i.id, i.sport, i.cabe])).toEqual([['padel', SPORT.PADEL, false], ['pickle', SPORT.PICKLEBALL, true]]);
+    expect(lista[0].motivo).toContain(`a partir do nível ${PASSOS[3].label} — o seu é ${PASSOS[1].label}`);
+  });
+
+  it('sem nível declarado no esporte, a vaga cabe — o de pickleball não é usado no lugar', () => {
+    const lista = buildPlayList({ agora, hoje, vagas, nivel: (s) => (s.sport ? null : 4.0) });
+    expect(lista.map((i) => i.cabe)).toEqual([true, true]);
+  });
+});

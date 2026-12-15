@@ -25,6 +25,10 @@ import {
   V2Skeleton,
   V2Surface, V2Page,
 } from '@/v2/ui/primitives';
+import { DEFAULT_SPORT, sportLabel } from '@/core/domain/sports';
+import { useSportFilter } from '@/core/lib/useActiveSport';
+import { SportPicker } from '@/v2/components/sports/SportChips';
+import SportPlayersFinder from '@/v2/components/sports/SportPlayersFinder';
 import { t, fmtNumero } from '@/core/i18n';
 
 const DUPR_TO_ELO_SCALE = 300;
@@ -36,7 +40,30 @@ function compatTone(score) {
   return 'neutral';
 }
 
+/**
+ * A busca é POR ESPORTE (docs/62 §5E): o pickleball parte do ranking (ou do
+ * DUPR), como sempre; os outros, de quem marcou o esporte e do nível declarado
+ * nele. Com um esporte só liberado o seletor não existe e nada muda.
+ */
 export default function V2FindPlayers() {
+  const rotulos = useNavRotulos();
+  const [filtro, setSport] = useSportFilter();
+  const sport = filtro || DEFAULT_SPORT;
+  const seletor = (
+    <SportPicker multiple={false} value={sport} onChange={setSport} label={t('Esporte')} className="mb-6" />
+  );
+  if (sport === DEFAULT_SPORT) return <PickleballPlayers seletor={seletor} />;
+  return (
+    <V2Page>
+      <V2PageIntro title={rotulos.pessoas}
+        subtitle={t('Quem joga {esporte}, pelo nível que cada um declarou no esporte.', { esporte: sportLabel(sport) })} />
+      {seletor}
+      <SportPlayersFinder sport={sport} />
+    </V2Page>
+  );
+}
+
+function PickleballPlayers({ seletor }) {
   const { user, userProfile } = useAuth();
   const rotulos = useNavRotulos();
   const smartOn = true;
@@ -121,6 +148,7 @@ export default function V2FindPlayers() {
     return (
       <V2Page>
         <V2PageIntro title={rotulos.pessoas} subtitle={t('Parceiros e adversários do seu nível, prontos para um jogo.')} />
+        {seletor}
         <V2Skeleton className="h-64 rounded-4xl" />
       </V2Page>
     );
@@ -132,6 +160,7 @@ export default function V2FindPlayers() {
     return (
       <V2Page>
         <V2PageIntro title={rotulos.pessoas} subtitle={t('Parceiros e adversários do seu nível.')} />
+        {seletor}
         <V2Surface>
           <V2ErrorState
             title={t('Não foi possível carregar as sugestões')}
@@ -147,6 +176,7 @@ export default function V2FindPlayers() {
     return (
       <V2Page>
         <V2PageIntro title={rotulos.pessoas} subtitle={t('Parceiros e adversários do seu nível.')} />
+        {seletor}
         <V2Surface>
           <V2EmptyState
             icon={Medal}
@@ -168,6 +198,7 @@ export default function V2FindPlayers() {
           ? t('Compatibilidade calculada pelo seu nível, lado da quadra, cidade e interesses.')
           : t('A leitura parte do seu rating atual para sugerir parcerias coerentes.')}
       />
+      {seletor}
 
       <V2Surface className="mb-8" data-dica="jogadores-filtros">
         <p className="text-sm text-gray-500">

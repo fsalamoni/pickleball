@@ -26,7 +26,7 @@ import { useArenaModules } from '@/modules/arenas/hooks/useArenaModules';
 import { useArenaOpenSlots, useUserWaitlist } from '@/modules/arenas/hooks/useArenaV3';
 import { ARENA_MODULE_ID } from '@/modules/arenas/domain/modules';
 import { openMatchSectionModel } from '@/modules/arenas/domain/openMatchView';
-import { useMyUnifiedLevel } from '@/modules/rating/hooks/useMyUnifiedLevel';
+import { useMyLevelFor } from '@/modules/rating/hooks/useMyLevelFor';
 import { OpenSlotRow, WaitlistCallCard } from './OpenSlotCard';
 import { useOpenSlotActions } from './useOpenSlotActions';
 import { V2ErrorState, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
@@ -41,12 +41,12 @@ export default function ArenaOpenMatchSection({ arena }) {
 
   const slotsQ = useArenaOpenSlots(jogoAberto ? arenaId : null);
   const { data: minhaFila = [] } = useUserWaitlist();
-  const { level } = useMyUnifiedLevel();
+  const { levelFor } = useMyLevelFor();
   const acoes = useOpenSlotActions();
 
   const modelo = useMemo(() => openMatchSectionModel({
-    slots: slotsQ.data || [], uid: user?.uid, level, waitlist: minhaFila,
-  }), [slotsQ.data, user?.uid, level, minhaFila]);
+    slots: slotsQ.data || [], uid: user?.uid, level: levelFor, waitlist: minhaFila,
+  }), [slotsQ.data, user?.uid, levelFor, minhaFila]);
   const naFila = useMemo(
     () => new Set(minhaFila.filter((f) => f.status === 'waiting').map((f) => f.slot_id)),
     [minhaFila],
@@ -63,7 +63,7 @@ export default function ArenaOpenMatchSection({ arena }) {
   const todos = `/arenas/${arenaId}/open-match`;
   const linha = (s, jaEstou) => (
     <OpenSlotRow
-      key={s.id} slot={s} meuNivel={level} jaEstou={jaEstou} naFila={naFila.has(s.id)}
+      key={s.id} slot={s} meuNivel={levelFor} jaEstou={jaEstou} naFila={naFila.has(s.id)}
       semConta={!isAuthenticated} ocupado={acoes.ocupado}
       onEntrar={acoes.onEntrar} onSair={acoes.onSair} onFila={acoes.onFila}
     />

@@ -391,3 +391,9 @@ conferência exclui a própria vaga **e** o próprio dia (`arenaOccupancy(...,
 **Banco:** zero coleção, zero índice, zero regra. Campos opcionais:
 `arena_open_slots.game_day_id`, `court_ids`, `game_format`;
 `game_days.open_slot_id`.
+
+**Esporte (2026-12-15, multi esportes etapa 4):** o jogo aberto diz o esporte
+(`arena_open_slots.sport`, cópia do dia de jogo; pickleball não grava nada) e
+a faixa de nível é a do esporte dele: a peneira usa o nível que o atleta
+declarou naquele esporte, nunca o de pickleball (`useMyLevelFor`,
+`dayLevelScale(vaga)`). Ver `docs/62-MULTI-ESPORTES.md` §5E.

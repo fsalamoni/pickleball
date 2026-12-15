@@ -70,14 +70,14 @@ export function sortSlotsBySchedule(slots = []) {
  * @returns {{ estado: string, vagas: number, motivo?: string }}
  */
 export function slotActionState(slot, {
-  jaEstou = false, naFila = false, level = null, now = Date.now(),
+  jaEstou = false, naFila = false, level = null, fmt = undefined, now = Date.now(),
 } = {}) {
   const vagas = getAvailableSpots(slot);
   if (jaEstou) return { estado: 'sair', vagas };
   const inicio = slotStartMs(slot);
   if (Number.isFinite(inicio) && inicio < now) return { estado: 'encerrado', vagas };
   if (vagas <= 0) return { estado: naFila ? 'na-fila' : 'fila', vagas };
-  const fit = slotLevelFit(slot, level);
+  const fit = slotLevelFit(slot, level, fmt);
   if (!fit.ok) return { estado: 'fora-da-faixa', vagas, motivo: fit.reason };
   return { estado: 'entrar', vagas };
 }

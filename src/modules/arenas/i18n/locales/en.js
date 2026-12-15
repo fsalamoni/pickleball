@@ -1848,4 +1848,5 @@ export default {
   "Esta quadra não recebe o esporte escolhido.": "This court does not take the chosen sport.",
   "Escolha o esporte da reserva.": "Choose the sport for the booking.",
   "Esta quadra não recebe o esporte da reserva.": "This court does not take the booking's sport.",
+  "O jogo já tem partidas — o esporte não muda mais. Encerre e publique outro jogo aberto, se preciso.": "The game already has matches, so the sport can no longer change. Close it and publish another open match if needed.",
 };
