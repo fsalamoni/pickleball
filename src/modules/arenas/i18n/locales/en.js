@@ -1838,4 +1838,8 @@ export default {
   "WhatsApp": "WhatsApp",
   "WhatsApp: {contact_whatsapp}": "WhatsApp: {contact_whatsapp}",
   "White label": "White label",
+  "Areia": "Sand",
+  "Saibro": "Clay",
+  "Grama sintética": "Artificial grass",
+  "Escolha pelo menos um esporte para a quadra.": "Choose at least one sport for the court.",
 };

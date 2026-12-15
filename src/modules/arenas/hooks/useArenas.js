@@ -214,7 +214,17 @@ export function useArenaCourts(arenaId) {
 function useCourtMutation(arenaId) {
   const { user } = useAuth();
   const qc = useQueryClient();
-  return { user, qc, invalidate: () => qc.invalidateQueries({ queryKey: ['arena-courts', arenaId] }) };
+  return {
+    user,
+    qc,
+    invalidate: () => {
+      qc.invalidateQueries({ queryKey: ['arena-courts', arenaId] });
+      // Os esportes da arena são copiados das quadras (`arenas.sports`): a
+      // lista e a página da arena precisam reler a cópia.
+      qc.invalidateQueries({ queryKey: arenaKeys.lista() });
+      qc.invalidateQueries({ queryKey: arenaKeys.arena(arenaId) });
+    },
+  };
 }
 
 export function useCreateCourt(arenaId) {

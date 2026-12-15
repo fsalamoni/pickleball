@@ -28,7 +28,8 @@ import { createAuditLog } from '@/core/services/auditService';
 import { notifyUsers, NOTIFICATION_TYPE } from '@/core/services/notificationService';
 import { ARENA_COLLECTIONS, ARENA_MANAGER_ROLE, REVIEW_TYPE, REVIEW_TYPE_LABELS } from '../domain/constants.js';
 import { normalizeArenaInput } from '../domain/arena.js';
-import { normalizeCourtInput, nextSortOrder, renumberSortOrder } from '../domain/court.js';
+import { normalizeCourtInput, nextSortOrder, renumberSortOrder, arenaSportsFromCourts } from '../domain/court.js';
+import { DEFAULT_SPORT } from '@/core/domain/sports';
 import { normalizeScheduleInput } from '../domain/court_schedule.js';
 import { normalizePriceRule, normalizePriceOverride } from '../domain/pricing.js';
 import { normalizeReviewResponse } from '../domain/review_response.js';
@@ -384,6 +385,31 @@ export async function listArenaCourts(arenaId) {
 }
 
 /**
+ * A cópia dos esportes das quadras no documento da arena (`arenas.sports`,
+ * docs/62 §4): é o que a lista de arenas usa para filtrar por esporte sem ler
+ * as quadras de cada arena. A QUADRA é a fonte; aqui só se copia.
+ *
+ * Só grava quando muda, e nunca cria o campo numa arena só de pickleball
+ * (sem o campo, a arena é de pickleball). Melhor esforço: se falhar, a
+ * quadra já foi salva e a cópia se acerta na próxima alteração de quadra.
+ */
+async function syncArenaSports(arenaId) {
+  if (!db || !arenaId) return;
+  try {
+    const ref = doc(db, COL.arenas, arenaId);
+    const [courts, snap] = await Promise.all([listArenaCourts(arenaId), getDoc(ref)]);
+    if (!snap.exists()) return;
+    const next = arenaSportsFromCourts(courts);
+    const atual = snap.data().sports;
+    if (!Array.isArray(atual) && next.join() === DEFAULT_SPORT) return;
+    if (Array.isArray(atual) && atual.join() === next.join()) return;
+    await updateDoc(ref, { sports: next });
+  } catch (err) {
+    logger.info('Esportes da arena não copiados agora', { err: err?.code || err?.message });
+  }
+}
+
+/**
  * Cria uma quadra nova em uma arena. Valida input, escolhe sort_order
  * automático (max+1), faz audit log. Lança erro se input inválido.
  */
@@ -409,6 +435,7 @@ export async function createArenaCourt(arenaId, input, actor) {
     actor,
     details: { arena_id: arenaId, court_id: ref.id, name: value.name },
   });
+  await syncArenaSports(arenaId);
   return ref.id;
 }
 
@@ -428,6 +455,7 @@ export async function updateArenaCourt(courtId, input, actor) {
     actor,
     details: { court_id: courtId, arena_id: input.arena_id, name: value.name },
   });
+  await syncArenaSports(input.arena_id);
 }
 
 /**
@@ -446,6 +474,7 @@ export async function deleteArenaCourt(courtId, actor) {
     actor,
     details: { court_id: courtId, arena_id: arenaId },
   });
+  await syncArenaSports(arenaId);
 }
 
 /**

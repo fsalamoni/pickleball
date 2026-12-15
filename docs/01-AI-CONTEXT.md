@@ -214,6 +214,12 @@ esses `if` tela a tela é dívida declarada. Guarda: `flagsIncorporadas.test.js`
 Agrupamento do painel: `featureFlagGroups.js`. **Nova funcionalidade: flag nova,
 default OFF, aditiva.** Contagem atual: `docs/46-INVENTARIO.md` §8.
 
+**Esportes** (2026-12-15): a plataforma passa a receber outros esportes de
+raquete, cada um atrás da sua flag `sport_*` (grupo "Esportes" do painel). O
+catálogo é `src/core/domain/sports.js` e documento sem esporte gravado é de
+pickleball. A implementação é por etapas; o que cada flag libera hoje está em
+`docs/62-MULTI-ESPORTES.md`.
+
 ## 10. Build, testes e deploy
 
 ```bash

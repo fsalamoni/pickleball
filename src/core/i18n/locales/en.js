@@ -3,4 +3,18 @@ export default {
   'Idioma: {idioma}. Trocar idioma': 'Language: {idioma}. Change language',
   'Fica salvo neste aparelho. A página recarrega ao trocar. O que as pessoas escrevem (nomes, descrições, mensagens) não é traduzido.':
     'Saved on this device. The page reloads when you switch. What people write (names, descriptions, messages) is not translated.',
+  "Pickleball": "Pickleball",
+  "Beach tennis": "Beach tennis",
+  "Tênis": "Tennis",
+  "Padel": "Padel",
+  "Badminton": "Badminton",
+  "Tênis de mesa": "Table tennis",
+  "Squash": "Squash",
+  "Esporte — Beach tennis": "Sport — Beach tennis",
+  "Esporte — Tênis": "Sport — Tennis",
+  "Esporte — Padel": "Sport — Padel",
+  "Esporte — Badminton": "Sport — Badminton",
+  "Esporte — Tênis de mesa": "Sport — Table tennis",
+  "Esporte — Squash": "Sport — Squash",
+  "Libera este esporte na plataforma, além do pickleball. Hoje: quem gere uma arena marca quais quadras recebem o esporte (uma quadra pode receber mais de um), a página da arena mostra os esportes de cada quadra e a lista de arenas ganha o filtro por esporte. Reserva, jogos, torneios e ranking do esporte entram nas próximas etapas. Desligada, o esporte deixa de ser oferecido; o que já foi marcado com ele continua aparecendo.": "Makes this sport available on the platform, alongside pickleball. Today: whoever manages an arena marks which courts take the sport (one court can take more than one), the arena page shows the sports of each court and the arena list gets a filter by sport. Booking, games, tournaments and ranking for the sport come in the next stages. When off, the sport is no longer offered; whatever was already marked with it keeps showing.",
 };

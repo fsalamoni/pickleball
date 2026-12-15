@@ -22,7 +22,10 @@ import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AlertTriangle, ChevronDown, ChevronUp, Clock, Pencil, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/core/lib/utils';
-import { normalizeCourtInput, COURT, nextSortOrder, sortCourts } from '@/modules/arenas/domain/court';
+import { normalizeCourtInput, COURT, nextSortOrder, sortCourts, surfaceChoices } from '@/modules/arenas/domain/court';
+import { sportsOf } from '@/core/domain/sports';
+import { useSports } from '@/core/lib/useSports';
+import { SportBadges, SportPicker } from '@/v2/components/sports/SportChips';
 import { courtScheduleStatus, courtsWithoutSchedule } from '@/modules/arenas/domain/court_schedule';
 import {
   useArenaCourts, useArenaCourtSchedules, useCreateCourt, useUpdateCourt, useDeleteCourt,
@@ -34,12 +37,10 @@ import { V2Badge, V2Button, V2ErrorState, V2Field, V2Input, V2Select, V2Surface,
 import { t, tn, tk } from '@/core/i18n';
 
 const COURT_TYPE_OPTIONS = Object.entries(COURT.TYPE_LABELS).map(([value, label]) => ({ value, label }));
-const SURFACE_TYPE_OPTIONS = [
-  { value: '', label: tk('Não informado') },
-  ...Object.entries(COURT.SURFACE_LABELS).map(([value, label]) => ({ value, label })),
-];
+const SEM_PISO = { value: '', label: tk('Não informado') };
 
 function CourtForm({ initial = {}, onCancel, onSubmit, busy }) {
+  const { choicesFor } = useSports();
   const [form, setForm] = useState({
     name: initial.name || '',
     court_type: initial.court_type || 'outdoor',
@@ -47,16 +48,26 @@ function CourtForm({ initial = {}, onCancel, onSubmit, busy }) {
     is_active: initial.is_active !== false,
     notes: initial.notes || '',
     sort_order: initial.sort_order ?? '',
+    sports: sportsOf(initial),
   });
   const [errors, setErrors] = useState({});
+  // O seletor de esportes só existe quando há o que escolher: mais de um
+  // esporte liberado, ou a quadra já é de outro esporte (docs/62). Sem ele, o
+  // formulário não manda `sports` e o campo da quadra não é tocado.
+  const escolheEsporte = choicesFor(sportsOf(initial)).length > 1;
+  // Os pisos são os dos esportes marcados (só pickleball = a lista de sempre).
+  const pisos = [SEM_PISO, ...surfaceChoices(form.sports, form.surface_type)
+    .map((value) => ({ value, label: COURT.SURFACE_LABELS[value] }))];
   const setField = (key) => (e) => {
     const v = e?.target ? e.target.value : e;
     setForm((p) => ({ ...p, [key]: v }));
   };
   const handleSubmit = (e) => {
     e?.preventDefault?.();
+    const { sports, ...resto } = form;
     const { valid, errors: errs, value } = normalizeCourtInput({
-      ...form,
+      ...resto,
+      ...(escolheEsporte ? { sports } : {}),
       sort_order: form.sort_order === '' ? undefined : Number(form.sort_order),
     });
     if (!valid) { setErrors(errs); return; }
@@ -64,6 +75,16 @@ function CourtForm({ initial = {}, onCancel, onSubmit, busy }) {
   };
   return (
     <form onSubmit={handleSubmit} className="space-y-3 rounded-2xl border border-gray-100 bg-paper p-4">
+      {escolheEsporte && (
+        <V2Field
+          label={t('Esportes desta quadra')}
+          required
+          error={errors.sports}
+          hint={t('Marque todos os esportes que se jogam nela. A mesma quadra pode receber mais de um.')}
+        >
+          <SportPicker label={t('Esportes desta quadra')} value={form.sports} onChange={setField('sports')} />
+        </V2Field>
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <V2Field label={t('Nome da quadra')} required error={errors.name}>
           <V2Input value={form.name} onChange={setField('name')} placeholder={t('Ex.: Quadra 1, Coberta A')} maxLength={60} />
@@ -72,7 +93,7 @@ function CourtForm({ initial = {}, onCancel, onSubmit, busy }) {
           <V2Select value={form.court_type} onChange={setField('court_type')} options={COURT_TYPE_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))} />
         </V2Field>
         <V2Field label={t('Superfície')} error={errors.surface_type}>
-          <V2Select value={form.surface_type} onChange={setField('surface_type')} options={SURFACE_TYPE_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))} />
+          <V2Select value={form.surface_type} onChange={setField('surface_type')} options={pisos.map((o) => ({ ...o, label: t(o.label) }))} />
         </V2Field>
         <V2Field label={t('Ordem')} hint={t('Menor aparece primeiro. Deixe vazio para automático.')}>
           <V2Input
@@ -300,6 +321,7 @@ export default function V2CourtsTab({ arena }) {
                     </span>
                     {inactive && <V2Badge tone="neutral">{t('Inativa')}</V2Badge>}
                   </div>
+                  <SportBadges sports={sportsOf(c)} className="mt-1" />
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-gray-500">
                     <span>{t(COURT.TYPE_LABELS[c.court_type] || c.court_type || '')}</span>
                     {c.surface_type && <span>· {t(COURT.SURFACE_LABELS[c.surface_type] || '')}</span>}
@@ -360,7 +382,7 @@ export default function V2CourtsTab({ arena }) {
 
       {editing && (
         <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 p-4 sm:items-center" onClick={() => setEditing(null)}>
-          <div className="w-full max-w-2xl rounded-3xl bg-paper-pure p-4 sm:p-6" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-paper-pure p-4 sm:p-6" onClick={(e) => e.stopPropagation()}>
             <h3 className="mb-3 font-display text-lg font-bold text-ink">{t('Editar quadra')}</h3>
             <CourtForm
               initial={editing}

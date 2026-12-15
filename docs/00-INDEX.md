@@ -74,6 +74,8 @@ Tabela "mudei X → atualizo Y" em [§8](#8-mudei-x--atualizo-y).
 
 **Liga (ao lado do torneio, sem misturar):** [`57` ligas](./57-LIGAS.md) — temporada com rodadas no calendário, divisões por DUPR e classificação; cinco flags `leagues_*`.
 
+**Multi esportes (todas as áreas):** [`62` multi esportes de raquete](./62-MULTI-ESPORTES.md) — catálogo de esportes, uma flag por esporte (`sport_*`), o que já sabe de esporte e as etapas que faltam.
+
 **Arena:** [`08` roadmap](./08-ARENA-ROADMAP.md) · [`23` calendário e reserva](./23-ARENA-CALENDARIO-E-RESERVA.md) · [`24-MODULOS-DE-ARENA/`](./24-MODULOS-DE-ARENA/00-INDEX.md) (matchmaking, membros, marketing, operações, aulas, PDV, chegada/totem, integração) · [`10-ARENA-V3/`](./10-ARENA-V3/00-INDEX.md) (histórico e referência do V3).
 
 **Atleta e comunidade:** [`29` início e divulgação](./29-INICIO-PERSONALIZADO-E-DIVULGACAO.md) · [`31` início sob medida](./31-INICIO-SOB-MEDIDA.md) · [`34` minha região](./34-MINHA-REGIAO.md) · [`33` cadastro essencial](./33-CADASTRO-ESSENCIAL.md) · [`36` notificações](./36-NOTIFICACOES.md) · [`49` avisos por e-mail, WhatsApp, SMS e push](./49-AVISOS-POR-EMAIL-E-CELULAR.md) · [`50` federações](./50-FEDERACAO.md) · [`52` clube como associação](./52-CLUBE-ASSOCIACAO.md) · [`51` DUPR](./51-DUPR.md) · [`38` gamificação V2](./38-GAMIFICACAO-V2.md) · [`41` Minha área](./41-MINHA-AREA.md) · [`54` Carreira](./54-CARREIRA-DO-ATLETA.md) · [`58` avatar em 3D](./58-AVATARES.md) · [`59` eventos (descrição formatada, mural, convite, financeiro)](./59-EVENTOS.md).
@@ -122,6 +124,7 @@ Tabela "mudei X → atualizo Y" em [§8](#8-mudei-x--atualizo-y).
 | Liga (formato, divisão, rodada, placar, quem cria) | `57-LIGAS.md` + `src/modules/leagues/README.md`; a regra do domínio nos DOIS lados (`functions/leaguePolicy.js`, paridade); coleção nova debaixo de `leagues/` também na exclusão (`coletarLigas`) e na exportação |
 | Exceção de formato do torneio (Americano com jogo de complemento) | `61-SUGESTAO-E-EXCECOES.md` + `26` §16; a classificação só por `complementSkip`, o aviso por `ExceptionBadge`/`ExceptionNote` |
 | Sugestão de modalidades (motor `modules/planner`, tela do evento) | `61-SUGESTAO-E-EXCECOES.md` §12 + `src/modules/planner/README.md` + `59` §12.4a |
+| Esporte (catálogo, flag `sport_*`, algo que passa a saber de esporte) | `62-MULTI-ESPORTES.md` (a seção da etapa e o quadro "o que ainda é só de pickleball") + a descrição das flags (`SPORT_FLAG_DESCRIPTION`); id de esporte só no catálogo (guarda `multiEsportes`) |
 | Padrão de código, fluxo de trabalho, deploy | `02-STANDARDS.md` / `03-WORKFLOW.md` e `CLAUDE.md` |
 | Fronteira entre camadas ou módulos (imports) | `04-ARCHITECTURE.md` §1.1a; o guarda `fronteirasDeModulos` reprova o que cruzar |
 | Entrega que vale registrar como história | uma entrada em `HISTORICO-POR-ONDA.md` |

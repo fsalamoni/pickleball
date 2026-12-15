@@ -271,6 +271,23 @@ export const FEATURE_FLAG = Object.freeze({
    */
   EVENT_GAMES: 'event_games',
 
+  /**
+   * ESPORTES (docs/62): a plataforma recebe outros esportes de raquete além
+   * do pickleball — uma conta, um banco, o esporte como informação a mais em
+   * quadra, jogo, torneio e ranking. UMA flag por esporte (decisão do dono,
+   * 2026-12-15); o pickleball não tem flag. O catálogo é
+   * `core/domain/sports.js` (`SPORT_META[id].flag`). Sem esporte gravado =
+   * pickleball: nada é migrado. Com todas desligadas, nada muda na tela. A
+   * flag tira a opção de ESCOLHER o esporte; o que já foi gravado com ele
+   * continua aparecendo e funcionando.
+   */
+  SPORT_BEACH_TENNIS: 'sport_beach_tennis',
+  SPORT_TENNIS: 'sport_tennis',
+  SPORT_PADEL: 'sport_padel',
+  SPORT_BADMINTON: 'sport_badminton',
+  SPORT_TABLE_TENNIS: 'sport_table_tennis',
+  SPORT_SQUASH: 'sport_squash',
+
 });
 /**
  * Funcionalidades INCORPORADAS (2026-10-10): eram flags, estavam ligadas em
@@ -652,8 +669,20 @@ export const PERMANENT_FEATURES_ON = Object.freeze(
   Object.fromEntries(Object.values(PERMANENT_FEATURE).map((key) => [key, true])),
 );
 
+/**
+ * O que a flag de um esporte faz HOJE — o mesmo texto para os seis, reescrito
+ * a cada etapa publicada do plano de multi esportes (docs/62 §3 e §7).
+ */
+const SPORT_FLAG_DESCRIPTION =tk('Libera este esporte na plataforma, além do pickleball. Hoje: quem gere uma arena marca quais quadras recebem o esporte (uma quadra pode receber mais de um), a página da arena mostra os esportes de cada quadra e a lista de arenas ganha o filtro por esporte. Reserva, jogos, torneios e ranking do esporte entram nas próximas etapas. Desligada, o esporte deixa de ser oferecido; o que já foi marcado com ele continua aparecendo.');
+
 /** Metadados de exibição para o painel de flags (admin master). */
 export const FEATURE_FLAG_META = Object.freeze({
+  [FEATURE_FLAG.SPORT_BEACH_TENNIS]: { label: tk('Esporte — Beach tennis'), description: SPORT_FLAG_DESCRIPTION },
+  [FEATURE_FLAG.SPORT_TENNIS]: { label: tk('Esporte — Tênis'), description: SPORT_FLAG_DESCRIPTION },
+  [FEATURE_FLAG.SPORT_PADEL]: { label: tk('Esporte — Padel'), description: SPORT_FLAG_DESCRIPTION },
+  [FEATURE_FLAG.SPORT_BADMINTON]: { label: tk('Esporte — Badminton'), description: SPORT_FLAG_DESCRIPTION },
+  [FEATURE_FLAG.SPORT_TABLE_TENNIS]: { label: tk('Esporte — Tênis de mesa'), description: SPORT_FLAG_DESCRIPTION },
+  [FEATURE_FLAG.SPORT_SQUASH]: { label: tk('Esporte — Squash'), description: SPORT_FLAG_DESCRIPTION },
   [FEATURE_FLAG.GAMEDAY_MEXICANO]: {
     label: tk('Dia de jogo — Mexicano'),
     description: tk('Oferece o Mexicano entre os formatos do dia de jogo: na criação, na troca de formato e no sorteio, no atleta, na arena, no clube e no jogo aberto. Desligada, a opção some daqui para frente — os dias já criados como Mexicano continuam funcionando normalmente.'),

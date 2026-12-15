@@ -47,6 +47,9 @@ import { groupRulesByCategory } from '@/modules/arenas/domain/arena_rules';
 import { V2Badge, V2Button, V2EmptyState, V2Skeleton, V2Surface, V2ErrorState, V2BackLink, V2Page, TITLE_TYPE } from '@/v2/ui/primitives';
 import { t, tn } from '@/core/i18n';
 import { OrgAffiliationBadges } from '@/v2/components/federations/FedTags';
+import { COURT } from '@/modules/arenas/domain/court';
+import { sportsOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 
 
 // O banner de campanha (desenho, modelos, especificação) pesa ~25 kB: vem sob
@@ -199,6 +202,7 @@ function V2ArenaDetailContent({ arenaId, user, arena, managed, bookings, isLoadi
             )}
             {arena.court_count > 0 && <V2Badge tone="neutral"><Trophy className="h-3 w-3" /> {t('{n} quadra(s)', { n: arena.court_count })}</V2Badge>}
             {arena.hours && <V2Badge tone="neutral"><Clock className="h-3 w-3" /> {arena.hours}</V2Badge>}
+            <SportBadges sports={sportsOf(arena)} tone="acid" />
             <OrgAffiliationBadges kind="arena" orgId={arena.id} />
           </div>
 
@@ -567,11 +571,6 @@ function ArenaCourtsSection({ arenaId }) {
   const { data: courts = [], isLoading } = useArenaCourts(arenaId);
   if (isLoading) return null;
   if (courts.length === 0) return null;
-  const COURT_TYPE_LABEL = {
-    indoor: 'Coberta',
-    outdoor: 'Descoberta',
-    covered: 'Semi-coberta',
-  };
   return (
     <V2Surface className="mt-6">
       <h3 className="font-display text-base font-bold text-ink">{t('Quadras')}</h3>
@@ -582,9 +581,10 @@ function ArenaCourtsSection({ arenaId }) {
             <div>
               <p className="font-bold text-ink">{c.name}</p>
               <p className="text-xs text-gray-500">
-                {COURT_TYPE_LABEL[c.court_type] || c.court_type}
-                {c.surface_type ? ` · ${c.surface_type}` : ''}
+                {COURT.TYPE_LABELS[c.court_type] ? t(COURT.TYPE_LABELS[c.court_type]) : c.court_type}
+                {COURT.SURFACE_LABELS[c.surface_type] ? ` · ${t(COURT.SURFACE_LABELS[c.surface_type])}` : ''}
               </p>
+              <SportBadges sports={sportsOf(c)} className="mt-1.5" />
               {c.notes && <p className="mt-1 text-xs text-gray-500">{c.notes}</p>}
             </div>
             {c.is_active === false && <V2Badge tone="neutral">{t('Inativa')}</V2Badge>}

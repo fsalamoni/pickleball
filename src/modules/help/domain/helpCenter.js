@@ -59,6 +59,7 @@
  */
 
 import { t, tk } from '@/core/i18n';
+import { SPORT_FLAGS } from '@/core/domain/sports';
 
 /** Ids das seções. São endereço — ver o cabeçalho. */
 export const HELP_SECTION = Object.freeze({
@@ -2591,6 +2592,26 @@ const ARENA = {
           tk('REGRAS — antecedência mínima, política de cancelamento, o que está incluído.'),
         ),
         tip(tk('Regras escritas com clareza evitam a maior parte dos atritos. Quem lê antes reclama menos depois.')),
+      ],
+    },
+    {
+      // Só aparece com pelo menos um esporte além do pickleball liberado (docs/62).
+      id: 'esportes-da-quadra',
+      flags: [...SPORT_FLAGS],
+      title: tk('Esportes de cada quadra'),
+      summary: tk('Diga quais esportes se jogam em cada quadra da arena.'),
+      keywords: ['esporte', 'esportes', 'beach tennis', 'tênis', 'tênis de mesa', 'areia', 'saibro', 'quadra', 'mesa', 'piso'],
+      blocks: [
+        p(tk('Além do pickleball, a plataforma recebe outros esportes de raquete: beach tennis, tênis, padel, badminton, tênis de mesa e squash. Cada um aparece quando a plataforma o libera. Na arena, o primeiro passo é dizer em quais quadras cada esporte se joga.')),
+        steps(
+          tk('Abra a Central da arena e vá em "Estrutura e preços", aba QUADRAS.'),
+          tk('Crie uma quadra ou toque no lápis de uma que já existe.'),
+          tk('Em "Esportes desta quadra", marque todos os esportes que se jogam nela. A mesma quadra pode receber mais de um.'),
+          tk('Escolha o PISO. A lista mostra os pisos dos esportes marcados, como areia para o beach tennis e saibro para o tênis.'),
+          tk('Salve. A página da arena passa a mostrar os esportes de cada quadra, e a arena aparece no filtro por esporte da lista de arenas.'),
+        ),
+        tip(tk('Quadra que você não marcou continua sendo de pickleball. Nada do que já estava cadastrado muda sozinho.')),
+        warn(tk('Se a plataforma deixar de oferecer um esporte, o que você já marcou continua aparecendo. Só não dá para marcar esse esporte em quadras novas.')),
       ],
     },
     {

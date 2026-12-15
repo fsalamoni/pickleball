@@ -1,0 +1,227 @@
+# 62 — Multi esportes de raquete
+
+> Pedido do dono em 2026-12-15. A plataforma nasceu só de pickleball e passa a
+> receber outros esportes de raquete: **beach tennis, tênis, padel, badminton,
+> tênis de mesa e squash**. Decisões dele: uma conta e um banco para todos os
+> esportes; a marca continua PickleRush; **cada esporte é liberado pela sua
+> própria flag**; o nível de cada esporte segue o método e os nomes do esporte;
+> o Centro de Treino e o DUPR ficam só no pickleball.
+>
+> A implementação é por etapas (§7). **Este documento descreve o que o código
+> faz hoje**, e a seção de cada etapa entra quando a etapa é publicada.
+>
+> **O que existe hoje (etapa 1).** O catálogo de esportes, uma flag por
+> esporte no painel do admin, a quadra que diz quais esportes recebe (com os
+> pisos de cada esporte), os esportes na página da arena e o filtro por esporte
+> na lista de arenas. Reserva, jogos, torneios, ligas, níveis e ranking por
+> esporte **ainda não existem**: seguem só de pickleball.
+
+## 1. As regras de ouro
+
+Valem para todas as etapas. As quatro primeiras têm guarda ou teste hoje.
+
+1. **Sem esporte gravado = pickleball.** Nada do que já existe é migrado.
+   Quem lê pergunta a `sportOf(doc)` / `sportsOf(doc)`, que respondem
+   pickleball quando o campo falta.
+2. **Com todas as flags de esporte desligadas, nada muda na tela.** Nenhum
+   seletor, nenhum selo, nenhum filtro, nenhum campo novo gravado.
+3. **A flag tira a opção de ESCOLHER, nunca esconde o que está gravado.**
+   Esporte desligado depois de usado continua aparecendo onde foi marcado; só
+   deixa de ser oferecido em coisa nova. É a mesma regra dos formatos de dia
+   de jogo (`docs/25` §10).
+4. **Fonte única.** Os ids dos esportes só são escritos em
+   `src/core/domain/sports.js`; o resto do código usa `SPORT.X`.
+5. **Os esportes nunca se misturam** em ranking, nível e estatística (vale a
+   partir da etapa 7; hoje só o pickleball tem ranking).
+6. **Cada esporte fala a sua língua**: categoria, classe ou rating por letra;
+   "mesa" no tênis de mesa; games e sets onde o esporte conta assim (a partir
+   das etapas 3 e 5).
+7. **Só do pickleball**: DUPR, Centro de Treino e controle de linhas por
+   câmera.
+
+## 2. O catálogo (`src/core/domain/sports.js`)
+
+Lógica pura, com teste (`sports.test.js`).
+
+| Id gravado | Nome | Flag | Onde se joga |
+|---|---|---|---|
+| `pickleball` | Pickleball | nenhuma (sempre ligado) | quadra |
+| `beach_tennis` | Beach tennis | `sport_beach_tennis` | quadra |
+| `tennis` | Tênis | `sport_tennis` | quadra |
+| `padel` | Padel | `sport_padel` | quadra |
+| `badminton` | Badminton | `sport_badminton` | quadra |
+| `table_tennis` | Tênis de mesa | `sport_table_tennis` | mesa |
+| `squash` | Squash | `sport_squash` | quadra |
+
+**Os ids são gravados no banco: nunca renomeie.** Esporte novo entra no fim de
+`SPORT` e de `SPORT_META`, com a sua flag.
+
+| Função | Para quê |
+|---|---|
+| `sportOf(doc)` | o esporte de um documento com campo `sport` (ausente = pickleball) |
+| `sportsOf(doc)` | os esportes de um documento com `sports[]` (ausente ou vazio = pickleball); id que o código não conhece continua na lista, no fim |
+| `normalizeSports(lista)` | só os conhecidos, sem repetição, na ordem do catálogo. É o que se GRAVA |
+| `enabledSports(flags)` | os liberados na plataforma: o pickleball e os de flag ligada |
+| `sportChoices(flags, atuais)` | o que um seletor oferece: os liberados mais os que a coisa já tem (regra 3) |
+| `showsSports(flags, esportes)` | a tela fala de esporte? Só com mais de um liberado, ou quando a coisa mostrada não é só de pickleball (regra 2) |
+| `sportLabel(id)` | o nome no idioma da pessoa |
+| `SPORT_FLAGS` | as flags dos esportes, na ordem do catálogo |
+
+Na tela, o hook é `useSports()` (`src/core/lib/useSports.js`): `enabled`,
+`multi`, `choicesFor(atuais)` e `shows(esportes)`, já com as flags do momento.
+
+## 3. As flags
+
+Seis flags em `FEATURE_FLAG`, todas **desligadas por padrão**, no grupo
+**Esportes** de Painel admin → Funcionalidades (o primeiro da lista):
+`sport_beach_tennis`, `sport_tennis`, `sport_padel`, `sport_badminton`,
+`sport_table_tennis`, `sport_squash`.
+
+Cada flag libera UM esporte, e elas não dependem umas das outras. A descrição
+que o admin lê (`SPORT_FLAG_DESCRIPTION` em `featureFlags.js`) diz o que a flag
+libera **hoje** e é reescrita a cada etapa publicada.
+
+## 4. A quadra diz quais esportes recebe
+
+Campo novo, **opcional**: `arena_courts.sports[]` (ids do catálogo). Uma quadra
+pode receber mais de um esporte, por exemplo uma quadra de areia com beach
+tennis, ou um ginásio com pickleball e badminton. Quadra sem o campo é de
+pickleball.
+
+- **Formulário** (`V2CourtsTab`, Central da arena → Estrutura e preços →
+  Quadras): o campo "Esportes desta quadra" (`SportPicker`) só aparece quando
+  há mais de uma opção, isto é, com pelo menos uma flag de esporte ligada ou
+  quando a quadra já tem outro esporte gravado. Sem o campo na tela, o
+  formulário **não grava** `sports`.
+- **Validação** (`normalizeCourtInput`, `arenas/domain/court.js`): quando a
+  tela manda `sports`, a lista é normalizada e não pode ficar vazia ("Escolha
+  pelo menos um esporte para a quadra").
+- **Pisos** (`surfaceChoices(esportes, pisoAtual)`): a lista de pisos é a dos
+  esportes marcados, mais o piso que a quadra já tem. Entraram três pisos:
+  `sand` (areia), `clay` (saibro) e `synthetic_grass` (grama sintética). Com a
+  quadra só de pickleball, os pisos são os quatro de sempre, na mesma ordem.
+
+| Esporte | Pisos oferecidos |
+|---|---|
+| Pickleball | concreto, sintético, madeira, asfalto |
+| Beach tennis | areia |
+| Tênis | concreto, sintético, asfalto, saibro, grama sintética |
+| Padel | concreto, grama sintética |
+| Badminton | sintético, madeira |
+| Tênis de mesa | concreto, sintético, madeira |
+| Squash | madeira |
+
+- **Na lista de quadras e na página da arena** (`ArenaCourtsSection`), cada
+  quadra mostra os seus esportes (`SportBadges`). A seção da página pública
+  passou a usar os rótulos traduzidos de tipo e piso de `COURT` (antes
+  mostrava o id do piso cru, sem tradução).
+
+### 4.1 A cópia no documento da arena
+
+`arenas.sports[]` (opcional) é a **cópia** dos esportes das quadras ativas
+(`arenaSportsFromCourts`; sem quadra ativa, os de todas). Existe para a lista
+de arenas filtrar por esporte sem ler as quadras de cada arena.
+
+- A QUADRA é a fonte. Quem grava a cópia é o serviço
+  (`syncArenaSports` em `arenaService.js`), depois de criar, editar ou excluir
+  uma quadra.
+- Só grava quando muda, e **nunca cria o campo numa arena só de pickleball**.
+- É melhor esforço: se a cópia falhar, a quadra já foi salva e a cópia se
+  acerta na próxima alteração de quadra.
+- **Zero regra nova.** As regras de `arena_courts` e de `arenas` não têm lista
+  fechada de campos, e quem gere a arena já pode atualizar os dois documentos.
+
+## 5. A lista de arenas
+
+`V2Arenas` ganhou o filtro "Filtrar por esporte" (`SportPicker` em modo de
+uma escolha, com "Todos os esportes") e o selo dos esportes em cada cartão. Os
+dois só aparecem pela regra 2: com as flags desligadas e todas as arenas de
+pickleball, a lista é a de antes. O filtro soma com a busca e com a cidade, e
+o estado vazio oferece limpar os três.
+
+## 6. As peças de tela (`src/v2/components/sports/SportChips.jsx`)
+
+| Peça | Uso |
+|---|---|
+| `SportPicker` | escolher esportes: vários (`multiple`, padrão) ou um só, com a opção "todos" (`allLabel`). Não desenha nada com menos de duas opções |
+| `SportBadges` | os esportes de uma coisa, como selos. Não desenha nada quando a tela não precisa falar de esporte (`shows`) |
+
+Toda tela que escolher ou mostrar esporte usa estas duas peças. Nunca escreva
+outra lista de esportes numa tela.
+
+## 7. As etapas
+
+| # | Etapa | Situação |
+|---|---|---|
+| 1 | Fundação (catálogo, flags) e quadras | **publicada** (este documento) |
+| 2 | Reserva por esporte | a fazer |
+| 3 | Atleta: esportes que joga, nível por esporte e esporte ativo | a fazer |
+| 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | a fazer |
+| 5 | Placar de cada esporte (games e sets) | a fazer |
+| 6 | Torneio e liga | a fazer |
+| 7 | Ranking e desempenho por esporte | a fazer |
+| 8 | Professor, clube e federação | a fazer |
+| 9 | Lojas, divulgação e busca | a fazer |
+| 10 | Textos, ajuda e documentos legais | a fazer |
+| 11 | Revisão geral | a fazer |
+
+**O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** a
+reserva (não pergunta o esporte), o dia de jogo, o jogo aberto, o torneio, a
+liga, o nível e o cadastro do atleta, os rankings, o professor, o clube, a
+federação, o Mercado e os textos gerais da plataforma. Ligar uma flag hoje
+serve para as arenas começarem a marcar as quadras.
+
+## 8. Dados
+
+| Onde | Campo | Tipo | Observação |
+|---|---|---|---|
+| `arena_courts/{id}` | `sports` | lista de ids | opcional; ausente = pickleball |
+| `arena_courts/{id}` | `surface_type` | texto | três valores novos: `sand`, `clay`, `synthetic_grass` |
+| `arenas/{id}` | `sports` | lista de ids | opcional; cópia derivada das quadras; ausente = pickleball |
+
+Nenhuma coleção nova, nenhum índice, nenhuma regra, nenhuma Cloud Function.
+Nada do que existia foi migrado.
+
+## 9. Guardas e testes
+
+- `src/core/guards/multiEsportes.test.js`: nenhum arquivo fora do catálogo
+  escreve o id de um esporte; ninguém escreve `.sport ||` / `.sports ??` nem
+  compara `.sport === '…'` (a leitura é `sportOf`/`sportsOf`); o grupo
+  "Esportes" do painel tem exatamente as flags do catálogo; toda flag
+  `sport_*` é de um esporte do catálogo.
+- `src/core/domain/sports.test.js`: as regras 1 a 3.
+- `src/modules/arenas/domain/court.test.js`: esportes e pisos da quadra, a
+  cópia da arena.
+- `src/v2/components/arenas/V2CourtsTab.runtime.test.jsx`: com as flags
+  desligadas o formulário é o de antes e não grava `sports`; com uma ligada o
+  seletor aparece e grava; sem esporte marcado não salva; esporte gravado
+  aparece mesmo com a flag desligada.
+- `tests/rules/multiEsportes.rules.test.js` (emulador): quem gere a arena,
+  dono ou não, grava `sports` na quadra e na arena com as regras de hoje; o
+  atleta não. É a prova de que a etapa 1 não precisou de regra nova.
+- `tests/e2e/esportes.spec.js` (navegador de verdade, `@emuladores`): o gestor
+  marca o esporte da quadra, a arena entra no filtro da lista e, com a flag
+  desligada de novo, o filtro some e o esporte gravado continua na página.
+
+## 10. Ajuda
+
+Artigo "Esportes de cada quadra" (parte Arena da Central de Ajuda), que
+aparece com qualquer uma das flags de esporte ligada.
+
+## 11. Fontes da pesquisa
+
+Pontuação e categorias consultadas para o plano (as regras de cada esporte
+entram no código nas etapas 3 e 5, e são reconferidas no documento oficial
+antes de programar):
+
+- Beach tennis: regulamento de beach tennis da Federação Paulista de Tênis
+  (2025), regras do beach tennis da Federação Paranaense (2023) e o
+  regulamento do ITF Beach Tennis World Tour 2026.
+- Tênis (classes): regulamento de torneios abertos da Federação Paulista de
+  Tênis (2026) e regulamento geral da Federação Paranaense de Tênis.
+- Padel: regras do padel da FIP (dezembro de 2025, com o "star point") e as
+  categorias amadoras do Campeonato Brasileiro (COBRAPA).
+- Badminton: BWF, sistema 3×15 aprovado em abril de 2026; séries da CBBd.
+- Tênis de mesa: Manual da CBTM 2026 (rating por letra).
+- Squash: WSF (pontuação PAR até 11) e o regulamento da Federação de Squash
+  do Paraná (2025), para as classes.

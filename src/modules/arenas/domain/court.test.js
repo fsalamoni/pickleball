@@ -11,8 +11,56 @@ import {
   activeCourts,
   renumberSortOrder,
   nextSortOrder,
+  surfaceChoices,
+  arenaSportsFromCourts,
   COURT,
 } from './court.js';
+
+describe('esportes da quadra (docs/62)', () => {
+  it('⭐ formulário sem o seletor não toca o campo: a quadra segue de pickleball sem nada gravado', () => {
+    const { valid, value } = normalizeCourtInput({ name: 'Quadra 1' });
+    expect(valid).toBe(true);
+    expect('sports' in value).toBe(false);
+  });
+
+  it('grava só esportes conhecidos, na ordem do catálogo', () => {
+    const { valid, value } = normalizeCourtInput({ name: 'Q', sports: ['tennis', 'frescobol', 'pickleball'] });
+    expect(valid).toBe(true);
+    expect(value.sports).toEqual(['pickleball', 'tennis']);
+  });
+
+  it('com o seletor na tela, quadra sem esporte é erro', () => {
+    const { valid, errors } = normalizeCourtInput({ name: 'Q', sports: [] });
+    expect(valid).toBe(false);
+    expect(errors.sports).toBeTruthy();
+  });
+
+  it('aceita os pisos dos outros esportes', () => {
+    expect(normalizeCourtInput({ name: 'Areia 1', surface_type: 'sand' }).valid).toBe(true);
+    expect(normalizeCourtInput({ name: 'Saibro', surface_type: 'clay' }).valid).toBe(true);
+  });
+
+  it('⭐ só pickleball: os pisos oferecidos são os quatro de sempre, na ordem de sempre', () => {
+    expect(surfaceChoices(['pickleball'])).toEqual(['concrete', 'synthetic', 'wood', 'asphalt']);
+    expect(surfaceChoices([])).toEqual(['concrete', 'synthetic', 'wood', 'asphalt']);
+  });
+
+  it('os pisos seguem os esportes marcados, e o piso já gravado nunca some', () => {
+    expect(surfaceChoices(['beach_tennis'])).toEqual(['sand']);
+    expect(surfaceChoices(['beach_tennis'], 'concrete')).toEqual(['concrete', 'sand']);
+    expect(surfaceChoices(['pickleball', 'tennis'])).toEqual(['concrete', 'synthetic', 'wood', 'asphalt', 'clay', 'synthetic_grass']);
+    surfaceChoices(['tennis', 'padel', 'badminton', 'table_tennis', 'squash']).forEach((id) => {
+      expect(COURT.SURFACE_LABELS[id], id).toBeTruthy();
+    });
+  });
+
+  it('os esportes da arena saem das quadras ATIVAS; sem ativa, de todas; sem quadra, pickleball', () => {
+    expect(arenaSportsFromCourts([])).toEqual(['pickleball']);
+    expect(arenaSportsFromCourts([{ name: 'antiga' }, { sports: ['padel'] }])).toEqual(['pickleball', 'padel']);
+    expect(arenaSportsFromCourts([{ sports: ['padel'], is_active: false }, { sports: ['squash'] }])).toEqual(['squash']);
+    expect(arenaSportsFromCourts([{ sports: ['padel'], is_active: false }])).toEqual(['padel']);
+  });
+});
 
 describe('normalizeCourtInput', () => {
   it('aceita input válido com defaults', () => {

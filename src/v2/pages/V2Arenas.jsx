@@ -18,6 +18,8 @@ import {
   V2Surface, V2Page,
 } from '@/v2/ui/primitives';
 import { t } from '@/core/i18n';
+import { sportsOf } from '@/core/domain/sports';
+import { SportBadges, SportPicker } from '@/v2/components/sports/SportChips';
 
 function arenaCover(arena) {
   if (arena.cover_url) return arena.cover_url;
@@ -49,6 +51,9 @@ function V2ArenasContent() {
   const prefetchArena = useArenaPrefetch();
   const [search, setSearch] = useState('');
   const [city, setCity] = useState('');
+  // Filtro por esporte (docs/62): só existe com mais de um esporte liberado.
+  // '' = todos. Com o seletor escondido o valor fica '' e nada é filtrado.
+  const [sport, setSport] = useState('');
 
   // Cidades disponíveis (para o filtro por chips), ordenadas em pt-BR.
   const cities = useMemo(() => {
@@ -64,9 +69,10 @@ function V2ArenasContent() {
     const term = search.trim().toLowerCase();
     return arenas
       .filter((a) => (!city ? true : String(a.city || '').trim() === city))
+      .filter((a) => (!sport ? true : sportsOf(a).includes(sport)))
       .filter((a) => (!term ? true : [a.name, a.city, a.state, a.address].filter(Boolean).join(' ').toLowerCase().includes(term)))
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR'));
-  }, [arenas, search, city]);
+  }, [arenas, search, city, sport]);
   // Minha região: por padrão, as arenas da região, da mais perto à mais longe.
   // Buscar pelo nome ou tocar numa cidade é procurar em TODO lugar — quem
   // digita o nome de uma arena quer achá-la onde ela estiver.
@@ -92,6 +98,14 @@ function V2ArenasContent() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('Buscar arena por nome, cidade ou endereço')}
+        />
+        <SportPicker
+          multiple={false}
+          value={sport}
+          onChange={setSport}
+          allLabel={t('Todos os esportes')}
+          label={t('Filtrar por esporte')}
+          className="mt-4"
         />
         {cities.length > 1 && (
           <div className="mt-4 flex flex-wrap gap-2">
@@ -128,11 +142,11 @@ function V2ArenasContent() {
           <V2EmptyState
             icon={LayoutGrid}
             title={t('Nenhuma arena encontrada')}
-            description={(search || city)
+            description={(search || city || sport)
               ? t('Nenhuma arena corresponde ao filtro atual. Limpe os filtros para ver todas.')
               : t('Cadastre uma arena para começar a receber reservas.')}
-            action={(search || city) ? (
-              <V2Button onClick={() => { setSearch(''); setCity(''); }}>{t('Limpar filtros')}</V2Button>
+            action={(search || city || sport) ? (
+              <V2Button onClick={() => { setSearch(''); setCity(''); setSport(''); }}>{t('Limpar filtros')}</V2Button>
             ) : (
               <V2Button asChild><Link to="/arenas/criar">{t('Cadastrar arena')}</Link></V2Button>
             )}
@@ -197,6 +211,7 @@ function ArenaCard({ arena, onIntencao, distancia = null }) {
             <V2Badge tone="neutral">{t('{n} quadra(s)', { n: arena.court_count })}</V2Badge>
           )}
           {hours && <V2Badge tone="neutral"><Clock className="h-3 w-3" /> {hours}</V2Badge>}
+          <SportBadges sports={sportsOf(arena)} tone="acid" />
         </div>
         {arena.description && <p className="mt-4 line-clamp-2 text-sm leading-6 text-gray-500">{arena.description}</p>}
         <div className="mt-auto pt-6">

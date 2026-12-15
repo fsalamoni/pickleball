@@ -810,4 +810,6 @@ export default {
   "Modalidade salva, mas os jogos já sorteados não mudaram de quadra agora. Salve de novo para tentar.": "Modalidad guardada, pero los partidos ya sorteados no cambiaron de cancha ahora. Guarda de nuevo para intentarlo.",
   "{n} jogos passaram para as quadras novas.": ["{n} partido pasó a la cancha nueva.", "{n} partidos pasaron a las canchas nuevas."],
   "{n} jogos já sorteados continuam nas quadras antigas: a quantidade de quadras mudou. Re-sorteie para usar as novas.": ["{n} partido ya sorteado sigue en las canchas anteriores: cambió la cantidad de canchas. Vuelve a sortear para usar las nuevas.", "{n} partidos ya sorteados siguen en las canchas anteriores: cambió la cantidad de canchas. Vuelve a sortear para usar las nuevas."],
+  "Todos os esportes": "Todos los deportes",
+  "Filtrar por esporte": "Filtrar por deporte",
 };

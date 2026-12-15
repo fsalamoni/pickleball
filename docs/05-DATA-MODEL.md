@@ -540,6 +540,11 @@ Perfil público-editável da arena. Criado pelo próprio dono.
 - `contact_phone`, `contact_whatsapp`, `contact_email`, `instagram` (handle),
   `website` (URL normalizada com `https://`).
 - `hours` (max 400, texto livre), `base_price` (number, fallback), `active` (bool).
+- `sports[]` (opcional, 2026-12-15) — **cópia** dos esportes das quadras
+  ativas (`arena_courts.sports`), gravada pelo serviço ao criar, editar ou
+  excluir quadra (`syncArenaSports`); serve ao filtro por esporte da lista de
+  arenas. Ausente = pickleball, e o campo nunca é criado numa arena só de
+  pickleball. A fonte é a quadra (`docs/62-MULTI-ESPORTES.md` §4.1).
 - `allow_instant_booking: bool` (Sprint 2 ARE-03) — opt-in da arena pra permitir reserva instantânea.
 - `price_rules[]` (Sprint 1 ARE-05: cada regra pode ter `court_id` opcional):
   - `id`, `label`, `weekdays[]` (0-6), `start`, `end` ('HH:MM'),
@@ -626,9 +631,16 @@ leva `source: 'club_event'` (o servidor a acerta com quem organiza o evento; sem
 ### `arena_courts/{id}` (Sprint 1 ARE-01)
 Quadras nomeadas da arena (substitui o `court_count: int` legado).
 - `arena_id`, `name` (max 60, obrigatório), `court_type` (`'indoor'|'outdoor'|'covered'`),
-  `surface_type` (`'concrete'|'synthetic'|'wood'|'asphalt'`, opcional),
+  `surface_type` (`'concrete'|'synthetic'|'wood'|'asphalt'` e, com os outros
+  esportes, `'sand'|'clay'|'synthetic_grass'`; opcional),
   `is_active` (bool, soft delete), `sort_order` (0-9999, editável).
 - `notes` (max 500), `created_at`, `updated_at`.
+- `sports[]` (opcional, 2026-12-15) — ids do catálogo de esportes
+  (`core/domain/sports.js`: `pickleball`, `beach_tennis`, `tennis`, `padel`,
+  `badminton`, `table_tennis`, `squash`) que a quadra recebe. **Ausente =
+  pickleball**; nada antigo foi migrado. Só é gravado quando o formulário
+  mostra o seletor (alguma flag `sport_*` ligada, ou a quadra já tem outro
+  esporte). Ler sempre por `sportsOf(doc)`. Ver `docs/62-MULTI-ESPORTES.md` §4.
 
 ### `arena_court_schedules/{id}` (Sprint 1 ARE-04)
 Janelas de horário recorrentes por quadra.

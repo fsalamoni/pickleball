@@ -1,4 +1,5 @@
 import { tk, t } from '@/core/i18n';
+import { SPORT, DEFAULT_SPORT, normalizeSports, sportsOf } from '@/core/domain/sports';
 /**
  * Domínio puro de Court (quadra) — validação/normalização de input,
  * ordenação e helpers de apresentação. Sem I/O, testável isoladamente.
@@ -32,6 +33,25 @@ const SURFACE_TYPES = Object.freeze({
   SYNTHETIC: 'synthetic',
   WOOD: 'wood',
   ASPHALT: 'asphalt',
+  // Dos outros esportes (docs/62): só aparecem no formulário quando a quadra
+  // recebe um esporte que usa o piso (`surfaceChoices`).
+  SAND: 'sand',
+  CLAY: 'clay',
+  SYNTHETIC_GRASS: 'synthetic_grass',
+});
+
+/**
+ * Os pisos de cada esporte. A lista do pickleball é a de sempre, na mesma
+ * ordem: com a quadra só de pickleball o formulário não muda.
+ */
+const SPORT_SURFACES = Object.freeze({
+  [SPORT.PICKLEBALL]: ['concrete', 'synthetic', 'wood', 'asphalt'],
+  [SPORT.BEACH_TENNIS]: ['sand'],
+  [SPORT.TENNIS]: ['concrete', 'synthetic', 'asphalt', 'clay', 'synthetic_grass'],
+  [SPORT.PADEL]: ['concrete', 'synthetic_grass'],
+  [SPORT.BADMINTON]: ['synthetic', 'wood'],
+  [SPORT.TABLE_TENNIS]: ['concrete', 'synthetic', 'wood'],
+  [SPORT.SQUASH]: ['wood'],
 });
 
 const COURT_TYPE_LABELS = Object.freeze({
@@ -45,6 +65,9 @@ const SURFACE_TYPE_LABELS = Object.freeze({
   synthetic: tk('Sintético'),
   wood: tk('Madeira'),
   asphalt: tk('Asfalto'),
+  sand: tk('Areia'),
+  clay: tk('Saibro'),
+  synthetic_grass: tk('Grama sintética'),
 });
 
 function str(v) { return String(v ?? '').trim(); }
@@ -83,8 +106,36 @@ export function normalizeCourtInput(input = {}) {
     sort_order: sortOrder,
     notes: str(input.notes).slice(0, 500),
   };
+  // Esportes da quadra (docs/62): só entram no que é gravado quando a tela os
+  // manda. Formulário sem o seletor (só pickleball liberado) não toca o campo,
+  // e a quadra sem o campo é de pickleball.
+  if (input.sports !== undefined) {
+    const sports = normalizeSports(input.sports);
+    if (sports.length === 0) errors.sports = t('Escolha pelo menos um esporte para a quadra.');
+    value.sports = sports;
+  }
 
   return { valid: Object.keys(errors).length === 0, errors, value };
+}
+
+/**
+ * Os pisos que o formulário oferece: os dos esportes da quadra, na ordem da
+ * lista geral, mais o piso que ela já tem (o que está gravado não some).
+ */
+export function surfaceChoices(sports = [DEFAULT_SPORT], current = '') {
+  const set = new Set((sports.length ? sports : [DEFAULT_SPORT]).flatMap((s) => SPORT_SURFACES[s] || []));
+  if (current) set.add(current);
+  return Object.values(SURFACE_TYPES).filter((id) => set.has(id));
+}
+
+/**
+ * Os esportes da ARENA, derivados das quadras: os das ativas (na falta de
+ * ativa, os de todas). Arena sem quadra cadastrada = pickleball.
+ */
+export function arenaSportsFromCourts(courts = []) {
+  const todas = courts.filter(Boolean);
+  const ativas = activeCourts(todas);
+  return sportsOf({ sports: (ativas.length ? ativas : todas).flatMap((c) => sportsOf(c)) });
 }
 
 /** Ordena quadras pelo sort_order, depois nome. */

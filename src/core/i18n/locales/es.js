@@ -3,4 +3,18 @@ export default {
   'Idioma: {idioma}. Trocar idioma': 'Idioma: {idioma}. Cambiar idioma',
   'Fica salvo neste aparelho. A página recarrega ao trocar. O que as pessoas escrevem (nomes, descrições, mensagens) não é traduzido.':
     'Se guarda en este dispositivo. La página se recarga al cambiar. Lo que escriben las personas (nombres, descripciones, mensajes) no se traduce.',
+  "Pickleball": "Pickleball",
+  "Beach tennis": "Tenis playa",
+  "Tênis": "Tenis",
+  "Padel": "Pádel",
+  "Badminton": "Bádminton",
+  "Tênis de mesa": "Tenis de mesa",
+  "Squash": "Squash",
+  "Esporte — Beach tennis": "Deporte — Tenis playa",
+  "Esporte — Tênis": "Deporte — Tenis",
+  "Esporte — Padel": "Deporte — Pádel",
+  "Esporte — Badminton": "Deporte — Bádminton",
+  "Esporte — Tênis de mesa": "Deporte — Tenis de mesa",
+  "Esporte — Squash": "Deporte — Squash",
+  "Libera este esporte na plataforma, além do pickleball. Hoje: quem gere uma arena marca quais quadras recebem o esporte (uma quadra pode receber mais de um), a página da arena mostra os esportes de cada quadra e a lista de arenas ganha o filtro por esporte. Reserva, jogos, torneios e ranking do esporte entram nas próximas etapas. Desligada, o esporte deixa de ser oferecido; o que já foi marcado com ele continua aparecendo.": "Habilita este deporte en la plataforma, además del pickleball. Hoy: quien gestiona una arena marca qué canchas reciben el deporte (una cancha puede recibir más de uno), la página de la arena muestra los deportes de cada cancha y la lista de arenas gana el filtro por deporte. Reserva, juegos, torneos y ranking del deporte llegan en las próximas etapas. Desactivada, el deporte deja de ofrecerse; lo que ya fue marcado con él sigue apareciendo.",
 };
