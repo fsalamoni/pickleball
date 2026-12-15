@@ -14,6 +14,9 @@ import { BOOKING_TYPE, computeSplit, PARTICIPANT_STATUS } from '../domain/shared
 import { useArenaCourts } from '../hooks/useArenas.js';
 import { useCreateSharedBooking } from '../hooks/useSharedBookings.js';
 import AthleteMultiPicker from '@/modules/athletes/components/AthleteMultiPicker';
+import { sportsOf } from '@/core/domain/sports';
+import { useSportChoice } from '@/core/lib/useSports';
+import { SportPicker } from '@/v2/components/sports/SportChips';
 import { t } from '@/core/i18n';
 
 /**
@@ -33,6 +36,9 @@ export default function SharedBookingDialog({
   const create = useCreateSharedBooking();
 
   const [courtId, setCourtId] = useState('');
+  // Quadra de vários esportes (docs/62): a reserva diz em qual deles é.
+  const esportesDaQuadra = sportsOf(activeCourts.find((c) => c.id === courtId));
+  const [sport, setSport] = useSportChoice(esportesDaQuadra);
   const [slot, setSlot] = useState({ date: '', start: '18:00', end: '19:00' });
   const [invitees, setInvitees] = useState([]);
   const [studentSel, setStudentSel] = useState(students);
@@ -73,6 +79,7 @@ export default function SharedBookingDialog({
         arena,
         input: {
           court_id: courtId,
+          sport,
           date: slot.date, start: slot.start, end: slot.end,
           invitees: selectedStudents,
           open_join: openJoin,
@@ -115,6 +122,7 @@ export default function SharedBookingDialog({
               <option value="">{t('Selecione…')}</option>
               {activeCourts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
+            <SportPicker multiple={false} options={esportesDaQuadra} value={sport} onChange={setSport} label={t('Esporte da reserva')} className="mt-2" />
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div className="col-span-3 sm:col-span-1">

@@ -355,7 +355,7 @@ evento. Nenhuma regra nova.
 | `arena_settings` (inclui equipe, `coupon_costs`, marca interna) | ✖ nem ler | ✔ | ✔ | ✔ | rules (leitura só gestor/`Plat`) |
 | Pedir reserva | ✔ só **pede** (`requested`; `confirmed` só se `allow_instant_booking`), sem preço acordado nem pagamento | ✔ cria reserva manual (`athlete_id` pode ser nulo) | ✔ | ✔ | rules (`bookingClientUpdateOk`) |
 | Confirmar, precificar, marcar pagamento, decidir indicação | ✖ | ✔ | ✔ | ✔ | rules |
-| Ler reservas | ◐ as próprias, as em que participa, a de que é professor, ou reserva **aberta** (`open_join`) | ✔ todas da arena | ✔ | ✔ | rules |
+| Ler reservas | ◐ as próprias, as em que participa, a de que é professor, ou reserva **aberta** (`open_join`); das outras só a OCUPAÇÃO (quadra, horário, situação, sem quem reservou), pelo servidor (`arenaBookedSlots`) | ✔ todas da arena | ✔ | ✔ | rules |
 | Chegada (check-in) na reserva | ✔ o titular | ✔ | ✔ | ✔ | rules: o mesmo `update` da reserva (zero regra nova); totem: só gestor escreve `arena_devices` |
 | Entrar/sair do jogo aberto | ✔ **só a si mesmo** (`openSlotSelfJoinLeave`: contagem = lista, nunca acima das vagas) | ✔ | ✔ | ✔ | rules |
 | Fila de espera | ✔ entrar (em nome próprio, no fim) e responder à própria chamada; ler a fila | ✔ tudo | ✔ | ✔ | rules; **quem chama o próximo é a Cloud Function** (`promoverProximo`) |

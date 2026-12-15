@@ -70,6 +70,11 @@ export function sportLabel(id) {
   return isSport(id) ? t(SPORT_META[id].label) : String(id || '');
 }
 
+/** O esporte se joga em MESA (tênis de mesa)? Decide a palavra na tela: "mesa" no lugar de "quadra". */
+export function playsOnTable(id) {
+  return isSport(id) && SPORT_META[id].venue === 'table';
+}
+
 /** O esporte de um documento com campo `sport` (ausente = pickleball). */
 export function sportOf(doc) {
   const s = doc?.sport;

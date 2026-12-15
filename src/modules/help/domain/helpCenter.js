@@ -2600,7 +2600,7 @@ const ARENA = {
       flags: [...SPORT_FLAGS],
       title: tk('Esportes de cada quadra'),
       summary: tk('Diga quais esportes se jogam em cada quadra da arena.'),
-      keywords: ['esporte', 'esportes', 'beach tennis', 'tênis', 'tênis de mesa', 'areia', 'saibro', 'quadra', 'mesa', 'piso'],
+      keywords: ['esporte', 'esportes', 'beach tennis', 'tênis', 'tênis de mesa', 'areia', 'saibro', 'quadra', 'mesa', 'piso', 'reserva', 'reservar'],
       blocks: [
         p(tk('Além do pickleball, a plataforma recebe outros esportes de raquete: beach tennis, tênis, padel, badminton, tênis de mesa e squash. Cada um aparece quando a plataforma o libera. Na arena, o primeiro passo é dizer em quais quadras cada esporte se joga.')),
         steps(
@@ -2610,6 +2610,8 @@ const ARENA = {
           tk('Escolha o PISO. A lista mostra os pisos dos esportes marcados, como areia para o beach tennis e saibro para o tênis.'),
           tk('Salve. A página da arena passa a mostrar os esportes de cada quadra, e a arena aparece no filtro por esporte da lista de arenas.'),
         ),
+        p(tk('Na RESERVA, quando a arena tem quadras de mais de um esporte, quem reserva escolhe o esporte antes do dia: o calendário e a grade passam a mostrar só as quadras daquele esporte, e a reserva guarda o esporte escolhido. Ele aparece em "Minhas reservas" e, para a arena, na lista e no calendário de reservas da Central, que também filtra por esporte.')),
+        p(tk('Na reserva manual e na reserva compartilhada, o esporte só é perguntado quando a quadra escolhida recebe mais de um. Ao trocar a quadra de uma reserva, só aparecem as quadras que recebem o esporte dela.')),
         tip(tk('Quadra que você não marcou continua sendo de pickleball. Nada do que já estava cadastrado muda sozinho.')),
         warn(tk('Se a plataforma deixar de oferecer um esporte, o que você já marcou continua aparecendo. Só não dá para marcar esse esporte em quadras novas.')),
       ],

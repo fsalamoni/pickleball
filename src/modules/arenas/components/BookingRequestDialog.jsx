@@ -42,6 +42,11 @@ import {
   summarizeSelection, describableRecurrence, sortSelection,
 } from '../domain/bookingSelection.js';
 import { useCreateBookingsForSelection } from '../hooks/useBookings.js';
+import { arenaSportsFromCourts } from '../domain/court.js';
+import { courtsForSport } from '../domain/bookingSport.js';
+import { playsOnTable } from '@/core/domain/sports';
+import { useSportChoice } from '@/core/lib/useSports';
+import { SportPicker, SportBadges } from '@/v2/components/sports/SportChips';
 import { t, tn } from '@/core/i18n';
 
 function slotLabel(slot) {
@@ -65,8 +70,10 @@ function slotLabel(slot) {
  *
  * @param {Array<{court_id,date,start,end}>} [selection] células escolhidas no
  *   calendário. `court_id: null` = "tanto faz a quadra".
+ * @param {string} [sport] o esporte já escolhido no calendário (docs/62). Sem
+ *   ele, e só na arena de vários esportes, o formulário pergunta.
  */
-export default function BookingRequestDialog({ arena, open, onOpenChange, court: initialCourt, preselectedSlots = [], initialMode, initialCourtIds = [], selection = null, onClose }) {
+export default function BookingRequestDialog({ arena, open, onOpenChange, court: initialCourt, preselectedSlots = [], initialMode, initialCourtIds = [], selection = null, sport: sportDoCalendario = '', onClose }) {
   const modoSelecao = Array.isArray(selection) && selection.length > 0;
   // Compat: se open prop não for passado, usar onClose como fallback
   const _open = open !== undefined ? open : true;
@@ -86,7 +93,15 @@ export default function BookingRequestDialog({ arena, open, onOpenChange, court:
     if (quadrasFalharam) recarregarQuadras();
     if (janelasFalharam) recarregarJanelas();
   };
-  const activeCourts = useMemo(() => courts.filter((c) => c.is_active !== false), [courts]);
+  const quadrasAtivas = useMemo(() => courts.filter((c) => c.is_active !== false), [courts]);
+  // O esporte da reserva (docs/62). Só existe na arena de vários esportes: o
+  // calendário já o traz escolhido; o formulário pergunta. Daqui em diante
+  // `activeCourts` são só as quadras que recebem esse esporte — "qualquer",
+  // "específicas" e "todas" passam a valer dentro dele.
+  const esportesDaArena = useMemo(() => arenaSportsFromCourts(quadrasAtivas), [quadrasAtivas]);
+  const [esporteEscolhido, setEsporte] = useSportChoice(esportesDaArena);
+  const sport = sportDoCalendario || esporteEscolhido;
+  const activeCourts = useMemo(() => courtsForSport(quadrasAtivas, sport), [quadrasAtivas, sport]);
   // Seleção de quadra: 'any' (a arena atribui uma livre), 'specific' (uma ou
   // mais escolhidas) ou 'all' (todas as disponíveis — cada quadra vira uma reserva).
   const defaultMode = initialMode || (initialCourtIds.length > 0 ? 'specific' : (initialCourt?.id ? 'specific' : 'any'));
@@ -409,6 +424,7 @@ export default function BookingRequestDialog({ arena, open, onOpenChange, court:
         arena,
         input: {
           groups: gruposDaSelecao,
+          sport,
           kind: semanas > 1 ? BOOKING_KIND.RECURRING : BOOKING_KIND.SINGLE,
           recurrence: describableRecurrence(sortSelection(selection), semanas),
           notes,
@@ -499,7 +515,7 @@ export default function BookingRequestDialog({ arena, open, onOpenChange, court:
           invitees: inviteesToSend,
         };
       }
-      await createBooking.mutateAsync({ arena, input });
+      await createBooking.mutateAsync({ arena, input: { ...input, sport } });
       toast.success(
         isMultiCourt
           ? t('Solicitação enviada para {length} quadras! A arena vai responder em breve.', { length: effectiveCourtIds.length })
@@ -538,7 +554,10 @@ export default function BookingRequestDialog({ arena, open, onOpenChange, court:
           {/* CONFIRMAÇÃO: o que foi escolhido, sem re-perguntar nada. */}
           {modoSelecao && (
             <div className="rounded-2xl border border-gray-200 bg-paper p-3.5">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">{t('Sua escolha')}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500">{t('Sua escolha')}</p>
+                {sport && <SportBadges sports={[sport]} />}
+              </div>
               <ul className="mt-2 space-y-1.5">
                 {resumoSelecao.porQuadra.map((q) => (
                   <li key={q.court_id || 'qualquer'} className="text-sm text-ink">
@@ -687,9 +706,16 @@ export default function BookingRequestDialog({ arena, open, onOpenChange, court:
             </div>
           )}
 
+          {!modoSelecao && esportesDaArena.length > 1 && (
+            <div className="space-y-2">
+              <Label className="text-xs">{t('Esporte')}</Label>
+              <SportPicker multiple={false} options={esportesDaArena} value={sport} onChange={(id) => { setEsporte(id); setSelectedCourtIds([]); }} label={t('Esporte da reserva')} />
+            </div>
+          )}
+
           {!modoSelecao && activeCourts.length > 0 && (
             <div className="space-y-2">
-              <Label className="text-xs">{t('Quadras')}</Label>
+              <Label className="text-xs">{playsOnTable(sport) ? t('Mesas') : t('Quadras')}</Label>
               <div className="flex flex-wrap gap-2">
                 {[
                   { m: 'any', label: t('Qualquer disponível') },

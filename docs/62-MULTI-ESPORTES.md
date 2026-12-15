@@ -65,10 +65,14 @@ Lógica pura, com teste (`sports.test.js`).
 | `sportChoices(flags, atuais)` | o que um seletor oferece: os liberados mais os que a coisa já tem (regra 3) |
 | `showsSports(flags, esportes)` | a tela fala de esporte? Só com mais de um liberado, ou quando a coisa mostrada não é só de pickleball (regra 2) |
 | `sportLabel(id)` | o nome no idioma da pessoa |
+| `playsOnTable(id)` | o esporte se joga em mesa (tênis de mesa)? Decide a palavra "mesa" no lugar de "quadra" |
 | `SPORT_FLAGS` | as flags dos esportes, na ordem do catálogo |
 
 Na tela, o hook é `useSports()` (`src/core/lib/useSports.js`): `enabled`,
 `multi`, `choicesFor(atuais)` e `shows(esportes)`, já com as flags do momento.
+No mesmo arquivo, `useSportChoice(opções)` guarda a escolha de UM esporte
+entre os que a coisa recebe (a reserva): com uma opção só devolve `''` (nada a
+escolher), e escolha que saiu da lista volta para a primeira.
 
 ## 3. As flags
 
@@ -139,11 +143,63 @@ dois só aparecem pela regra 2: com as flags desligadas e todas as arenas de
 pickleball, a lista é a de antes. O filtro soma com a busca e com a cidade, e
 o estado vazio oferece limpar os três.
 
+## 5A. A reserva por esporte (etapa 2)
+
+A reserva ganhou o campo opcional `arena_bookings.sport`. A regra pura mora em
+`src/modules/arenas/domain/bookingSport.js`:
+
+| Função | Para quê |
+|---|---|
+| `courtsForSport(quadras, esporte)` | as quadras que recebem o esporte; sem esporte pedido, todas |
+| `bookingSportField(quadra, pedido)` | o campo `sport` que a reserva grava naquela quadra |
+
+**Quais esportes a reserva oferece vem das QUADRAS, não das flags**: são os
+esportes das quadras ativas da arena (`arenaSportsFromCourts`). Com um esporte
+só, ninguém escolhe nada e a tela é a de antes (regra 2). Com dois ou mais, o
+seletor aparece mesmo com a flag desligada depois, porque a quadra continua
+recebendo o esporte (regra 3).
+
+O que `bookingSportField` decide, e o serviço confere antes de gravar:
+
+- arena só de pickleball: **nada é gravado**, o documento da reserva é o de
+  sempre;
+- quadra de um esporte só que não é pickleball: grava esse esporte, sem
+  perguntar;
+- quadra de vários esportes: exige a escolha ("Escolha o esporte da reserva");
+- esporte pedido que a quadra não recebe: recusa.
+
+Os QUATRO criadores de reserva passam por ela (`createBooking`,
+`createBookingsForSelection`, `createManualBooking` em `bookingService.js` e
+`createSharedBooking` em `sharedBookingService.js`); há teste lendo o código.
+Quando a arena escolhe a quadra sozinha ("tanto faz"), só entram as quadras do
+esporte pedido. Editar uma reserva (`editBookingSlot`) **nunca muda o esporte
+dela**: a troca de quadra só aceita quadra que recebe aquele esporte, e a
+reserva antiga sem `sport` segue sendo de pickleball.
+
+Na tela:
+
+| Onde | O que mudou |
+|---|---|
+| Calendário da arena para o atleta (`V2BookingCalendar`) | "Esporte da reserva" no topo. A ocupação, o filtro de quadra, o próximo dia livre e a grade do dia passam a falar só das quadras do esporte |
+| Pedido de reserva (`BookingRequestDialog`) | vindo do calendário, mostra o esporte ao lado de "Sua escolha"; no formulário completo, pergunta o esporte antes das quadras |
+| Reserva compartilhada (`SharedBookingDialog`) | pergunta o esporte só quando a quadra escolhida recebe mais de um |
+| Central da arena, calendário de reservas (`V2AdminBookingCalendar`) | filtro "Todos os esportes / …" (a grade e o seletor de quadra seguem o filtro); a reserva manual pergunta o esporte quando a quadra recebe mais de um; o painel da reserva mostra o esporte |
+| Lista de reservas da Central e "Minhas reservas" (`V2BookingRow`) | selo do esporte ao lado do horário (pela regra 2: some quando tudo é pickleball) |
+| Editar reserva (`BookingEditDialog`) | a lista de quadras traz só as que recebem o esporte da reserva |
+
+"Mesa" no tênis de mesa: com o esporte escolhido, os seletores da reserva
+dizem "Todas as mesas", "Filtrar por mesa", "Por mesa" e "Mesas". As demais
+frases da reserva ainda dizem "quadra"; a revisão dos textos é a etapa 10.
+
+O preço não mudou: continua sendo o da quadra e do horário
+(`totalBookingPrice`). Bloqueios, dia de jogo, aula e manutenção seguem
+fechando a QUADRA, seja qual for o esporte, porque a quadra é uma só.
+
 ## 6. As peças de tela (`src/v2/components/sports/SportChips.jsx`)
 
 | Peça | Uso |
 |---|---|
-| `SportPicker` | escolher esportes: vários (`multiple`, padrão) ou um só, com a opção "todos" (`allLabel`). Não desenha nada com menos de duas opções |
+| `SportPicker` | escolher esportes: vários (`multiple`, padrão) ou um só, com a opção "todos" (`allLabel`). Não desenha nada com menos de duas opções. Com `options`, a lista vem da coisa (os esportes que a quadra ou a arena recebe), não das flags: é assim na reserva |
 | `SportBadges` | os esportes de uma coisa, como selos. Não desenha nada quando a tela não precisa falar de esporte (`shows`) |
 
 Toda tela que escolher ou mostrar esporte usa estas duas peças. Nunca escreva
@@ -153,8 +209,8 @@ outra lista de esportes numa tela.
 
 | # | Etapa | Situação |
 |---|---|---|
-| 1 | Fundação (catálogo, flags) e quadras | **publicada** (este documento) |
-| 2 | Reserva por esporte | a fazer |
+| 1 | Fundação (catálogo, flags) e quadras | **publicada** (§2 a §6) |
+| 2 | Reserva por esporte | **publicada** (§5A) |
 | 3 | Atleta: esportes que joga, nível por esporte e esporte ativo | a fazer |
 | 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | a fazer |
 | 5 | Placar de cada esporte (games e sets) | a fazer |
@@ -165,11 +221,12 @@ outra lista de esportes numa tela.
 | 10 | Textos, ajuda e documentos legais | a fazer |
 | 11 | Revisão geral | a fazer |
 
-**O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** a
-reserva (não pergunta o esporte), o dia de jogo, o jogo aberto, o torneio, a
-liga, o nível e o cadastro do atleta, os rankings, o professor, o clube, a
-federação, o Mercado e os textos gerais da plataforma. Ligar uma flag hoje
-serve para as arenas começarem a marcar as quadras.
+**O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** o
+dia de jogo, o jogo aberto, o torneio, a liga, o nível e o cadastro do atleta,
+os rankings, o professor, o clube, a federação, o Mercado e os textos gerais
+da plataforma. Ligar uma flag hoje serve para as arenas marcarem as quadras e
+receberem reservas do esporte. A lista de espera de horário
+(`booking_waitlist`) e as métricas da arena ainda não separam por esporte.
 
 ## 8. Dados
 
@@ -178,6 +235,7 @@ serve para as arenas começarem a marcar as quadras.
 | `arena_courts/{id}` | `sports` | lista de ids | opcional; ausente = pickleball |
 | `arena_courts/{id}` | `surface_type` | texto | três valores novos: `sand`, `clay`, `synthetic_grass` |
 | `arenas/{id}` | `sports` | lista de ids | opcional; cópia derivada das quadras; ausente = pickleball |
+| `arena_bookings/{id}` | `sport` | id | opcional (etapa 2); ausente = pickleball; só é gravado quando a quadra não é só de pickleball |
 
 Nenhuma coleção nova, nenhum índice, nenhuma regra, nenhuma Cloud Function.
 Nada do que existia foi migrado.
@@ -198,15 +256,27 @@ Nada do que existia foi migrado.
   aparece mesmo com a flag desligada.
 - `tests/rules/multiEsportes.rules.test.js` (emulador): quem gere a arena,
   dono ou não, grava `sports` na quadra e na arena com as regras de hoje; o
-  atleta não. É a prova de que a etapa 1 não precisou de regra nova.
+  atleta não. É a prova de que a etapa 1 não precisou de regra nova. Etapa 2:
+  o atleta pede e o gestor lança a reserva com `sport`, e dizer o esporte não
+  abre o que a regra fecha (o atleta segue sem confirmar a própria reserva).
+- `src/modules/arenas/domain/bookingSport.test.js`: o que a reserva grava em
+  cada tipo de quadra, e os quatro criadores de reserva passando pela regra.
+- `src/v2/components/arenas/bookingCalendarOccupancy.runtime.test.jsx`: arena
+  de um esporte só não mostra o seletor; com dois, a ocupação do calendário é
+  só a das quadras do esporte escolhido.
 - `tests/e2e/esportes.spec.js` (navegador de verdade, `@emuladores`): o gestor
   marca o esporte da quadra, a arena entra no filtro da lista e, com a flag
-  desligada de novo, o filtro some e o esporte gravado continua na página.
+  desligada de novo, o esporte sai do filtro e o gravado continua na página
+  (computador e celular rodam juntos sobre o mesmo documento de flags, então
+  cada um usa um esporte só seu); e o atleta, que não gere a arena, escolhe o
+  esporte, vê o horário tomado sem o nome de quem reservou, pede o seguinte e
+  encontra a reserva com o esporte em Minhas reservas.
 
 ## 10. Ajuda
 
 Artigo "Esportes de cada quadra" (parte Arena da Central de Ajuda), que
-aparece com qualquer uma das flags de esporte ligada.
+aparece com qualquer uma das flags de esporte ligada. Desde a etapa 2 ele
+também explica a reserva por esporte.
 
 ## 11. Fontes da pesquisa
 

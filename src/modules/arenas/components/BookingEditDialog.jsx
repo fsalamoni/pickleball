@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { bookingSlots } from '../domain/booking.js';
 import { useArenaCourts } from '../hooks/useArenas.js';
 import { useEditBooking } from '../hooks/useBookings.js';
+import { sportOf, sportsOf } from '@/core/domain/sports';
 import { t } from '@/core/i18n';
 
 /**
@@ -19,7 +20,10 @@ import { t } from '@/core/i18n';
  */
 export default function BookingEditDialog({ booking, open, onOpenChange, byManager = false }) {
   const { data: courts = [] } = useArenaCourts(booking?.arena_id);
-  const activeCourts = useMemo(() => courts.filter((c) => c.is_active !== false), [courts]);
+  // Só as quadras que recebem o esporte da reserva (docs/62) — trocar de quadra
+  // não troca o esporte. A quadra em que ela já está aparece sempre.
+  const activeCourts = useMemo(() => courts.filter((c) => c.is_active !== false
+    && (c.id === booking?.court_id || sportsOf(c).includes(sportOf(booking)))), [courts, booking]);
   const edit = useEditBooking();
 
   const first = bookingSlots(booking)[0] || { date: '', start: '18:00', end: '19:00' };

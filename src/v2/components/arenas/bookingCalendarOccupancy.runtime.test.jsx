@@ -21,6 +21,7 @@ import { createRoot } from 'react-dom/client';
 import { act } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { SPORT } from '@/core/domain/sports';
 
 const HOJE = '2026-07-20'; // segunda-feira
 const QUI_1 = '2026-07-23';
@@ -40,7 +41,10 @@ const estado = {
 };
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('@/core/lib/FeatureFlagsContext', () => ({ useFeatureFlag: () => false }));
+vi.mock('@/core/lib/FeatureFlagsContext', () => ({
+  useFeatureFlag: () => false,
+  useFeatureFlags: () => ({ flags: {} }),
+}));
 vi.mock('@/core/lib/FirebaseAuthContext', () => ({
   useAuth: () => ({ isAuthenticated: true, user: { uid: 'u1' } }),
 }));
@@ -394,6 +398,35 @@ describe('⭐ vaga aberta ocupa a quadra no calendário', () => {
   it('outro dia segue livre', async () => {
     estado.vagasAbertas = ['q1', 'q2', 'q3'].map((c, i) => vaga({ id: `v${i}`, court_id: c }));
     await render();
+    expect(celula(QUI_2).textContent).toContain('4h livres');
+  });
+});
+
+/* ================================================================== */
+/*  O ESPORTE escolhido decide de quais quadras o calendário fala      */
+/* ================================================================== */
+
+describe('⭐ o calendário fala das quadras do esporte escolhido (docs/62)', () => {
+  const chip = (rotulo) => [...container.querySelectorAll('[role="group"] button')]
+    .find((b) => b.textContent.trim() === rotulo);
+
+  it('arena de um esporte só não mostra o seletor', async () => {
+    await render();
+    expect(container.querySelector('[role="group"][aria-label="Esporte da reserva"]')).toBeNull();
+  });
+
+  it('com dois esportes, a ocupação é só a das quadras do esporte', async () => {
+    estado.courts = [
+      { id: 'q1', name: 'Quadra 1' }, // sem esporte gravado = pickleball
+      { id: 'q2', name: 'Quadra 2', sports: [SPORT.PADEL] },
+    ];
+    estado.bookings = [reserva('q2', QUI_1)];
+    await render();
+    // Abre no primeiro esporte da arena (pickleball): a quadra dele está livre.
+    expect(celula(QUI_1).textContent).toContain('4h livres');
+    await act(async () => { chip('Padel').click(); });
+    // A única quadra de padel está reservada o dia inteiro.
+    expect(celula(QUI_1).textContent).toContain('Lotado');
     expect(celula(QUI_2).textContent).toContain('4h livres');
   });
 });

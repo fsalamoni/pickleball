@@ -47,6 +47,11 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import BookingEditDialog from '@/modules/arenas/components/BookingEditDialog';
 import CourtDayGrid from '@/v2/components/arenas/CourtDayGrid';
+import { arenaSportsFromCourts } from '@/modules/arenas/domain/court';
+import { courtsForSport } from '@/modules/arenas/domain/bookingSport';
+import { sportOf, sportsOf } from '@/core/domain/sports';
+import { useSportChoice } from '@/core/lib/useSports';
+import { SportPicker, SportBadges } from '@/v2/components/sports/SportChips';
 import { t, fmtData } from '@/core/i18n';
 
 function addDays(dateStr, days) {
@@ -115,10 +120,20 @@ export default function V2AdminBookingCalendar({ arenaId, embedded = false }) {
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [cancelConfirm, setCancelConfirm] = useState(false);
 
+  // Filtro por esporte (docs/62): só aparece na arena de vários esportes, e
+  // vazio quer dizer todos. A reserva manual numa quadra de vários esportes
+  // diz em qual deles é.
+  const esportesDaArena = useMemo(() => arenaSportsFromCourts(courts), [courts]);
+  const [esporteFiltro, setEsporteFiltro] = useState('');
+  const quadrasDoFiltro = useMemo(() => courtsForSport(courts, esporteFiltro), [courts, esporteFiltro]);
+  const esportesDaQuadra = sportsOf(courts.find((c) => c.id === courtId));
+  const [esporteManual, setEsporteManual] = useSportChoice(esportesDaQuadra);
+
   const filtered = useMemo(() => {
+    const idsDoFiltro = new Set(quadrasDoFiltro.map((c) => c.id));
     const filterByCourt = (list) => list.filter((it) => {
-      if (courtId === 'all') return true;
       if (!it.court_id) return true;
+      if (courtId === 'all') return idsDoFiltro.has(it.court_id);
       return it.court_id === courtId;
     });
     return {
@@ -131,7 +146,7 @@ export default function V2AdminBookingCalendar({ arenaId, embedded = false }) {
       completed: filterByCourt(bookings.filter((b) => b.status === BOOKING_STATUS.COMPLETED)),
       unavailabilities: filterByCourt(unavailabilities.filter((u) => u.date === date)),
     };
-  }, [courtId, schedules, bookings, unavailabilities, date]);
+  }, [courtId, quadrasDoFiltro, schedules, bookings, unavailabilities, date]);
 
   const daySlots = useMemo(() => {
     if (!date) return [];
@@ -191,6 +206,7 @@ export default function V2AdminBookingCalendar({ arenaId, embedded = false }) {
         arena,
         input: {
           court_id: courtId,
+          sport: esporteManual,
           date,
           start: selectedSlot.time,
           end: fimDoSlot(selectedSlot.time),
@@ -311,8 +327,17 @@ export default function V2AdminBookingCalendar({ arenaId, embedded = false }) {
         <select value={courtId} onChange={(e) => setCourtId(e.target.value)}
           className="rounded-2xl border border-gray-200 bg-paper px-3 py-2 text-sm">
           <option value="all">{t('Todas as quadras')}</option>
-          {courts.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {quadrasDoFiltro.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
+        <SportPicker
+          multiple={false}
+          allLabel={t('Todos os esportes')}
+          options={esportesDaArena}
+          value={esporteFiltro}
+          // A reserva manual numa quadra de vários esportes já abre no esporte do filtro.
+          onChange={(id) => { setEsporteFiltro(id); setEsporteManual(id); setCourtId('all'); setSelectedSlot(null); }}
+          label={t('Filtrar por esporte')}
+        />
         <div className="ml-auto flex items-center gap-1 rounded-2xl border border-gray-200 bg-paper p-1">
           <button
             type="button"
@@ -338,7 +363,7 @@ export default function V2AdminBookingCalendar({ arenaId, embedded = false }) {
       {/* Grade por quadra: linhas = horários, colunas = quadras (mostra o que está livre/ocupado por quadra) */}
       {viewMode === 'grid' ? (
         <CourtDayGrid
-          courts={courtId === 'all' ? courts : courts.filter((c) => c.id === courtId)}
+          courts={courtId === 'all' ? quadrasDoFiltro : courts.filter((c) => c.id === courtId)}
           activeBookings={bookings.filter((b) =>
             b.status === BOOKING_STATUS.REQUESTED ||
             b.status === BOOKING_STATUS.NEGOTIATING ||
@@ -438,6 +463,7 @@ export default function V2AdminBookingCalendar({ arenaId, embedded = false }) {
                       {t('Status:')} {t(BOOKING_STATUS_LABELS[selectedSlot.booking.status] || selectedSlot.booking.status)}
                       {precoDoSlot?.value != null && ` · ${precoDoSlot.text}`}
                     </div>
+                    <SportBadges sports={[sportOf(selectedSlot.booking)]} className="mt-1" />
                   </div>
                 </div>
                 {selectedSlot.booking.notes && (
@@ -562,6 +588,7 @@ export default function V2AdminBookingCalendar({ arenaId, embedded = false }) {
                     </p>
                   ) : (
                     <>
+                      <SportPicker multiple={false} options={esportesDaQuadra} value={esporteManual} onChange={setEsporteManual} label={t('Esporte da reserva')} />
                       <V2Field label={t('Nome do cliente')} required>
                         <V2Input
                           value={manualForm.client_name}

@@ -72,6 +72,7 @@ import { arenaGameDayTimeRange } from '@/modules/games/domain/arenaGameDay';
 import { gameDayEndsAt } from '@/modules/games/domain/playDiscovery';
 import { mergeArenaBlocks } from '@/modules/arenas/domain/arenaBlocks';
 import { t, tn, tk, fmtData } from '@/core/i18n';
+import { playsOnTable } from '@/core/domain/sports';
 
 const STEP = 60;
 
@@ -123,6 +124,10 @@ function expandBookingSlots(booking) {
 
 export default function V2DaySlotsDialog({
   arena, arenaId, date, courtId: initialCourtId, courts = [], onClose,
+  // O esporte escolhido no calendário (docs/62): `courts` já vem só com as
+  // quadras dele, e ele segue adiante para a reserva gravar. Vazio na arena de
+  // um esporte só.
+  sport = '',
   // Dias de jogo da arena NESTA data (flag `arena_game_day`). Sem eles — que é
   // o padrão — a tela é exatamente a de antes.
   gameDays = [],
@@ -282,6 +287,7 @@ export default function V2DaySlotsDialog({
   }, [loadingSchedules, loadingBookings, loadingUnav, weekday, date, courtId, schedules, courts, activeBookingsOfDay, unavailabilitiesOfDay]);
 
   const quadrasAtivas = useMemo(() => courts.filter((c) => c.is_active !== false), [courts]);
+  const emMesa = playsOnTable(sport);
   const podeVerPorQuadra = !courtId && quadrasAtivas.length > 1;
   // Filtrou uma quadra (ou só há uma)? A matriz vira uma coluna só — volta
   // para a lista. Voltando a "todas", a matriz volta a ser o padrão.
@@ -503,13 +509,13 @@ export default function V2DaySlotsDialog({
           {/* Filtro de quadra */}
           {courts.length > 1 && (
             <div className="border-b border-gray-100 p-4">
-              <label className="block text-xs font-bold text-gray-500">{t('Filtrar por quadra')}</label>
+              <label className="block text-xs font-bold text-gray-500">{emMesa ? t('Filtrar por mesa') : t('Filtrar por quadra')}</label>
               <select
                 value={courtId}
                 onChange={(e) => { setCourtId(e.target.value); setSelectedSlots([]); }}
                 className="mt-1 w-full rounded-2xl border border-gray-200 bg-paper-pure px-3 py-2 text-sm"
               >
-                <option value="">{t('Todas as quadras')}</option>
+                <option value="">{emMesa ? t('Todas as mesas') : t('Todas as quadras')}</option>
                 {courts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
@@ -595,7 +601,7 @@ export default function V2DaySlotsDialog({
                           quadras livres" sem saber quais. */}
                       {podeVerPorQuadra && (
                         <div className="mb-3 inline-flex rounded-full border border-gray-200 bg-paper p-1">
-                          {[['horario', t('Por horário')], ['quadra', t('Por quadra')]].map(([v, label]) => (
+                          {[['horario', t('Por horário')], ['quadra', emMesa ? t('Por mesa') : t('Por quadra')]].map(([v, label]) => (
                             <button
                               key={v}
                               type="button"
@@ -931,6 +937,7 @@ export default function V2DaySlotsDialog({
           // escolhido e pergunta só o que falta (avulsa ou recorrente,
           // observações, convidados, pagamento).
           selection={selecaoDeCelulas}
+          sport={sport}
           onClose={() => {
             setBookingOpen(false);
             clearSelection();

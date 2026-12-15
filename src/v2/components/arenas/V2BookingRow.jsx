@@ -25,6 +25,8 @@ import BookingEditDialog from '@/modules/arenas/components/BookingEditDialog';
 import { V2Badge, V2Button, V2Surface } from '@/v2/ui/primitives';
 import { t } from '@/core/i18n';
 import { NumberInput } from '@/components/ui/input';
+import { sportOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 
 const STATUS_TONE = {
   [BOOKING_STATUS.REQUESTED]: 'amber',
@@ -145,8 +147,9 @@ export default function V2BookingRow({ booking, perspective, arena = null }) {
           <div className="font-display text-base font-bold text-ink">
             {isArena ? booking.athlete_name : booking.arena_name}
           </div>
-          <div className="mt-1 text-xs text-gray-500">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
             <SlotSummary booking={booking} />
+            <SportBadges sports={[sportOf(booking)]} />
           </div>
           {booking.notes && <div className="mt-1.5 text-sm text-gray-500">“{booking.notes}”</div>}
         </div>

@@ -1842,4 +1842,10 @@ export default {
   "Saibro": "Clay",
   "Grama sintética": "Artificial grass",
   "Escolha pelo menos um esporte para a quadra.": "Choose at least one sport for the court.",
+  "Esporte": "Sport",
+  "Esporte da reserva": "Sport for this booking",
+  "Mesas": "Tables",
+  "Esta quadra não recebe o esporte escolhido.": "This court does not take the chosen sport.",
+  "Escolha o esporte da reserva.": "Choose the sport for the booking.",
+  "Esta quadra não recebe o esporte da reserva.": "This court does not take the booking's sport.",
 };

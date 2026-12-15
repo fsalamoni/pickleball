@@ -156,8 +156,10 @@ Mercado (estoque), marketing (cupons, campanhas, banners, NPS, indicação),
 operação, chegada/totem e catálogo de 50 módulos em 3 camadas. Docs `08`,
 `10-ARENA-V3/`, `22`, `23`, `24-MODULOS-DE-ARENA/`. Com uma flag `sport_*`
 ligada, a quadra diz quais esportes recebe (`arena_courts.sports[]`), a página
-da arena mostra os esportes e a lista de arenas filtra por esporte
-(`docs/62-MULTI-ESPORTES.md`).
+da arena mostra os esportes e a lista de arenas filtra por esporte. Na arena
+com quadras de mais de um esporte, a reserva escolhe e guarda o esporte
+(`arena_bookings.sport`, `domain/bookingSport.js`) e o calendário, a grade e
+as reservas da Central filtram por ele (`docs/62-MULTI-ESPORTES.md`).
 - **Arquivos-chave**: `services/bookingService.js`, `hooks/useArenaV3.js`,
   `hooks/arenaQueries.js`, `domain/marketing.js`, `domain/pricing.js`,
   `domain/arenaBlocks.js`, `domain/memberBenefit.js`, `domain/inventory.js`,

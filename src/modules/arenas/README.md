@@ -159,8 +159,41 @@ flag (`sport_*`, grupo "Esportes" do painel, desligadas por padrão).
 - Leia o esporte sempre por `sportsOf(doc)`; mostre por `SportBadges` e
   escolha por `SportPicker` (`v2/components/sports/SportChips.jsx`). O guarda
   `src/core/guards/multiEsportes.test.js` reprova id de esporte escrito à mão.
-- Reserva, dia de jogo, jogo aberto, aulas e loja da arena **ainda não sabem
-  de esporte** (etapas seguintes do doc 62).
+- Dia de jogo, jogo aberto, aulas e loja da arena **ainda não sabem de
+  esporte** (etapas seguintes do doc 62).
+
+## Ler as reservas de uma arena (2026-12-15)
+
+Sempre por `listArenaBookings(arenaId)` (`services/bookingService.js`) ou o
+hook `useArenaBookings`. Quem gere a arena recebe as reservas inteiras; para
+todo o resto a regra recusa a consulta (a reserva guarda nome, contato e
+valor) e a função devolve a OCUPAÇÃO que o servidor entrega (`arenaBookedSlots`):
+quadra, horário e situação, sem quem reservou (as reservas de quem pergunta
+voltam inteiras, por `listMyBookings`). **Nunca** escreva outra
+consulta a `arena_bookings` por `arena_id` numa tela ou serviço que o atleta
+usa — 🐞 era assim que o atleta não via a ocupação nem conseguia pedir
+reserva. Numa tela do atleta, não conte com `athlete_name` nas reservas dos
+outros. Ver `docs/23-ARENA-CALENDARIO-E-RESERVA.md` §16.
+
+## Reserva por esporte (multi esportes, etapa 2 — 2026-12-15)
+
+Doc: `docs/62-MULTI-ESPORTES.md` §5A.
+
+- `arena_bookings.sport` (opcional; ausente = pickleball). Ler por
+  `sportOf(reserva)`.
+- Os esportes que a reserva oferece vêm das QUADRAS ativas
+  (`arenaSportsFromCourts`), não das flags. Com um esporte só, nada aparece e
+  nada novo é gravado.
+- `domain/bookingSport.js`: `courtsForSport(quadras, esporte)` e
+  `bookingSportField(quadra, pedido)`. **Todo criador de reserva passa por
+  `bookingSportField`** (hoje são quatro; há teste lendo o código). Criador
+  novo que pular grava a reserva de uma quadra de padel como pickleball, sem
+  erro nenhum.
+- Quadra escolhida pela arena ("tanto faz"): só entre as do esporte pedido.
+- `editBookingSlot` nunca muda o esporte: a quadra nova tem de receber o
+  esporte da reserva.
+- Na tela, a escolha é `useSportChoice(opções)` + `SportPicker` com `options`;
+  "mesa" no lugar de "quadra" sai de `playsOnTable(esporte)`.
 
 ## Wave B (Sprint 14, 2026-07-27) — página pública completa
 

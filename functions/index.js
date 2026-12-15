@@ -1244,6 +1244,25 @@ exports.adminSupportReveal = onCall(
   },
 );
 
+// =====================================================================
+// HORÁRIOS RESERVADOS DA ARENA (2026-12-15) — ver functions/arenaBookedSlots.js
+// =====================================================================
+// Quem não gere a arena não lê `arena_bookings` (nome, contato, valor); a
+// ocupação — quadra, horário e situação, sem quem reservou — vem daqui.
+const arenaBookedSlots = require('./arenaBookedSlots');
+exports.arenaBookedSlots = onCall({ region: REGION, timeoutSeconds: 30 }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Entre na sua conta para ver os horários.');
+  let res;
+  try {
+    res = await arenaBookedSlots.arenaBookedSlots(getFirestore(getApp(), DATABASE_ID), req.auth.uid, req.data);
+  } catch (err) {
+    logger.error('arenaBookedSlots falhou', err);
+    throw new HttpsError('internal', 'Não foi possível carregar os horários. Tente de novo.');
+  }
+  if (!res) throw new HttpsError('invalid-argument', 'Arena inválida.');
+  return res;
+});
+
 // Ocorrências do servidor (docs/60 §4) e interruptores de emergência (§7.1).
 // Só o admin da plataforma. `ops_incidents` não tem regra: só esta função lê.
 const ERROS_OPS = {

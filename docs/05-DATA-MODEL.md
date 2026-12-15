@@ -650,6 +650,10 @@ Janelas de horário recorrentes por quadra.
 
 ### `arena_bookings/{id}`
 Reservas da arena. `arena_id`, `athlete_id`, `athlete_name`, `athlete_photo`.
+- **Leitura:** quem é da reserva, quem gere a arena e o admin. Os demais
+  recebem só a ocupação (quadra, horário, situação), do servidor
+  (`arenaBookedSlots`); no cliente, sempre por `listArenaBookings`
+  (`docs/23-ARENA-CALENDARIO-E-RESERVA.md` §16).
 - `kind` (`'single'|'recurring'|'multi'`), `slots[]` (`{date, start, end, court_id?}`),
   `recurrence` (objeto, só se kind=recurring), `notes` (max 600).
 - **`court_id` é OBRIGATÓRIO** (PR #75) — auto-atribuído via
@@ -663,6 +667,13 @@ Reservas da arena. `arena_id`, `athlete_id`, `athlete_name`, `athlete_photo`.
   `'pix'|'credit_card'|'debit_card'|'cash'|'wallet'|'bank_transfer'`.
 - `proposed_price`, `agreed_price`, `payment_status` (`'none'|'pending'|'paid'|'refunded'`).
 - `created_by`, `created_at`, `updated_at`, `created_at_ms`.
+- **`sport`** (2026-12-15, opcional, multi esportes etapa 2): o esporte da
+  reserva (id do catálogo `core/domain/sports.js`). Ausente = pickleball; só é
+  gravado quando a quadra não é só de pickleball. Quem decide o valor é
+  `bookingSportField` (`arenas/domain/bookingSport.js`), nos quatro criadores
+  de reserva; a edição nunca o muda. Ler sempre por `sportOf(reserva)`. Sem
+  regra nova (a regra de `arena_bookings` não tem lista fechada de campos).
+  Ver `docs/62-MULTI-ESPORTES.md` §5A.
 
 ### `arena_reviews/{id}`
 Avaliações/reclamações/sugestões. `arena_id`, `user_id`, `user_name`,

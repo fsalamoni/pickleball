@@ -18,11 +18,14 @@ import { cn } from '@/core/lib/utils';
  * Seletor de esportes por toque. `multiple` (padrão): `value` é a lista e
  * tocar liga/desliga cada um. Sem `multiple`: `value` é um id (ou `''` para
  * "todos", quando `allLabel` é informado) e tocar escolhe.
+ *
+ * `options`: a lista vem da COISA (os esportes que a quadra ou a arena já
+ * recebe — a reserva escolhe entre eles), não do que a plataforma libera.
  */
-export function SportPicker({ value, onChange, multiple = true, allLabel = '', label, className }) {
+export function SportPicker({ value, onChange, multiple = true, allLabel = '', label, className, options }) {
   const { choicesFor } = useSports();
   const atuais = multiple ? (value || []) : (value ? [value] : []);
-  const choices = choicesFor(atuais);
+  const choices = options || choicesFor(atuais);
   if (choices.length < 2) return null;
   const toggle = (id) => {
     if (!multiple) { onChange(id); return; }

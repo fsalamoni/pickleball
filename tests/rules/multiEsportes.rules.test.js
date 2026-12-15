@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, afterAll, beforeEach, describe, it } from 'vitest';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, addDoc, getDocs, query, where, collection, serverTimestamp } from 'firebase/firestore';
 
 const DONO = 'dono_uid';
 const GESTOR = 'gestor_uid';
@@ -61,5 +61,39 @@ describe('esportes da quadra e a cópia na arena (zero regra nova)', () => {
     const db = como(ATLETA);
     await assertFails(updateDoc(doc(db, 'arena_courts', QUADRA), { sports: ['tennis'] }));
     await assertFails(updateDoc(doc(db, 'arenas', ARENA), { sports: ['tennis'] }));
+  });
+});
+
+describe('o esporte da reserva (etapa 2, zero regra nova)', () => {
+  const horario = [{ date: '2027-01-10', start: '19:00', end: '20:00' }];
+
+  it('o atleta pede a reserva dizendo o esporte', async () => {
+    await assertSucceeds(addDoc(collection(como(ATLETA), 'arena_bookings'), {
+      arena_id: ARENA, athlete_id: ATLETA, court_id: QUADRA, sport: 'beach_tennis',
+      slots: horario, status: 'requested', payment_status: 'none', agreed_price: null,
+    }));
+  });
+
+  it('o gestor lança a reserva manual com o esporte', async () => {
+    await assertSucceeds(addDoc(collection(como(GESTOR), 'arena_bookings'), {
+      arena_id: ARENA, athlete_id: null, court_id: QUADRA, sport: 'padel',
+      slots: horario, status: 'confirmed', manual: true,
+    }));
+  });
+
+  // 🐞 A reserva guarda nome, contato e valor: só o gestor lista as da arena.
+  // O atleta recebe a OCUPAÇÃO do servidor (`arenaBookedSlots`, docs/23 §16) —
+  // a tela consultava a coleção direto e o pedido dele morria aqui.
+  it('o atleta não lista as reservas da arena; o gestor lista', async () => {
+    const daArena = (uid) => query(collection(como(uid), 'arena_bookings'), where('arena_id', '==', ARENA));
+    await assertFails(getDocs(daArena(ATLETA)));
+    await assertSucceeds(getDocs(daArena(GESTOR)));
+  });
+
+  it('dizer o esporte não abre o que a regra fecha: o atleta não confirma a própria reserva', async () => {
+    await assertFails(addDoc(collection(como(ATLETA), 'arena_bookings'), {
+      arena_id: ARENA, athlete_id: ATLETA, court_id: QUADRA, sport: 'padel',
+      slots: horario, status: 'confirmed', payment_status: 'none', agreed_price: null,
+    }));
   });
 });

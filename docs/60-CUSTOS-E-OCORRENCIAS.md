@@ -15,7 +15,7 @@
 ## 1. Resumo para o dono
 
 - A plataforma roda **142 funções** no servidor: 23 agendadas, 40 gatilhos do
-  banco, 73 chamadas pela tela e 6 endereços públicos. Nenhuma é inútil, mas
+  banco, 74 chamadas pela tela e 6 endereços públicos. Nenhuma é inútil, mas
   várias trabalham **mais do que precisam**.
 - O maior desperdício estava no **deploy**, não no uso: todo merge em `main`
   republicava as ~141 funções (um build pago cada), mesmo quando o PR só mexia
@@ -80,11 +80,18 @@ inteira por uma mudança que não importa.
 | Torneios / partidas / jogos de evento / anúncios do Mercado / usuários / dias de jogo | 2–3 gatilhos no mesmo caminho | cada escrita acorda todos | etapa 5: juntar em duas fases |
 | Demais (federação, carreira, mural, convites, Mercado…) | um por caminho | escrevem só quando a régua manda | manter |
 
-### 2.3 Chamadas pela tela (73) e endereços públicos (6)
+### 2.3 Chamadas pela tela (74) e endereços públicos (6)
 
-As 73 chamadas (`onCall`, 49 delas pela `federationCallable`) só rodam quando
+As 74 chamadas (`onCall`, 49 delas pela `federationCallable`) só rodam quando
 alguém age na tela; o custo acompanha o uso. Todas conferem login e permissão
 no servidor (docs/48).
+
+Uma delas roda ao ABRIR uma tela, e não num clique: `arenaBookedSlots`
+(2026-12-15) é chamada quando quem não gere a arena abre o calendário dela, e
+de novo a cada minuto com a tela aberta. Cada chamada lê todas as reservas da
+arena — o mesmo que a tela do gestor já lia direto do banco. Se o volume de
+reservas crescer, o caminho é um espelho por dia mantido por gatilho
+(docs/23 §16).
 
 Os seis endereços públicos (`onRequest`) recebem pedidos de qualquer um:
 

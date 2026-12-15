@@ -673,7 +673,7 @@ export const PERMANENT_FEATURES_ON = Object.freeze(
  * O que a flag de um esporte faz HOJE — o mesmo texto para os seis, reescrito
  * a cada etapa publicada do plano de multi esportes (docs/62 §3 e §7).
  */
-const SPORT_FLAG_DESCRIPTION =tk('Libera este esporte na plataforma, além do pickleball. Hoje: quem gere uma arena marca quais quadras recebem o esporte (uma quadra pode receber mais de um), a página da arena mostra os esportes de cada quadra e a lista de arenas ganha o filtro por esporte. Reserva, jogos, torneios e ranking do esporte entram nas próximas etapas. Desligada, o esporte deixa de ser oferecido; o que já foi marcado com ele continua aparecendo.');
+const SPORT_FLAG_DESCRIPTION =tk('Libera este esporte na plataforma, além do pickleball. Hoje: quem gere uma arena marca quais quadras recebem o esporte (uma quadra pode receber mais de um), a página da arena mostra os esportes de cada quadra a lista de arenas ganha o filtro por esporte e a reserva escolhe e guarda o esporte (o calendário, a grade e as reservas da arena filtram por ele). Jogos, torneios e ranking do esporte entram nas próximas etapas. Desligada, o esporte deixa de ser oferecido; o que já foi marcado com ele continua aparecendo.');
 
 /** Metadados de exibição para o painel de flags (admin master). */
 export const FEATURE_FLAG_META = Object.freeze({

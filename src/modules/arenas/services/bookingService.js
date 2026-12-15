@@ -20,7 +20,8 @@ import {
   where,
   serverTimestamp,
 } from 'firebase/firestore';
-import { db } from '@/core/config/firebase';
+import { db, auth, functions } from '@/core/config/firebase';
+import { httpsCallable } from 'firebase/functions';
 import { logger } from '@/core/lib/logger';
 import { createAuditLog } from '@/core/services/auditService';
 import { notifyUsers, NOTIFICATION_TYPE } from '@/core/services/notificationService';
@@ -39,6 +40,8 @@ import {
 } from '../domain/court_assignment.js';
 import { buildParticipants, ownerIds, invitedIds } from '../domain/shared_booking.js';
 import { totalBookingPrice } from '../domain/pricing.js';
+import { courtsForSport, bookingSportField } from '../domain/bookingSport.js';
+import { sportOf, sportsOf } from '@/core/domain/sports';
 import { listArenaCourtSchedules, listArenaCourts } from './arenaService.js';
 import { arenaOccupancy } from './arenaOccupancy.js';
 import { memberBookingPrice, planPackageConsumption, pointsForBooking, applyPackageUse } from '../domain/memberBenefit.js';
@@ -332,13 +335,19 @@ export async function createBooking(arena, user, profile, input) {
     targetCourtIds = explicitCourtIds;
   } else if (actives.length > 0) {
     // "Qualquer disponível": atribui uma quadra livre para todos os slots.
-    const auto = pickAvailableCourtForSlots(courts, slots, existingBookings, allSchedules);
+    // Com esporte escolhido, só entre as quadras que o recebem (docs/62).
+    const auto = pickAvailableCourtForSlots(courtsForSport(courts, str(input.sport)), slots, existingBookings, allSchedules);
     if (!auto) throw new Error(t('Nenhuma quadra livre nesse horário. Escolha outro período ou uma quadra específica.'));
     targetCourtIds = [auto];
   } else {
     // Arena sem quadras cadastradas: reserva sem court_id (comportamento legado).
     targetCourtIds = [null];
   }
+  // O esporte de cada reserva, conferido ANTES de escrever: a quadra tem de
+  // receber o esporte pedido, e a de vários esportes exige a escolha.
+  const esporteDe = new Map(targetCourtIds.map((cid) => [
+    cid, bookingSportField(actives.find((c) => c.id === cid) || null, str(input.sport)),
+  ]));
 
   // Reserva instantânea só faz sentido para UMA quadra.
   const isInstant = input.is_instant === true && targetCourtIds.length <= 1;
@@ -406,6 +415,7 @@ export async function createBooking(arena, user, profile, input) {
       arena_id: arena.id,
       arena_name: str(arena.name),
       court_id: cid,
+      ...esporteDe.get(cid),
       booking_group_id: groupId,
       athlete_id: user.uid,
       athlete_name: athleteName,
@@ -544,8 +554,9 @@ export async function createBookingsForSelection(arena, user, profile, input) {
           id: `__lote_${i}`, status: BOOKING_STATUS.CONFIRMED,
           court_id: r.court_id, slots: r.slots,
         }));
+        // Com esporte escolhido, só entre as quadras que o recebem (docs/62).
         const auto = pickAvailableCourtForSlots(
-          courts, slots, [...existingBookings, ...jaNoLote], allSchedules,
+          courtsForSport(courts, str(input.sport)), slots, [...existingBookings, ...jaNoLote], allSchedules,
         );
         if (!auto) {
           throw new Error(t('Nenhuma quadra livre em {date} {start}. Escolha outro horário ou uma quadra específica.', { date: slots[0].date, start: slots[0].start }));
@@ -565,8 +576,12 @@ export async function createBookingsForSelection(arena, user, profile, input) {
   }
 
   // ── 2. Validar TUDO antes de escrever (tudo ou nada) ────────────────────
+  // O esporte de cada quadra do pedido: ela tem de receber o esporte
+  // escolhido, e a de vários esportes exige a escolha (docs/62).
+  const esporteDe = new Map();
   for (const { courtIds, slots } of resolvidos) {
     for (const cid of courtIds) {
+      esporteDe.set(cid, bookingSportField(actives.find((c) => c.id === cid) || null, str(input.sport)));
       const courtSchedules = cid
         ? allSchedules.filter((sc) => !sc.court_id || sc.court_id === cid)
         : allSchedules;
@@ -642,6 +657,7 @@ export async function createBookingsForSelection(arena, user, profile, input) {
         arena_id: arena.id,
         arena_name: str(arena.name),
         court_id: cid,
+        ...esporteDe.get(cid),
         booking_group_id: groupId,
         athlete_id: user.uid,
         athlete_name: athleteName,
@@ -731,13 +747,15 @@ export async function createManualBooking(arena, actor, input) {
 
   const existingBookings = await listArenaBookings(arena.id);
   // Quadra escolhida OU atribuição automática de uma quadra livre.
+  const courts = await listArenaCourts(arena.id).catch(() => []);
   let courtId = str(input.court_id);
   if (!courtId) {
-    const courts = await listArenaCourts(arena.id).catch(() => []);
     const allSchedules = await listArenaCourtSchedules(arena.id).catch(() => []);
-    courtId = pickAvailableCourt(courts, slot, existingBookings, allSchedules);
+    // Com esporte escolhido, só entre as quadras que o recebem (docs/62).
+    courtId = pickAvailableCourt(courtsForSport(courts, str(input.sport)), slot, existingBookings, allSchedules);
     if (!courtId) throw new Error(t('Nenhuma quadra livre neste horário. Escolha outro horário.'));
   }
+  const esporte = bookingSportField(courts.find((c) => c.id === courtId) || null, str(input.sport));
   // Mescla schedules da quadra + da arena (sem court_id), igual ao filtro do
   // calendário admin, para a validação de janela refletir o que o admin vê.
   let courtSchedules = [];
@@ -771,6 +789,7 @@ export async function createManualBooking(arena, actor, input) {
     arena_id: arena.id,
     arena_name: str(arena.name),
     court_id: courtId,
+    ...esporte,
     athlete_id: null,
     athlete_name: clientName,
     athlete_photo: '',
@@ -811,10 +830,43 @@ export async function listMyBookings(userId) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
+// Quem já teve a leitura direta recusada nesta sessão (`uid:arena`): vai direto
+// ao servidor, sem pagar outra consulta recusada.
+const semLeituraDireta = new Set();
+
+/**
+ * As reservas da arena.
+ *
+ * Quem gere a arena (e o admin) lê a coleção: reservas inteiras. Para todo o
+ * resto a regra recusa a consulta — a reserva guarda nome, contato e valor —
+ * e o que volta é a OCUPAÇÃO, do servidor (`arenaBookedSlots`): quadra,
+ * horário e situação de hoje em diante, sem quem reservou.
+ *
+ * 🐞 Antes só existia a consulta direta: o atleta nunca via a ocupação no
+ * calendário e o pedido de reserva dele falhava com "permissão negada" na
+ * conferência de conflito (docs/23 §16).
+ */
 export async function listArenaBookings(arenaId) {
   if (!db || !arenaId) return [];
-  const snap = await getDocs(query(collection(db, COL.bookings), where('arena_id', '==', arenaId)));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const chave = `${auth?.currentUser?.uid || ''}:${arenaId}`;
+  if (!semLeituraDireta.has(chave)) {
+    try {
+      const snap = await getDocs(query(collection(db, COL.bookings), where('arena_id', '==', arenaId)));
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    } catch (err) {
+      if (err?.code !== 'permission-denied') throw err;
+      semLeituraDireta.add(chave);
+    }
+  }
+  // As reservas de quem pergunta voltam INTEIRAS (ele pode lê-las): a tela
+  // cancela e convida a partir delas, e convidar sobre uma reserva sem
+  // `participants` regravaria a lista só com os convidados novos.
+  const [{ data }, minhas] = await Promise.all([
+    httpsCallable(functions, 'arenaBookedSlots', { timeout: 30_000 })({ arenaId }),
+    listMyBookings(auth?.currentUser?.uid),
+  ]);
+  const inteiras = new Map(minhas.map((b) => [b.id, b]));
+  return (data?.bookings || []).map((b) => inteiras.get(b.id) || b);
 }
 
 /**
@@ -1014,11 +1066,18 @@ export async function editBookingSlot(booking, actor, input, { byManager = false
 
   const existing = await listArenaBookings(booking.arena_id);
   const others = existing.filter((b) => b.id !== booking.id);
+  // Trocar de quadra não troca o esporte da reserva (docs/62): a quadra nova
+  // tem de recebê-lo. Manter a quadra em que a reserva já está nunca é recusado.
+  const courts = await listArenaCourts(booking.arena_id).catch(() => []);
+  const esporte = sportOf(booking);
   // Sem quadra escolhida → atribui automaticamente uma livre.
   if (!courtId) {
-    const courts = await listArenaCourts(booking.arena_id).catch(() => []);
     const allSchedules = await listArenaCourtSchedules(booking.arena_id).catch(() => []);
-    courtId = pickAvailableCourt(courts, slot, others, allSchedules) || '';
+    courtId = pickAvailableCourt(courtsForSport(courts, esporte), slot, others, allSchedules) || '';
+  }
+  const quadraNova = courtId !== (booking.court_id || '') ? courts.find((c) => c.id === courtId) : null;
+  if (quadraNova && !sportsOf(quadraNova).includes(esporte)) {
+    throw new Error(t('Esta quadra não recebe o esporte da reserva.'));
   }
   let courtSchedules = [];
   try {
