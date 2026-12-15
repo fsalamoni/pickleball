@@ -218,7 +218,8 @@ default OFF, aditiva.** Contagem atual: `docs/46-INVENTARIO.md` §8.
 raquete, cada um atrás da sua flag `sport_*` (grupo "Esportes" do painel). O
 catálogo é `src/core/domain/sports.js` e documento sem esporte gravado é de
 pickleball. A implementação é por etapas; o que cada flag libera hoje está em
-`docs/62-MULTI-ESPORTES.md`.
+`docs/62-MULTI-ESPORTES.md` (até aqui: quadras, reserva e os esportes e níveis
+de cada pessoa, com o esporte ativo).
 
 ## 10. Build, testes e deploy
 

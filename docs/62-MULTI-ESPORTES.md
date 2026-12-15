@@ -10,11 +10,13 @@
 > A implementação é por etapas (§7). **Este documento descreve o que o código
 > faz hoje**, e a seção de cada etapa entra quando a etapa é publicada.
 >
-> **O que existe hoje (etapa 1).** O catálogo de esportes, uma flag por
+> **O que existe hoje (etapas 1 a 3).** O catálogo de esportes, uma flag por
 > esporte no painel do admin, a quadra que diz quais esportes recebe (com os
-> pisos de cada esporte), os esportes na página da arena e o filtro por esporte
-> na lista de arenas. Reserva, jogos, torneios, ligas, níveis e ranking por
-> esporte **ainda não existem**: seguem só de pickleball.
+> pisos de cada esporte), os esportes na página da arena, o filtro por esporte
+> na lista de arenas, a reserva que escolhe e guarda o esporte, e o atleta que
+> diz quais esportes joga, declara o nível em cada um e escolhe o esporte
+> ativo. Jogos, torneios, ligas e ranking por esporte **ainda não existem**:
+> seguem só de pickleball.
 
 ## 1. As regras de ouro
 
@@ -195,15 +197,94 @@ O preço não mudou: continua sendo o da quadra e do horário
 (`totalBookingPrice`). Bloqueios, dia de jogo, aula e manutenção seguem
 fechando a QUADRA, seja qual for o esporte, porque a quadra é uma só.
 
-## 6. As peças de tela (`src/v2/components/sports/SportChips.jsx`)
+## 5B. O atleta: esportes que joga, nível por esporte e esporte ativo (etapa 3)
+
+Cada pessoa diz quais esportes joga e, nos que não são pickleball, declara o
+nível com o nome que o esporte usa. Nada disso aparece nem é gravado enquanto
+todas as flags de esporte estão desligadas.
+
+**Dados** (dois campos opcionais, nenhuma regra nova: `users` e
+`athlete_profiles` não têm lista fechada de campos):
+
+| Onde | Campo | O que é |
+|---|---|---|
+| `users/{uid}` | `sports` | lista de ids; ausente = pickleball (ninguém é migrado) |
+| `users/{uid}` | `sport_levels` | mapa `{ esporte: id do nível }`, só dos esportes que não são pickleball |
+| `athlete_profiles/{uid}` | `sports`, `sport_levels` | o espelho público, **só** quando a pessoa escolheu esportes (`buildAthletePublicProfile`) |
+
+A gravação do perfil é `merge`, então o mapa pode guardar o nível de um
+esporte que a pessoa largou. Por isso a leitura é sempre
+`sportLevelsOf(doc)` (`core/domain/sports.js`): só os pares de esporte que
+está na lista. O guarda reprova `.sport_levels` lido direto.
+
+**O catálogo de níveis** (`core/domain/sportLevels.js`, fonte única; fora do
+pacote inicial). Cada lista vai do mais fraco ao mais forte, e a posição é a
+força (`sportLevelRank`). **Os ids são gravados**: nunca renomeie.
+
+| Esporte | Como chama | Lista |
+|---|---|---|
+| Beach tennis | Categoria | Iniciante, D, C, B, A, PRO |
+| Tênis | Classe | Iniciante, 5ª a 1ª classe, Profissional |
+| Padel | Categoria | Iniciante, 7ª a 1ª categoria, Profissional |
+| Badminton | Classe | Iniciante, C, B, A, Principal |
+| Tênis de mesa | Rating | Iniciante e as letras O até A (no feminino, J até A) |
+| Squash | Classe | Principiante, 6ª a 1ª classe, Profissional |
+
+O nível é **declarado** pela pessoa (a classificação do clube, do professor
+ou da federação). A plataforma não classifica ninguém nesses esportes e o
+nível não muda com resultado. O pickleball não está no catálogo: segue na
+régua própria (nivelamento, rating, DUPR). Os esportes nunca se misturam.
+
+**Onde a pessoa escolhe**
+
+| Tela | O que acontece |
+|---|---|
+| Cadastro (`V2OnboardingWizard`, passo do jogo) | com um esporte liberado (ou já gravado), pergunta "Quais esportes você joga?" e o nível de cada um (`SportsFields`, carregado sob demanda). Quem não joga pickleball não passa pelo passo do nível de pickleball |
+| Editar perfil (`ProfileSportsCard`, âncora `#esportes`) | o cartão "Esportes que você joga". Só existe com mais de um esporte para escolher, ou com outro esporte já gravado |
+
+**O que o cadastro exige** (`core/lib/profileValidation.js`, fonte única, com
+a flag `essential_profile`): o nível de pickleball só de quem joga pickleball
+(`missingPickleballLevel`) e o nível de cada outro esporte marcado
+(`missingSportLevels`, campo `sport_levels`). Quem nunca escolheu esportes é
+do pickleball, e a exigência é a de sempre. A experiência e o lado da quadra
+continuam valendo para todos; o rótulo da experiência fica genérico para quem
+não joga pickleball.
+
+**Onde aparece** (`AthleteSports`: selos "Padel · 5ª categoria"): perfil
+público, cabeçalho da Minha área, cartão da lista de atletas (que ganhou o
+filtro por esporte e a busca pelo nome do esporte) e o cartão de Cadastros do
+admin, só para leitura. Pela regra 2, nada aparece para quem é só do
+pickleball com as flags desligadas.
+
+**Esporte ativo** (`core/lib/useActiveSport.js`, `ActiveSportSwitcher`): quem
+marcou mais de um esporte ganha um seletor no topo (no celular, na gaveta do
+menu). A escolha mora no navegador, por usuário
+(`v2:view:<uid>:esporte:ativo`) — **zero banco**. As listas com filtro de
+esporte abrem nele por `useSportFilter()`: hoje a lista de arenas e a de
+atletas. "Todos" na lista vale só para a lista; escolher ali um esporte da
+pessoa troca o esporte ativo. Quem joga um só, ou nunca escolheu, não vê
+seletor, e as listas abrem como sempre. Esporte ativo que a plataforma deixou
+de oferecer não vira filtro invisível.
+
+**O que a etapa 3 não fez, de propósito:** "Encontrar jogadores" segue pelo
+ranking de pickleball (o pareamento por esporte depende das etapas 4 e 7); o
+admin vê os esportes da pessoa mas não os edita; e as listas de Jogar,
+torneios, professores e ranking só ganham o filtro por esporte quando esses
+módulos souberem de esporte (etapas 4, 6, 7 e 8).
+
+## 6. As peças de tela (`src/v2/components/sports/`)
 
 | Peça | Uso |
 |---|---|
 | `SportPicker` | escolher esportes: vários (`multiple`, padrão) ou um só, com a opção "todos" (`allLabel`). Não desenha nada com menos de duas opções. Com `options`, a lista vem da coisa (os esportes que a quadra ou a arena recebe), não das flags: é assim na reserva |
 | `SportBadges` | os esportes de uma coisa, como selos. Não desenha nada quando a tela não precisa falar de esporte (`shows`) |
 
-Toda tela que escolher ou mostrar esporte usa estas duas peças. Nunca escreva
-outra lista de esportes numa tela.
+| `SportsFields` | os esportes de uma PESSOA e o nível em cada um (cadastro e perfil); controlado, não grava nada |
+| `AthleteSports` | os esportes de uma pessoa com o nível, como selos (perfil público, Minha área, lista de atletas, admin) |
+| `ActiveSportSwitcher` | o seletor do esporte ativo (cabeçalho e gaveta do celular) |
+
+As duas primeiras moram em `SportChips.jsx`. Toda tela que escolher ou mostrar
+esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 
 ## 7. As etapas
 
@@ -211,7 +292,7 @@ outra lista de esportes numa tela.
 |---|---|---|
 | 1 | Fundação (catálogo, flags) e quadras | **publicada** (§2 a §6) |
 | 2 | Reserva por esporte | **publicada** (§5A) |
-| 3 | Atleta: esportes que joga, nível por esporte e esporte ativo | a fazer |
+| 3 | Atleta: esportes que joga, nível por esporte e esporte ativo | **publicada** (§5B) |
 | 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | a fazer |
 | 5 | Placar de cada esporte (games e sets) | a fazer |
 | 6 | Torneio e liga | a fazer |
@@ -222,10 +303,11 @@ outra lista de esportes numa tela.
 | 11 | Revisão geral | a fazer |
 
 **O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** o
-dia de jogo, o jogo aberto, o torneio, a liga, o nível e o cadastro do atleta,
-os rankings, o professor, o clube, a federação, o Mercado e os textos gerais
+dia de jogo, o jogo aberto, o torneio, a liga, os rankings, "Encontrar
+jogadores", o professor, o clube, a federação, o Mercado e os textos gerais
 da plataforma. Ligar uma flag hoje serve para as arenas marcarem as quadras e
-receberem reservas do esporte. A lista de espera de horário
+receberem reservas do esporte, e para cada pessoa dizer que joga o esporte e
+em que nível. A lista de espera de horário
 (`booking_waitlist`) e as métricas da arena ainda não separam por esporte.
 
 ## 8. Dados
@@ -236,6 +318,9 @@ receberem reservas do esporte. A lista de espera de horário
 | `arena_courts/{id}` | `surface_type` | texto | três valores novos: `sand`, `clay`, `synthetic_grass` |
 | `arenas/{id}` | `sports` | lista de ids | opcional; cópia derivada das quadras; ausente = pickleball |
 | `arena_bookings/{id}` | `sport` | id | opcional (etapa 2); ausente = pickleball; só é gravado quando a quadra não é só de pickleball |
+| `users/{uid}` | `sports` | lista de ids | opcional (etapa 3); ausente = pickleball |
+| `users/{uid}` | `sport_levels` | mapa esporte → id do nível | opcional (etapa 3); leia por `sportLevelsOf` |
+| `athlete_profiles/{uid}` | `sports`, `sport_levels` | como em `users` | opcional (etapa 3); só quando a pessoa escolheu esportes |
 
 Nenhuma coleção nova, nenhum índice, nenhuma regra, nenhuma Cloud Function.
 Nada do que existia foi migrado.
@@ -259,11 +344,24 @@ Nada do que existia foi migrado.
   atleta não. É a prova de que a etapa 1 não precisou de regra nova. Etapa 2:
   o atleta pede e o gestor lança a reserva com `sport`, e dizer o esporte não
   abre o que a regra fecha (o atleta segue sem confirmar a própria reserva).
+  Etapa 3: a pessoa grava `sports` e `sport_levels` no próprio cadastro e no
+  espelho, ninguém grava os de outra pessoa, e dizer os esportes não abre
+  campo de poder.
 - `src/modules/arenas/domain/bookingSport.test.js`: o que a reserva grava em
   cada tipo de quadra, e os quatro criadores de reserva passando pela regra.
 - `src/v2/components/arenas/bookingCalendarOccupancy.runtime.test.jsx`: arena
   de um esporte só não mostra o seletor; com dois, a ocupação do calendário é
   só a das quadras do esporte escolhido.
+- Etapa 3: `src/core/domain/sportLevels.test.js` (os ids de nível de cada
+  esporte, congelados; rótulos; `sportLevelsOf`),
+  `src/core/lib/profileValidation.test.js` (o que o cadastro exige de quem
+  joga cada esporte), `publicProfile.test.js` (o espelho só leva esportes de
+  quem escolheu), `V2OnboardingWizard.runtime.test.jsx` (flags desligadas:
+  nada é perguntado nem gravado; quem não joga pickleball pula o nível de
+  pickleball) e `src/v2/components/sports/esportesDoAtleta.runtime.test.jsx`
+  (o cartão do perfil, o seletor do esporte ativo e o filtro das listas). No
+  guarda `multiEsportes.test.js`: `.sport_levels` só por `sportLevelsOf`, e o
+  catálogo de níveis fora do pacote inicial.
 - `tests/e2e/esportes.spec.js` (navegador de verdade, `@emuladores`): o gestor
   marca o esporte da quadra, a arena entra no filtro da lista e, com a flag
   desligada de novo, o esporte sai do filtro e o gravado continua na página
@@ -276,7 +374,9 @@ Nada do que existia foi migrado.
 
 Artigo "Esportes de cada quadra" (parte Arena da Central de Ajuda), que
 aparece com qualquer uma das flags de esporte ligada. Desde a etapa 2 ele
-também explica a reserva por esporte.
+também explica a reserva por esporte. Etapa 3: artigo "Esportes que você joga
+e o nível em cada um" (parte Começar aqui, mesmas flags), sugerido em "Ajuda
+para esta tela" ao editar o perfil.
 
 ## 11. Fontes da pesquisa
 
@@ -295,3 +395,11 @@ antes de programar):
 - Tênis de mesa: Manual da CBTM 2026 (rating por letra).
 - Squash: WSF (pontuação PAR até 11) e o regulamento da Federação de Squash
   do Paraná (2025), para as classes.
+
+Os nomes de nível da etapa 3 (§5B) saíram dessas mesmas fontes: categorias
+PRO, A, B e C da CBT no beach tennis (D e Iniciante são dos circuitos
+locais), classes das federações estaduais no tênis, categorias da COBRAPA no
+padel, séries da CBBd no badminton, letras do rating da CBTM no tênis de mesa
+(O até A no masculino, J até A no feminino) e classes das federações
+estaduais no squash. Os nomes variam um pouco entre federações; a lista é a
+mais comum no Brasil e a pessoa escolhe a que mais se aproxima da sua.

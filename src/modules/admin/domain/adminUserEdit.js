@@ -27,7 +27,7 @@ import {
   PICKLEBALL_EXPERIENCE_LABELS, COMPETITION_GENDER_LABELS,
 } from '@/modules/tournament/domain/constants';
 import { LEVEL_OPTIONS, getLevelByCode } from '@/modules/leveling/data/levels';
-import { hasDeclaredLevel } from '@/core/lib/profileValidation';
+import { missingPickleballLevel } from '@/core/lib/profileValidation';
 import { readDuprRating } from '@/core/domain/duprRating';
 import { t, tk } from '@/core/i18n';
 
@@ -112,7 +112,7 @@ export function isRequiredField(field, { essencial = false } = {}) {
 /** O campo obrigatório está faltando? O nível vale também por um rating DUPR. */
 function faltaObrigatorio(field, user, opts) {
   if (!isRequiredField(field, opts)) return false;
-  if (field.key === 'leveling_level') return !hasDeclaredLevel(user);
+  if (field.key === 'leveling_level') return missingPickleballLevel(user);
   return texto(user?.[field.key]) === '';
 }
 

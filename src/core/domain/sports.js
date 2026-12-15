@@ -100,6 +100,24 @@ export function sportsOf(doc) {
   return [...conhecidos, ...outros];
 }
 
+/**
+ * O nível que a pessoa DECLAROU em cada esporte que joga (`sport_levels`, um
+ * id do catálogo `sportLevels.js` por esporte). O pickleball não mora aqui:
+ * tem a régua própria (`leveling_level`, DUPR). Só entram os esportes da
+ * lista — a gravação é por `merge`, e o nível de um esporte que a pessoa
+ * tirou fica no documento sem valer.
+ */
+export function sportLevelsOf(doc, sports = sportsOf(doc)) {
+  const raw = doc?.sport_levels;
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const id of sports) {
+    const v = raw[id];
+    if (id !== DEFAULT_SPORT && isSport(id) && typeof v === 'string' && v && v.length <= 20) out[id] = v;
+  }
+  return out;
+}
+
 /** Os esportes liberados na plataforma: o pickleball e os de flag ligada. */
 export function enabledSports(flags) {
   return SPORT_IDS.filter((id) => {

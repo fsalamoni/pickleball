@@ -75,3 +75,24 @@ describe('uma flag por esporte, no grupo Esportes', () => {
     });
   });
 });
+
+describe('esportes e nível por esporte da PESSOA (etapa 3, docs/62 §5B)', () => {
+  it('o nível por esporte é lido só por sportLevelsOf (o mapa gravado pode ter sobra de esporte que a pessoa largou)', () => {
+    const quem = fontes.filter((c) => /\.sport_levels\b/.test(semComentarios(ler(c))));
+    expect(quem, `leia por sportLevelsOf(doc):\n  ${quem.join('\n  ')}`).toEqual([]);
+  });
+
+  it('o catálogo de níveis não entra no pacote inicial: layout, cadastro e validação não o importam direto', () => {
+    const iniciais = [
+      'src/v2/components/V2Layout.jsx',
+      'src/v2/components/onboarding/V2OnboardingWizard.jsx',
+      'src/v2/components/sports/ActiveSportSwitcher.jsx',
+      'src/core/lib/useActiveSport.js',
+      'src/core/lib/profileValidation.js',
+      CATALOGO,
+    ];
+    const estatico = /^import\s[^;]*?from\s+['"][^'"]*(sportLevels|SportsFields|AthleteSports)(\.jsx?)?['"]/m;
+    const quem = iniciais.filter((c) => estatico.test(semComentarios(ler(c))));
+    expect(quem, `use lazy()/import() para o catálogo de níveis:\n  ${quem.join('\n  ')}`).toEqual([]);
+  });
+});

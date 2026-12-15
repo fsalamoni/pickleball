@@ -86,6 +86,7 @@ import { helpLinkFor } from '@/modules/help/domain/helpLink';
 import DicasProvider from '@/v2/components/dicas/DicasProvider';
 import BotaoDicas from '@/v2/components/dicas/BotaoDicas';
 import { LanguageMenu } from '@/v2/components/idioma/LanguageSwitcher';
+import ActiveSportSwitcher from '@/v2/components/sports/ActiveSportSwitcher';
 import { useAncoraDoAviso } from '@/v2/ui/useAncoraDoAviso';
 import { usePushNoAparelho } from '@/core/lib/usePushNoAparelho';
 // Gamificação V2 em segundo plano: só baixa o código com a flag ligada e uma conta logada.
@@ -966,6 +967,8 @@ export default function V2Layout({ children }) {
                 <span className="hidden xl:inline">{viewAsUser ? t('Vendo como usuário') : t('Visão admin')}</span>
               </button>
             )}
+            {/* Esporte ativo (docs/62): só para quem joga mais de um esporte. */}
+            <ActiveSportSwitcher />
             {/* Dicas (flag guided_tips): o único pedaço das dicas que existe com
                 elas desligadas — é por ele que a pessoa liga. */}
             <BotaoDicas />
@@ -1132,6 +1135,8 @@ export default function V2Layout({ children }) {
             ))
           )}
           <div className="mt-8 space-y-1 border-t border-white/10 pt-6">
+            {/* No celular o esporte ativo mora aqui: o cabeçalho não tem espaço. */}
+            <ActiveSportSwitcher drawer />
             {/* No celular não há o menu do avatar: a aparência mora aqui. */}
             <ThemeDrawerSwitcher />
             <Link

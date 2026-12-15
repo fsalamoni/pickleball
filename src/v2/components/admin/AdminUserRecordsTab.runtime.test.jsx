@@ -27,7 +27,11 @@ vi.mock('@/modules/admin/hooks/usePlatformUsers', () => ({
   useSendProfileReminder: () => ({ mutateAsync: enviarLembrete, isPending: false }),
   useUpdateUserRecordAsAdmin: () => ({ mutateAsync: salvar, isPending: false }),
 }));
-vi.mock('@/core/lib/FeatureFlagsContext', () => ({ useFeatureFlag: () => false }));
+vi.mock('@/core/lib/FeatureFlagsContext', () => ({
+  useFeatureFlag: () => false,
+  // As flags de esporte (docs/62): desligadas — o cartão não fala de esporte.
+  useFeatureFlags: () => ({ flags: {} }),
+}));
 vi.mock('@/modules/admin/services/adminService', () => ({ logUserRecordsExport: vi.fn() }));
 
 // O diálogo do pedido entra por `lazy`: carregado antes, resolve na primeira volta.

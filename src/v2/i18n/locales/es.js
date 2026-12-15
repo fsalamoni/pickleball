@@ -812,4 +812,13 @@ export default {
   "{n} jogos já sorteados continuam nas quadras antigas: a quantidade de quadras mudou. Re-sorteie para usar as novas.": ["{n} partido ya sorteado sigue en las canchas anteriores: cambió la cantidad de canchas. Vuelve a sortear para usar las nuevas.", "{n} partidos ya sorteados siguen en las canchas anteriores: cambió la cantidad de canchas. Vuelve a sortear para usar las nuevas."],
   "Todos os esportes": "Todos los deportes",
   "Filtrar por esporte": "Filtrar por deporte",
+  "Tempo de experiência no seu esporte": "Tiempo de experiencia en tu deporte",
+  "Esportes salvos.": "Deportes guardados.",
+  "Esportes que você joga": "Deportes que juegas",
+  "Marque todos os esportes que você joga. Eles aparecem no seu perfil e ajudam a mostrar o que é do seu esporte.": "Marca todos los deportes que juegas. Aparecen en tu perfil y ayudan a mostrar lo que es de tu deporte.",
+  "Salvar esportes": "Guardar deportes",
+  "Esporte ativo": "Deporte activo",
+  "Quais esportes você joga?": "¿Qué deportes juegas?",
+  "{esporte}: {termo}": "{esporte}: {termo}",
+  "Diga a categoria ou classe em que você joga hoje, como o seu clube, o seu professor ou a federação classificam você. Dá para mudar quando quiser.": "Indica la categoría o clase en la que juegas hoy, tal como te clasifican tu club, tu profesor o la federación. Puedes cambiarla cuando quieras.",
 };

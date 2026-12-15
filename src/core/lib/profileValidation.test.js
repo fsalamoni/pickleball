@@ -3,6 +3,7 @@ import {
   validateRequiredProfile, isRequiredProfileComplete, normalizeFullName, isFullName,
   missingRegistrationFields, isRegistrationComplete,
   hasDeclaredLevel, parseDuprRating, REGISTRATION_FIELD_LABELS,
+  missingPickleballLevel, missingSportLevels, sportsFormErrors,
 } from './profileValidation.js';
 
 const fullProfile = {
@@ -119,5 +120,40 @@ describe('nome completo', () => {
     expect(isFullName('Maria Silva')).toBe(true);
     const r = validateRequiredProfile({ platformName: 'Maria', birthDate: '1990-01-01', phone: '11999999999', pickleballExperience: 'x' });
     expect(r.errors.platformName).toMatch(/dois nomes/);
+  });
+});
+
+describe('esportes e nível por esporte no cadastro (docs/62 §5B)', () => {
+  const essencial = { essencial: true };
+  const base = { ...fullProfile, competition_gender: 'female' };
+
+  it('⭐ sem esportes gravados a pessoa é do pickleball: a exigência é a de sempre', () => {
+    expect(missingPickleballLevel(base)).toBe(true);
+    expect(missingSportLevels(base)).toBe(false);
+    expect(missingRegistrationFields(base, essencial)).toEqual(['level']);
+  });
+
+  it('quem não joga pickleball não deve o nível de pickleball, e deve o do seu esporte', () => {
+    const padel = { ...base, sports: ['padel'] };
+    expect(missingPickleballLevel(padel)).toBe(false);
+    expect(missingRegistrationFields(padel, essencial)).toEqual(['sport_levels']);
+    expect(missingRegistrationFields({ ...padel, sport_levels: { padel: 'c5' } }, essencial)).toEqual([]);
+  });
+
+  it('quem joga os dois deve os dois níveis; nível de esporte fora da lista não conta', () => {
+    const dois = { ...base, sports: ['pickleball', 'tennis'], sport_levels: { padel: 'c5' } };
+    expect(missingRegistrationFields(dois, essencial)).toEqual(['level', 'sport_levels']);
+    expect(missingRegistrationFields({ ...dois, leveling_level: 'beginner', sport_levels: { tennis: 'c3' } }, essencial)).toEqual([]);
+  });
+
+  it('sem a flag do cadastro essencial, esporte não torna nada obrigatório', () => {
+    expect(missingRegistrationFields({ ...fullProfile, sports: ['padel'] })).toEqual([]);
+  });
+
+  it('sportsFormErrors: pelo menos um esporte, e nível em cada um que não é pickleball', () => {
+    expect(sportsFormErrors([], {})).toEqual({ sports: expect.any(String) });
+    expect(sportsFormErrors(['pickleball'], {})).toEqual({});
+    expect(Object.keys(sportsFormErrors(['pickleball', 'padel', 'squash'], { padel: 'c5' }))).toEqual(['squash']);
+    expect(REGISTRATION_FIELD_LABELS.sport_levels).toBeTruthy();
   });
 });

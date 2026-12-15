@@ -19,6 +19,7 @@ import {
 } from '@/v2/ui/primitives';
 import { t } from '@/core/i18n';
 import { sportsOf } from '@/core/domain/sports';
+import { useSportFilter } from '@/core/lib/useActiveSport';
 import { SportBadges, SportPicker } from '@/v2/components/sports/SportChips';
 
 function arenaCover(arena) {
@@ -51,9 +52,10 @@ function V2ArenasContent() {
   const prefetchArena = useArenaPrefetch();
   const [search, setSearch] = useState('');
   const [city, setCity] = useState('');
-  // Filtro por esporte (docs/62): só existe com mais de um esporte liberado.
-  // '' = todos. Com o seletor escondido o valor fica '' e nada é filtrado.
-  const [sport, setSport] = useState('');
+  // Filtro por esporte (docs/62): só existe com mais de um esporte liberado e
+  // abre no esporte ativo da pessoa. '' = todos. Com o seletor escondido o
+  // valor fica '' e nada é filtrado.
+  const [sport, setSport] = useSportFilter();
 
   // Cidades disponíveis (para o filtro por chips), ordenadas em pt-BR.
   const cities = useMemo(() => {

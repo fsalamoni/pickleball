@@ -20,6 +20,7 @@ import V2DuprRatingBadge from '@/v2/components/rating/V2DuprRatingBadge';
 import V2DuprEvolution from '@/v2/components/rating/V2DuprEvolution';
 import { useDuprMode } from '@/modules/rating/hooks/useDuprMode';
 import TrophyShelf from '@/v2/components/trophies/TrophyShelf';
+import AthleteSports from '@/v2/components/sports/AthleteSports';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { t, tn, fmtData } from '@/core/i18n';
@@ -160,6 +161,9 @@ export default function V2AthleteProfile() {
                 </div>
               )}
             </div>
+
+            {/* Esportes e o nível declarado em cada um (docs/62): some com as flags desligadas. */}
+            <AthleteSports athlete={athlete} className="mt-4 justify-center sm:justify-start" />
 
             {clubs.length > 0 && (
               <div className="mt-4 flex flex-wrap justify-center gap-1.5 sm:justify-start">

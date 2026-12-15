@@ -252,6 +252,28 @@ const COMECAR = {
       ],
     },
     {
+      // Só aparece com pelo menos um esporte além do pickleball liberado (docs/62 §5B).
+      id: 'esportes-que-jogo',
+      flags: [...SPORT_FLAGS],
+      title: tk('Esportes que você joga e o nível em cada um'),
+      summary: tk('Marque os seus esportes, diga a sua categoria e escolha o esporte ativo.'),
+      keywords: ['esporte', 'esportes', 'beach tennis', 'tênis', 'tênis de mesa', 'categoria', 'classe', 'nível', 'esporte ativo', 'perfil'],
+      blocks: [
+        p(tk('A plataforma recebe outros esportes de raquete além do pickleball. Você diz quais joga, e em cada um informa o nível com o nome que o esporte usa: categoria no beach tennis e no padel, classe no tênis, no badminton e no squash, e a letra do rating no tênis de mesa.')),
+        steps(
+          tk('Abra "Editar perfil" e procure o cartão "Esportes que você joga".'),
+          tk('Marque todos os esportes que você joga.'),
+          tk('Em cada esporte que não é pickleball, escolha a categoria ou classe em que você joga hoje.'),
+          tk('Toque em "Salvar esportes".'),
+        ),
+        p(tk('Os esportes e os níveis aparecem no seu perfil público, na Minha área e na lista de atletas, que ganha um filtro por esporte. No pickleball o nível continua sendo o de sempre: o nivelamento, o rating e o DUPR.')),
+        p(tk('Quem joga mais de um esporte ganha o seletor ESPORTE ATIVO no topo da tela (no celular, dentro do menu). As listas que têm filtro de esporte, como a de arenas e a de atletas, abrem no esporte escolhido. Dá para ver todos a qualquer momento pelo filtro da lista.')),
+        link('/perfil/editar', tk('Abrir e completar meu perfil')),
+        tip(tk('O nível dos outros esportes é declarado por você: use a classificação do seu clube, do seu professor ou da federação. Ele não muda sozinho com os resultados.')),
+        warn(tk('Jogos, torneios e ranking dos outros esportes ainda estão chegando. Por enquanto essas partes da plataforma seguem sendo de pickleball.')),
+      ],
+    },
+    {
       id: 'aprender-o-esporte',
       title: tk('Aprender o esporte'),
       summary: tk('Regras, nivelamento, história e conduta.'),
@@ -3442,7 +3464,7 @@ export const HELP_ROUTE_HINTS = Object.freeze([
     refs: [[HELP_SECTION.ATHLETE, 'carreira-vitrine'], [HELP_SECTION.ACCOUNT, 'privacidade']] },
   { pattern: '/avatar', label: tk('o seu avatar'), refs: [[HELP_SECTION.START, 'avatar']] },
   { pattern: '/perfil/editar', label: tk('editar seu perfil'),
-    refs: [[HELP_SECTION.START, 'primeiros-passos'], [HELP_SECTION.ACCOUNT, 'privacidade'], [HELP_SECTION.COACH, 'virar-professor']] },
+    refs: [[HELP_SECTION.START, 'primeiros-passos'], [HELP_SECTION.START, 'esportes-que-jogo'], [HELP_SECTION.ACCOUNT, 'privacidade'], [HELP_SECTION.COACH, 'virar-professor']] },
   { pattern: '/perfil', label: tk('seu perfil'),
     refs: [[HELP_SECTION.START, 'minha-area'], [HELP_SECTION.START, 'primeiros-passos'], [HELP_SECTION.ACCOUNT, 'privacidade']] },
   { pattern: '/notificacoes', label: tk('as notificações'),

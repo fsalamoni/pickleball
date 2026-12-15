@@ -88,6 +88,15 @@ Perfil privado/operacional do usuário autenticado.
   multi-seleção de funcionalidades (ver
   `athletes/domain/profileMeta.js`). Default `[]`. Drive do
   painel personalizado.
+- **`sports`** (2026-12-15, opcional, multi esportes etapa 3): lista de ids
+  dos esportes que a pessoa joga. Ausente = pickleball; ninguém é migrado.
+  Só é gravado quando a pessoa escolhe (cadastro ou "Esportes que você joga"
+  do perfil), o que só existe com uma flag `sport_*` ligada.
+- **`sport_levels`** (2026-12-15, opcional): mapa `{ esporte: id do nível }`
+  com o nível DECLARADO em cada esporte que não é pickleball (ids em
+  `src/core/domain/sportLevels.js`, gravados: nunca renomeie). Como a
+  gravação é `merge`, pode sobrar o par de um esporte que a pessoa largou:
+  leia sempre por `sportLevelsOf(doc)`. Ver `docs/62-MULTI-ESPORTES.md` §5B.
 - **`profile_completeness`** (PR #91, Sprint 28): **calculado em
   tempo real** (não armazenado). Score 0-1 com base em
   campos-chave + `interests.length >= 1` + `court_side` preenchido.
@@ -110,6 +119,9 @@ Perfil **público** do diretório de atletas (espelho controlado de `users`).
 - **`court_side`** (PR #91, Sprint 28): espelho de `users/{uid}.court_side`.
 - **`interests`** (PR #91, Sprint 28): espelho de `users/{uid}.interests`
   (array).
+- **`sports`, `sport_levels`** (2026-12-15, opcionais): espelho dos campos de
+  `users`, **só** quando a pessoa escolheu esportes (`buildAthletePublicProfile`);
+  quem nunca escolheu não ganha campo nenhum. Não são dado sensível.
 - **Regra**: lê qualquer conta logada; o dono cria/edita/apaga, mas **não** mexe
   em `hidden`/`hidden_at`/`hidden_by` (moderação, só do admin da plataforma).
 - **Contato (`phone`, `email`, `address`) só com permissão, imposto pela regra**:

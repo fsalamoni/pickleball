@@ -231,6 +231,13 @@ Perfis públicos pesquisáveis, privacidade, exportação de dados do titular,
   (`V2Profile`, `V2ProfileEdit`); componentes em `src/v2/components/userArea/`
   e `profile/`.
 - **Coleções**: `athlete_profiles`, `users`, `club_members`, `audit_logs`.
+- **Esportes da pessoa** (multi esportes, etapa 3): com uma flag `sport_*`
+  ligada, o cadastro e o perfil perguntam os esportes que a pessoa joga e o
+  nível em cada um (`users.sports`, `users.sport_levels`; catálogo em
+  `core/domain/sportLevels.js`), o perfil público e a lista de atletas os
+  mostram (a lista filtra por esporte) e quem joga mais de um escolhe o
+  esporte ativo no topo (`core/lib/useActiveSport.js`, zero banco). Ver
+  `docs/62-MULTI-ESPORTES.md` §5B.
 
 ### chat/ — mensagens
 Conversas 1:1 e em grupo; gera avisos de mensagem e convite.

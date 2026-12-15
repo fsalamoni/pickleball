@@ -13,6 +13,10 @@ import {
   V2Skeleton,
   V2Surface, V2Page,
 } from '@/v2/ui/primitives';
+import { sportLabel, sportsOf } from '@/core/domain/sports';
+import { useSportFilter } from '@/core/lib/useActiveSport';
+import { SportPicker } from '@/v2/components/sports/SportChips';
+import AthleteSports from '@/v2/components/sports/AthleteSports';
 import { t, tn } from '@/core/i18n';
 
 function clubNames(athlete) {
@@ -25,6 +29,9 @@ export default function V2Athletes() {
   const coachDirectoryOn = true;
   const [params, setParams] = useSearchParams();
   const q = params.get('q') || '';
+  // Filtro por esporte (docs/62): só existe com mais de um esporte liberado;
+  // abre no esporte ativo da pessoa. '' = todos.
+  const [sport, setSport] = useSportFilter();
 
   const setQ = (value) => {
     const next = new URLSearchParams(params);
@@ -36,16 +43,20 @@ export default function V2Athletes() {
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
     return athletes
+      // Quem busca pelo nome acha a pessoa, seja qual for o esporte (a mesma
+      // regra da região): o filtro abre sozinho no esporte ativo, e esconder
+      // alguém procurado pelo nome pareceria "não está na plataforma".
+      .filter((a) => (!sport || term ? true : sportsOf(a).includes(sport)))
       .filter((a) => {
         if (!term) return true;
-        return [a.platform_name, a.city, a.state, a.level, a.dupr_id, ...clubNames(a)]
+        return [a.platform_name, a.city, a.state, a.level, a.dupr_id, ...clubNames(a), ...sportsOf(a).map(sportLabel)]
           .filter(Boolean)
           .join(' ')
           .toLowerCase()
           .includes(term);
       })
       .sort((a, b) => String(a.platform_name || '').localeCompare(String(b.platform_name || ''), 'pt-BR'));
-  }, [athletes, q]);
+  }, [athletes, q, sport]);
 
   return (
     <V2Page>
@@ -57,6 +68,14 @@ export default function V2Athletes() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={t('Buscar por nome, cidade, nível ou clube')}
+        />
+        <SportPicker
+          multiple={false}
+          value={sport}
+          onChange={setSport}
+          allLabel={t('Todos os esportes')}
+          label={t('Filtrar por esporte')}
+          className="mt-4"
         />
         {/* A contagem só é afirmada com a lista na mão: carregando ou com a
             consulta falhando, "0" seria mentira. */}
@@ -143,6 +162,8 @@ function AthleteCard({ athlete, profilePageOn, coachOn }) {
           </div>
         )}
       </div>
+
+      <AthleteSports athlete={athlete} className="mt-4" />
 
       {clubs.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-1.5">

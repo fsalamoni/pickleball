@@ -97,3 +97,25 @@ describe('o esporte da reserva (etapa 2, zero regra nova)', () => {
     }));
   });
 });
+
+// Etapa 3 (docs/62 §5B): a pessoa grava os esportes que joga e o nível em cada
+// um no próprio cadastro e no espelho público — com as regras de sempre.
+describe('esportes e nível por esporte da pessoa (etapa 3, zero regra nova)', () => {
+  const escolha = { sports: ['pickleball', 'padel'], sport_levels: { padel: 'c5' } };
+
+  it('o dono grava no próprio cadastro e no espelho público', async () => {
+    const db = como(ATLETA);
+    await assertSucceeds(setDoc(doc(db, 'users', ATLETA), escolha, { merge: true }));
+    await assertSucceeds(setDoc(doc(db, 'athlete_profiles', ATLETA), { user_id: ATLETA, platform_name: 'Atleta', ...escolha }, { merge: true }));
+  });
+
+  it('ninguém grava os esportes de outra pessoa', async () => {
+    const db = como(GESTOR);
+    await assertFails(setDoc(doc(db, 'users', ATLETA), escolha, { merge: true }));
+    await assertFails(setDoc(doc(db, 'athlete_profiles', ATLETA), escolha, { merge: true }));
+  });
+
+  it('dizer os esportes não abre campo de poder', async () => {
+    await assertFails(setDoc(doc(como(ATLETA), 'users', ATLETA), { ...escolha, role: 'platform_admin' }, { merge: true }));
+  });
+});

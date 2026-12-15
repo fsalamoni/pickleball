@@ -98,3 +98,19 @@ describe('🐞 privateContactsToClear — desligar a opção apaga o contato pub
     expect(filterEmptyStringFields(p).email).toBeUndefined(); // por isso o apagamento explícito
   });
 });
+
+describe('esportes no espelho público (docs/62 §5B)', () => {
+  it('⭐ quem nunca escolheu esportes não ganha campo nenhum no espelho', () => {
+    const out = buildAthletePublicProfile('u', { platform_name: 'Fulano', sport_levels: { padel: 'c5' } });
+    expect(out).not.toHaveProperty('sports');
+    expect(out).not.toHaveProperty('sport_levels');
+  });
+
+  it('com esportes escolhidos, leva a lista e só os níveis dos esportes dela', () => {
+    const out = buildAthletePublicProfile('u', {
+      platform_name: 'Fulano', sports: ['padel', 'pickleball', 'nao-existe'], sport_levels: { padel: 'c5', tennis: 'c1', pickleball: 'x' },
+    });
+    expect(out.sports).toEqual(['pickleball', 'padel']);
+    expect(out.sport_levels).toEqual({ padel: 'c5' });
+  });
+});

@@ -10,12 +10,14 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-const estado = { essencial: false, perfil: null };
+const estado = { essencial: false, perfil: null, flags: {} };
 const updateUserProfile = vi.fn(async () => {});
 
 vi.mock('@/core/lib/FeatureFlagsContext', () => ({
   // Só a flag do cadastro essencial é ligada aqui; a do DUPR oficial fica desligada.
   useFeatureFlag: (flag) => flag !== 'dupr_official_sync' && estado.essencial,
+  // As flags de esporte (docs/62): desligadas, salvo no teste que as liga.
+  useFeatureFlags: () => ({ flags: estado.flags }),
 }));
 vi.mock('@/core/lib/FirebaseAuthContext', () => ({
   useAuth: () => ({ userProfile: estado.perfil, updateUserProfile }),
@@ -45,6 +47,7 @@ let host;
 let root;
 
 beforeEach(() => {
+  estado.flags = {};
   updateUserProfile.mockClear();
   window.localStorage.clear();
   host = document.createElement('div');
@@ -144,6 +147,56 @@ describe('V2OnboardingWizard', () => {
     await render();
     expect(body().querySelector('#onb_uf').tagName).toBe('SELECT');
     expect(body().querySelectorAll('#onb_uf option')).toHaveLength(28); // "UF" + 27
+  });
+
+  describe('esportes que a pessoa joga (docs/62)', () => {
+    it('⭐ flags de esporte desligadas: ninguém é perguntado e nada de esporte é gravado', async () => {
+      estado.perfil = COMPLETO_ANTIGO;
+      await render();
+      expect(texto()).not.toContain('Quais esportes você joga?');
+      expect(texto()).toContain('Tempo de experiência em pickleball');
+      await clicar(botao('Feminina'));
+      await clicar(botao('Continuar'));
+      const gravado = updateUserProfile.mock.calls[0][0];
+      expect(gravado).not.toHaveProperty('sports');
+      expect(gravado).not.toHaveProperty('sport_levels');
+    });
+
+    it('com um esporte ligado: pede os esportes e o nível, e quem não joga pickleball pula o nível de pickleball', async () => {
+      estado.flags = { sport_padel: true };
+      estado.perfil = COMPLETO_ANTIGO;
+      await render();
+      await vi.waitFor(() => expect(texto()).toContain('Quais esportes você joga?'));
+      await clicar(botao('Feminina'));
+      await clicar(botao('Padel'));
+      await clicar(botao('Pickleball'));
+      expect(texto()).toContain('Tempo de experiência no seu esporte');
+
+      // sem o nível do padel, não avança
+      await clicar(botao('Salvar e concluir') || botao('Continuar'));
+      expect(texto()).toContain('Escolha o seu nível neste esporte.');
+      expect(updateUserProfile).not.toHaveBeenCalled();
+
+      escolher(body().querySelector('#onb-esporte-padel'), 'c5');
+      await clicar(botao('Salvar e concluir') || botao('Continuar'));
+      expect(updateUserProfile.mock.calls[0][0]).toMatchObject({ sports: ['padel'], sport_levels: { padel: 'c5' } });
+      // não há passo de nível de pickleball: o cadastro conclui
+      expect(updateUserProfile.mock.calls.at(-1)[0].onboarding_completed_at).toBeTruthy();
+      expect(texto()).not.toContain('Qual é o seu nível de jogo?');
+    });
+
+    it('quem segue no pickleball e soma outro esporte passa pelo nível de pickleball como sempre', async () => {
+      estado.flags = { sport_padel: true };
+      estado.perfil = COMPLETO_ANTIGO;
+      await render();
+      await vi.waitFor(() => expect(texto()).toContain('Quais esportes você joga?'));
+      await clicar(botao('Feminina'));
+      await clicar(botao('Padel'));
+      escolher(body().querySelector('#onb-esporte-padel'), 'beginner');
+      await clicar(botao('Continuar'));
+      expect(updateUserProfile.mock.calls[0][0]).toMatchObject({ sports: ['pickleball', 'padel'], sport_levels: { padel: 'beginner' } });
+      expect(texto()).toContain('Qual é o seu nível de jogo?');
+    });
   });
 
   describe('⭐ "Continuar depois" (Fase 3.5)', () => {

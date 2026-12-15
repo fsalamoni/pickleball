@@ -43,6 +43,7 @@ import { PLATFORM_OWNER_EMAILS } from '@/core/config/owners';
 import { accountStatusOf, accountStatusActions, STATUS_ACTION_META } from '@/modules/admin/domain/accountStatus';
 import { SENSITIVE_FIELDS, maskValue } from '@/modules/admin/domain/supportAccess';
 import { duprRecordCheck, DUPR_ISSUE } from '@/modules/admin/domain/duprRecord';
+import AthleteSports from '@/v2/components/sports/AthleteSports';
 import { duprRatingToInput, formatDuprRating } from '@/core/domain/duprRating';
 import { DuprIdInput, DuprRatingInput, duprRatingBlocksSave } from '@/v2/components/rating/DuprFields';
 import { t, tk, tn, fmtData, fmtNumero } from '@/core/i18n';
@@ -623,6 +624,8 @@ function UserRow({ user: u, lembradoEm, onEdit, selected, onToggle, onDelete, on
           {/* Mascarado: o e-mail inteiro só com registro de leitura (ficha → Revelar). */}
           <div className="mt-0.5 truncate text-xs text-gray-500">{maskValue('email', u.email) || t('(sem e-mail)')}</div>
           <DuprResumo dupr={u._dupr} onEdit={onEdit} />
+          {/* Os esportes que a pessoa escolheu e o nível em cada um (docs/62): só leitura. */}
+          <AthleteSports athlete={u} className="mt-1" />
           {conta.status !== 'active' && conta.reason && (
             <div className="mt-1 text-2xs text-gray-500">{t('Motivo: {reason}', { reason: conta.reason })}</div>
           )}
