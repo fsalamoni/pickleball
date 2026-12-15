@@ -603,6 +603,11 @@ pickleball**: grave por `sportField(id)` (criação) e `sportPatch(id)`
   telão). `updateGameDay({ scoring })` normaliza por `scoringPatch` e a troca
   de esporte zera o formato. `domain/gameSets.js` segue sendo o único que
   traduz parciais em campos do jogo; o set com `mtb: true` vale um game.
+- **Simples ou duplas do esporte** (`docs/62` §5G): `defaultKindOf(dia)`
+  (`domain/gameKind.js`) é o tipo em que o dia começa (simples no tênis de
+  mesa e no squash). `courtKindsFromGames(jogos, quadras, dia)` e
+  `useCourtKinds(jogos, quadras, dia)` levam sempre o dia; o serviço faz a
+  mesma conta (`kindForCourt`).
   `declaredLevelFor` decide o que o participante guarda (o código do cadastro
   não é gravado em dia de outro esporte) e `updateGameDay({ sport })` limpa as
   faixas dos grupos e o `play_level` dos participantes.

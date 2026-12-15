@@ -70,6 +70,7 @@ Lógica pura, com teste (`sports.test.js`).
 | `showsSports(flags, esportes)` | a tela fala de esporte? Só com mais de um liberado, ou quando a coisa mostrada não é só de pickleball (regra 2) |
 | `sportLabel(id)` | o nome no idioma da pessoa |
 | `playsOnTable(id)` | o esporte se joga em mesa (tênis de mesa)? Decide a palavra "mesa" no lugar de "quadra" |
+| `startsInSingles(id)` | o esporte começa em simples (tênis de mesa, squash)? Só o ponto de partida do dia de jogo (§5G) |
 | `SPORT_FLAGS` | as flags dos esportes, na ordem do catálogo |
 
 Na tela, o hook é `useSports()` (`src/core/lib/useSports.js`): `enabled`,
@@ -541,8 +542,6 @@ dele não são games) e aparece entre colchetes, como no tênis
 
 **O que esta parte não fez, de propósito.**
 
-- Simples ou duplas como padrão por esporte (tênis de mesa e squash começam
-  em simples): é a segunda parte da etapa 5.
 - Torneio e liga com o placar do esporte: etapa 6, sobre este mesmo catálogo
   (lá o padrão é o da partida oficial: melhor de 3 sets no tênis e no padel,
   3º set em match tie-break no beach tennis, melhor de 5 no tênis de mesa e
@@ -552,6 +551,37 @@ dele não são games) e aparece entre colchetes, como no tênis
 - Badminton: o padrão do dia segue 21 pontos, como no plano aprovado. A BWF
   aprovou o 3×15 como sistema oficial a partir de 4 de janeiro de 2027; o
   formato já está na lista, e trocar o padrão é mudar uma palavra no catálogo.
+
+## 5G. Simples ou duplas como padrão de cada esporte (etapa 5, segunda parte)
+
+Tênis de mesa e squash são, antes de tudo, jogos de um contra um. Num dia de
+jogo desses esportes a partida **começa em simples**; nos outros (e no
+pickleball) segue começando em duplas. É só o ponto de partida: "Duplas |
+Simples" continua em cada quadra e no sorteio do Americano, em todo esporte.
+
+**Como funciona.**
+
+- O catálogo responde `startsInSingles(id)` (`sports.js`) e o dia de jogo,
+  `defaultKindOf(dia)` (`games/domain/gameKind.js`).
+- No Play e no Americano aprimorado a quadra já "lembrava" o tipo do último
+  jogo dela (`courtKindsFromGames`, docs/25 §11.3). O que mudou é a quadra
+  que **ainda não teve jogo**: ela vale o padrão do esporte do dia. Por isso
+  a conta leva sempre o dia, `courtKindsFromGames(jogos, quadras, dia)`, e na
+  tela `useCourtKinds(jogos, quadras, dia)`. O serviço (`kindForCourt` e as
+  duas rodadas) faz a mesma conta com o dia lido do banco: o que a tela
+  anuncia é o que o serviço cria.
+- No Americano de grade o seletor do sorteio abre no padrão do esporte; no
+  jogo montado à mão do Americano aprimorado, sem quadra livre, idem.
+- Nada é gravado no dia: o tipo segue morando em cada jogo (`games.kind` e o
+  número de atletas por lado). Dia sem esporte gravado é pickleball e segue
+  em duplas, bit a bit como antes.
+- No simples a dupla vinculada não vale e o ranking do dia é separado por
+  tipo, como já era (docs/25 §11).
+
+**O que não mudou, de propósito.** Mexicano e Rei da Quadra seguem só em
+duplas (é o que define os dois formatos). O organizador legado do clube não
+tem esporte e segue em duplas. O dia de jogo ainda diz "quadra" no tênis de
+mesa; a troca da palavra por "mesa" fica para a revisão de textos (etapa 10).
 
 ## 6. As peças de tela (`src/v2/components/sports/`)
 
@@ -576,7 +606,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 2 | Reserva por esporte | **publicada** (§5A) |
 | 3 | Atleta: esportes que joga, nível por esporte e esporte ativo | **publicada** (§5B) |
 | 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | **publicada** em três partes: dia de jogo e convite com esporte (§5C), o nível do esporte no sorteio e nos grupos do Play (§5D) e o jogo aberto da arena e "Encontrar jogadores" por esporte (§5E) |
-| 5 | Placar de cada esporte (games e sets) | **primeira parte publicada**: o placar do dia de jogo por esporte (§5F). Falta: simples ou duplas como padrão por esporte |
+| 5 | Placar de cada esporte (games e sets) | **publicada** em duas partes: o placar do dia de jogo por esporte (§5F) e simples ou duplas como padrão de cada esporte (§5G) |
 | 6 | Torneio e liga | a fazer |
 | 7 | Ranking e desempenho por esporte | a fazer |
 | 8 | Professor, clube e federação | a fazer |
@@ -700,6 +730,11 @@ outro esporte). Nada do que existia foi migrado.
   normaliza e derruba o formato na troca de esporte) e o guarda
   `multiEsportes.test.js` (nenhuma tela do dia lê `.scoring` direto; módulo e
   telão montam o provedor).
+- Etapa 5, segunda parte: `gameKind.test.js` (o padrão de cada esporte; dia
+  sem esporte segue em duplas), `gameDayService.singles.test.js` (a próxima
+  partida e a rodada de um dia de tênis de mesa nascem em simples; a escolha
+  da tela vence) e o guarda `multiEsportes.test.js` (toda chamada de
+  `courtKindsFromGames`/`useCourtKinds` leva o dia).
 - `tests/e2e/esportes.spec.js` (navegador de verdade, `@emuladores`): o gestor
   marca o esporte da quadra, a arena entra no filtro da lista e, com a flag
   desligada de novo, o esporte sai do filtro e o gravado continua na página
@@ -719,7 +754,8 @@ de outros esportes" (parte Atleta, antes de "Organizar o seu próprio dia de
 jogo", mesmas flags); desde a segunda parte ele explica o nível do esporte no
 sorteio e nos grupos do Play, e desde a terceira o jogo aberto da arena e
 "Encontrar jogadores" por esporte. Etapa 5: o mesmo artigo explica o placar
-de cada esporte e onde se escolhe o formato.
+de cada esporte e onde se escolhe o formato, e que tênis de mesa e squash
+começam em simples.
 
 ## 11. Fontes da pesquisa
 

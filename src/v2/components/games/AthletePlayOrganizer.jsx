@@ -110,7 +110,7 @@ export default function AthletePlayOrganizer({ gameDay }) {
       return buildGroupedPlayView({
         participants: grupos.participants, games, courts: courtsDoDia, drawer: grupos.drawer,
         history: rodizioEquilibrado ? buildPlayHistory(games) : null,
-        courtKinds: courtKindsFromGames(games, courtsDoDia),
+        courtKinds: courtKindsFromGames(games, courtsDoDia, gameDay),
       });
     }
     const bruto = computePlayOrder({ participants, games });
@@ -118,16 +118,16 @@ export default function AthletePlayOrganizer({ gameDay }) {
     return applyPlayEntryOrder(bruto, {
       courts: courtsDoDia, games, history: buildPlayHistory(games),
       // Quadra de simples leva 2, não 4: a ordem de entrada muda com isso.
-      courtKinds: courtKindsFromGames(games, courtsDoDia),
+      courtKinds: courtKindsFromGames(games, courtsDoDia, gameDay),
     });
-  }, [participants, games, rodizioEquilibrado, courtsDoDia, grupos.ativo, grupos.participants, grupos.drawer]);
+  }, [participants, games, rodizioEquilibrado, courtsDoDia, gameDay, grupos.ativo, grupos.participants, grupos.drawer]);
 
   // O que o cartão de grupos precisa saber para explicar "por que não joga":
   // quantos entram na próxima partida e quais quadras estão livres agora.
   const livres = useMemo(() => freePlayCourts({ courts: courtsDoDia, games }), [courtsDoDia, games]);
   const vagasDaProxima = useMemo(
-    () => slotsForKind(kindOfCourt(courtKindsFromGames(games, courtsDoDia), livres[0] ?? 1)),
-    [games, courtsDoDia, livres],
+    () => slotsForKind(kindOfCourt(courtKindsFromGames(games, courtsDoDia, gameDay), livres[0] ?? 1)),
+    [games, courtsDoDia, gameDay, livres],
   );
 
   return (
@@ -897,7 +897,7 @@ export function PlayCourtsSection({ gameDay, participants, games, view, canManag
 
   // SIMPLES × DUPLAS por quadra (Onda CF): o tipo que a quadra já tem (o do
   // último jogo dela) com a escolha de quem organiza por cima.
-  const { tipos: tiposDasQuadras, definir: definirTipo, pedido: pedidoDoTipo } = useCourtKinds(games, courts);
+  const { tipos: tiposDasQuadras, definir: definirTipo, pedido: pedidoDoTipo } = useCourtKinds(games, courts, gameDay);
   const comSimples = hasSinglesCourt(tiposDasQuadras);
   const vagasDa = (court) => slotsForKind(kindOfCourt(tiposDasQuadras, court));
 

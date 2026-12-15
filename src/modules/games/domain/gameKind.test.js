@@ -14,8 +14,9 @@ import { describe, it, expect } from 'vitest';
 import {
   GAME_KIND, gameKindOf, normalizeGameKind, slotsForKind, sideSizeForKind,
   splitGamesByKind, gameKindsIn, courtKindsFromGames, mergeCourtKinds,
-  kindOfCourt, hasSinglesCourt, withoutPartnerLinks, fillableCourts,
+  kindOfCourt, hasSinglesCourt, withoutPartnerLinks, fillableCourts, defaultKindOf,
 } from './gameKind.js';
+import { SPORT, SPORT_IDS } from '@/core/domain/sports';
 
 const jogo = (a, b, extra = {}) => ({ side_a: a.map((id) => ({ id })), side_b: b.map((id) => ({ id })), ...extra });
 
@@ -136,5 +137,25 @@ describe('fillableCourts — quantas quadras livres a fila enche', () => {
   it('sem quadra livre ou sem fila, nenhuma', () => {
     expect(fillableCourts([], {}, 8)).toBe(0);
     expect(fillableCourts([1], {}, 0)).toBe(0);
+  });
+});
+
+describe('⭐ o padrão do esporte do dia (multi esportes, etapa 5)', () => {
+  it('tênis de mesa e squash começam em simples; os outros, em duplas', () => {
+    const simples = SPORT_IDS.filter((id) => defaultKindOf({ sport: id }) === GAME_KIND.SINGLES);
+    expect(simples).toEqual([SPORT.TABLE_TENNIS, SPORT.SQUASH]);
+  });
+
+  it('⭐ dia sem esporte gravado (pickleball) e dia ausente seguem em duplas', () => {
+    expect(defaultKindOf({})).toBe(GAME_KIND.DOUBLES);
+    expect(defaultKindOf(null)).toBe(GAME_KIND.DOUBLES);
+    expect(courtKindsFromGames([], 2, {})).toEqual(courtKindsFromGames([], 2));
+  });
+
+  it('quadra sem jogo começa no padrão do esporte; a que já teve jogo lembra o dela', () => {
+    const dia = { sport: SPORT.TABLE_TENNIS };
+    expect(courtKindsFromGames([], 2, dia)).toEqual({ 1: 'singles', 2: 'singles' });
+    const jogos = [jogo(['a', 'b'], ['c', 'd'], { court: 1, created_at_ms: 1 })];
+    expect(courtKindsFromGames(jogos, 2, dia)).toEqual({ 1: 'doubles', 2: 'singles' });
   });
 });

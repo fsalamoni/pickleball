@@ -50,11 +50,11 @@ export default function AthletePlayParticipant({ gameDay }) {
       return buildGroupedPlayView({
         participants: grupos.participants, games, courts: courtsDoDia, drawer: grupos.drawer,
         history: rodizioEquilibrado ? buildPlayHistory(games) : null,
-        courtKinds: courtKindsFromGames(games, courtsDoDia),
+        courtKinds: courtKindsFromGames(games, courtsDoDia, gameDay),
       });
     }
     return computePlayOrder({ participants, games });
-  }, [participants, games, grupos.ativo, grupos.participants, grupos.drawer, rodizioEquilibrado, courtsDoDia]);
+  }, [participants, games, grupos.ativo, grupos.participants, grupos.drawer, rodizioEquilibrado, courtsDoDia, gameDay]);
   const me = useMemo(
     () => participants.find((p) => p.user_id && p.user_id === user?.uid) || null,
     [participants, user?.uid],

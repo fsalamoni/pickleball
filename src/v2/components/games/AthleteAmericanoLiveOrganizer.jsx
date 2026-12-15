@@ -30,7 +30,7 @@ import {
 } from '@/modules/games/hooks/useGameDays';
 import { PLAY_GAME_STATUS, freePlayCourts } from '@/modules/games/domain/gamePlay';
 import {
-  GAME_KIND, fillableCourts, gameKindOf, kindOfCourt, sideSizeForKind, slotsForKind,
+  GAME_KIND, defaultKindOf, fillableCourts, gameKindOf, kindOfCourt, sideSizeForKind, slotsForKind,
 } from '@/modules/games/domain/gameKind';
 import { GameKindBadge, GameKindToggle } from '@/v2/components/games/GameKindToggle';
 import { useCourtKinds } from '@/v2/components/games/useCourtKinds';
@@ -210,7 +210,7 @@ function CourtsSection({ gameDay, participants, games, view, canManage }) {
   const disponiveis = view.order.length;
   // SIMPLES × DUPLAS por quadra (Onda CF): o tipo que cada quadra já tem (o do
   // último jogo dela) com a escolha de quem organiza por cima.
-  const { tipos: tiposDasQuadras, definir: definirTipo, pedido: pedidoDoTipo } = useCourtKinds(games, courts);
+  const { tipos: tiposDasQuadras, definir: definirTipo, pedido: pedidoDoTipo } = useCourtKinds(games, courts, gameDay);
   const previsao = useMemo(
     // `participants` entra só para nomear quem volta de uma quadra ocupada:
     // quem está jogando não está na fila, e sem a lista o nome sairia como id.
@@ -731,13 +731,13 @@ function ManualMatchDialog({ open, onClose, gameDay, participants, games = [], l
   const criar = useCreateManualAmericanoLiveGame(gameDay.id);
   const [ids, setIds] = useState(['', '', '', '']);
   const [court, setCourt] = useState('');
-  const [kind, setKind] = useState(GAME_KIND.DOUBLES);
+  const [kind, setKind] = useState(() => defaultKindOf(gameDay));
   const [sets, setSets] = useState([{ a: '', b: '' }]);
   React.useEffect(() => {
     if (open) {
       setIds(['', '', '', '']); setCourt(String(livres[0] ?? '')); setSets([{ a: '', b: '' }]);
       // Começa com o tipo que a primeira quadra livre já tem.
-      setKind(livres[0] != null ? kindOfCourt(courtKinds, livres[0]) : GAME_KIND.DOUBLES);
+      setKind(livres[0] != null ? kindOfCourt(courtKinds, livres[0]) : defaultKindOf(gameDay));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, livres]);
