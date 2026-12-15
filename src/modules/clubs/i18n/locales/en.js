@@ -900,4 +900,6 @@ export default {
   "Ver evento": "View event",
   "A saúde do clube, metas, desafios e recompensas para os membros, e o ranking interno. Só quem administra vê.": "The club's health, goals, challenges and rewards for members, plus the internal ranking. Only admins see it.",
   "Quem administra um clube abre a Central do clube (o botão fica na página do clube) e entra em Engajamento. Ali está a vida do clube pelo que foi publicado — partidas dos dias de jogo, membros que jogaram, membros novos — e só quem administra vê.": "Club administrators open the club Hub (the button is on the club page) and go to Engagement. There is the club's life through what was published — game day matches, members who played, new members — and only administrators can see it.",
+  "Saldo de games": "Game difference",
+  "Games sofridos": "Games against",
 };

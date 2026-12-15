@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { describeGameDayRules, formatHonorsFixedPairs, formatRhythm } from './gameDayRules.js';
 import { GAME_DAY_FORMAT } from '@/modules/clubs/domain/gameDayFormats';
 import { GAME_DAY_MANAGE_MODE } from './gameDayRoles.js';
+import { SPORT } from '@/core/domain/sports';
 import { normalizePlayGroupsConfig } from './playGroups.js';
 
 const dia = (over = {}) => ({
@@ -44,6 +45,17 @@ describe('describeGameDayRules — o dia diz o que ele é', () => {
     const gd = dia({ format: GAME_DAY_FORMAT.PLAY });
     expect(linha(gd, 'placar').value).toMatch(/Não/);
     expect(chaves(gd)).not.toContain('ranking');
+  });
+
+  it('⭐ dia de outro esporte diz COMO se conta o placar; pickleball e Play, não (docs/62 §5F)', () => {
+    expect(chaves(dia())).not.toContain('contagem');
+    expect(chaves(dia({ sport: SPORT.PADEL, format: GAME_DAY_FORMAT.PLAY }))).not.toContain('contagem');
+    const padel = linha(dia({ sport: SPORT.PADEL, scoring: { format: 'sets3' } }), 'contagem');
+    expect(padel.value).toBe('Melhor de 3 sets · Ponto de ouro (um ponto decide no 40 a 40)');
+    expect(padel.help).toMatch(/lançado em games/);
+    expect(linha(dia({ sport: SPORT.SQUASH }), 'contagem').value).toBe('Melhor de 3 games de 11 pontos');
+    const ks = chaves(dia({ sport: SPORT.SQUASH }));
+    expect(ks.indexOf('contagem')).toBe(ks.indexOf('placar') + 1);
   });
 
   it('formato com placar fala do ranking, e diz que publicar é decisão', () => {

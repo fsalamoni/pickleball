@@ -58,6 +58,7 @@ import { cn } from '@/core/lib/utils';
 import { GAME_DAY_SECTION } from '@/v2/components/games/gameDaySections';
 import {
   GAME_DAY_FORMAT, GAME_DAY_FORMAT_LABELS, isCourtByCourtFormat,
+  formatHasScores,
 } from '@/modules/clubs/domain/gameDayFormats';
 import {
   GAME_DAY_MANAGE_MODE, GAME_DAY_MANAGE_MODE_LABELS, GAME_DAY_MANAGE_MODE_HINTS,
@@ -83,6 +84,7 @@ import { useGameDayFormatChoices } from '@/modules/games/hooks/useGameDayFormatC
 import { duprBucket } from '@/modules/rating/domain/duprPolicy';
 import DuprSubmitChoice from '@/v2/components/rating/DuprSubmitChoice';
 import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
+import { deuceChoices, scoringFormats, scoringOf } from '@/core/domain/sportScoring';
 import { useSports } from '@/core/lib/useSports';
 import { useArenaCourts } from '@/modules/arenas/hooks/useArenas';
 import { arenaGameDaySports } from '@/modules/games/domain/arenaGameDay';
@@ -200,6 +202,12 @@ export default function GameDaySettingsCard({ gameDay }) {
   // Dia vinculado a clube/arena: sempre público (nunca exclusivo de membros).
   const vinculado = isLinkedGameDay(gameDay);
 
+
+  // O PLACAR do esporte (docs/62 §5F): só nos outros esportes, e só em formato
+  // que guarda resultado. No pickleball o placar é o de sempre, sem escolha.
+  const placar = scoringOf(gameDay);
+  const formatosDePlacar = formatHasScores(format) ? scoringFormats(esporteAtual) : [];
+  const regrasDoEmpate = deuceChoices(esporteAtual, placar.format);
 
   const gravar = async (patch, sucesso) => {
     try {
@@ -421,6 +429,32 @@ export default function GameDaySettingsCard({ gameDay }) {
                   {t('O sorteio equilibra pelo nível de cada pessoa NESTE esporte. Trocar o esporte limpa as faixas de nível dos grupos e o nível escolhido para os convidados: o nível de um esporte não vale no outro.')}
                 </p>
               )}
+            </div>
+          )}
+          {formatosDePlacar.length > 0 && (
+            <div className="space-y-2">
+              <Label htmlFor={`gds-plc-${gdId}`}>{t('Como se conta o placar')}</Label>
+              <V2Select
+                id={`gds-plc-${gdId}`}
+                value={placar.format}
+                disabled={update.isPending}
+                onChange={(e) => gravar({ scoring: { format: e.target.value, deuce: placar.deuce } }, t('Placar atualizado.'))}
+              >
+                {formatosDePlacar.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+              </V2Select>
+              {regrasDoEmpate.length > 1 && (
+                <V2Select
+                  aria-label={t('No 40 a 40')}
+                  value={placar.deuce}
+                  disabled={update.isPending}
+                  onChange={(e) => gravar({ scoring: { format: placar.format, deuce: e.target.value } }, t('Placar atualizado.'))}
+                >
+                  {regrasDoEmpate.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+                </V2Select>
+              )}
+              <p className="text-xs text-gray-500">
+                {t('É o que a tela de lançar o resultado espera e o que todos veem nas regras do dia. Placar diferente do combinado é avisado, nunca barrado, e os resultados já lançados não mudam.')}
+              </p>
             </div>
           )}
           {isDefaultSport(gameDay) && (

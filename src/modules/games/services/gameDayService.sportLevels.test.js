@@ -154,6 +154,32 @@ describe('updateGameDay — trocar o esporte do dia', () => {
     expect(h.batchUpdate).not.toHaveBeenCalled();
   });
 
+  it('⭐ formato do placar (etapa 5): só ids do esporte do dia; trocar o esporte leva o formato junto', async () => {
+    h.getDocs.mockResolvedValue({ docs: [], empty: true });
+    h.getDoc.mockResolvedValue(existe('gd1', dia({ sport: SPORT.PADEL })));
+    await updateGameDay('gd1', { scoring: { format: 'sets3_mtb', deuce: 'star', outro: 1 } }, ACTOR);
+    expect(patchDoDia().scoring).toEqual({ format: 'sets3_mtb', deuce: 'star' });
+
+    // Formato de pontos do badminton não existe no padel; no pickleball não há formato.
+    h.updateDoc.mockClear();
+    await updateGameDay('gd1', { scoring: { format: '3x21' } }, ACTOR);
+    expect(patchDoDia().scoring).toBeNull();
+    h.updateDoc.mockClear();
+    h.getDoc.mockResolvedValue(existe('gd1', dia()));
+    await updateGameDay('gd1', { scoring: { format: 'sets3' } }, ACTOR);
+    expect(patchDoDia().scoring).toBeNull();
+
+    h.updateDoc.mockClear();
+    h.getDoc.mockResolvedValue(existe('gd1', dia({ sport: SPORT.PADEL, scoring: { format: 'sets3' } })));
+    await updateGameDay('gd1', { sport: SPORT.BADMINTON }, ACTOR);
+    expect(patchDoDia().scoring).toBeNull();
+    // Sem formato gravado, trocar o esporte não cria o campo.
+    h.updateDoc.mockClear();
+    h.getDoc.mockResolvedValue(existe('gd1', dia({ sport: SPORT.PADEL })));
+    await updateGameDay('gd1', { sport: SPORT.BADMINTON }, ACTOR);
+    expect(patchDoDia()).not.toHaveProperty('scoring');
+  });
+
   it('a limpeza dos participantes falhando não desfaz a troca do esporte', async () => {
     h.getDoc.mockResolvedValue(existe('gd1', dia()));
     h.getDocs.mockRejectedValue(new Error('sem rede'));

@@ -50,6 +50,7 @@ import {
 import { makeGroupsDrawer, explainGroups, describeNoMatch } from '../domain/playGroupsDraw.js';
 import { PERMANENT_FEATURE } from '@/core/featureFlags';
 import { isDefaultSport, sportField, sportOf, sportPatch } from '@/core/domain/sports.js';
+import { scoringPatch } from '@/core/domain/sportScoring.js';
 import { getPlatformSettings } from '@/core/services/platformSettingsService';
 import { fetchUnifiedLevelsByParticipant } from '@/modules/rating/services/unifiedLevelService';
 import { mirrorGameToMyGame, sourceGameToMyGame, gameDayMirrorId } from '../domain/myGames.js';
@@ -279,6 +280,10 @@ export async function updateGameDay(id, patch, actor) {
       }));
     }
   }
+  // FORMATO DO PLACAR do esporte (docs/62 §5F): só ids do esporte do dia; o
+  // formato de um esporte não vale no outro, então sai junto com ele.
+  if ('sport' in editable && sportOf(editable) !== sportOf(current) && current.scoring) editable.scoring = null;
+  if ('scoring' in patch) editable.scoring = scoringPatch(sportOf({ ...current, ...editable }), patch.scoring);
   // O controle de linhas NÃO passa por aqui: é quadra por quadra, em
   // `game_days/{id}/line_courts` (docs/53 §1). `line_control` no dia é legado.
 

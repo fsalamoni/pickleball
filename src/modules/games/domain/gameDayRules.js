@@ -24,6 +24,7 @@
  */
 
 import { isDefaultSport } from '@/core/domain/sports';
+import { scoringOf, scoringSummary, unitWord } from '@/core/domain/sportScoring';
 import {
   GAME_DAY_FORMAT,
   GAME_DAY_FORMAT_LABELS,
@@ -112,6 +113,17 @@ export function describeGameDayRules(gameDay, ctx = {}) {
       ? t('Cada partida tem resultado lançado, e o ranking do dia se atualiza a cada placar.')
       : t('O Play organiza quem joga com quem e não guarda resultado. Por isso ele não alimenta ranking nenhum — nem o do dia, nem o da plataforma.'),
   );
+
+  // O formato do placar do ESPORTE (docs/62 §5F): no pickleball, nada a dizer.
+  const placarDoEsporte = scoringOf(gameDay);
+  if (temPlacar && placarDoEsporte.custom) {
+    add(
+      'contagem',
+      tk('Como se conta'),
+      scoringSummary(placarDoEsporte),
+      t('O placar de cada partida é lançado em {unidade}, e o saldo do ranking do dia também. Quem organiza troca o formato nas configurações do dia.', { unidade: unitWord(placarDoEsporte) }),
+    );
+  }
 
   // ------------------------------------------------------ ranking da casa
   // Os esportes não se misturam no ranking (docs/62): enquanto o ranking de

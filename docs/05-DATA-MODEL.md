@@ -1233,6 +1233,14 @@ Subcoleções:
     os SETS VENCIDOS — todo leitor que decide o vencedor por `score_a >
     score_b` segue certo; quem precisa de pontos usa `gamePoints`
     (`games/domain/gameSets.js`). Um set: `sets`/`points_*` nulos ou ausentes.
+    Desde 2026-12-15 (multi esportes, etapa 5) o set pode levar `mtb: true`
+    (match tie-break: vale UM game no total) e, num dia de tênis, padel ou
+    beach tennis, `points_*` é o total de GAMES.
+  - **Formato do placar do esporte (2026-12-15, opcional):**
+    `game_days.scoring?: { format?, deuce? }`, ids de
+    `core/domain/sportScoring.js`. Ausente = padrão do esporte; pickleball
+    nunca grava; trocar o esporte do dia zera. Leia por `scoringOf(dia)`
+    (`docs/62-MULTI-ESPORTES.md` §5F). Sem regra nova.
     Vale também em `club_events/{id}/games` (legado do clube). Sem regra nova.
   - **`kind` (2026-09-26, Onda CF):** `'doubles'` (padrão, 2 × 2) ou
     `'singles'` (1 × 1). O campo sempre existiu; passou a receber `singles`

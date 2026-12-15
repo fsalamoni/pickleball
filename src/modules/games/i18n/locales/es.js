@@ -1134,4 +1134,6 @@ export default {
   "Diferença máx. de {n}": "Diferencia máx. de {n}",
   "{n} níveis": "{n} niveles",
   "Nenhum grupo cobre {niveis} — quem estiver aí fica sem grupo.": "Ningún grupo cubre {niveis}: quien esté ahí se queda sin grupo.",
+  "Como se conta": "Cómo se cuenta",
+  "O placar de cada partida é lançado em {unidade}, e o saldo do ranking do dia também. Quem organiza troca o formato nas configurações do dia.": "El marcador de cada partido se carga en {unidade}, y la diferencia del ranking del día también. Quien organiza cambia el formato en la configuración del día.",
 };

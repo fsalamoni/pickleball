@@ -1134,4 +1134,6 @@ export default {
   "Diferença máx. de {n}": "Max. difference of {n}",
   "{n} níveis": "{n} levels",
   "Nenhum grupo cobre {niveis} — quem estiver aí fica sem grupo.": "No group covers {niveis} — anyone there is left without a group.",
+  "Como se conta": "How it is scored",
+  "O placar de cada partida é lançado em {unidade}, e o saldo do ranking do dia também. Quem organiza troca o formato nas configurações do dia.": "Each match score is entered in {unidade}, and so is the difference in the day ranking. The organizer changes the format in the day settings.",
 };

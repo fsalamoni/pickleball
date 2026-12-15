@@ -468,6 +468,91 @@ a tela é a de sempre).
 - Nada de ranking, rating ou DUPR entra nesta lista (guarda): os esportes não
   se misturam, e o ranking por esporte é da etapa 7.
 
+## 5F. O placar de cada esporte no dia de jogo (etapa 5, primeira parte)
+
+Até a etapa 4 o dia de jogo de outro esporte lançava o placar como no
+pickleball: um número de pontos por lado. Agora cada esporte conta do seu
+jeito, e a tela fala a língua dele.
+
+**Duas famílias** (`src/core/domain/sportScoring.js`, puro, fora do pacote
+inicial):
+
+| Família | Esportes | O número de cada parcial |
+|---|---|---|
+| Pontos | pickleball, badminton, tênis de mesa, squash | pontos |
+| Games e sets | tênis, padel, beach tennis | games vencidos (6-4) |
+
+**Formatos que quem organiza escolhe** (o primeiro de cada linha é o padrão
+do DIA DE JOGO, pensado para partida curta com rodízio):
+
+| Esporte | Formatos (id gravado) | Regra do 40 a 40 (id gravado) |
+|---|---|---|
+| Tênis | 1 set até 6 (`set1`), set curto até 4 (`short4`), pro set até 8 (`pro8`), melhor de 3 sets (`sets3`), melhor de 3 com o 3º em match tie-break de 10 (`sets3_mtb`), por pontos (`points`) | com vantagem (`ad`, padrão) ou sem (`noad`) |
+| Padel | os mesmos do tênis | ponto de ouro (`golden`, padrão), com vantagem (`ad`) ou star point (`star`) |
+| Beach tennis | os mesmos do tênis | sem vantagem (`noad`), regra única |
+| Badminton | 1 game de 21 (`1x21`), melhor de 3 de 21 (`3x21`), 1 game de 15 (`1x15`), melhor de 3 de 15 (`3x15`) | não se aplica |
+| Tênis de mesa | melhor de 3 sets de 11 (`3x11`), 1 set (`1x11`), melhor de 5 (`5x11`), melhor de 7 (`7x11`) | não se aplica |
+| Squash | melhor de 3 games de 11 (`3x11`), 1 game (`1x11`), melhor de 5 (`5x11`) | não se aplica |
+
+O badminton chama a parcial de "game" e o squash também; tênis de mesa, tênis,
+padel e beach tennis chamam de "set". A tela usa o nome do esporte
+(`pieceLabel`, `piecesWord`, `unitWord`). **Pickleball não tem formato**:
+`scoringFormats(pickleball)` é vazio, nada aparece e nada é gravado.
+
+**Onde mora.** `game_days.scoring = { format, deuce }`, opcional. Ausente vale
+o padrão do esporte. Leia SEMPRE por `scoringOf(dia)` (ou, na tela,
+`useDayScoring()`): formato que sobrou de outro esporte vale o padrão do
+esporte atual. Grava só `updateGameDay({ scoring })`, que normaliza por
+`scoringPatch` (só ids do esporte do dia; sem nada válido, `null`). Trocar o
+esporte do dia derruba o formato gravado. Os ids de formato e de regra são
+gravados: nunca renomeie.
+
+**O jogo é gravado do mesmo jeito** (`games/domain/gameSets.js`, docs/25
+§12): com uma parcial, `score_*` é o placar dela; com duas ou mais, `score_*`
+são as parciais vencidas, `sets` o placar de cada uma e `points_*` o total (de
+pontos ou de games). A única novidade é a marca `mtb: true` no set que foi
+match tie-break: ele vale UM game para quem venceu no total (os 10 pontos
+dele não são games) e aparece entre colchetes, como no tênis
+("6-4 · 3-6 · [10-8]"). O teto de parciais do domínio subiu de 5 para 7
+(melhor de 7 do tênis de mesa); a tela para no teto do formato
+(`scoringOf(dia).maxSets`, 5 no pickleball como sempre).
+
+**Na tela.**
+
+- `SetScoreEditor` (quadra, telão, correção, criação manual, grade): mostra o
+  formato do dia e a unidade, abre o placar em branco já com as parciais que o
+  formato pede (duas num melhor de 3), chama cada linha pelo nome do esporte e
+  marca o match tie-break na linha decisiva.
+- **O placar fora da regra do formato é avisado, nunca barrado**
+  (`setIssue`): jogo de dia de jogo é combinado na quadra (tempo curto, set
+  encurtado). A tela diz a regra e "Se foi combinado diferente, pode salvar
+  assim". O que continua barrado é o de sempre: parcial empatada e parciais
+  que não definem vencedor.
+- Ranking do dia: "Saldo de games" e "Games sofridos" nos esportes de games.
+- Regras do dia (`describeGameDayRules`): linha "Como se conta" com o formato
+  e a regra do 40 a 40.
+- Configurações do dia, parte "Como se joga": "Como se conta o placar" (e "No
+  40 a 40" quando o esporte tem mais de uma regra). Fica editável mesmo com
+  partidas lançadas: o formato muda o que a tela espera daqui para frente, e
+  os resultados já lançados não mudam.
+- As telas recebem o placar do dia por contexto (`DayScoringProvider`, montado
+  no `GameDayModule` e no telão). O organizador legado do clube não tem
+  provedor e segue com o placar de sempre.
+
+**O que esta parte não fez, de propósito.**
+
+- Simples ou duplas como padrão por esporte (tênis de mesa e squash começam
+  em simples): é a segunda parte da etapa 5.
+- Torneio e liga com o placar do esporte: etapa 6, sobre este mesmo catálogo
+  (lá o padrão é o da partida oficial: melhor de 3 sets no tênis e no padel,
+  3º set em match tie-break no beach tennis, melhor de 5 no tênis de mesa e
+  no squash).
+- Conferir a regra do 40 a 40: ela é informada nas regras do dia, e a
+  plataforma não acompanha ponto a ponto.
+- Badminton: o padrão do dia segue 21 pontos, como no plano aprovado. A BWF
+  aprovou o 3×15 como sistema oficial a partir de 4 de janeiro de 2027; o
+  formato já está na lista, e trocar o padrão é mudar uma palavra no catálogo.
+
 ## 6. As peças de tela (`src/v2/components/sports/`)
 
 | Peça | Uso |
@@ -491,7 +576,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 2 | Reserva por esporte | **publicada** (§5A) |
 | 3 | Atleta: esportes que joga, nível por esporte e esporte ativo | **publicada** (§5B) |
 | 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | **publicada** em três partes: dia de jogo e convite com esporte (§5C), o nível do esporte no sorteio e nos grupos do Play (§5D) e o jogo aberto da arena e "Encontrar jogadores" por esporte (§5E) |
-| 5 | Placar de cada esporte (games e sets) | a fazer |
+| 5 | Placar de cada esporte (games e sets) | **primeira parte publicada**: o placar do dia de jogo por esporte (§5F). Falta: simples ou duplas como padrão por esporte |
 | 6 | Torneio e liga | a fazer |
 | 7 | Ranking e desempenho por esporte | a fazer |
 | 8 | Professor, clube e federação | a fazer |
@@ -507,7 +592,8 @@ serve para as arenas marcarem as quadras e receberem reservas do esporte,
 para cada pessoa dizer que joga o esporte e em que nível, e para criar dias
 de jogo, jogos abertos e convites do esporte, com o sorteio, os grupos do
 Play e a faixa do jogo aberto no nível do esporte, e para achar quem joga o
-esporte em "Encontrar jogadores". A lista de espera de horário
+esporte em "Encontrar jogadores", com o placar do dia de jogo contado como
+o esporte conta (§5F). A lista de espera de horário
 (`booking_waitlist`) e as métricas da arena ainda não separam por esporte.
 
 ## 8. Dados
@@ -523,6 +609,8 @@ esporte em "Encontrar jogadores". A lista de espera de horário
 | `athlete_profiles/{uid}` | `sports`, `sport_levels` | como em `users` | opcional (etapa 3); só quando a pessoa escolheu esportes |
 | `game_days/{id}` | `sport` | id | opcional (etapa 4); ausente ou `null` = pickleball; pickleball nunca é gravado |
 | `open_games/{id}` | `sport` | id | opcional (etapa 4); como no dia de jogo. O convite de um dia de jogo copia o do dia |
+| `game_days/{id}` | `scoring` | `{ format, deuce }` | opcional (etapa 5, §5F); ids do catálogo de placar; ausente = padrão do esporte; pickleball nunca grava; leia por `scoringOf` |
+| `game_days/{id}/games/{id}` | `sets[].mtb` | booleano | opcional (etapa 5); marca o set que foi match tie-break (vale um game no total) |
 | `arena_open_slots/{id}` | `sport` | id | opcional (etapa 4, §5E); cópia do esporte do dia de jogo do jogo aberto; pickleball nunca é gravado |
 | `arena_open_slots/{id}` | `min_level`, `max_level` | número | campos que já existiam. Em jogo aberto de outro esporte guardam os números dos níveis do esporte (§5E) |
 | `game_days/{id}/participants/{id}` | `play_level` | texto ou número | campo que já existia. Em dia de outro esporte (§5D): `null` para quem tem conta; para o convidado avulso, o número do nível do esporte |
@@ -602,6 +690,16 @@ outro esporte). Nada do que existia foi migrado.
   `multiEsportes.test.js` (as telas de jogo aberto não usam o nível de
   pickleball direto; o serviço grava por `sportField`/`sportPatch`; a lista
   de jogadores por esporte não lê ranking).
+- Etapa 5, primeira parte: `core/domain/sportScoring.test.js` (o catálogo,
+  os padrões, formato de outro esporte, `scoringPatch` e os avisos de cada
+  regra: set até 6, set curto, pro set, match tie-break, pontos com e sem
+  teto), `gameSets.test.js` (o match tie-break vale um game),
+  `setScoreEditor.runtime.test.jsx` (a tela em cada esporte),
+  `gameDaySettings.runtime.test.jsx` (a escolha do formato),
+  `gameDayRules.test.js`, `gameDayService.sportLevels.test.js` (o serviço
+  normaliza e derruba o formato na troca de esporte) e o guarda
+  `multiEsportes.test.js` (nenhuma tela do dia lê `.scoring` direto; módulo e
+  telão montam o provedor).
 - `tests/e2e/esportes.spec.js` (navegador de verdade, `@emuladores`): o gestor
   marca o esporte da quadra, a arena entra no filtro da lista e, com a flag
   desligada de novo, o esporte sai do filtro e o gravado continua na página
@@ -620,7 +718,8 @@ para esta tela" ao editar o perfil. Etapa 4: artigo "Dia de jogo e convite
 de outros esportes" (parte Atleta, antes de "Organizar o seu próprio dia de
 jogo", mesmas flags); desde a segunda parte ele explica o nível do esporte no
 sorteio e nos grupos do Play, e desde a terceira o jogo aberto da arena e
-"Encontrar jogadores" por esporte.
+"Encontrar jogadores" por esporte. Etapa 5: o mesmo artigo explica o placar
+de cada esporte e onde se escolhe o formato.
 
 ## 11. Fontes da pesquisa
 
@@ -639,6 +738,18 @@ antes de programar):
 - Tênis de mesa: Manual da CBTM 2026 (rating por letra).
 - Squash: WSF (pontuação PAR até 11) e o regulamento da Federação de Squash
   do Paraná (2025), para as classes.
+
+Reconferidas ao programar o placar (etapa 5, 2026-12-15):
+
+- Padel, star point (vantagem até duas vezes; no terceiro 40 a 40, um ponto
+  decide), aprovado pela FIP em 28/11/2025 e em vigor em 2026:
+  <https://www.padelfip.com/2025/12/between-innovation-and-tradition-introducing-the-star-point-the-scoring-system-that-appeals-to-everyone/>
+  e o livro de regras <https://www.padelfip.com/wp-content/uploads/2025/12/FIP_Rules-of-Padel.pdf>.
+- Badminton, 3×15 (games de 15, dois de diferença a partir de 14 iguais, teto
+  de 21), aprovado pela BWF em 25/04/2026 e em vigor em 04/01/2027; o 3×21
+  (teto de 30) segue como alternativa:
+  <https://bwfbadminton.com/news-single/2026/04/25/bwf-members-approve-3x15-scoring-system>
+  e <https://bwfbadminton.com/news-single/2026/04/26/key-changes-under-the-3x15-scoring-system>.
 
 Os nomes de nível da etapa 3 (§5B) saíram dessas mesmas fontes: categorias
 PRO, A, B e C da CBT no beach tennis (D e Iniciante são dos circuitos

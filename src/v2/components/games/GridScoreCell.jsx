@@ -7,6 +7,8 @@ import {
 import { V2Button } from '@/v2/ui/primitives';
 import SetScoreEditor from '@/v2/components/games/SetScoreEditor';
 import { resultFromSets, setsForEdit, setsText, hasSets } from '@/modules/games/domain/gameSets';
+import { useDayScoring } from '@/modules/games/hooks/useDayScoring';
+import { piecesWord, unitWord } from '@/core/domain/sportScoring';
 import { t } from '@/core/i18n';
 
 /**
@@ -34,6 +36,9 @@ export default function GridScoreCell({ game, disabled = false, onSave }) {
   };
 
   const porSets = hasSets(game);
+  // Badminton e squash chamam a parcial de "game" (docs/62 §5F).
+  const emGames = useDayScoring().piece === 'game';
+  const lancar = emGames ? t('Lançar por games') : t('Lançar por sets');
   return (
     <div className="flex items-center gap-1">
       {porSets ? (
@@ -60,10 +65,10 @@ export default function GridScoreCell({ game, disabled = false, onSave }) {
               type="button"
               onClick={() => setAberto(true)}
               className="ml-0.5 flex h-7 items-center gap-0.5 rounded-md px-1.5 text-2xs font-semibold text-gray-500 hover:bg-gray-100 hover:text-ink"
-              title={t('Lançar por sets')}
-              aria-label={t('Lançar por sets')}
+              title={lancar}
+              aria-label={lancar}
             >
-              <Layers className="h-3 w-3" /> {t('Sets')}
+              <Layers className="h-3 w-3" /> {emGames ? t('Games') : t('Sets')}
             </button>
           )}
         </>
@@ -86,14 +91,17 @@ function SetsDialog({ game, comecarComDois, onClose, onSave }) {
     return comecarComDois ? [...atuais, { a: '', b: '' }] : atuais;
   });
   const r = resultFromSets(sets, { allowEmpty: true });
+  const scoring = useDayScoring();
   const nomes = (side) => (side || []).map((p) => p?.name || p).join(' / ') || '—';
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t('Placar por sets')}</DialogTitle>
+          <DialogTitle>{scoring.piece === 'game' ? t('Placar por games') : t('Placar por sets')}</DialogTitle>
           <DialogDescription>
-            {t('{a} contra {b}. Vence quem ganhou mais sets; os pontos de todos os sets contam no saldo. Remova sets até sobrar um para voltar ao placar simples.', { a: nomes(game.side_a), b: nomes(game.side_b) })}
+            {scoring.custom ? t('{a} contra {b}. Vence quem ganhou mais {pecas}; o total de {unidade} conta no saldo.', {
+              a: nomes(game.side_a), b: nomes(game.side_b), pecas: piecesWord(scoring), unidade: unitWord(scoring),
+            }) : t('{a} contra {b}. Vence quem ganhou mais sets; os pontos de todos os sets contam no saldo. Remova sets até sobrar um para voltar ao placar simples.', { a: nomes(game.side_a), b: nomes(game.side_b) })}
           </DialogDescription>
         </DialogHeader>
         <SetScoreEditor value={sets} onChange={setSets} />

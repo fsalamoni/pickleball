@@ -316,6 +316,45 @@ describe('esporte do dia (docs/62, etapa 4)', () => {
   });
 });
 
+describe('formato do placar do esporte (docs/62 §5F)', () => {
+  const seletorPlacar = () => container.querySelector('#gds-plc-gd1');
+  const seletorEmpate = () => container.querySelector('select[aria-label="No 40 a 40"]');
+  const escolher = (sel, v) => { sel.value = v; act(() => { sel.dispatchEvent(new Event('change', { bubbles: true })); }); };
+
+  it('⭐ pickleball não tem o que escolher, nas três origens', () => {
+    AS_TRES_ORIGENS.forEach(([, dia]) => {
+      abrir(dia());
+      expect(seletorPlacar()).toBeNull();
+    });
+  });
+
+  it('padel: mostra o padrão do esporte e grava o formato e a regra do 40 a 40', () => {
+    abrir(doAtleta({ sport: SPORT.PADEL }));
+    expect(seletorPlacar().value).toBe('set1');
+    expect(seletorEmpate().value).toBe('golden');
+    escolher(seletorPlacar(), 'sets3_mtb');
+    expect(gravado.patches.at(-1).patch).toEqual({ scoring: { format: 'sets3_mtb', deuce: 'golden' } });
+    escolher(seletorEmpate(), 'star');
+    expect(gravado.patches.at(-1).patch).toEqual({ scoring: { format: 'set1', deuce: 'star' } });
+  });
+
+  it('esporte de pontos e formato por pontos não perguntam a regra do 40 a 40; Play não tem placar', () => {
+    abrir(doAtleta({ sport: SPORT.BADMINTON }));
+    expect(seletorPlacar().value).toBe('1x21');
+    expect(seletorEmpate()).toBeNull();
+    abrir(doAtleta({ sport: SPORT.PADEL, scoring: { format: 'points' } }));
+    expect(seletorEmpate()).toBeNull();
+    abrir(doAtleta({ sport: SPORT.PADEL, format: 'play' }));
+    expect(seletorPlacar()).toBeNull();
+  });
+
+  it('⭐ com partidas lançadas o formato segue editável (o que foi lançado não muda)', () => {
+    estado.games = [{ id: 'j1' }];
+    abrir(doAtleta({ sport: SPORT.TENNIS }));
+    expect(seletorPlacar().disabled).toBe(false);
+  });
+});
+
 describe('⭐ na ARENA as quadras vêm do calendário, não de um número solto', () => {
   it('⭐ o campo é de leitura e diz onde se muda', () => {
     const texto = abrir(daArena());

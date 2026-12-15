@@ -62,7 +62,9 @@ import { gameDayWhenText } from '@/modules/games/domain/gameDay';
 import { useGameDayRoles } from '@/modules/games/hooks/useGameDayRoles';
 import { buildGameDayBoard, sideNames, scoreText, winnerSide } from '@/modules/games/domain/gameDayBoard';
 import { setsReady, setsText } from '@/modules/games/domain/gameSets';
+import { piecesWord } from '@/core/domain/sportScoring';
 import SetScoreEditor from '@/v2/components/games/SetScoreEditor';
+import { DayScoringProvider, useDayScoring } from '@/modules/games/hooks/useDayScoring';
 import {
   computePlayOrder, forecastPlayByCourt, freePlayCourts,
   PLAY_STATUS, PLAY_SLOTS, PLAY_GAME_STATUS, PAUSE_UNTIL_BACK, isPausedUntilBack,
@@ -319,6 +321,7 @@ function LinhaJogo({ jogo, mostrarRodada }) {
  * dupla — quem venceu está em destaque, com o número maior na mesma linha.
  */
 function LinhaResultado({ jogo }) {
+  const scoring = useDayScoring();
   const venc = winnerSide(jogo);
   const linha = (side, placar, ganhou) => (
     <div className="flex items-baseline justify-between gap-3">
@@ -335,7 +338,7 @@ function LinhaResultado({ jogo }) {
     <div className="space-y-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
       {linha(jogo.side_a, jogo.score_a, venc === 'a')}
       {linha(jogo.side_b, jogo.score_b, venc === 'b')}
-      {detalhe && <p className="text-right text-xs tabular-nums text-white/40">sets {detalhe}</p>}
+      {detalhe && <p className="text-right text-xs tabular-nums text-white/40">{piecesWord(scoring)} {detalhe}</p>}
     </div>
   );
 }
@@ -1043,6 +1046,7 @@ export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
 
   return (
     <CourtNumbersContext.Provider value={gameDay?.court_numbers || null}>
+    <DayScoringProvider gameDay={gameDay}>
     <div className="flex min-h-[100dvh] flex-col bg-ink text-white">
       <div className="mx-auto flex w-full max-w-[1800px] flex-1 flex-col px-5 py-5 sm:px-8 sm:py-6">
         {/* ⚠️ Dado velho apresentado como ao vivo manda alguém para a quadra
@@ -1429,6 +1433,7 @@ export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
         </>
       )}
     </div>
+    </DayScoringProvider>
     </CourtNumbersContext.Provider>
   );
 }
