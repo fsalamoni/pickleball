@@ -10,6 +10,7 @@
 
 import { COMPETITION_GENDER, REGISTRATION_STATUS, rotulos } from './constants.js';
 import { tk } from '@/core/i18n';
+import { declaredLevelIn } from '@/core/domain/sports';
 
 export const PARTNER_INVITE_STATUS = Object.freeze({
   PENDING: 'pending',
@@ -119,11 +120,12 @@ const COMPETITION_GENDER_VALUES = new Set(Object.values(COMPETITION_GENDER));
  * com uma categoria competitiva válida; e-mail pode ser vazio (privacidade) —
  * a identidade fica garantida pelo `user_id`.
  */
-export function publicProfileToPartnerFields(profile = {}) {
+export function publicProfileToPartnerFields(profile = {}, modality = null) {
   return {
     name: String(profile.platform_name || '').trim(),
     email: String(profile.email || '').trim(),
-    level: profile.leveling_level || profile.level || '',
+    // Modalidade de outro esporte: o nível declarado NAQUELE esporte (docs/62 §5I).
+    level: declaredLevelIn(profile, modality, profile.leveling_level || profile.level || '') || '',
     competition_gender: COMPETITION_GENDER_VALUES.has(profile.competition_gender)
       ? profile.competition_gender
       : (COMPETITION_GENDER_VALUES.has(profile.gender) ? profile.gender : ''),

@@ -80,7 +80,7 @@ export default function NextPhasePreview({
     const decididos = matches.filter((m) => CONCLUIDOS.has(m.status));
     if (decididos.length === 0) return null;
 
-    const entrants = registrationsToEntrants(registrations, { isTeam });
+    const entrants = registrationsToEntrants(registrations, { isTeam, modality });
     const entrantById = new Map(entrants.map((e) => [e.id, e]));
     const scoringConfig = resolveStageScoringConfig(modality, tournament, stageIndex);
 

@@ -16,7 +16,6 @@ import {
   MODALITY_FORMAT,
   MODALITY_FORMAT_LABELS,
   SKILL_LEVEL,
-  SKILL_LEVEL_LABELS,
   GENDER_CATEGORY,
   GENDER_CATEGORY_LABELS,
   AGE_CATEGORY,
@@ -48,7 +47,7 @@ import { V2Badge, V2Button, V2EmptyState, V2Surface, V2ErrorState } from '@/v2/u
 import { V2NumberInput } from '@/v2/ui/V2NumberInput';
 import { AdaptedClassField, AdaptedModalityBadge, useAdaptedOptions } from '@/v2/components/federations/adapted/AdaptedModality';
 import { t, tn, fmtLista } from '@/core/i18n';
-import { levelBracketOptions } from '@/core/domain/levelBrackets';
+import { defaultModalityLevel, modalityLevelLabel, modalityLevelOptions, modalityLevelTerm } from '@/modules/tournament/domain/modalityLevel';
 import { NumberInput } from '@/components/ui/input';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -179,6 +178,12 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   const esportes = choicesFor([esporte]);
   // Equipes (formato MLP), pickleball adaptado e DUPR são só do pickleball.
   const outroEsporte = !isDefaultSport({ sport: esporte });
+  // A categoria é do ESPORTE da modalidade (docs/62 §5I): a que sobrou de
+  // outro esporte vale a padrão do atual.
+  const doEsporte = { sport: esporte };
+  const categoria = outroEsporte && !modalityLevelOptions(doEsporte).some((o) => o.value === form.skill_level)
+    ? defaultModalityLevel(doEsporte)
+    : form.skill_level;
 
   function set(field, value) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -302,7 +307,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       name: form.name.trim(),
       sport: esporte,
       format: form.format,
-      skill_level: form.skill_level,
+      skill_level: categoria,
       gender_category: form.gender_category,
       age_category: form.age_category,
       max_entries: form.has_unlimited_entries ? null : (Number(form.max_entries) || DEFAULT_MAX_ENTRIES),
@@ -395,7 +400,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
           {esportes.length > 1 && (
             <div className="mb-4 space-y-2">
               <span className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Esporte')}</span>
-              <SportPicker multiple={false} options={esportes} value={esporte} onChange={(id) => setForm((f) => ({ ...f, sport: id, team_enabled: false }))} label={t('Esporte da modalidade')} />
+              <SportPicker multiple={false} options={esportes} value={esporte} onChange={(id) => setForm((f) => ({ ...f, sport: id, team_enabled: false, skill_level: defaultModalityLevel({ sport: id }) }))} label={t('Esporte da modalidade')} />
               <p className="text-xs text-gray-500">
                 {isEditing
                   ? t('Com inscritos ou jogos, o esporte da modalidade não muda mais.')
@@ -432,9 +437,9 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
         <V2Surface className="p-5 sm:p-6">
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-2">
-              <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Faixa de nível')}</label>
-              <select value={form.skill_level} onChange={(e) => set('skill_level', e.target.value)} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30">
-                {levelBracketOptions(form.skill_level, { withOther: false }).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{outroEsporte ? modalityLevelTerm(doEsporte) : t('Faixa de nível')}</label>
+              <select value={categoria} onChange={(e) => set('skill_level', e.target.value)} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30">
+                {modalityLevelOptions(doEsporte, categoria).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
             <div className="space-y-2">
@@ -631,7 +636,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
                   <div className="flex flex-wrap items-center gap-1.5 mb-2">
                     <SportBadges sports={[sportOf(m)]} />
                     <V2Badge tone={m.team_config ? 'acid' : 'neutral'}>{m.team_config ? t('Equipes') : MODALITY_FORMAT_LABELS[m.format]}</V2Badge>
-                    <V2Badge tone="neutral">{SKILL_LEVEL_LABELS[m.skill_level]}</V2Badge>
+                    <V2Badge tone="neutral">{modalityLevelLabel(m)}</V2Badge>
                     <V2Badge tone="neutral">{GENDER_CATEGORY_LABELS[m.gender_category]}</V2Badge>
                     <AdaptedModalityBadge tournament={tournament} modality={m} canCheck={isAdmin} />
                   </div>

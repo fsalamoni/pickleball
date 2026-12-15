@@ -19,6 +19,7 @@
 
 import { REGISTRATION_STATUS } from './constants.js';
 import { t } from '@/core/i18n';
+import { sportField, sportOf } from '@/core/domain/sports';
 
 const DEFAULT_COPY_SUFFIX = ' (cópia)';
 
@@ -118,6 +119,8 @@ export function copyableRegistrations(registrations = []) {
 export function duplicatedRegistrationFields(reg = {}) {
   return {
     format: reg.format,
+    // A cópia do esporte da modalidade (docs/62 §5I); pickleball não grava.
+    ...sportField(sportOf(reg)),
     is_provisional: Boolean(reg.is_provisional),
     user_id: reg.user_id || reg.player_a_user_id || null,
     player_a_user_id: reg.player_a_user_id || null,

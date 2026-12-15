@@ -8,6 +8,7 @@
  */
 
 import { companionPlays, selfPlays } from './seats';
+import { sportLevelsOf } from '@/core/domain/sports';
 
 /** O que "Novo jogo" cria. Os valores são de tela (não vão ao banco). */
 export const EVENT_GAME_KIND = Object.freeze({
@@ -47,6 +48,9 @@ export function eventPlayerPool({ invites = [], rsvps = [], athletes = [], dues 
       status,
       plays,
       leveling_level: a.leveling_level || a.level || '',
+      // O nível de OUTRO esporte sai daqui (`declaredLevelIn`); só existem em
+      // quem escolheu esportes no perfil.
+      ...(a.sports ? { sports: a.sports, sport_levels: sportLevelsOf(a) } : {}),
       competition_gender: a.competition_gender || '',
       photo_url: a.photo_url || foto || '',
       city: a.city || '',

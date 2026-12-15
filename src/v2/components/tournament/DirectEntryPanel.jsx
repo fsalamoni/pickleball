@@ -32,8 +32,8 @@ export default function DirectEntryPanel({
   const [aberto, setAberto] = useState(false);
   const fases = useMemo(() => normalizePhases(modality?.stages), [modality?.stages]);
   const entrants = useMemo(
-    () => registrations.map((r) => registrationToEntrant(r, { isTeam })),
-    [registrations, isTeam],
+    () => registrations.map((r) => registrationToEntrant(r, { isTeam, modality })),
+    [registrations, isTeam, modality],
   );
   const plano = useMemo(() => planDirectEntries(entrants, fases), [entrants, fases]);
   const resumo = useMemo(() => describeDirectEntries(plano, fases), [plano, fases]);

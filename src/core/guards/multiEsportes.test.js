@@ -248,3 +248,32 @@ describe('modalidade de torneio com esporte (etapa 6, docs/62 §5H)', () => {
     ].forEach((c) => expect(semComentarios(ler(`src/modules/${c}`)), c).toMatch(/isDefaultSport\(/));
   });
 });
+
+describe('categoria e nível do jogador no esporte da modalidade (etapa 6, docs/62 §5I)', () => {
+  // O id `pro` existe na tabela do pickleball e na de vários esportes, e quer
+  // dizer coisas diferentes. Tela ou conta que lê a categoria ou o nível do
+  // inscrito pela lista do pickleball não dá erro: mostra o nome errado e
+  // ordena os cabeças pela tabela errada.
+  it('⭐ nenhuma tela de torneio lê a categoria ou o nível pela lista do pickleball', () => {
+    const telas = [
+      'src/modules/tournament/components', 'src/v2/components/tournament', 'src/v2/components/events/games', 'src/pages',
+    ].flatMap((d) => varrer(d, (c) => c.endsWith('.jsx') && !c.includes('.test.')))
+      .concat(varrer('src/v2/pages', (c) => /V2(Modality|Tournament)[^/]*\.jsx$/.test(c) && !c.includes('.test.')));
+    const fora = telas.filter((c) => /SKILL_LEVEL_LABELS\[|LEVEL_OPTIONS|levelBracketOptions/.test(semComentarios(ler(c))));
+    expect(fora, 'use modalityLevelLabel/modalityLevelOptions/playerLevelOptions (tournament/domain/modalityLevel.js)').toEqual([]);
+  });
+
+  it('a força do inscrito sai de registrationLevelMeta, no sorteio, nas fases e na prévia', () => {
+    ['services/drawService.js', 'services/phaseService.js', 'domain/registrationEntrant.js']
+      .forEach((c) => expect(semComentarios(ler(`src/modules/tournament/${c}`)), c).toMatch(/registrationLevelMeta\(modality, /));
+  });
+
+  it('a inscrição leva a cópia do esporte e o nível do cadastro é o daquele esporte, no aplicativo e no servidor', () => {
+    const svc = semComentarios(ler('src/modules/tournament/services/registrationService.js'));
+    expect(svc).toMatch(/\.\.\.sportField\(sportOf\(modality\)\)/);
+    expect(svc.match(/declaredLevelIn\(profile, reg, player\.level\)/g)).toHaveLength(2);
+    ['adminAthleteRegistration', 'partnerInvite']
+      .forEach((n) => expect(semComentarios(ler(`src/modules/tournament/domain/${n}.js`)), n).toMatch(/declaredLevelIn\(/));
+    expect(semComentarios(ler('functions/registrationLink.js'))).toMatch(/nivelDoCadastro\(reg, user\)/);
+  });
+});

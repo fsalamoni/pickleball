@@ -19,7 +19,8 @@
 > "Procura-se jogo" que dizem o esporte, e o sorteio do dia e os grupos do Play
 > que usam o nível de cada pessoa NAQUELE esporte, o jogo aberto da arena e
 > "Encontrar jogadores" por esporte, o placar do dia de jogo contado como o
-> esporte conta e a modalidade do torneio que diz o seu esporte (§5H). Ligas e
+> esporte conta, a modalidade do torneio que diz o seu esporte (§5H) e a
+> categoria e o nível do jogador do torneio com os nomes do esporte (§5I). Ligas e
 > ranking por esporte **ainda não existem**: seguem só de pickleball.
 
 ## 1. As regras de ouro
@@ -644,13 +645,84 @@ na página dela, no resumo do torneio e no histórico; na página pública, na
 impressão e nas listas em texto o nome do esporte entra antes do formato
 quando não é pickleball.
 
-**O que ainda NÃO existe (próximas partes da etapa 6).** A faixa de nível da
-modalidade ainda é a lista do pickleball, e o sorteio ainda ordena os cabeças
-pelo nível de pickleball. O placar do torneio ainda é o do pickleball. O
+**O que ainda NÃO existe (próximas partes da etapa 6).** A categoria e os
+cabeças do sorteio já são os do esporte (§5I). O placar do torneio ainda é o
+do pickleball. O
 "Sugerir modalidades" cria só modalidades de pickleball. A liga não tem
 esporte. A impressão `rankingCatchUp` conta todo jogo de torneio encerrado,
 então um resultado de outro esporte pode custar uma conferência a mais (sem
 mudar nenhum número).
+
+## 5I. A categoria e o nível do jogador no esporte da modalidade (etapa 6, segunda parte)
+
+Duas coisas falam de nível numa modalidade de torneio: a **categoria** dela
+(`tournament_modalities.skill_level`: para quem ela é) e o **nível de cada
+jogador inscrito** (`tournament_registrations.player_a_level`/`player_b_level`:
+o que ordena os cabeças e equilibra o sorteio). No pickleball as duas seguem
+como sempre. Numa modalidade de outro esporte as duas usam os níveis **daquele
+esporte**, com os nomes dele (o catálogo da etapa 3, `sportLevels.js`).
+
+**Por que uma fonte só.** O id `pro` existe na tabela de nivelamento do
+pickleball e na lista de vários esportes, e `beginner`/`open` existem nas
+faixas oficiais. Uma tela ou conta que lê esses campos pela lista do
+pickleball não dá erro: mostra o nome errado e ordena os cabeças pela tabela
+errada. Por isso tudo passa por `tournament/domain/modalityLevel.js`.
+
+| Pergunta | Função |
+|---|---|
+| Com que categoria a modalidade nasce | `defaultModalityLevel(modality)`: pickleball intermediária, outro esporte OPEN |
+| O que o seletor de categoria oferece | `modalityLevelOptions(modality, atual)`: pickleball as faixas oficiais; outro esporte os níveis dele mais OPEN |
+| Nome da categoria e do termo | `modalityLevelLabel(modality)` ("3ª classe") e `modalityLevelTerm(modality)` ("Classe", "Categoria", "Rating") |
+| O que o seletor de nível do jogador oferece | `playerLevelOptions(modality, { gender, current })` |
+| Nome, posição e número do nível do jogador | `playerLevelLabel`, `playerLevelRank` (−1 = desconhecido), `playerLevelValue` (régua de 2 a 8, `null` = desconhecido) |
+| O par de níveis de uma inscrição para a força | `registrationLevelMeta(modality, reg, { doubles })` |
+
+**Como funciona.**
+
+- **A categoria.** "Nova modalidade" troca a lista ao trocar o esporte e volta
+  a categoria para OPEN quando a escolhida não é daquele esporte; o rótulo do
+  campo usa o termo do esporte. Toda tela que mostra a categoria usa
+  `modalityLevelLabel` (lista de modalidades, página da modalidade, resumo do
+  torneio, histórico, jogos do evento). O valor que a modalidade já tem nunca
+  sai do seletor.
+- **A inscrição leva a cópia do esporte** (`tournament_registrations.sport`,
+  opcional; pickleball não grava), posta por `createRegistration` com
+  `sportField(sportOf(modality))` e mantida ao duplicar o torneio. É por ela
+  que o reivindicar da vaga no login e o servidor sabem de que esporte é o
+  nível, sem ler a modalidade. Zero regra nova: a regra de criação da
+  inscrição não tem lista fechada de campos.
+- **O nível do jogador.** A tela de inscrição e o lápis da inscrição oferecem
+  os níveis do esporte da modalidade (`playerLevelOptions`); quem se inscreve
+  já vem com o nível que declarou naquele esporte (`declaredLevelIn(perfil,
+  modalidade, nívelDePickleball)`, em `sports.js`). O mesmo vale para o atleta
+  escolhido pela organização (`platformUserToPlayerFields(conta, modalidade)`),
+  para a dupla convidada (`publicProfileToPartnerFields(perfil, modalidade)`),
+  para a vaga reivindicada no login (`registrationService`) e para a troca do
+  provisório pela conta no servidor (`nivelDoCadastro` em
+  `functions/registrationLink.js`). Quem não declarou nível naquele esporte
+  fica sem nível: **o de pickleball nunca entra no lugar**.
+- **Cabeças e equilíbrio do sorteio.** Em modalidade de outro esporte o
+  sorteio não consulta DUPR, rating nem ELO: `loadUnifiedLevels` busca o nível
+  declarado no esporte (`fetchSportLevelValues`, espelho público) e, na falta,
+  usa o nível gravado na inscrição (`playerLevelValue`). A força do inscrito
+  (`combinedStrength`) recebe só o número, nunca o código
+  (`registrationLevelMeta`), no sorteio (`drawService`), no avanço de fase
+  (`phaseService`) e na prévia e na entrada direta (`registrationToEntrant`
+  com `modality`).
+- **O aviso de nível** da inscrição compara a categoria com o nível declarado
+  naquele esporte (`sportLevelWarning` em `eligibility.js`); categoria OPEN ou
+  nível desconhecido de um dos lados não avisa. Segue sendo só aviso.
+- **Sugerir duplas** numa modalidade de outro esporte equilibra pelo nível
+  declarado nele e não consulta a régua do pickleball.
+- **A vaga reservada** (`placeholders.js`) só leva a categoria como nível do
+  jogador quando ela é um nível de jogador daquele esporte.
+
+**O que não muda.** Modalidade de pickleball: bit a bit como antes. Nada
+antigo é migrado: inscrição sem `sport` é de pickleball.
+
+**O que ainda NÃO existe.** O placar do torneio por esporte, a sugestão de
+modalidades por esporte e a liga com esporte (próximas partes da etapa 6). A
+planilha de inscrições leva o código do nível como foi gravado.
 
 ## 6. As peças de tela (`src/v2/components/sports/`)
 
@@ -676,7 +748,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 3 | Atleta: esportes que joga, nível por esporte e esporte ativo | **publicada** (§5B) |
 | 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | **publicada** em três partes: dia de jogo e convite com esporte (§5C), o nível do esporte no sorteio e nos grupos do Play (§5D) e o jogo aberto da arena e "Encontrar jogadores" por esporte (§5E) |
 | 5 | Placar de cada esporte (games e sets) | **publicada** em duas partes: o placar do dia de jogo por esporte (§5F) e simples ou duplas como padrão de cada esporte (§5G) |
-| 6 | Torneio e liga | **em partes**: publicada a modalidade do torneio com esporte (§5H). A fazer: categorias e cabeças pelo nível do esporte, placar do torneio por esporte, sugestão de modalidades e liga |
+| 6 | Torneio e liga | **em partes**: publicadas a modalidade do torneio com esporte (§5H) e a categoria e o nível do jogador no esporte (§5I). A fazer: placar do torneio por esporte, sugestão de modalidades e liga |
 | 7 | Ranking e desempenho por esporte | a fazer |
 | 8 | Professor, clube e federação | a fazer |
 | 9 | Lojas, divulgação e busca | a fazer |
@@ -684,7 +756,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 11 | Revisão geral | a fazer |
 
 **O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** as
-categorias e o placar do torneio (a modalidade já diz o esporte, §5H), a
+o placar do torneio (a modalidade já diz o esporte e a categoria é a dele, §5H e §5I), a
 liga, os rankings (o dia de jogo e o torneio de outro esporte
 ficam fora deles), o professor, o clube, a
 federação, o Mercado e os textos gerais da plataforma. Ligar uma flag hoje
@@ -713,6 +785,7 @@ o esporte conta (§5F). A lista de espera de horário
 | `game_days/{id}/games/{id}` | `sets[].mtb` | booleano | opcional (etapa 5); marca o set que foi match tie-break (vale um game no total) |
 | `tournament_modalities/{id}` | `sport` | id | opcional (etapa 6, §5H); ausente ou `null` = pickleball; pickleball nunca é gravado; não muda com inscritos ou jogos |
 | `tournament_matches/{id}` | `sport` | id | opcional (etapa 6, §5H); cópia do esporte da modalidade, posta quando o jogo nasce; pickleball nunca é gravado |
+| `tournament_registrations/{id}` | `sport` | id | opcional (etapa 6, §5I); cópia do esporte da modalidade, posta quando a inscrição nasce; diz de que esporte é `player_*_level`; pickleball nunca é gravado |
 | `arena_open_slots/{id}` | `sport` | id | opcional (etapa 4, §5E); cópia do esporte do dia de jogo do jogo aberto; pickleball nunca é gravado |
 | `arena_open_slots/{id}` | `min_level`, `max_level` | número | campos que já existiam. Em jogo aberto de outro esporte guardam os números dos níveis do esporte (§5E) |
 | `game_days/{id}/participants/{id}` | `play_level` | texto ou número | campo que já existia. Em dia de outro esporte (§5D): `null` para quem tem conta; para o convidado avulso, o número do nível do esporte |
@@ -818,6 +891,14 @@ existia foi migrado.
   e `houseRanking.test.js` (o aplicativo também) e o guarda
   `multiEsportes.test.js` (todo criador de jogo espalha o esporte; toda soma
   de pickleball tem o filtro).
+- Etapa 6, segunda parte: `modalityLevel.test.js` (a categoria e o nível do
+  jogador em cada esporte; o `pro` de um esporte não é lido pela tabela do
+  outro; a força do inscrito, o aviso de nível, o cadastro que vira inscrição
+  e a cópia na duplicação), `functions/registrationLink.test.js` (o servidor
+  leva o nível daquele esporte e ignora o esporte que a pessoa largou) e o
+  guarda `multiEsportes.test.js` (nenhuma tela de torneio usa a lista de
+  pickleball; a força sai de `registrationLevelMeta`; a inscrição leva a
+  cópia).
 - `tests/e2e/esportes.spec.js` (navegador de verdade, `@emuladores`): o gestor
   marca o esporte da quadra, a arena entra no filtro da lista e, com a flag
   desligada de novo, o esporte sai do filtro e o gravado continua na página

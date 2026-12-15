@@ -12,10 +12,11 @@ import { V2ModalityRanking } from '@/v2/components/tournament/V2RankingBlock';
 import TeamModalityView from '@/v2/components/tournament/TeamModalityView';
 import { V2Surface } from '@/v2/ui/primitives';
 import {
-  MODALITY_FORMAT_LABELS, SKILL_LEVEL_LABELS, GENDER_CATEGORY_LABELS, AGE_CATEGORY_LABELS,
+  MODALITY_FORMAT_LABELS, GENDER_CATEGORY_LABELS, AGE_CATEGORY_LABELS,
 } from '@/modules/tournament/domain/constants';
 import { cn } from '@/core/lib/utils';
 import { t } from '@/core/i18n';
+import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 
 export default function EventModalityView({ tournament, modality }) {
   const [aba, setAba] = useState('classificacao');
@@ -23,7 +24,7 @@ export default function EventModalityView({ tournament, modality }) {
   const badges = [
     ...(isDefaultSport(modality) ? [] : [sportLabel(sportOf(modality))]),
     isTeam ? t('Equipes') : MODALITY_FORMAT_LABELS[modality.format],
-    SKILL_LEVEL_LABELS[modality.skill_level],
+    modalityLevelLabel(modality),
     GENDER_CATEGORY_LABELS[modality.gender_category],
     AGE_CATEGORY_LABELS[modality.age_category],
   ].filter(Boolean);

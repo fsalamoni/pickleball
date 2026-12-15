@@ -40,6 +40,7 @@ import {
   MATCH_STATUS,
 } from '../domain/constants.js';
 import { combinedStrength } from '../domain/seeding.js';
+import { registrationLevelMeta } from '../domain/modalityLevel.js';
 import { normalizePhases, BRACKET_FORMATS } from '../domain/phases.js';
 import { drawGroups } from '../domain/grouping.js';
 import { buildPhaseDraw } from '../domain/phaseDraw.js';
@@ -68,7 +69,7 @@ import {
 import { planDirectEntries } from '../domain/directEntry.js';
 import { headToHeadFromMatches } from '../domain/ranking.js';
 import { t } from '@/core/i18n';
-import { sportField, sportOf } from '@/core/domain/sports';
+import { isDefaultSport, sportField, sportOf } from '@/core/domain/sports';
 
 const GROUPS_COL = 'tournament_groups';
 
@@ -102,10 +103,11 @@ function registrationToEntrant(reg, modality) {
       strength: -1,
     };
   }
-  const strength = combinedStrength({
-    level: reg.player_a_level || null,
-    partner_level: modality.format === MODALITY_FORMAT.DOUBLES ? reg.player_b_level || null : null,
-  });
+  // O nível é o do ESPORTE da modalidade (docs/62 §5I).
+  const strength = combinedStrength(
+    registrationLevelMeta(modality, reg, { doubles: modality.format === MODALITY_FORMAT.DOUBLES }),
+    { useUnified: !isDefaultSport(modality) },
+  );
   return {
     id: reg.id,
     members: [reg.id],

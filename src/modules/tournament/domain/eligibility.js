@@ -36,7 +36,9 @@ import {
   SKILL_LEVEL_USAP_RANGE,
 } from './constants.js';
 import { calculateAge } from '@/core/lib/profileValidation';
-import { t, fmtNumero } from '@/core/i18n';
+import { t, tk, fmtNumero } from '@/core/i18n';
+import { declaredLevelIn, isDefaultSport } from '@/core/domain/sports';
+import { modalityLevelLabel, playerLevelLabel, playerLevelRank } from './modalityLevel.js';
 import { bracketRange } from '@/core/domain/levelBrackets.js';
 
 const MIN_AGE_BY_CATEGORY = Object.freeze({
@@ -97,9 +99,26 @@ function playerLevel(profile) {
   return r ? { range: r, label: SKILL_LEVEL_LABELS[profile.leveling_level] } : null;
 }
 
+const AVISO_INFERIOR = tk('O nível recomendado é {v1}. Seu nível atual ({v2}) é inferior — a organização pode validar a inscrição.');
+const AVISO_SUPERIOR = tk('O nível recomendado é {v1}. Seu nível atual ({v2}) é superior — a organização pode validar a inscrição.');
+
+/**
+ * Modalidade de OUTRO esporte: compara a categoria com o nível que a pessoa
+ * declarou NAQUELE esporte (docs/62 §5I). Categoria OPEN, ou nível
+ * desconhecido de um dos lados, não avisa nada.
+ */
+function sportLevelWarning(modality, profile) {
+  const meu = declaredLevelIn(profile, modality);
+  const pede = playerLevelRank(modality, modality.skill_level);
+  const tenho = playerLevelRank(modality, meu);
+  if (pede < 0 || tenho < 0 || pede === tenho) return null;
+  return t(tenho < pede ? AVISO_INFERIOR : AVISO_SUPERIOR, { v1: modalityLevelLabel(modality), v2: playerLevelLabel(modality, meu) });
+}
+
 /** Só AVISA: a categoria de nível nunca barra a inscrição. */
 function levelWarning(modality, profile) {
   if (!modality?.skill_level || !profile) return null;
+  if (!isDefaultSport(modality)) return sportLevelWarning(modality, profile);
   if (modality.skill_level === profile.leveling_level) return null;
   const range = modalityRange(modality.skill_level);
   const jogador = playerLevel(profile);
@@ -107,10 +126,10 @@ function levelWarning(modality, profile) {
   const [pMin, pMax] = jogador.range;
   const v1 = SKILL_LEVEL_LABELS[modality.skill_level];
   if (pMax < range[0]) {
-    return t('O nível recomendado é {v1}. Seu nível atual ({v2}) é inferior — a organização pode validar a inscrição.', { v1, v2: jogador.label });
+    return t(AVISO_INFERIOR, { v1, v2: jogador.label });
   }
   if (pMin > range[1]) {
-    return t('O nível recomendado é {v1}. Seu nível atual ({v2}) é superior — a organização pode validar a inscrição.', { v1, v2: jogador.label });
+    return t(AVISO_SUPERIOR, { v1, v2: jogador.label });
   }
   return null;
 }

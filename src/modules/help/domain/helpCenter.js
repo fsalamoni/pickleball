@@ -1904,7 +1904,8 @@ const ATLETA = {
         ),
         p(tk('Inscrições, sorteio, fases, chaves, horários, quadras e telão funcionam igual em todo esporte.')),
         warn(tk('Por enquanto, só as modalidades de pickleball vão para o ranking da plataforma, o DUPR e o ranking oficial de federação, e só elas têm o formato de equipes. Os números de "Meu desempenho" e do perfil também são os de pickleball. Troféus e histórico de torneios valem em todo esporte.')),
-        tip(tk('A faixa de nível e o placar da modalidade ainda usam os nomes e as regras do pickleball. Enquanto isso, escreva a categoria do esporte no nome da modalidade (por exemplo, "Beach tennis · Categoria C").')),
+        p(tk('A categoria da modalidade e o nível de cada inscrito usam os nomes do esporte dela (classe no tênis, categoria no beach tennis e no padel). A modalidade de outro esporte nasce aberta a todos os níveis (OPEN). Quem se inscreve já vem com o nível que declarou naquele esporte no perfil, e é esse nível que ordena os cabeças e equilibra o sorteio. O nível de pickleball nunca entra no lugar.')),
+        tip(tk('O placar da modalidade ainda usa as regras do pickleball. O placar de cada esporte no torneio entra numa próxima etapa.')),
       ],
     },
     {

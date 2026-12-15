@@ -145,14 +145,35 @@ export async function fetchUnifiedLevelsByParticipant(participants = [], day = n
  * pesar no pacote inicial.
  */
 async function sportLevelsByParticipant(comConta, sport) {
-  const [{ sportLevelValue }, perfis] = await Promise.all([
-    import('@/core/domain/sportLevels'),
-    readByIds('athlete_profiles', [...new Set(comConta.map((p) => p.user_id))]),
-  ]);
+  const porUid = await fetchSportLevelValues(comConta.map((p) => p.user_id), sport);
   const out = {};
   comConta.forEach((p) => {
-    const v = sportLevelValue(sport, sportLevelsOf(perfis.get(p.user_id))[sport]);
-    if (v !== null) out[p.id] = v;
+    if (Number.isFinite(porUid[p.user_id])) out[p.id] = porUid[p.user_id];
+  });
+  return out;
+}
+
+/**
+ * O nível que cada conta declarou num esporte que NÃO é pickleball, já como
+ * número do sorteio. Quem não declarou fica de fora — o nível de pickleball
+ * nunca entra no lugar (docs/62 §5D). Serve ao dia de jogo e ao sorteio do
+ * torneio.
+ *
+ * @param {Array<string>} uids
+ * @param {string} sport
+ * @returns {Promise<Record<string, number>>}
+ */
+export async function fetchSportLevelValues(uids = [], sport) {
+  const ids = [...new Set((uids || []).filter((u) => typeof u === 'string' && u))];
+  if (ids.length === 0) return {};
+  const [{ sportLevelValue }, perfis] = await Promise.all([
+    import('@/core/domain/sportLevels'),
+    readByIds('athlete_profiles', ids),
+  ]);
+  const out = {};
+  ids.forEach((uid) => {
+    const v = sportLevelValue(sport, sportLevelsOf(perfis.get(uid))[sport]);
+    if (v !== null) out[uid] = v;
   });
   return out;
 }

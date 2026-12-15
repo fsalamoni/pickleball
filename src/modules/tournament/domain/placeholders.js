@@ -12,6 +12,8 @@
  * vaga de inscrições reais (ver `countOccupiedRegistrations`).
  */
 
+import { isDefaultSport } from '@/core/domain/sports';
+import { playerLevelRank } from './modalityLevel.js';
 import {
   REGISTRATION_STATUS,
   MODALITY_FORMAT,
@@ -54,7 +56,8 @@ export function placeholderGenderFor(modality) {
 export function buildPlaceholderRegistrationFields(modality, athleteNumber) {
   const label = placeholderLabel(athleteNumber);
   const gender = placeholderGenderFor(modality);
-  const level = modality?.skill_level || null;
+  // Em outro esporte a categoria pode ser OPEN, que não é nível de jogador.
+  const level = (playerLevelRank(modality, modality?.skill_level) >= 0 || isDefaultSport(modality)) ? modality?.skill_level || null : null;
   const isDoubles = modality?.format === MODALITY_FORMAT.DOUBLES;
   return {
     is_placeholder: true,

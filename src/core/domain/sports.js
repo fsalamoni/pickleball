@@ -146,6 +146,18 @@ export function sportLevelsOf(doc, sports = sportsOf(doc)) {
   return out;
 }
 
+/**
+ * O nível que o perfil declara PARA o esporte de um documento (modalidade,
+ * inscrição). No pickleball é o que quem chama já lia (`pickleballLevel`, o
+ * código de nível do cadastro); em outro esporte é o que a pessoa declarou
+ * NAQUELE esporte, e na falta dele `null` — o nível de pickleball nunca entra
+ * no lugar (docs/62 §5D).
+ */
+export function declaredLevelIn(profile, doc, pickleballLevel = null) {
+  if (isDefaultSport(doc)) return pickleballLevel;
+  return sportLevelsOf(profile)[sportOf(doc)] || null;
+}
+
 /** Os esportes liberados na plataforma: o pickleball e os de flag ligada. */
 export function enabledSports(flags) {
   return SPORT_IDS.filter((id) => {

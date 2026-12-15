@@ -14,7 +14,6 @@ import { useClipboard } from '@/core/lib/useClipboard';
 import { useTournament, useIsTournamentAdmin, useModalities } from '@/modules/tournament/hooks/useTournament';
 import {
   MODALITY_FORMAT_LABELS,
-  SKILL_LEVEL_LABELS,
   TOURNAMENT_STATUS,
   TOURNAMENT_STATUS_LABELS,
   TOURNAMENT_VISIBILITY,
@@ -35,6 +34,7 @@ import { PublishTournamentBanner, RegistrationWindowNote, formatInstant } from '
 import { effectiveTournamentStatus } from '@/modules/tournament/domain/registrationWindow';
 import TournamentIntegrityNotice from '@/v2/components/federations/integrity/TournamentIntegrityNotice';
 import { TournamentRefereeCrew } from '@/v2/components/federations/referees/RefereesPublic';
+import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 
 function parseDate(value) {
   if (!value) return null;
@@ -277,7 +277,7 @@ export default function V2Tournament() {
           {modalities.map((m) => (
             <Link key={m.id} to={`/torneios/${tournamentId}/modalidades/${m.id}`}>
               <V2Badge tone="neutral">
-                {m.name} · {isDefaultSport(m) ? '' : `${sportLabel(sportOf(m))} · `}{MODALITY_FORMAT_LABELS[m.format] || m.format}{m.skill_level ? ` · ${SKILL_LEVEL_LABELS[m.skill_level] || m.skill_level}` : ''}
+                {m.name} · {isDefaultSport(m) ? '' : `${sportLabel(sportOf(m))} · `}{MODALITY_FORMAT_LABELS[m.format] || m.format}{m.skill_level ? ` · ${modalityLevelLabel(m)}` : ''}
               </V2Badge>
             </Link>
           ))}

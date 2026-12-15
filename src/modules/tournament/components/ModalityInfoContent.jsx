@@ -3,7 +3,6 @@ import { Badge } from '@/components/ui/badge';
 import { Trophy, Users, Wallet, BookOpen, Layers, CalendarClock } from 'lucide-react';
 import {
   MODALITY_FORMAT_LABELS,
-  SKILL_LEVEL_LABELS,
   GENDER_CATEGORY_LABELS,
   AGE_CATEGORY_LABELS,
   TOURNAMENT_STAGE_TYPE_LABELS,
@@ -15,6 +14,7 @@ import { describeFormat, describeStage } from '@/modules/tournament/domain/forma
 import TiebreakCriteriaList from '@/v2/components/tournament/TiebreakCriteriaList';
 import StageExplanation from './StageExplanation';
 import { t } from '@/core/i18n';
+import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 
 function formatBRL(cents) {
   const value = Number(cents || 0) / 100;
@@ -45,7 +45,7 @@ export default function ModalityInfoContent({ modality, tournament, registration
       <section>
         <div className="flex flex-wrap gap-1">
           <Badge variant="secondary">{MODALITY_FORMAT_LABELS[modality.format]}</Badge>
-          <Badge variant="secondary">{SKILL_LEVEL_LABELS[modality.skill_level]}</Badge>
+          <Badge variant="secondary">{modalityLevelLabel(modality)}</Badge>
           <Badge variant="secondary">{GENDER_CATEGORY_LABELS[modality.gender_category]}</Badge>
           <Badge variant="secondary">{AGE_CATEGORY_LABELS[modality.age_category]}</Badge>
           {isMultiPhase ? (
@@ -70,7 +70,7 @@ export default function ModalityInfoContent({ modality, tournament, registration
           </li>
           <li><strong>{t('Categoria de gênero:')}</strong> {GENDER_CATEGORY_LABELS[modality.gender_category]}</li>
           <li><strong>{t('Faixa etária:')}</strong> {AGE_CATEGORY_LABELS[modality.age_category]} <span className="text-xs text-gray-500">{t('(a plataforma é aberta a todas as idades; esta categoria define apenas a faixa elegível para esta modalidade)')}</span></li>
-          <li><strong>{t('Nível recomendado:')}</strong> {SKILL_LEVEL_LABELS[modality.skill_level]}</li>
+          <li><strong>{t('Nível recomendado:')}</strong> {modalityLevelLabel(modality)}</li>
           <li className="flex items-center gap-1"><Wallet className="w-3 h-3" /> <strong>{t('Taxa de inscrição:')}</strong> {fee > 0 ? formatBRL(fee) : t('Gratuita')}</li>
         </ul>
       </section>

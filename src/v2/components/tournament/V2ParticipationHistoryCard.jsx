@@ -7,7 +7,6 @@ import { History, Trophy, MapPin, CalendarDays, Users, ChevronRight } from 'luci
 import { useMyTournamentHistory } from '@/modules/tournament/hooks/useTournament';
 import {
   MODALITY_FORMAT_LABELS,
-  SKILL_LEVEL_LABELS,
   GENDER_CATEGORY_LABELS,
   TOURNAMENT_STAGE_TYPE_LABELS,
   TOURNAMENT_STATUS_LABELS,
@@ -18,6 +17,7 @@ import {
 import { isActiveRegistration } from '@/modules/tournament/domain/checkin';
 import { V2Badge, V2Surface, V2ErrorState } from '@/v2/ui/primitives';
 import { t, fmtData } from '@/core/i18n';
+import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 
 function formatDate(value) {
   if (!value) return null;
@@ -80,7 +80,7 @@ function EntryRow({ entry }) {
             {modality && <SportBadges sports={[sportOf(modality)]} />}
             {modality?.format && <V2Badge tone="neutral">{MODALITY_FORMAT_LABELS[modality.format] || modality.format}</V2Badge>}
             {modality?.gender_category && <V2Badge tone="neutral">{GENDER_CATEGORY_LABELS[modality.gender_category] || modality.gender_category}</V2Badge>}
-            {modality?.skill_level && <V2Badge tone="neutral">{SKILL_LEVEL_LABELS[modality.skill_level] || modality.skill_level}</V2Badge>}
+            {modality?.skill_level && <V2Badge tone="neutral">{modalityLevelLabel(modality)}</V2Badge>}
             {modality?.stages?.[0]?.type && <V2Badge tone="neutral">{TOURNAMENT_STAGE_TYPE_LABELS[modality.stages[0].type] || modality.stages[0].type}</V2Badge>}
           </div>
           {partnerName && (

@@ -339,3 +339,10 @@ Ver `docs/61-SUGESTAO-E-EXCECOES.md`.
   novo de jogo sem a cópia põe o resultado de outro esporte no ranking de
   pickleball, sem erro: o guarda `multiEsportes.test.js` conta os criadores.
 - Leia o esporte por `sportOf(modality)`; mostre por `SportBadges`.
+- **Categoria e nível do jogador** (docs/62 §5I): fonte única em
+  `domain/modalityLevel.js`. Nunca leia `skill_level` ou `player_*_level` por
+  `SKILL_LEVEL_LABELS`/`LEVEL_OPTIONS` numa tela: o id `pro` existe em mais de
+  uma lista. A inscrição leva a cópia do esporte (`createRegistration`), a
+  força do inscrito sai de `registrationLevelMeta` (sorteio, fases, prévia) e
+  o cadastro vira inscrição com `declaredLevelIn` (o nível daquele esporte,
+  nunca o de pickleball).

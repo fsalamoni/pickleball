@@ -5,7 +5,7 @@ import { Calendar, Layers, Plus, ShieldCheck, Target, Trophy, Users, Wallet } fr
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useTournament, useIsTournamentAdmin, useModalities, useRegistrations } from '@/modules/tournament/hooks/useTournament';
 import {
-  MODALITY_FORMAT_LABELS, SKILL_LEVEL_LABELS, GENDER_CATEGORY_LABELS, AGE_CATEGORY_LABELS,
+  MODALITY_FORMAT_LABELS, GENDER_CATEGORY_LABELS, AGE_CATEGORY_LABELS,
   TOURNAMENT_VISIBILITY, TOURNAMENT_STAGE_TYPE_LABELS,
 } from '@/modules/tournament/domain/constants';
 import { isActiveRegistration } from '@/modules/tournament/domain/checkin';
@@ -22,6 +22,7 @@ import TeamModalityView from '@/v2/components/tournament/TeamModalityView';
 import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat';
 import { registrationBlockReason } from '@/modules/tournament/domain/registrationWindow';
 import { t } from '@/core/i18n';
+import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 
 function competitionLabel(modality) {
   const stages = Array.isArray(modality.stages) ? modality.stages : [];
@@ -105,14 +106,14 @@ export default function V2ModalityPage() {
   const badges = [
     ...(isDefaultSport(modality) ? [] : [sportLabel(sportOf(modality))]),
     isTeam ? t('Equipes') : MODALITY_FORMAT_LABELS[modality.format],
-    SKILL_LEVEL_LABELS[modality.skill_level],
+    modalityLevelLabel(modality),
     GENDER_CATEGORY_LABELS[modality.gender_category],
     AGE_CATEGORY_LABELS[modality.age_category],
   ].filter(Boolean);
 
   const facts = [
     { icon: Layers, label: t('Formato'), value: competitionLabel(modality) },
-    { icon: Target, label: t('Perfil'), value: SKILL_LEVEL_LABELS[modality.skill_level] },
+    { icon: Target, label: t('Perfil'), value: modalityLevelLabel(modality) },
     { icon: Users, label: t('Inscrições'), value: hasUnlimitedEntries(modality.max_entries) ? t('{n} confirmadas', { n: confirmed.length }) : t('{occupiedCount}/{max_entries} ocupadas', { occupiedCount, max_entries: modality.max_entries }) },
     { icon: Wallet, label: t('Taxa'), value: Number(modality.entry_fee_cents || 0) > 0 ? `R$ ${(Number(modality.entry_fee_cents) / 100).toFixed(2).replace('.', ',')}` : t('Gratuita') },
   ];

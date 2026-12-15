@@ -7,14 +7,18 @@
  * então uma tela ordenaria diferente da outra sem erro nenhum na tela.
  */
 
+import { isDefaultSport } from '@/core/domain/sports';
 import { combinedStrength } from './seeding.js';
+import { registrationLevelMeta } from './modalityLevel.js';
 
 /**
  * @param {object} reg inscrição
- * @param {{ isTeam?: boolean }} [options]
+ * @param {{ isTeam?: boolean, modality?: object|null }} [options] `modality`
+ *   diz o ESPORTE: em outro esporte a força sai do nível declarado nele
+ *   (docs/62 §5I). Sem ela vale o pickleball, como sempre.
  * @returns {{ id: string, members: string[], label: string, strength: number }}
  */
-export function registrationToEntrant(reg, { isTeam = false } = {}) {
+export function registrationToEntrant(reg, { isTeam = false, modality = null } = {}) {
   if (isTeam || reg?.kind === 'team') {
     return {
       id: reg.id,
@@ -27,10 +31,7 @@ export function registrationToEntrant(reg, { isTeam = false } = {}) {
     id: reg.id,
     members: [reg.id],
     label: reg.label || reg.player_a_name || reg.id,
-    strength: combinedStrength({
-      level: reg.player_a_level || null,
-      partner_level: reg.player_b_level || null,
-    }),
+    strength: combinedStrength(registrationLevelMeta(modality, reg), { useUnified: !isDefaultSport(modality) }),
   };
 }
 
