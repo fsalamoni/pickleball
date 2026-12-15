@@ -14,6 +14,7 @@ import { addDays, todayLocal } from '../domain/dates.js';
 import { DEBRIEF_LIMITS } from '../domain/debrief.js';
 import { bookingEvents, gameDayEvent, tournamentEvent } from '../domain/debriefEvents.js';
 import { t } from '@/core/i18n';
+import { isDefaultSport } from '@/core/domain/sports';
 
 /** Inscrição antiga não vira busca de torneio: um torneio dura dias, não meses. */
 const INSCRICAO_RECENTE_DIAS = 120;
@@ -21,7 +22,7 @@ const MAX_TORNEIOS = 15;
 
 async function diasDeJogo(uid, inicio, hoje) {
   const svc = await import('@/modules/games/services/gameDayService');
-  const dias = (await svc.listMyGameDays(uid)).filter((gd) => gd.date && gd.date >= inicio && gd.date <= hoje);
+  const dias = (await svc.listMyGameDays(uid)).filter((gd) => gd.date && gd.date >= inicio && gd.date <= hoje && isDefaultSport(gd));
   const lidos = await Promise.all(dias.map(async (gd) => {
     const [games, parts] = await Promise.all([svc.listGameDayGames(gd.id), svc.listGameDayParticipants(gd.id)]);
     return gameDayEvent(uid, gd, games, parts);

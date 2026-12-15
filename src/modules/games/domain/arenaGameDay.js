@@ -59,6 +59,7 @@ import { formatDateShortBR } from '@/modules/arenas/domain/calendar.js';
 import { GAME_DAY_FORMAT } from '@/modules/clubs/domain/gameDayFormats.js';
 import { GAME_DAY_MANAGE_MODE } from './gameDayRoles.js';
 import { t, tk } from '@/core/i18n';
+import { DEFAULT_SPORT, isSport, sportField, sportLabel, sportsOf } from '@/core/domain/sports.js';
 
 /** Onde o atleta se inscreve. */
 export const ARENA_SIGNUP_MODE = Object.freeze({
@@ -383,6 +384,23 @@ function texto(v) {
  * @param {{ courts?: Array<{id,name}> }} [ctx] quadras da arena, para resolver nome
  * @returns {{ valid: boolean, errors: Record<string,string>, value: object }}
  */
+/**
+ * Os esportes que TODAS as quadras escolhidas recebem (docs/62, etapa 4): é
+ * entre eles que o dia de jogo da arena escolhe. Sem quadra conhecida, o
+ * pickleball de sempre; quadras sem esporte em comum devolvem lista vazia.
+ */
+export function arenaGameDaySports(slots = [], courts = []) {
+  return esportesEmComum(slots, courts) || [DEFAULT_SPORT];
+}
+
+/** `null` = nenhuma quadra conhecida: não dá para afirmar nada sobre o esporte. */
+function esportesEmComum(slots, courts) {
+  const porId = new Map((courts || []).map((c) => [c.id, c]));
+  const listas = (slots || []).map((s) => porId.get(s?.court_id)).filter(Boolean).map((c) => sportsOf(c));
+  if (listas.length === 0) return null;
+  return listas[0].filter((id) => listas.every((l) => l.includes(id)));
+}
+
 export function normalizeArenaGameDayInput(input = {}, { courts = [] } = {}) {
   const nomePorId = new Map((courts || []).map((c) => [c.id, c.name]));
 
@@ -413,8 +431,22 @@ export function normalizeArenaGameDayInput(input = {}, { courts = [] } = {}) {
       : GAME_DAY_MANAGE_MODE.OWNER_ONLY,
     arena_slots: slots,
   };
+  // ESPORTE: o pedido, ou o que as quadras recebem (pickleball quando elas o
+  // recebem). Pickleball não grava nada — a arena só de pickleball segue
+  // escrevendo o documento de sempre.
+  // Sem quadra conhecida (quem chama não as carregou), nada é afirmado.
+  const comuns = esportesEmComum(slots, courts);
+  const esporte = isSport(input.sport)
+    ? input.sport
+    : (!comuns || comuns.includes(DEFAULT_SPORT) ? DEFAULT_SPORT : comuns[0]);
+  Object.assign(value, sportField(esporte));
 
   const errors = {};
+  if (comuns && !comuns.includes(esporte)) {
+    errors.sport = esporte
+      ? t('As quadras escolhidas não recebem todas {esporte}. Escolha quadras desse esporte.', { esporte: sportLabel(esporte) })
+      : t('As quadras escolhidas não têm um esporte em comum. Escolha quadras do mesmo esporte.');
+  }
   if (!value.title) errors.title = t('Dê um nome ao dia de jogo.');
   if (!value.date || !/^\d{4}-\d{2}-\d{2}$/.test(value.date)) errors.date = t('Escolha a data.');
   if (slots.length === 0) errors.arena_slots = t('Escolha pelo menos uma quadra.');

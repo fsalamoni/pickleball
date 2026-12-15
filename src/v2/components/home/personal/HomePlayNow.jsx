@@ -12,6 +12,8 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Swords } from 'lucide-react';
 import { usePlayDiscovery } from '@/modules/games/hooks/usePlayDiscovery';
 import { jogarAgora } from '@/modules/home/domain/homePlay';
+import { playItemsForMe } from '@/modules/games/domain/playDiscovery';
+import { useMySports } from '@/core/lib/useActiveSport';
 import { useRegionalList } from '@/core/lib/useMyRegion';
 import { recordEvent } from '@/core/services/observabilityService';
 import { t, tn } from '@/core/i18n';
@@ -22,7 +24,11 @@ const HORAS = 48;
 export default function HomePlayNow({ hoje, agora }) {
   const jogos = usePlayDiscovery({ hoje, agora });
   const regional = useRegionalList(jogos.itens, lugarDe);
-  const prontos = useMemo(() => jogarAgora(regional.itens, { agora, horas: HORAS }), [regional.itens, agora]);
+  const sports = useMySports();
+  const prontos = useMemo(
+    () => jogarAgora(playItemsForMe(regional.itens, { sports }), { agora, horas: HORAS }),
+    [regional.itens, agora, sports],
+  );
   if (jogos.carregando || regional.carregando || prontos.length === 0) return null;
   const n = prontos.length;
   const primeiro = prontos[0];

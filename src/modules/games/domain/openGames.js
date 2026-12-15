@@ -7,6 +7,7 @@
 
 import { toMillis } from '@/modules/tournament/domain/participation';
 import { t, tk } from '@/core/i18n';
+import { sportField } from '@/core/domain/sports.js';
 
 export const OPEN_GAME_STATUS = Object.freeze({ OPEN: 'open', CLOSED: 'closed' });
 
@@ -41,7 +42,11 @@ export function normalizeOpenGameInput(input = {}) {
     level: trimmed(input.level) || null,
     format: Object.values(OPEN_GAME_FORMAT).includes(input.format) ? input.format : OPEN_GAME_FORMAT.ANY,
     notes: trimmed(input.notes).slice(0, 400),
+    // ESPORTE do convite (docs/62, etapa 4): só entra quando não é pickleball.
+    ...sportField(input.sport),
   };
+  // A faixa de nível é a régua do pickleball: em outro esporte não vale.
+  if (value.sport) value.level = null;
 
   const errors = {};
   // Aceita a data OU a descrição livre ("quando"); ao menos uma é obrigatória.

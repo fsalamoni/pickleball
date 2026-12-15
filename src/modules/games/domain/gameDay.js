@@ -19,6 +19,7 @@ import { formatDateISO, formatDateShortBR, parseDate } from '@/modules/arenas/do
 import { GAME_DAY_MANAGE_MODE } from './gameDayRoles.js';
 import { t, tk } from '@/core/i18n';
 import { normalizeCourtNumbers } from '@/core/domain/courtNumbers.js';
+import { sportField } from '@/core/domain/sports.js';
 
 /**
  * Os números das quadras do LOCAL que o dia usa (docs/25 §17): a quadra k do
@@ -127,6 +128,8 @@ export function normalizeGameDayInput(input = {}, { defaultDate = null } = {}) {
       ? input.format
       : GAME_DAY_FORMAT.AMERICANO,
     ...normalizeGameDayCourts(input),
+    // ESPORTE do dia (docs/62, etapa 4): só entra quando não é pickleball.
+    ...sportField(input.sport),
     // Quem conduz as partidas e a lista de participantes. Aditivo e com padrão
     // RESTRITO: um dia de jogo sem o campo é do criador, como sempre foi.
     manage_mode: input.manage_mode === GAME_DAY_MANAGE_MODE.PARTICIPANTS

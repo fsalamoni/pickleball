@@ -759,6 +759,21 @@ suas quadras de 1, 2, 3 — e a "quadra 1" dele era a quadra de outra coisa.
   `courtNumberAt`, `findCourtConflicts`). Zero regra nova: o `game_days` não
   tem lista fechada de campos para o criador.
 
+## 18. O esporte do dia (2026-12-15)
+
+Com uma flag `sport_*` ligada, o dia de jogo diz de qual esporte é
+(`game_days.sport`, opcional; sem o campo é pickleball, e pickleball nunca é
+gravado). Vale nas três origens, pelo mesmo cartão de configurações: seletor
+"Esporte" em "Como se joga", com a trava do formato (só sem partidas). O
+atleta escolhe também ao criar; a arena cria o dia no esporte das quadras
+escolhidas; o dia de clube nasce de pickleball e troca nas configurações.
+
+Formato, fila, placar, ranking do dia e telão não mudam com o esporte. O que
+muda: o dia de outro esporte **não vai ao ranking da plataforma, ao DUPR nem
+ao controle de linhas**, e a tela diz isso (linha "Ranking da plataforma" das
+regras e a seção de publicar). Tudo em `docs/62-MULTI-ESPORTES.md` §5C,
+inclusive o que ainda falta (o nível de cada esporte no sorteio).
+
 ## Atualização 2026-09-30 — entrar pelo próprio dia de jogo
 
 Quem chega a um dia de jogo PÚBLICO de outra pessoa (pelo "Jogar" do início ou

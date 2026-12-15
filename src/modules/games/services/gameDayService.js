@@ -49,6 +49,7 @@ import {
 } from '../domain/playGroups.js';
 import { makeGroupsDrawer, explainGroups, describeNoMatch } from '../domain/playGroupsDraw.js';
 import { PERMANENT_FEATURE } from '@/core/featureFlags';
+import { isDefaultSport, sportField, sportOf, sportPatch } from '@/core/domain/sports.js';
 import { getPlatformSettings } from '@/core/services/platformSettingsService';
 import { fetchUnifiedLevelsByParticipant } from '@/modules/rating/services/unifiedLevelService';
 import { mirrorGameToMyGame, sourceGameToMyGame, gameDayMirrorId } from '../domain/myGames.js';
@@ -263,6 +264,14 @@ export async function updateGameDay(id, patch, actor) {
   }
   // Escolha de quem cria: enviar (ou não) os resultados ao DUPR. `null` = vale o padrão.
   if ('dupr_submit' in patch) editable.dupr_submit = typeof patch.dupr_submit === 'boolean' ? patch.dupr_submit : null;
+  // ESPORTE do dia (docs/62, etapa 4): voltar ao pickleball apaga a marca.
+  if ('sport' in patch) {
+    editable.sport = sportPatch(patch.sport).sport;
+    // Publicado, o dia já alimenta o ranking de pickleball: o esporte fica.
+    if (current.publish_to_ranking && sportOf(editable) !== sportOf(current)) {
+      throw new Error(t('Este dia já está no ranking da plataforma: o esporte não muda mais.'));
+    }
+  }
   // O controle de linhas NÃO passa por aqui: é quadra por quadra, em
   // `game_days/{id}/line_courts` (docs/53 §1). `line_control` no dia é legado.
 
@@ -308,6 +317,7 @@ export async function updateGameDay(id, patch, actor) {
         city: merged.city || '',
         state: merged.state || '',
         notes: merged.notes || '',
+        ...('sport' in editable ? { sport: editable.sport } : {}),
         updated_at: serverTimestamp(),
       }).catch(() => {});
     } else {
@@ -376,6 +386,7 @@ async function publishGameDayInvite(gameDay, actor, creatorName, creatorPhoto) {
     level: null,
     format: 'doubles',
     notes: gameDay.notes || '',
+    ...sportField(gameDay.sport),
     // O convite é de quem CRIOU o dia, mesmo quando o administrador da
     // plataforma o torna público (a regra de `open_games` deixa o admin).
     created_by: gameDay.created_by || actor.uid,
@@ -1884,6 +1895,9 @@ async function applyGameDayMirror(gameDay, actor) {
  */
 export async function publishGameDayToRanking(gameDay, actor) {
   if (!gameDay?.id) throw new Error(t('Dia de jogo inválido.'));
+  // O ranking e o rating da plataforma são de pickleball: os esportes nunca
+  // se misturam (docs/62 §1). O ranking do DIA segue valendo em todo esporte.
+  if (!isDefaultSport(gameDay)) throw new Error(t('Por enquanto, só os dias de jogo de pickleball vão para o ranking da plataforma.'));
   const { result } = await applyGameDayMirror(gameDay, actor);
 
   await updateDoc(doc(db, COL, gameDay.id), {
@@ -2077,6 +2091,8 @@ export async function getMyGameDayGames(uid) {
   const gdSnap = await getDocs(query(collection(db, COL), where('member_uids', 'array-contains', uid)));
   for (const gd of gdSnap.docs) {
     const gdData = gd.data();
+    // "Meu desempenho" é de pickleball; os outros esportes não se misturam (docs/62 §1).
+    if (!isDefaultSport(gdData)) continue;
     // eslint-disable-next-line no-await-in-loop
     const [gamesSnap, partsSnap] = await Promise.all([
       getDocs(collection(db, COL, gd.id, SUB_GAMES)),

@@ -11,7 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
-import { normalizeSports } from '@/core/domain/sports';
+import { DEFAULT_SPORT, normalizeSports } from '@/core/domain/sports';
 import { useSports } from '@/core/lib/useSports';
 import { readViewPreference, writeViewPreference } from './viewPreference';
 
@@ -60,4 +60,35 @@ export function useSportFilter() {
     if (options.includes(id)) setActive(id);
   }, [options, setActive]);
   return [proprio ?? base, setSport];
+}
+
+/**
+ * Os esportes da pessoa para filtrar o que é "para ela" (o "Jogar" do início,
+ * "Com vaga para você"). Quem nunca marcou esporte é de pickleball (regra 1).
+ * `null` = sem filtro: só há um esporte liberado na plataforma — com as flags
+ * desligadas, nada muda.
+ *
+ * @returns {string[]|null}
+ */
+export function useMySports() {
+  const { options } = useActiveSport();
+  const { multi } = useSports();
+  if (!multi) return null;
+  return options.length > 0 ? options : [DEFAULT_SPORT];
+}
+
+/**
+ * O esporte de uma coisa NOVA que a pessoa cria (dia de jogo, convite): entre
+ * os liberados na plataforma, começando no esporte ativo dela (pickleball na
+ * falta). Com um esporte só liberado, `options` tem um item, a tela não
+ * pergunta nada e o esporte é o pickleball de sempre.
+ *
+ * @returns {{ sport: string, setSport: (id: string) => void, options: string[] }}
+ */
+export function useNewSportChoice() {
+  const { enabled } = useSports();
+  const { active } = useActiveSport();
+  const [picked, setPicked] = useState('');
+  const sport = enabled.includes(picked) ? picked : (enabled.includes(active) ? active : DEFAULT_SPORT);
+  return { sport, setSport: setPicked, options: enabled };
 }

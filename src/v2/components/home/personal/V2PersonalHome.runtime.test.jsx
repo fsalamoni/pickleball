@@ -72,6 +72,7 @@ vi.mock('@/core/lib/FirebaseAuthContext', () => ({
 }));
 vi.mock('@/core/lib/FeatureFlagsContext', () => ({
   useFeatureFlag: (k) => Boolean(estado.flags[k]),
+  useFeatureFlags: () => ({ flags: estado.flags }),
   usePlatformHome: () => ({ promocoes: estado.promocoes !== false }),
 }));
 vi.mock('@/core/lib/useRelogio', () => ({ useRelogio: () => ({ ms: AGORA, hora: '15:00' }) }));

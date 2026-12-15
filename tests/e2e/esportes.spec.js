@@ -180,3 +180,32 @@ test('@emuladores esportes: o atleta muda o nível do seu esporte no perfil e o 
   await page.goto(`/atleta/${atleta.uid}`);
   await expect(page.locator('main').getByText('Tênis · 2ª classe').first()).toBeVisible();
 });
+
+/**
+ * ⭐ Etapa 4 (docs/62 §5C): o dia de jogo diz o esporte e quem o criou troca
+ * nas configurações, pela conta dele e com as regras valendo. Voltar ao
+ * pickleball APAGA o campo (pickleball nunca é gravado). O teste não mexe em
+ * flag: o esporte que o dia já tem entra no seletor mesmo com a flag desligada.
+ */
+test('@emuladores esportes: o dia de jogo mostra o esporte e quem criou troca nas configurações', async ({ page }) => {
+  const atleta = await criarConta('atleta');
+  await perfil(atleta, 'Atleta do Dia de Jogo');
+  const gd = `gd-esp-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+  const amanha = new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10);
+  await semear(`game_days/${gd}`, {
+    title: `Tênis de sábado ${gd.slice(-6)}`, created_by: atleta.uid, date: amanha, time: '19:00', location: 'Quadra do Parque',
+    format: 'americano', visibility: 'private', member_uids: [atleta.uid], admin_uids: [], invited_uids: [], archived: false,
+    play_courts: 1, manage_mode: 'participants', created_at: new Date(), sport: 'tennis',
+  });
+
+  await entrar(page, atleta);
+  await page.goto(`/dia-de-jogo/${gd}`);
+  await expect(page.locator('main').getByText('Tênis', { exact: true }).first()).toBeVisible();
+
+  await page.getByRole('button', { name: /Configurações do dia de jogo/ }).click();
+  const esporte = page.locator(`#gds-esp-${gd}`);
+  await expect(esporte).toHaveValue('tennis');
+  await esporte.selectOption('pickleball');
+  await expect(page.getByText('Esporte atualizado.')).toBeVisible();
+  await expect.poll(async () => (await ler(`game_days/${gd}`)).sport ?? null).toBeNull();
+});

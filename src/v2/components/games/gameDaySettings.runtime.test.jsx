@@ -26,8 +26,10 @@ vi.mock('@/v2/components/rating/DuprSubmitChoice', () => ({ default: () => null 
 vi.mock('@/core/lib/FirebaseAuthContext', () => ({ useAuth: () => auth }));
 
 const arenasGeridas = { lista: [] };
+const quadrasDaArena = { lista: [] };
 vi.mock('@/modules/arenas/hooks/useArenas', () => ({
   useMyManagedArenas: () => ({ data: arenasGeridas.lista }),
+  useArenaCourts: () => ({ data: quadrasDaArena.lista }),
 }));
 const papel = { role: 'admin' };
 vi.mock('@/modules/clubs/hooks/useClubs', () => ({ useMyMembership: () => ({ data: papel }) }));
@@ -37,8 +39,11 @@ vi.mock('@/modules/games/hooks/useGameDayLink', () => ({
   useGameDayLinkOptions: () => ({ options: { clubs: [], arenas: [] }, isLoading: false, isError: false, retry: vi.fn() }),
 }));
 
-const flags = { americanoLive: false };
-vi.mock('@/core/lib/FeatureFlagsContext', () => ({ useFeatureFlag: () => flags.americanoLive }));
+const flags = { americanoLive: false, esportes: {} };
+vi.mock('@/core/lib/FeatureFlagsContext', () => ({
+  useFeatureFlag: () => flags.americanoLive,
+  useFeatureFlags: () => ({ flags: flags.esportes }),
+}));
 
 vi.mock('@/modules/athletes/hooks/useAthletes', () => ({
   useAthletes: () => ({ data: [{ uid: 'a9', platform_name: 'Ana' }], isError: false }),
@@ -68,6 +73,7 @@ vi.mock('@/modules/games/hooks/useGameDays', () => ({
 }));
 
 const { default: GameDaySettingsCard } = await import('./GameDaySettingsCard.jsx');
+const { SPORT, SPORT_META } = await import('@/core/domain/sports');
 
 const DIA_BASE = {
   id: 'gd1', title: 'Rachão', format: 'americano', play_courts: 1, created_by: 'u1',
@@ -138,6 +144,8 @@ beforeEach(() => {
   papel.role = 'admin';
   arenasGeridas.lista = [{ id: 'arena1' }];
   flags.americanoLive = false;
+  flags.esportes = {};
+  quadrasDaArena.lista = [];
 });
 
 afterEach(() => {
@@ -259,6 +267,52 @@ describe('⭐ trocar o formato: só enquanto não houver partidas', () => {
     sel.value = 'play';
     act(() => { sel.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(gravado.patches.at(-1).patch).toEqual({ format: 'play', play_courts: 2 });
+  });
+});
+
+describe('esporte do dia (docs/62, etapa 4)', () => {
+  const seletorEsporte = () => container.querySelector('#gds-esp-gd1');
+  const BT = SPORT.BEACH_TENNIS;
+  const comBeach = () => { flags.esportes = { [SPORT_META[BT].flag]: true }; };
+
+  it('⭐ sem esporte liberado, nada aparece nas três origens', () => {
+    AS_TRES_ORIGENS.forEach(([, dia]) => {
+      abrir(dia());
+      expect(seletorEsporte()).toBeNull();
+    });
+  });
+
+  it('com um esporte liberado, o atleta troca o esporte e a marca é gravada', () => {
+    comBeach();
+    abrir(doAtleta());
+    const sel = seletorEsporte();
+    expect(Array.from(sel.querySelectorAll('option')).map((o) => o.value)).toEqual([SPORT.PICKLEBALL, BT]);
+    sel.value = BT;
+    act(() => { sel.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(gravado.patches.at(-1).patch).toEqual({ sport: BT });
+  });
+
+  it('⭐ o esporte GRAVADO aparece mesmo com a flag desligada', () => {
+    abrir(doAtleta({ sport: BT }));
+    expect(seletorEsporte().value).toBe(BT);
+  });
+
+  it('com partidas, o esporte trava', () => {
+    comBeach();
+    estado.games = [{ id: 'j1' }];
+    abrir(doAtleta());
+    expect(seletorEsporte().disabled).toBe(true);
+    expect(container.textContent).toMatch(/o esporte não muda mais/);
+  });
+
+  it('na ARENA as opções são os esportes que as quadras do dia recebem', () => {
+    comBeach();
+    quadrasDaArena.lista = [{ id: 'q1', sports: [SPORT.PICKLEBALL, BT] }, { id: 'q2' }];
+    abrir(daArena({ arena_slots: [{ court_id: 'q1' }] }));
+    expect(Array.from(seletorEsporte().querySelectorAll('option')).map((o) => o.value)).toEqual([SPORT.PICKLEBALL, BT]);
+    // Quadra só de pickleball: não há o que escolher.
+    abrir(daArena({ arena_slots: [{ court_id: 'q2' }] }));
+    expect(seletorEsporte()).toBeNull();
   });
 });
 

@@ -7,6 +7,8 @@ import { isPlayGroupsActive, normalizePlayGroupsConfig } from '@/modules/games/d
 
 import { useGameDayParticipants } from '@/modules/games/hooks/useGameDays';
 import { t } from '@/core/i18n';
+import { sportOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 
 /**
  * O que ESTE dia de jogo é — logo acima de onde se joga.
@@ -62,6 +64,7 @@ export default function GameDayRulesCard({ gameDay, podeGerenciar = false }) {
         <span className="flex min-w-0 flex-wrap items-center gap-2">
           <Info className="h-4 w-4 shrink-0 text-gray-400" />
           <V2Badge tone="acid">{formato.value}</V2Badge>
+          <SportBadges sports={[sportOf(gameDay)]} />
           <span className="min-w-0 text-xs text-gray-500">{formato.help}</span>
         </span>
         <span className="inline-flex shrink-0 items-center gap-1 text-2xs font-semibold text-gray-500">

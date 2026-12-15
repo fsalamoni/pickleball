@@ -36,7 +36,10 @@ import { useRelogio } from '@/core/lib/useRelogio';
 import { useMyOpenGames, useCloseOpenGame } from '@/modules/games/hooks/useOpenGames';
 import { usePlayDiscovery } from '@/modules/games/hooks/usePlayDiscovery';
 import { OPEN_GAME_FORMAT_LABELS, OPEN_GAME_STATUS } from '@/modules/games/domain/openGames';
-import { PLAY_KIND } from '@/modules/games/domain/playDiscovery';
+import { PLAY_KIND, playItemsOfSport } from '@/modules/games/domain/playDiscovery';
+import { DEFAULT_SPORT, sportOf } from '@/core/domain/sports';
+import { useSportFilter } from '@/core/lib/useActiveSport';
+import { SportPicker, SportBadges } from '@/v2/components/sports/SportChips';
 import { hojeLocal } from '@/modules/home/domain/freshness';
 import { getLevelByCode } from '@/modules/leveling/data/levels';
 import { isOfficialBracket, levelBracketText } from '@/core/domain/levelBrackets';
@@ -94,6 +97,7 @@ function OpenGameCard({ g, distancia }) {
         {g.kind === 'game_day'
           ? <V2Badge tone="blue"><Dices className="h-3 w-3" /> {t('Dia de jogo')}</V2Badge>
           : <V2Badge tone="neutral">{t(OPEN_GAME_FORMAT_LABELS[g.format]) || g.format}</V2Badge>}
+        <SportBadges sports={[sportOf(g)]} />
         {levelLabel(g.level) && <V2Badge tone="acid"><Trophy className="h-3 w-3" /> {levelLabel(g.level)}</V2Badge>}
       </div>
       {g.notes && <p className="mt-3 text-sm text-gray-500">{g.notes}</p>}
@@ -126,8 +130,12 @@ export default function V2OpenGames() {
 
   // As duas listas desta tela, na ordem da lista única (do mais cedo ao mais
   // tarde). O jogo aberto tem a seção própria, com entrar e fila.
-  const itensDia = useMemo(() => jogos.itens.filter((i) => i.kind === PLAY_KIND.DIA), [jogos.itens]);
-  const itensConvite = useMemo(() => jogos.itens.filter((i) => i.kind === PLAY_KIND.CONVITE), [jogos.itens]);
+  // O filtro de ESPORTE abre no esporte ativo da pessoa (docs/62, etapa 4);
+  // com um esporte só liberado ele não existe e a tela é a de sempre.
+  const [sport, setSport] = useSportFilter();
+  const doEsporte = useMemo(() => playItemsOfSport(jogos.itens, sport), [jogos.itens, sport]);
+  const itensDia = useMemo(() => doEsporte.filter((i) => i.kind === PLAY_KIND.DIA), [doEsporte]);
+  const itensConvite = useMemo(() => doEsporte.filter((i) => i.kind === PLAY_KIND.CONVITE), [doEsporte]);
   const dias = useRegionalList(itensDia, lugarDe);
   const convites = useRegionalList(itensConvite, lugarDe);
   const conviteDoc = useMemo(() => new Map(jogos.convites.map((g) => [g.id, g])), [jogos.convites]);
@@ -157,6 +165,14 @@ export default function V2OpenGames() {
 
       {/* A região vale para a tela inteira; o que ficou de fora é dito em cada seção. */}
       <RegionBar regional={dias} className="mb-6" mostrarFora={false} />
+      <SportPicker
+        multiple={false}
+        value={sport}
+        onChange={setSport}
+        allLabel={t('Todos os esportes')}
+        label={t('Filtrar por esporte')}
+        className="mb-6"
+      />
 
       {myOpen.length > 0 && (
         <V2Surface className="mb-8">
@@ -230,7 +246,8 @@ export default function V2OpenGames() {
           )}
 
           {/* Os jogos com vaga que as ARENAS publicaram — entrar e fila ali mesmo. */}
-          <OpenSlotsDiscovery />
+          {/* Jogo aberto ainda não guarda esporte: sem esporte gravado = pickleball. */}
+          {(!sport || sport === DEFAULT_SPORT) && <OpenSlotsDiscovery />}
 
           {(convites.itens.length > 0 || convites.fora > 0) && (
             <section>

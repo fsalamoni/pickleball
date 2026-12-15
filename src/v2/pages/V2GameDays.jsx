@@ -40,6 +40,8 @@ import { isOpenMatchGameDay, arenaGameDayEditLink } from '@/modules/arenas/domai
 import GameDayJoinPanel from '@/v2/components/games/GameDayJoinPanel';
 import OpenGameDaysForMe from '@/v2/components/games/play/OpenGameDaysForMe';
 import { t } from '@/core/i18n';
+import { sportOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 
 // O painel do JOGO ABERTO (Onda CA) só existe no dia de jogo que nasceu de um
 // jogo aberto — e ele puxa os hooks da arena. Sob demanda, para o dia de jogo
@@ -87,6 +89,7 @@ function GameDayCard({ g, onOpen, muted }) {
       )}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-4 text-xs text-gray-500">
         <span className="flex items-center gap-1"><Users className="h-3.5 w-3.5" /> {(g.member_uids || []).length} atleta(s)</span>
+        <SportBadges sports={[sportOf(g)]} />
         {g.publish_to_ranking && <V2Badge tone="green">{t('No ranking')}</V2Badge>}
       </div>
     </button>
@@ -329,6 +332,7 @@ function GameDayDetail({ gameDayId }) {
                 : doClube ? <V2Badge tone="acid"><Users className="mr-1 h-3 w-3" /> {gameDay.club_name || t('Do clube')}</V2Badge>
                   : isPublicGameDay(gameDay) ? <V2Badge tone="blue"><Globe className="mr-1 h-3 w-3" /> {t('Público')}</V2Badge>
                     : <V2Badge tone="neutral"><Lock className="mr-1 h-3 w-3" /> {t('Privado')}</V2Badge>}
+              <SportBadges sports={[sportOf(gameDay)]} />
               {/* Vinculado (atribuição das estatísticas): leva à página de lá. */}
               {vinculos.club && (
                 <Link to={`/clubes/${vinculos.club.id}`}>

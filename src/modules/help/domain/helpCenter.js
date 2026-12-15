@@ -270,7 +270,7 @@ const COMECAR = {
         p(tk('Quem joga mais de um esporte ganha o seletor ESPORTE ATIVO no topo da tela (no celular, dentro do menu). As listas que têm filtro de esporte, como a de arenas e a de atletas, abrem no esporte escolhido. Dá para ver todos a qualquer momento pelo filtro da lista.')),
         link('/perfil/editar', tk('Abrir e completar meu perfil')),
         tip(tk('O nível dos outros esportes é declarado por você: use a classificação do seu clube, do seu professor ou da federação. Ele não muda sozinho com os resultados.')),
-        warn(tk('Jogos, torneios e ranking dos outros esportes ainda estão chegando. Por enquanto essas partes da plataforma seguem sendo de pickleball.')),
+        warn(tk('O dia de jogo e o convite do Procura-se jogo já dizem o esporte. Torneios, ligas e ranking dos outros esportes ainda estão chegando: por enquanto essas partes da plataforma seguem sendo de pickleball.')),
       ],
     },
     {
@@ -1632,6 +1632,26 @@ const ATLETA = {
         p(tk('Os jogos podem ser de DUPLAS ou de SIMPLES (um contra um) — quem organiza escolhe, quadra a quadra ou no sorteio. Quando o dia tem os dois, são dois rankings do dia, separados, e cada resultado publicado vai para o rating certo: simples para o de simples, duplas para o de duplas.')),
         link('/dia-de-jogo', tk('Ver dias de jogo')),
         tip(tk('Há um TELÃO por dia de jogo, feito para a TV da quadra: mostra quem está jogando, quem entra depois e o ranking do dia.')),
+      ],
+    },
+    {
+      // Só aparece com pelo menos um esporte além do pickleball liberado (docs/62 §5C).
+      id: 'dia-de-jogo-esportes',
+      flags: [...SPORT_FLAGS],
+      title: tk('Dia de jogo e convite de outros esportes'),
+      summary: tk('Como dizer o esporte do dia de jogo e achar os jogos do seu esporte.'),
+      keywords: ['esporte', 'esportes', 'beach tennis', 'tênis', 'dia de jogo', 'procura-se jogo', 'convite', 'ranking'],
+      blocks: [
+        p(tk('O dia de jogo e o convite do Procura-se jogo dizem de qual esporte são. Quem não escolhe nada cria um dia de pickleball, como sempre.')),
+        list(
+          tk('AO CRIAR — em "Novo dia de jogo" e em "Procuro jogo", escolha o esporte. O campo já vem no seu esporte ativo.'),
+          tk('DEPOIS — o esporte muda em "Configurações do dia de jogo", na parte "Como se joga", enquanto o dia não tiver partidas.'),
+          tk('NA ARENA — o dia de jogo da arena é do esporte que as quadras escolhidas recebem. Quando elas recebem mais de um, a arena escolhe.'),
+        ),
+        p(tk('No "Jogar", cada dia e cada convite mostra o selo do esporte. O Procura-se jogo tem o filtro por esporte, que abre no seu esporte ativo. O início sugere só os jogos dos esportes que você marcou no perfil (sem nenhum marcado, os de pickleball). O que você já combinou continua aparecendo, seja qual for o esporte.')),
+        p(tk('Formatos, fila, placar, ranking do dia e telão funcionam igual em todo esporte.')),
+        link('/dia-de-jogo', tk('Ver dias de jogo')),
+        warn(tk('Por enquanto, só os dias de jogo de pickleball vão para o ranking da plataforma, o DUPR e o controle de linhas. Nos outros esportes vale o ranking do dia, e o sorteio equilibra as duplas pelo nível que a pessoa tem na plataforma, até o nível de cada esporte chegar ao dia de jogo.')),
       ],
     },
     {

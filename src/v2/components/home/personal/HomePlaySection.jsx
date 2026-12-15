@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { usePlayDiscovery } from '@/modules/games/hooks/usePlayDiscovery';
 import { PLAY_KIND, PLAY_ORIGIN, playItemsForMe } from '@/modules/games/domain/playDiscovery';
+import { useMySports } from '@/core/lib/useActiveSport';
 import { proximidade } from '@/modules/home/domain/homeTournaments';
 import { useRegionalList } from '@/core/lib/useMyRegion';
 import { useNavRotulos } from '@/core/lib/useNavRotulos';
@@ -106,7 +107,8 @@ export default function HomePlaySection({ reason, hoje, agora, perfil, naAgenda 
   const jogos = usePlayDiscovery({ hoje, agora });
   // Só o que a pessoa pode fazer: o que preenche os requisitos, ou já tem
   // (este, só sem a agenda na tela — com ela, ele está lá).
-  const paraMim = useMemo(() => playItemsForMe(jogos.itens, { naAgenda }), [jogos.itens, naAgenda]);
+  const sports = useMySports();
+  const paraMim = useMemo(() => playItemsForMe(jogos.itens, { naAgenda, sports }), [jogos.itens, naAgenda, sports]);
   const regional = useRegionalList(paraMim, lugarDe);
 
   // Sem a Minha região: o mais perto primeiro, sem perder a ordem por data.

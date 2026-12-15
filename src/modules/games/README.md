@@ -569,3 +569,22 @@ diz quais quadras do local o dia usa. Os jogos seguem gravando o índice do dia;
 rótulo sai de `useCourtNumber()` (`v2/components/games/courtNumbersContext.js`, que o
 `GameDayModule` e o telão preenchem). Mudar só a contagem para outro tamanho apaga a
 lista (`updateGameDay`).
+
+## O esporte do dia de jogo e do convite (2026-12-15)
+
+Multi esportes, etapa 4 (`docs/62-MULTI-ESPORTES.md` §5C). `game_days.sport` e
+`open_games.sport` são opcionais e **só existem quando o esporte não é
+pickleball**: grave por `sportField(id)` (criação) e `sportPatch(id)`
+(edição), leia por `sportOf(doc)`/`isDefaultSport(doc)`.
+
+- Criação: `normalizeGameDayInput`, `normalizeOpenGameInput` e
+  `normalizeArenaGameDayInput` (na arena o esporte sai das quadras:
+  `arenaGameDaySports`, com `errors.sport` quando não fecha).
+- Edição: `updateGameDay({ sport })`, pelo seletor das configurações do dia
+  (só sem partidas; dia publicado não troca). `updateArenaGameDay` mantém o
+  esporte.
+- "Jogar": cada item de `buildPlayList` tem `sport`; `playItemsOfSport` filtra
+  a lista e `playItemsForMe({ sports })` o que é sugerido à pessoa.
+- Só o pickleball: `publishGameDayToRanking`, `getMyGameDayGames`, o ranking da
+  casa, o balanço do jogo, a escolha do DUPR e o controle de linhas (guarda
+  `src/core/guards/multiEsportes.test.js`).

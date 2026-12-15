@@ -60,6 +60,7 @@ import {
 } from './arenaGameDay.js';
 import { isClubGameDay } from './clubGameDay.js';
 import { t, tn } from '@/core/i18n';
+import { sportOf } from '@/core/domain/sports.js';
 
 export const PLAY_KIND = Object.freeze({
   DIA: 'dia',
@@ -251,6 +252,7 @@ export function buildPlayList({
       motivo: null,
       porQuadra: daArena && arenaSignupMode(gd) === ARENA_SIGNUP_MODE.COURT,
       fonte: gd,
+      sport: sportOf(gd),
     });
   });
 
@@ -284,6 +286,7 @@ export function buildPlayList({
       motivo: null,
       porQuadra: false,
       fonte: gd,
+      sport: sportOf(gd),
     });
   });
 
@@ -313,6 +316,7 @@ export function buildPlayList({
       motivo: fit.ok ? null : (fit.reason || null),
       porQuadra: false,
       fonte: s,
+      sport: sportOf(s),
     });
   });
 
@@ -351,6 +355,7 @@ export function buildPlayList({
       motivo: null,
       porQuadra: false,
       fonte: g,
+      sport: sportOf(g),
     });
   });
 
@@ -366,8 +371,17 @@ export function buildPlayList({
  * mesmo jogo em dois cards do início é o mesmo compromisso contado duas vezes.
  * Sem a agenda, ele fica, com "Você vai" — senão sumiria do início.
  * @param {object[]} itens
- * @param {{ naAgenda?: boolean }} [opts]
+ *
+ * `sports`: os esportes que a pessoa escolheu no perfil (docs/62, etapa 4) —
+ * o que não é dela só aparece se ela já estiver dentro. Sem a lista, tudo.
+ * @param {{ naAgenda?: boolean, sports?: string[]|null }} [opts]
  */
-export function playItemsForMe(itens = [], { naAgenda = false } = {}) {
-  return (itens || []).filter((i) => (i.estou ? !naAgenda : i.cabe !== false));
+export function playItemsForMe(itens = [], { naAgenda = false, sports = null } = {}) {
+  const meu = (i) => !sports?.length || sports.includes(i.sport);
+  return (itens || []).filter((i) => (i.estou ? !naAgenda : i.cabe !== false && meu(i)));
+}
+
+/** O filtro de esporte de uma lista do "Jogar" (`''` = todos os esportes). */
+export function playItemsOfSport(itens = [], sport = '') {
+  return sport ? (itens || []).filter((i) => i.sport === sport) : (itens || []);
 }
