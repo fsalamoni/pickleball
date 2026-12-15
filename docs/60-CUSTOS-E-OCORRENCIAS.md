@@ -33,13 +33,13 @@
   também ficam os **interruptores de emergência** (§7.1), que pausam sem
   deploy os serviços que custam a cada uso.
 - Algumas proteções de custo só existem do lado do Google e **dependem do
-  dono** (orçamento com alerta, limpeza de imagens se a permissão faltar).
-  Estão em §8, passo a passo.
+  dono** (orçamento com alerta, limpeza de imagens). As duas estão em vigor
+  desde 2026-12-15; a §8 diz como estão e como mudar.
 
 **Números com honestidade**: esta sessão não tem acesso ao faturamento do
 Google Cloud. Os custos abaixo são **estimativas** a partir do código e dos
 logs do GitHub Actions, não valores medidos na fatura. Os valores reais saem do
-orçamento da §8.1, que é o primeiro passo recomendado.
+orçamento da §8.1 (os avisos de 50%, 90% e 100% chegam por e-mail).
 
 ---
 
@@ -256,8 +256,9 @@ Cada build deixa uma imagem no Artifact Registry
 deploy falha em todo deploy ("Unhandled error cleaning up build images"). O
 deploy agora tenta instalar uma **política de limpeza** de 1 dia
 (`firebase functions:artifacts:setpolicy --days 1`), que o próprio Google
-aplica. Se a conta de serviço do deploy não tiver permissão, o passo só avisa
-e aponta para a §8.2.
+aplica. A conta de serviço do deploy não tem permissão de gravá-la, e por isso
+o dono a instalou em 2026-12-15 (§8.2). O passo confere se a política de 1 dia
+já está no repositório e só avisa, apontando para a §8.2, se ela sumir.
 
 ### 5.3 Recuperação do ranking por ocorrência
 
@@ -395,35 +396,40 @@ nunca confiam no corpo; relato de erro de tela com corpo de até 16 KB e limite 
 
 ## 8. O que depende do dono
 
-### 8.1 Orçamento com alerta (recomendado primeiro)
+### 8.1 Orçamento com alerta — em vigor
 
-1. Abra o Google Cloud Console → **Faturamento** → **Orçamentos e alertas** →
-   **Criar orçamento**.
-2. Escopo: o projeto do PickleRush. Valor: o gasto mensal que você considera
-   normal (se não sabe, comece com o valor da última fatura + 50%).
-3. Alertas em 50%, 90% e 100%. O Google manda o e-mail aos administradores
-   do faturamento; não precisa conectar tópico do Pub/Sub (§4.2).
+Conferido em 2026-12-15: o orçamento **"Firebase Project antonov-82411"** já
+existia — **R$ 25 por mês**, período mensal, créditos incluídos, alertas em
+**50%, 90% e 100%** do gasto, por e-mail aos administradores do faturamento
+(sem tópico do Pub/Sub, §4.2). Ele cobre o projeto inteiro, ou seja, **os
+dois aplicativos** que dividem o projeto.
 
-Lembre: o projeto é compartilhado com o outro aplicativo, então o orçamento
-cobre os dois.
+Para mudar o valor: Google Cloud Console → **Faturamento** → **Orçamentos e
+alertas** → o orçamento acima → Editar. A consulta pela linha de comando
+precisa da API "Cloud Billing Budget" ligada no projeto (ligada em
+2026-12-15, gratuita).
 
-### 8.2 Limpeza das imagens (se o deploy avisar)
+### 8.2 Limpeza das imagens — em vigor
 
-Se o passo "Política de limpeza das imagens das funções" do deploy avisar
-falta de permissão, há dois caminhos (um basta):
+Instalada pelo dono em 2026-12-15 no repositório `gcf-artifacts`
+(southamerica-east1): política `firebase-functions-cleanup`, **apagar
+qualquer imagem com mais de 1 dia** (o mesmo que o `setpolicy --days 1` do
+Firebase), sem modo de teste. Antes dela o repositório tinha ~3,5 GB e
+nenhuma limpeza; o Google aplica a política sozinho, e o volume cai nos dias
+seguintes.
+
+A conta de serviço do deploy continua sem permissão de regravá-la, e não
+precisa: o passo "Política de limpeza das imagens das funções" confere se a
+política de 1 dia está no repositório e, estando, não avisa nada. Só se ela
+sumir o passo mostra o tamanho do repositório, as permissões que faltam à
+conta de deploy (só leitura; o deploy nunca se dá papel) e o aviso. Aí há
+dois caminhos (um basta):
 
 - **Uma vez, no terminal**, com a sua conta:
   `firebase functions:artifacts:setpolicy --location southamerica-east1 --days 1 --project <projeto>`
 - Ou dar à conta de serviço do deploy o papel **Administrador do Artifact
   Registry** (IAM → a conta do segredo `FIREBASE_SERVICE_ACCOUNT` →
   Adicionar papel). O deploy seguinte instala a política sozinho.
-
-Quando o passo falha, o próprio log do deploy mostra o tamanho atual do
-repositório de imagens e quais permissões faltam à conta de deploy (só
-leitura; o deploy nunca se dá papel). Medido em 2026-12-14: **3,46 GB** de
-imagens, política atual "apagar com mais de 100.000 dias" (ou seja, nenhuma),
-e a conta do deploy sem nenhuma das três permissões de limpeza — o passo
-segue pendente do dono.
 
 ### 8.3 Avisos por e-mail dos erros (dispensável)
 

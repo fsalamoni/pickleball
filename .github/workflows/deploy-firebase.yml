@@ -384,8 +384,15 @@ jobs:
               gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet >/dev/null 2>&1
               TOKEN=$(gcloud auth print-access-token 2>/dev/null)
               REPO="https://artifactregistry.googleapis.com/v1/projects/$FIREBASE_PROJECT_ID/locations/southamerica-east1/repositories/gcf-artifacts"
+              REPO_JSON=$(curl -s -H "Authorization: Bearer $TOKEN" "$REPO")
+              # O dono já instalou a política de 1 dia (docs/60 §8.2): a conta
+              # do deploy só não tem permissão de regravá-la. Nada a avisar.
+              if echo "$REPO_JSON" | grep -qE '"olderThan": *"86400s"'; then
+                echo "Política de limpeza de 1 dia já está no repositório (instalada pelo dono)."
+                exit 0
+              fi
               echo "--- Diagnóstico do Artifact Registry ---"
-              curl -s -H "Authorization: Bearer $TOKEN" "$REPO" | grep -E '"(sizeBytes|cleanupPolicyDryRun)"' || echo "(sem leitura do repositório)"
+              echo "$REPO_JSON" | grep -E '"(sizeBytes|cleanupPolicyDryRun)"' || echo "(sem leitura do repositório)"
               curl -s -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
                 -d '{"permissions":["artifactregistry.repositories.update","artifactregistry.versions.delete","artifactregistry.packages.delete"]}' \
                 "$REPO:testIamPermissions"
