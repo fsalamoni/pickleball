@@ -620,6 +620,14 @@ opção de inserir mais"*.
   "2 × 1"; a exportação ao DUPR manda um jogo por set.
 - **Banco**: só campos opcionais; nenhuma regra, coleção ou índice. Jogo
   antigo é um jogo de um set.
+- **Outros esportes (2026-12-15, `docs/62-MULTI-ESPORTES.md` §5F)**: num dia
+  de tênis, padel ou beach tennis o número de cada set são GAMES, e no
+  badminton e no squash a parcial se chama "game". O formato do dia mora em
+  `game_days.scoring` (leia por `scoringOf(dia)`; na tela, `useDayScoring()`),
+  a tela abre com as parciais do formato e avisa (sem barrar) o placar fora da
+  regra. O set que foi match tie-break leva `mtb: true` e vale UM game em
+  `points_*`. O teto do domínio é 7 parciais (melhor de 7 do tênis de mesa);
+  no pickleball a tela segue parando em 5.
 
 ## 13. Vincular o dia a um clube ou arena (2026-10-26)
 

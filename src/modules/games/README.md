@@ -596,6 +596,13 @@ pickleball**: grave por `sportField(id)` (criação) e `sportPatch(id)`
   O jogo aberto da arena segue a mesma regra (`docs/62` §5E): a vaga copia o
   esporte do dia e `updateGameDay({ sport })` espelha a troca e limpa a faixa
   dela.
+- **Placar do esporte** (`docs/62` §5F): o formato do dia é
+  `game_days.scoring`, lido só por `scoringOf(dia)`
+  (`core/domain/sportScoring.js`) e, na tela, por `useDayScoring()`
+  (`hooks/useDayScoring.js`; o provedor é montado no `GameDayModule` e no
+  telão). `updateGameDay({ scoring })` normaliza por `scoringPatch` e a troca
+  de esporte zera o formato. `domain/gameSets.js` segue sendo o único que
+  traduz parciais em campos do jogo; o set com `mtb: true` vale um game.
   `declaredLevelFor` decide o que o participante guarda (o código do cadastro
   não é gravado em dia de outro esporte) e `updateGameDay({ sport })` limpa as
   faixas dos grupos e o `play_level` dos participantes.

@@ -21,8 +21,20 @@ import { t } from '@/core/i18n';
  * corrigir um jogo de três sets para um apaga os campos que sobrariam.
  */
 
-/** Teto de sets por partida — melhor de 5 é o máximo que se joga. */
-export const MAX_SETS = 5;
+/**
+ * Teto de sets por partida: melhor de 7 (tênis de mesa) é o máximo que se joga.
+ * A TELA para antes, no teto do formato do dia (`scoringOf(dia).maxSets` — 5 no
+ * pickleball, como sempre foi).
+ */
+export const MAX_SETS = 7;
+
+/**
+ * Quanto um set soma no total do jogo. O MATCH TIE-BREAK (`mtb`, só nos
+ * esportes de games e sets — `core/domain/sportScoring.js`) vale UM game para
+ * quem venceu: os 10 pontos dele não são games.
+ */
+const parcela = (s, lado, outro) => (s.mtb ? Number(s[lado] > s[outro]) : s[lado]);
+const total = (lista, lado, outro) => lista.reduce((soma, s) => soma + parcela(s, lado, outro), 0);
 
 const vazio = (v) => v === '' || v == null;
 
@@ -38,7 +50,7 @@ function inteiroValido(v) {
  */
 export function setsForEdit(game) {
   const lista = gameSetList(game);
-  if (lista.length > 1) return lista.map((s) => ({ a: String(s.a), b: String(s.b) }));
+  if (lista.length > 1) return lista.map((s) => ({ a: String(s.a), b: String(s.b), ...(s.mtb ? { mtb: true } : {}) }));
   return [{
     a: game?.score_a != null ? String(game.score_a) : '',
     b: game?.score_b != null ? String(game.score_b) : '',
@@ -80,7 +92,7 @@ export function resultFromSets(sets, { allowEmpty = false } = {}) {
       return { ok: false, error: t('Informe os dois placares do set {n} (ou remova o set).', { n: i + 1 }) };
     }
     if (a === b) return { ok: false, error: t('O set {n} está empatado: cada set precisa de um vencedor.', { n: i + 1 }) };
-    limpos.push({ a, b });
+    limpos.push(s.mtb ? { a, b, mtb: true } : { a, b });
   }
   const setsA = limpos.filter((s) => s.a > s.b).length;
   const setsB = limpos.length - setsA;
@@ -93,8 +105,8 @@ export function resultFromSets(sets, { allowEmpty = false } = {}) {
       score_a: setsA,
       score_b: setsB,
       sets: limpos,
-      points_a: limpos.reduce((t, s) => t + s.a, 0),
-      points_b: limpos.reduce((t, s) => t + s.b, 0),
+      points_a: total(limpos, 'a', 'b'),
+      points_b: total(limpos, 'b', 'a'),
     },
   };
 }
@@ -107,7 +119,9 @@ export function setsReady(sets) {
 /** Os sets gravados (dois ou mais), ou `[]` quando o jogo é de um set. */
 export function gameSetList(game) {
   const lista = Array.isArray(game?.sets) ? game.sets : [];
-  return lista.length > 1 ? lista.map((s) => ({ a: Number(s?.a) || 0, b: Number(s?.b) || 0 })) : [];
+  return lista.length > 1
+    ? lista.map((s) => ({ a: Number(s?.a) || 0, b: Number(s?.b) || 0, ...(s?.mtb ? { mtb: true } : {}) }))
+    : [];
 }
 
 /** O jogo foi lançado por sets (dois ou mais)? */
@@ -124,16 +138,19 @@ export function gamePoints(game) {
   if (hasSets(game)) {
     const lista = gameSetList(game);
     const a = Number.isFinite(Number(game?.points_a)) && game?.points_a != null
-      ? Number(game.points_a) : lista.reduce((t, s) => t + s.a, 0);
+      ? Number(game.points_a) : total(lista, 'a', 'b');
     const b = Number.isFinite(Number(game?.points_b)) && game?.points_b != null
-      ? Number(game.points_b) : lista.reduce((t, s) => t + s.b, 0);
+      ? Number(game.points_b) : total(lista, 'b', 'a');
     return { a, b };
   }
   return { a: Number(game?.score_a) || 0, b: Number(game?.score_b) || 0 };
 }
 
-/** Os sets como texto ("11-9 · 9-11 · 11-7"), ou `null` num jogo de um set. */
+/**
+ * Os sets como texto ("11-9 · 9-11 · 11-7"), ou `null` num jogo de um set. O
+ * match tie-break vai entre colchetes, como se escreve no tênis ("6-4 · 3-6 · [10-8]").
+ */
 export function setsText(game) {
   const lista = gameSetList(game);
-  return lista.length > 1 ? lista.map((s) => `${s.a}-${s.b}`).join(' · ') : null;
+  return lista.length > 1 ? lista.map((s) => (s.mtb ? `[${s.a}-${s.b}]` : `${s.a}-${s.b}`)).join(' · ') : null;
 }

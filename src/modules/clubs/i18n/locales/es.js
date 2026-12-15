@@ -900,4 +900,6 @@ export default {
   "Ver evento": "Ver evento",
   "A saúde do clube, metas, desafios e recompensas para os membros, e o ranking interno. Só quem administra vê.": "La salud del club, metas, desafíos y recompensas para los miembros, y el ranking interno. Solo lo ve quien administra.",
   "Quem administra um clube abre a Central do clube (o botão fica na página do clube) e entra em Engajamento. Ali está a vida do clube pelo que foi publicado — partidas dos dias de jogo, membros que jogaram, membros novos — e só quem administra vê.": "Quien administra un club abre la Central del club (el botón está en la página del club) y entra en Participación. Allí está la vida del club según lo publicado — partidos de los días de juego, miembros que jugaron, miembros nuevos — y solo lo ve quien administra.",
+  "Saldo de games": "Diferencia de juegos",
+  "Games sofridos": "Juegos en contra",
 };

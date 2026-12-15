@@ -51,6 +51,18 @@ describe('leitura', () => {
     expect(gamePoints({ score_a: 11, score_b: 7 })).toEqual({ a: 11, b: 7 });
   });
 
+  it('⭐ match tie-break (`mtb`): vale UM game no total, vai entre colchetes e sobrevive à edição', () => {
+    const r = resultFromSets([{ a: 6, b: 4 }, { a: '3', b: '6' }, { a: 10, b: 8, mtb: true }]);
+    expect(r.fields).toEqual({
+      score_a: 2, score_b: 1, sets: [{ a: 6, b: 4 }, { a: 3, b: 6 }, { a: 10, b: 8, mtb: true }], points_a: 10, points_b: 10,
+    });
+    expect(setsText(r.fields)).toBe('6-4 · 3-6 · [10-8]');
+    expect(setsForEdit(r.fields)[2]).toEqual({ a: '10', b: '8', mtb: true });
+    expect(gamePoints({ ...r.fields, points_a: null, points_b: null })).toEqual({ a: 10, b: 10 });
+    // Sem a marca, os mesmos números são pontos (pickleball e todo jogo antigo).
+    expect(resultFromSets([{ a: 6, b: 4 }, { a: 3, b: 6 }, { a: 10, b: 8 }]).fields).toMatchObject({ points_a: 19, points_b: 18 });
+  });
+
   it('setsText e hasSets', () => {
     expect(setsText(porSets)).toBe('11-9 · 8-11 · 11-5');
     expect(hasSets(porSets)).toBe(true);

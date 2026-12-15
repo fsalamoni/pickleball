@@ -143,6 +143,29 @@ describe('o nível do esporte no dia de jogo (etapa 4, docs/62 §5D)', () => {
   });
 });
 
+describe('o placar de cada esporte (etapa 5, docs/62 §5F)', () => {
+  // Formato que sobrou de uma troca de esporte vale o padrão do esporte novo —
+  // quem lê `gameDay.scoring` direto mostra o formato do esporte ANTERIOR.
+  it('⭐ tela e regra do dia de jogo leem o formato do placar por scoringOf/useDayScoring, nunca `.scoring` direto', () => {
+    const doDia = (c) => /^src\/(v2\/components\/games|modules\/games|modules\/clubs\/components)\//.test(c) || /^src\/v2\/pages\/V2GameDay/.test(c);
+    const quemPode = ['src/modules/games/hooks/useDayScoring.js', 'src/modules/games/services/gameDayService.js'];
+    const quem = fontes.filter((c) => doDia(c) && !quemPode.includes(c) && /\.scoring\b/.test(semComentarios(ler(c))));
+    expect(quem, `use scoringOf(dia) ou useDayScoring():\n  ${quem.join('\n  ')}`).toEqual([]);
+  });
+
+  it('o serviço normaliza o formato pelo catálogo e o derruba quando o esporte do dia muda', () => {
+    const svc = semComentarios(ler('src/modules/games/services/gameDayService.js'));
+    expect(svc).toMatch(/editable\.scoring = scoringPatch\(sportOf\(/);
+    expect(svc).toMatch(/sportOf\(editable\) !== sportOf\(current\) && current\.scoring\) editable\.scoring = null/);
+  });
+
+  it('quem monta o dia (módulo e telão) entrega o placar do esporte às telas', () => {
+    ['src/v2/components/games/GameDayModule.jsx', 'src/v2/pages/V2GameDayTelao.jsx'].forEach((c) => {
+      expect(ler(c), c).toMatch(/<DayScoringProvider gameDay=\{gameDay\}>/);
+    });
+  });
+});
+
 describe('jogo aberto da arena e "Encontrar jogadores" por esporte (etapa 4, docs/62 §5E)', () => {
   // A vaga de outro esporte confere o nível DAQUELE esporte. A porta por onde o
   // nível de pickleball voltaria, sem erro: uma tela de vaga pedir o nível da

@@ -43,6 +43,7 @@ import GameDayInviteLinkCard from '@/v2/components/games/GameDayInviteLinkCard';
 import GameDayFinanceCard from '@/v2/components/games/GameDayFinanceCard';
 import { t } from '@/core/i18n';
 import { CourtNumbersContext } from '@/v2/components/games/courtNumbersContext';
+import { DayScoringProvider } from '@/modules/games/hooks/useDayScoring';
 
 /**
  * As ferramentas que acompanham o dia de jogo: o tutorial do FORMATO e o
@@ -137,7 +138,10 @@ export default function GameDayModule({ gameDay, podeGerenciar = false }) {
       <GameDayPairsCard gameDay={gameDay} />
       {/* Os rótulos "Quadra N" do miolo mostram a quadra DO LOCAL (docs/25 §17). */}
       <CourtNumbersContext.Provider value={gameDay.court_numbers || null}>
-        <Miolo gameDay={gameDay} podeGerenciar={podeGerenciar} />
+        {/* …e o placar fala a língua do ESPORTE do dia (docs/62 §5F). */}
+        <DayScoringProvider gameDay={gameDay}>
+          <Miolo gameDay={gameDay} podeGerenciar={podeGerenciar} />
+        </DayScoringProvider>
       </CourtNumbersContext.Provider>
       {/* Mural (flag `event_wall`): fotos e recados do dia. O dia de clube
           usa o mural do evento e não mostra o cartão. */}

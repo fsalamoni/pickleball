@@ -78,6 +78,9 @@ const HOOKS_DO_REACT = new Set([
   'useMemo', 'useState', 'useEffect', 'useLayoutEffect', 'useCallback', 'useRef',
   'useContext', 'useReducer', 'useId', 'useTransition', 'useDeferredValue',
   'useImperativeHandle', 'useDebugValue', 'useSyncExternalStore',
+  // Só lê um contexto montado por quem já tem o dia de jogo em mãos (o placar
+  // do esporte, `games/hooks/useDayScoring.js`): não busca nada.
+  'useDayScoring',
 ]);
 
 /** A tela consulta alguma coisa? (sem consulta, não há falha possível) */

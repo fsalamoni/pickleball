@@ -35,6 +35,8 @@ import {
 import { GameKindBadge, GameKindToggle } from '@/v2/components/games/GameKindToggle';
 import { useCourtKinds } from '@/v2/components/games/useCourtKinds';
 import SetScoreEditor from '@/v2/components/games/SetScoreEditor';
+import { useDayScoring } from '@/modules/games/hooks/useDayScoring';
+import { piecesWord } from '@/core/domain/sportScoring';
 import { setsForEdit, setsReady, setsText } from '@/modules/games/domain/gameSets';
 import {
   americanoLiveView, forecastAmericanoLiveMatches, americanoLiveProgress,
@@ -568,6 +570,7 @@ function ForecastBlock({ previsao }) {
 /* --------------------------- Partidas concluídas -------------------------- */
 
 function CompletedSection({ gameDay, games, participants, canManage }) {
+  const scoring = useDayScoring();
   const apagar = useDeleteGameDayGame(gameDay.id);
   const editar = useUpdateAmericanoLiveResult(gameDay.id);
   const [alvoApagar, setAlvoApagar] = useState(null);
@@ -608,7 +611,7 @@ function CompletedSection({ gameDay, games, participants, canManage }) {
                     {g.score_a} × {g.score_b}
                   </span>
                   {setsText(g) && (
-                    <span className="mr-2 text-2xs text-gray-500 tabular-nums">sets {setsText(g)} ·</span>
+                    <span className="mr-2 text-2xs text-gray-500 tabular-nums">{piecesWord(scoring)} {setsText(g)} ·</span>
                   )}
                   <span className={Number(g.score_b) > Number(g.score_a) ? 'font-bold text-ink' : 'text-gray-600'}>
                     {(g.side_b || []).map((p) => p.name || p).join(' / ')}

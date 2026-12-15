@@ -221,8 +221,9 @@ pickleball. A implementação é por etapas; o que cada flag libera hoje está e
 `docs/62-MULTI-ESPORTES.md` (até aqui: quadras, reserva, os esportes e níveis
 de cada pessoa com o esporte ativo, o dia de jogo e o convite com esporte, o
 sorteio do dia e os grupos do Play no nível do esporte, o jogo aberto da
-arena com esporte e "Encontrar jogadores" por esporte; ranking da
-plataforma e DUPR seguem só no pickleball).
+arena com esporte, "Encontrar jogadores" por esporte e o placar do dia de
+jogo contado como cada esporte conta; ranking da plataforma e DUPR seguem só
+no pickleball).
 
 ## 10. Build, testes e deploy
 

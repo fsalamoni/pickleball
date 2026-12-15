@@ -3,6 +3,8 @@ import { Trophy } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { EmptyState } from '@/components/ui/empty-state';
 import { computeGameDayLeaderboards } from '@/modules/clubs/domain/gameDayLeaderboard';
+import { useDayScoring } from '@/modules/games/hooks/useDayScoring';
+import { SCORE_UNIT } from '@/core/domain/sportScoring';
 import { t } from '@/core/i18n';
 
 /**
@@ -72,6 +74,8 @@ export default function GameDayLeaderboard({ participants = [], games = [] }) {
 
 /** A tabela de UM ranking do dia (um tipo de jogo). */
 function LeaderboardTable({ rows }) {
+  // O saldo é em GAMES nos esportes de games e sets (docs/62 §5F).
+  const emGames = useDayScoring().unit === SCORE_UNIT.GAMES;
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[420px] border-collapse text-sm">
@@ -82,8 +86,8 @@ function LeaderboardTable({ rows }) {
             <th className="py-2 px-2 text-center font-semibold" title={t('Jogos')}>J</th>
             <th className="py-2 px-2 text-center font-semibold" title={t('Vitórias')}>V</th>
             <th className="py-2 px-2 text-center font-semibold" title={t('Derrotas')}>D</th>
-            <th className="py-2 px-2 text-center font-semibold" title={t('Saldo de pontos')}>{t('Saldo')}</th>
-            <th className="py-2 pl-2 text-center font-semibold" title={t('Pontos sofridos')}>{t('Sofr.')}</th>
+            <th className="py-2 px-2 text-center font-semibold" title={emGames ? t('Saldo de games') : t('Saldo de pontos')}>{t('Saldo')}</th>
+            <th className="py-2 pl-2 text-center font-semibold" title={emGames ? t('Games sofridos') : t('Pontos sofridos')}>{t('Sofr.')}</th>
           </tr>
         </thead>
         <tbody>
