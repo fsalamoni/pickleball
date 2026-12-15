@@ -5,7 +5,6 @@ import { Link } from 'react-router-dom';
 import { Trophy, Users, Wallet, BookOpen, Layers, CalendarClock } from 'lucide-react';
 import {
   MODALITY_FORMAT_LABELS,
-  SKILL_LEVEL_LABELS,
   GENDER_CATEGORY_LABELS,
   AGE_CATEGORY_LABELS,
   TOURNAMENT_STAGE_TYPE_LABELS,
@@ -18,6 +17,7 @@ import TiebreakCriteriaList from './TiebreakCriteriaList';
 import StageExplanation from '@/modules/tournament/components/StageExplanation';
 import { V2Badge } from '@/v2/ui/primitives';
 import { t } from '@/core/i18n';
+import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 
 function formatBRL(cents) {
   const value = Number(cents || 0) / 100;
@@ -45,7 +45,7 @@ export default function V2ModalityInfoContent({ modality, tournament, registrati
         <div className="flex flex-wrap gap-1.5">
           <SportBadges sports={[sportOf(modality)]} />
           <V2Badge tone="neutral">{MODALITY_FORMAT_LABELS[modality.format]}</V2Badge>
-          <V2Badge tone="neutral">{SKILL_LEVEL_LABELS[modality.skill_level]}</V2Badge>
+          <V2Badge tone="neutral">{modalityLevelLabel(modality)}</V2Badge>
           <V2Badge tone="neutral">{GENDER_CATEGORY_LABELS[modality.gender_category]}</V2Badge>
           <V2Badge tone="neutral">{AGE_CATEGORY_LABELS[modality.age_category]}</V2Badge>
           {isMultiPhase ? (
@@ -70,7 +70,7 @@ export default function V2ModalityInfoContent({ modality, tournament, registrati
           </li>
           <li><strong className="text-ink">{t('Categoria de gênero:')}</strong> {GENDER_CATEGORY_LABELS[modality.gender_category]}</li>
           <li><strong className="text-ink">{t('Faixa etária:')}</strong> {AGE_CATEGORY_LABELS[modality.age_category]} <span className="text-xs text-gray-500">{t('(a plataforma é aberta a todas as idades; esta categoria define apenas a faixa elegível para esta modalidade)')}</span></li>
-          <li><strong className="text-ink">{t('Nível recomendado:')}</strong> {SKILL_LEVEL_LABELS[modality.skill_level]}</li>
+          <li><strong className="text-ink">{t('Nível recomendado:')}</strong> {modalityLevelLabel(modality)}</li>
           {modality.adapted_class && <li><strong className="text-ink">{t('Pickleball adaptado:')}</strong> {modality.adapted_class_label || modality.adapted_class} <span className="text-xs text-gray-500">{t('(para atletas classificados nesta categoria pela federação; peça a classificação na aba "Minha filiação" da federação)')}</span></li>}
           <li className="flex items-center gap-1"><Wallet className="h-3 w-3" /> <strong className="text-ink">{t('Taxa de inscrição:')}</strong> {fee > 0 ? formatBRL(fee) : t('Gratuita')}</li>
         </ul>

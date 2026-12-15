@@ -73,6 +73,16 @@ describe('buildLinkPlan', () => {
     expect(plan.email).toBe('joao@real.com');
     expect(plan.refresh).toBe(false);
   });
+  it('⭐ inscrição de outro esporte leva o nível declarado NAQUELE esporte, nunca o de pickleball (docs/62 §5I)', () => {
+    const reg = { id: 'r1', ...provisorio, sport: 'x', player_a_level: 'c5' };
+    const nivel = (user) => buildLinkPlan(reg, 'a', 'u1', { user }).updates.player_a_level;
+    expect(nivel({ ...joao, sports: ['x'], sport_levels: { x: 'c3' } })).toBe('c3');
+    // Sem nível declarado no esporte: fica o que a organização tinha escolhido.
+    expect(nivel(joao)).toBe('c5');
+    // O esporte que a pessoa tirou da lista não vale.
+    expect(nivel({ ...joao, sports: [], sport_levels: { x: 'c3' } })).toBe('c5');
+    expect(buildLinkPlan({ ...reg, player_a_level: null }, 'a', 'u1', { user: joao }).updates.player_a_level).toBeNull();
+  });
   it('sem e-mail no Auth usa o do cadastro; nunca publica o e-mail como nome', () => {
     const plan = buildLinkPlan({ id: 'r1', ...provisorio }, 'a', 'u1', { user: { email: 'ze@x.com' } });
     expect(plan.email).toBe('ze@x.com');

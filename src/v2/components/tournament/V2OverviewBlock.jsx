@@ -19,7 +19,6 @@ import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useModalities, useRegistrationsByTournament } from '@/modules/tournament/hooks/useTournament';
 import {
   MODALITY_FORMAT_LABELS,
-  SKILL_LEVEL_LABELS,
   GENDER_CATEGORY_LABELS,
   AGE_CATEGORY_LABELS,
   RULESET_LABELS,
@@ -52,6 +51,7 @@ import { formatInstant } from './RegistrationSchedule';
 import { describeTiebreakOrder } from '@/core/domain/tiebreak';
 import { tournamentTiebreakSummary } from '@/modules/tournament/domain/tournamentTiebreak';
 import { t, fmtData } from '@/core/i18n';
+import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 import {
   CapacityBar, CriteriaCard, InfoSurface, RankingRule, SummaryTile, ruleOrder,
 } from '@/v2/components/competition/CompetitionOverview';
@@ -371,7 +371,7 @@ function ModalityCard({ modality, confirmed, tournament, currentUserId, allRegis
           <div className="mt-3 flex flex-wrap gap-1.5">
             <SportBadges sports={[sportOf(modality)]} />
             <V2Badge tone="neutral">{MODALITY_FORMAT_LABELS[modality.format]}</V2Badge>
-            <V2Badge tone="neutral">{SKILL_LEVEL_LABELS[modality.skill_level]}</V2Badge>
+            <V2Badge tone="neutral">{modalityLevelLabel(modality)}</V2Badge>
             <V2Badge tone="neutral">{GENDER_CATEGORY_LABELS[modality.gender_category]}</V2Badge>
             <V2Badge tone="neutral">{AGE_CATEGORY_LABELS[modality.age_category]}</V2Badge>
             {stageBadgeLabel && <V2Badge tone="neutral">{stageBadgeLabel}</V2Badge>}

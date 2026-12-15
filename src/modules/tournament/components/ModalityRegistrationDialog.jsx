@@ -24,7 +24,8 @@ import {
   platformUserDisplayName,
   platformUserToPlayerFields,
 } from '@/modules/tournament/domain/adminAthleteRegistration';
-import { LEVEL_OPTIONS } from '@/modules/leveling/data/levels';
+import { declaredLevelIn, isDefaultSport, sportOf } from '@/core/domain/sports';
+import { playerLevelOptions } from '@/modules/tournament/domain/modalityLevel';
 import { formatBrlCents, tournamentHasPixConfig } from '@/modules/tournament/domain/payment';
 import { PixPaymentContent } from '@/modules/tournament/components/PixPaymentDialog';
 import { useQuery } from '@tanstack/react-query';
@@ -133,6 +134,9 @@ export default function ModalityRegistrationDialog({
     player_b_photo: null,
   });
 
+  // O meu nível no ESPORTE da modalidade (docs/62 §5I).
+  const meuNivel = declaredLevelIn(userProfile, modality, userProfile?.leveling_level || '') || '';
+
   useEffect(() => {
     if (!open) return;
     setPaymentRegId(null);
@@ -142,7 +146,8 @@ export default function ModalityRegistrationDialog({
       // atual (perfil do usuário logado) — comportamento inalterado.
       player_a_name: canPickAthletes ? '' : (userProfile?.platform_name || user?.displayName || user?.email || ''),
       player_a_email: canPickAthletes ? '' : (user?.email || ''),
-      player_a_level: canPickAthletes ? '' : (userProfile?.leveling_level || ''),
+      // O nível é o do ESPORTE da modalidade (docs/62 §5I).
+      player_a_level: canPickAthletes ? '' : meuNivel,
       player_a_gender: canPickAthletes ? '' : (userProfile?.competition_gender || ''),
       player_a_user_id: null,
       player_a_photo: null,
@@ -153,7 +158,7 @@ export default function ModalityRegistrationDialog({
       player_b_user_id: null,
       player_b_photo: null,
     });
-  }, [open, canPickAthletes, user?.email, user?.displayName, userProfile?.platform_name, userProfile?.leveling_level, userProfile?.competition_gender]);
+  }, [open, canPickAthletes, user?.email, user?.displayName, userProfile?.platform_name, meuNivel, userProfile?.competition_gender]);
 
   const eligibility = useMemo(() => {
     if (!modality) return { errors: [], warnings: [] };
@@ -167,9 +172,13 @@ export default function ModalityRegistrationDialog({
       if (!selA) return { errors: [], warnings: [] };
       const isDoubles = modality.format === MODALITY_FORMAT.DOUBLES;
       const selB = form.player_b_user_id ? platformUsers.find((u) => u.uid === form.player_b_user_id) : null;
+      // O nível do formulário, no esporte da modalidade (docs/62 §5I).
+      const nivelDoForm = (code) => (isDefaultSport(modality)
+        ? { leveling_level: code || null }
+        : { sports: [sportOf(modality)], sport_levels: { [sportOf(modality)]: code || '' } });
       const profileA = {
         competition_gender: form.player_a_gender || null,
-        leveling_level: form.player_a_level || null,
+        ...nivelDoForm(form.player_a_level),
         birth_date: selA.birth_date || null,
         dupr_rating: selA.dupr_rating ?? null,
       };
@@ -177,7 +186,7 @@ export default function ModalityRegistrationDialog({
       const profileB = isDoubles && selB
         ? {
             competition_gender: form.player_b_gender || null,
-            leveling_level: form.player_b_level || null,
+            ...nivelDoForm(form.player_b_level),
             birth_date: selB.birth_date || null,
             dupr_rating: selB.dupr_rating ?? null,
           }
@@ -318,7 +327,7 @@ export default function ModalityRegistrationDialog({
   }
 
   function selectAthlete(slot, platformUser) {
-    const p = platformUserToPlayerFields(platformUser);
+    const p = platformUserToPlayerFields(platformUser, modality);
     setForm((f) => ({
       ...f,
       [`player_${slot}_name`]: p.name,
@@ -450,6 +459,7 @@ export default function ModalityRegistrationDialog({
             </div>
             <LevelSelect
               label={t('Nível do jogador A')}
+              options={playerLevelOptions(modality, { gender: form.player_a_gender, current: form.player_a_level })}
               value={form.player_a_level}
               onChange={(value) => setForm((f) => ({ ...f, player_a_level: value }))}
             />
@@ -482,7 +492,7 @@ export default function ModalityRegistrationDialog({
                   selectedName={form.player_b_name}
                   selectedPhoto={form.player_b_photo}
                   onSelect={(profile) => {
-                    const p = publicProfileToPartnerFields(profile);
+                    const p = publicProfileToPartnerFields(profile, modality);
                     setForm((f) => ({
                       ...f,
                       player_b_name: p.name,
@@ -514,6 +524,7 @@ export default function ModalityRegistrationDialog({
                 </div>
                 <LevelSelect
                   label={t('Nível do jogador B')}
+                  options={playerLevelOptions(modality, { gender: form.player_b_gender, current: form.player_b_level })}
                   value={form.player_b_level}
                   onChange={(value) => setForm((f) => ({ ...f, player_b_level: value }))}
                 />
@@ -576,7 +587,7 @@ function AthletePicker({ label, users, selectedUserId, onSelect, onClear, falhou
   );
 }
 
-function LevelSelect({ label, value, onChange }) {
+function LevelSelect({ label, value, onChange, options }) {
   return (
     <div>
       <Label>{label}</Label>
@@ -586,8 +597,8 @@ function LevelSelect({ label, value, onChange }) {
         onChange={(e) => onChange(e.target.value)}
       >
         <option value="">{t('Selecione')}</option>
-        {LEVEL_OPTIONS.map((option) => (
-          <option key={option.code} value={option.code}>{option.label}</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
         ))}
       </select>
     </div>

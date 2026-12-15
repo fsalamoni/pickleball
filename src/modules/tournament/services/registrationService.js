@@ -57,6 +57,7 @@ import {
 } from '../domain/partnerInvite.js';
 import { isActiveRegistration, selfCheckInState } from '../domain/checkin.js';
 import { t, tk, tx } from '@/core/i18n';
+import { declaredLevelIn, sportField, sportOf } from '@/core/domain/sports';
 
 const COL = 'tournament_registrations';
 const SAFE_BATCH_WRITE_SIZE = 450; // abaixo do limite de 500 operações por batch do Firestore
@@ -129,6 +130,9 @@ export async function createRegistration(input, actor) {
     tournament_id,
     modality_id,
     format: modality.format,
+    // A CÓPIA do esporte da modalidade (pickleball não grava): é por ela que
+    // quem só tem a inscrição em mãos sabe de que esporte é o nível (§5I).
+    ...sportField(sportOf(modality)),
     created_by: actor?.uid || null,
     created_by_role: actorIsAdmin ? 'admin' : 'player',
     is_provisional: Boolean(
@@ -359,7 +363,7 @@ export async function claimProvisionalRegistrationsForUser(user, profile = {}, o
         updates.data.player_a_email = player.email;
         updates.data.player_a_email_lc = em;
       }
-      updates.data.player_a_level = player.level;
+      updates.data.player_a_level = declaredLevelIn(profile, reg, player.level);
       // Não apaga o gênero já informado (ex.: admin inseriu) se o perfil não tiver.
       updates.data.player_a_competition_gender = player.competition_gender || reg.player_a_competition_gender || null;
       updates.data.player_a_photo = player.photo_url;
@@ -376,7 +380,7 @@ export async function claimProvisionalRegistrationsForUser(user, profile = {}, o
         updates.data.player_b_email = player.email;
         updates.data.player_b_email_lc = em;
       }
-      updates.data.player_b_level = player.level;
+      updates.data.player_b_level = declaredLevelIn(profile, reg, player.level);
       updates.data.player_b_competition_gender = player.competition_gender || reg.player_b_competition_gender || null;
       updates.data.player_b_photo = player.photo_url;
       updates.data.player_b_provisional = false;

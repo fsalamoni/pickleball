@@ -29,7 +29,7 @@ import {
   useSetRegistrationCheckIn,
 } from '@/modules/tournament/hooks/useTournament';
 import ConfirmDialog from '@/components/ConfirmDialog';
-import { LEVEL_OPTIONS } from '@/modules/leveling/data/levels';
+import { playerLevelOptions } from '@/modules/tournament/domain/modalityLevel';
 import {
   REGISTRATION_STATUS,
   REGISTRATION_STATUS_LABELS,
@@ -385,7 +385,7 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdm
   );
 }
 
-function PlayerFields({ prefix, value, onChange }) {
+function PlayerFields({ prefix, value, onChange, modality }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <div className="sm:col-span-2">
@@ -404,8 +404,8 @@ function PlayerFields({ prefix, value, onChange }) {
           onChange={(e) => onChange({ ...value, level: e.target.value })}
         >
           <option value="">{t('— sem nível —')}</option>
-          {LEVEL_OPTIONS.map((o) => (
-            <option key={o.code} value={o.code}>{o.label}</option>
+          {playerLevelOptions(modality, { gender: value.competition_gender, current: value.level }).map((o) => (
+            <option key={o.value} value={o.value}>{o.label}</option>
           ))}
         </V2Select>
       </div>
@@ -593,7 +593,7 @@ function RegistrationEditDialog({
     }
     return (
       <>
-        <PlayerFields prefix={prefix} value={value} onChange={onChange} />
+        <PlayerFields prefix={prefix} value={value} onChange={onChange} modality={modality} />
         {ladoComConta(lado, prefix)}
         {semConta.includes(lado) && (
           <AccountLinkField

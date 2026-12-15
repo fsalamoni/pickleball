@@ -817,8 +817,12 @@ pickleball, e nada é gravado.
   os oferece, e o serviço os zera.
 - **Jogos**: cada jogo nasce com a cópia do esporte e fica fora de todo
   ranking e estatística de pickleball (`docs/18` §13).
-- **Ainda igual ao pickleball**: a faixa de nível, os cabeças do sorteio e o
-  placar. Entram nas próximas partes da etapa 6 (`docs/62` §5H e §7).
+- **Categoria e cabeças**: a categoria da modalidade usa os níveis do esporte
+  dela (mais OPEN, que é como ela nasce), o nível de cada inscrito também, e
+  os cabeças e o equilíbrio do sorteio saem do nível declarado naquele
+  esporte, nunca do DUPR, do rating ou do nível de pickleball (`docs/62` §5I).
+- **Ainda igual ao pickleball**: o placar. Entra na próxima parte da etapa 6
+  (`docs/62` §7).
 
 Zero coleção, índice ou regra novos: `tournament_modalities.sport` e
 `tournament_matches.sport`, opcionais.

@@ -8,6 +8,7 @@
 
 /** Nome de exibição preferido de um usuário da plataforma. */
 import { t } from '@/core/i18n';
+import { declaredLevelIn } from '@/core/domain/sports';
 
 export function platformUserDisplayName(user = {}) {
   const name = String(user.platform_name || '').trim()
@@ -24,12 +25,13 @@ export function platformUserDisplayName(user = {}) {
  * @param {Record<string, unknown>} user documento de `users/{uid}`
  * @returns {{ user_id: string|null, name: string, email: string, level: string, gender: string, photo_url: string }}
  */
-export function platformUserToPlayerFields(user = {}) {
+export function platformUserToPlayerFields(user = {}, modality = null) {
   return {
     user_id: user.uid || null,
     name: platformUserDisplayName(user),
     email: String(user.email || '').trim(),
-    level: user.leveling_level || user.level || '',
+    // Modalidade de outro esporte: o nível declarado NAQUELE esporte (docs/62 §5I).
+    level: declaredLevelIn(user, modality, user.leveling_level || user.level || '') || '',
     gender: user.competition_gender || '',
     photo_url: user.photo_url || '',
   };

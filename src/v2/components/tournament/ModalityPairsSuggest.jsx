@@ -23,6 +23,8 @@ import { useAllPlatformUsers } from '@/modules/admin/hooks/usePlatformUsers';
 import { useCreateRegistration } from '@/modules/tournament/hooks/useTournament';
 import { useUnifiedLevels } from '@/modules/rating/hooks/useMyUnifiedLevel';
 import { platformUserToPlayerFields } from '@/modules/tournament/domain/adminAthleteRegistration';
+import { playerLevelValue } from '@/modules/tournament/domain/modalityLevel';
+import { isDefaultSport } from '@/core/domain/sports';
 import { MODALITY_FORMAT, REGISTRATION_STATUS } from '@/modules/tournament/domain/constants';
 import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat';
 import { playGenderOf } from '@/modules/athletes/domain/profileMeta';
@@ -49,10 +51,13 @@ function Suggest({ tournament, modality, registrations, doEvento }) {
   const livres = useMemo(() => fonte.filter((u) => u?.uid && !registrations.some(
     (r) => !FORA.has(r.status) && registrationIncludesUid(r, u.uid),
   )), [fonte, registrations]);
-  const { levels, isLoading: carregandoNiveis } = useUnifiedLevels(livres.map((u) => u.uid), { enabled: aberto });
+  // Noutro esporte o nível é o declarado NAQUELE esporte, nunca o do pickleball
+  // (docs/62 §5I): a régua da plataforma nem é consultada.
+  const outroEsporte = !isDefaultSport(modality);
+  const { levels, isLoading: carregandoNiveis } = useUnifiedLevels(livres.map((u) => u.uid), { enabled: aberto && !outroEsporte });
   const porUid = useMemo(() => new Map(livres.map((u) => [u.uid, u])), [livres]);
   const people = useMemo(() => livres.map((u) => {
-    const f = platformUserToPlayerFields(u);
+    const f = platformUserToPlayerFields(u, modality);
     return {
       id: u.uid,
       name: f.name,
@@ -60,15 +65,15 @@ function Suggest({ tournament, modality, registrations, doEvento }) {
       city: u.city || '',
       state: u.state || '',
       gender: playGenderOf(u),
-      level: Number.isFinite(levels[u.uid]) ? levels[u.uid] : null,
+      level: outroEsporte ? playerLevelValue(modality, f.level) : (Number.isFinite(levels[u.uid]) ? levels[u.uid] : null),
     };
-  }), [livres, levels]);
+  }), [livres, levels, modality, outroEsporte]);
 
   const carregando = doEvento ? Boolean(doEvento.isLoading) : plataforma.isLoading;
   const falhou = doEvento ? Boolean(doEvento.isError) : plataforma.isError;
 
   const jogador = (uid) => {
-    const f = platformUserToPlayerFields(porUid.get(uid) || { uid });
+    const f = platformUserToPlayerFields(porUid.get(uid) || { uid }, modality);
     return { user_id: f.user_id, name: f.name, email: f.email, level: f.level || null, competition_gender: f.gender || null, photo_url: f.photo_url || null };
   };
 

@@ -273,7 +273,10 @@ Jogo: modalidade, fase/rodada, duplas/jogadores, placar por set, status
 Opcional `sport`: a CÓPIA do esporte da modalidade, posta quando o jogo nasce
 (pickleball não grava). É por ela que ranking, DUPR e estatísticas de
 pickleball deixam o jogo de outro esporte de fora sem ler a modalidade
-(`docs/62` §5H).
+(`docs/62` §5H). A inscrição (`tournament_registrations`) leva a mesma cópia
+opcional `sport`, que diz de que esporte são `player_a_level`/`player_b_level`
+(`docs/62` §5I); numa modalidade de outro esporte `skill_level` guarda um
+nível daquele esporte ou `open`.
 Opcional `exception` (só no jogo de complemento do Americano com exceção,
 flag `format_exceptions`): `{ kind: 'americano_complement', pair: [id, id],
 borrowed: [id, id], opponents, count }` — ver `docs/61-SUGESTAO-E-EXCECOES.md` §5.

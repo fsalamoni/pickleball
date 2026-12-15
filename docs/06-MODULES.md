@@ -258,8 +258,12 @@ Perfis públicos pesquisáveis, privacidade, exportação de dados do titular,
   escolhido em "Nova modalidade" e travado depois de inscritos ou jogos; cada
   jogo leva a cópia (`tournament_matches.sport`) e fica fora do ranking da
   plataforma, do DUPR, do ranking do clube, do ranking da casa, do ranking
-  oficial da federação e dos números de pickleball do atleta. Categorias e
-  placar do esporte no torneio ainda não existem. Ver `docs/62` §5H.
+  oficial da federação e dos números de pickleball do atleta. A categoria da
+  modalidade e o nível de cada inscrito são os do esporte dela
+  (`tournament/domain/modalityLevel.js`, fonte única; a inscrição leva a cópia
+  `tournament_registrations.sport`), e os cabeças do sorteio saem do nível
+  declarado naquele esporte. O placar do esporte no torneio ainda não existe.
+  Ver `docs/62` §5H e §5I.
 
 ### chat/ — mensagens
 Conversas 1:1 e em grupo; gera avisos de mensagem e convite.

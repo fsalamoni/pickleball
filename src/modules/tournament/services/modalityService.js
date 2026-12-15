@@ -72,7 +72,8 @@ export async function createModality(tournamentId, data, actor) {
     tournament_id: tournamentId,
     name: data.name?.trim() || 'Modalidade',
     format: data.format || MODALITY_FORMAT.DOUBLES,
-    skill_level: data.skill_level || SKILL_LEVEL.INTERMEDIATE,
+    // Outro esporte nasce OPEN: os níveis dele não são os do pickleball (§5I).
+    skill_level: data.skill_level || (sportField(data.sport).sport ? SKILL_LEVEL.OPEN : SKILL_LEVEL.INTERMEDIATE),
     gender_category: data.gender_category || GENDER_CATEGORY.OPEN,
     age_category: data.age_category || AGE_CATEGORY.OPEN,
     max_entries: normalizeMaxEntries(data.max_entries, { defaultValue: DEFAULT_MAX_ENTRIES, allowUnlimited: true }),

@@ -54,6 +54,22 @@ function registrationLabel(reg) {
  * O que muda na inscrição (sem I/O). `user` é `users/{uid}`; `authUser`, o
  * registro do Auth. Devolve `{ error }` ou `{ updates, email, refresh }`.
  */
+/**
+ * O nível que o cadastro declara para o esporte da inscrição. Inscrição de
+ * OUTRO esporte (`reg.sport`, cópia do esporte da modalidade; pickleball não
+ * grava) leva o nível declarado NAQUELE esporte — o de pickleball nunca entra
+ * no lugar (docs/62 §5I).
+ */
+function nivelDoCadastro(reg, user) {
+  if (!reg.sport) return user.level || user.leveling_level || null;
+  // A mesma leitura de `sportLevelsOf` do aplicativo: só vale o nível de um
+  // esporte que a pessoa ainda tem na lista (o mapa gravado pode ter sobra).
+  const { sports, sport_levels: niveis } = user;
+  const joga = Array.isArray(sports) && sports.includes(reg.sport);
+  const v = joga && niveis && Object.hasOwn(niveis, reg.sport) ? niveis[reg.sport] : null;
+  return typeof v === 'string' && v && v.length <= 20 ? v : null;
+}
+
 function buildLinkPlan(reg, slot, userId, { user, authUser = {}, others = [] }) {
   if (!reg) return { error: 'Inscrição não encontrada.' };
   if (reg.kind === 'team') return { error: 'Inscrição de equipe: o elenco se edita pela equipe.' };
@@ -74,7 +90,7 @@ function buildLinkPlan(reg, slot, userId, { user, authUser = {}, others = [] }) 
   const updates = {
     [`${p}user_id`]: userId,
     [`${p}name`]: officialName(user, authUser),
-    [`${p}level`]: user.level || user.leveling_level || reg[`${p}level`] || null,
+    [`${p}level`]: nivelDoCadastro(reg, user) || reg[`${p}level`] || null,
     [`${p}competition_gender`]: user.competition_gender || reg[`${p}competition_gender`] || null,
     [`${p}photo`]: user.photo_url || authUser.photoURL || reg[`${p}photo`] || null,
     [`${p}provisional`]: false,

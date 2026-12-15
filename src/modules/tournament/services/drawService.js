@@ -10,12 +10,13 @@ import {
 import { db } from '@/core/config/firebase';
 import { createAuditLog } from '@/core/services/auditService';
 import { logger } from '@/core/lib/logger';
-import { fetchUnifiedLevelValues } from '@/modules/rating/services/unifiedLevelService';
-import { declaredLevelToUnified } from '@/modules/rating/domain/unifiedLevel';
+import { fetchSportLevelValues, fetchUnifiedLevelValues } from '@/modules/rating/services/unifiedLevelService';
+import { isDefaultSport, sportOf } from '@/core/domain/sports';
 import { generateDraw, buildGroupMatches, shuffle, seededRng } from '../domain/draw.js';
 import { stageFormatCompatibility } from '../domain/formatExplain.js';
 import { normalizePhase, plannedGroupCount } from '../domain/phases.js';
-import { balancedParticipantOrder, levelRank } from '../domain/seeding.js';
+import { balancedParticipantOrder } from '../domain/seeding.js';
+import { playerLevelRank, playerLevelValue, registrationLevelMeta } from '../domain/modalityLevel.js';
 import { listRegistrations } from './registrationService.js';
 import {
   persistMatches, clearStaleSingleGroupMarkers, assertCanDiscardStageMatches, listAllMatchesForModality,
@@ -77,6 +78,9 @@ async function loadUnifiedLevels(registrations, modality) {
     if (uids.length === 0) return null;
     // Todo sorteio de torneio forma confrontos; o rating de duplas é o que
     // descreve a força nesse contexto (simples só em modalidade individual).
+    // Modalidade de OUTRO esporte: vale o nível declarado NAQUELE esporte; o
+    // de pickleball (DUPR, rating, ELO) nunca entra (docs/62 §5I).
+    if (!isDefaultSport(modality)) return await fetchSportLevelValues(uids, sportOf(modality));
     const side = isDoubles ? 'doubles' : 'singles';
     return await fetchUnifiedLevelValues(uids, { side });
   } catch (err) {
@@ -97,14 +101,17 @@ function buildMeta(registrations, modality, unifiedByUid = null) {
   const nivelDe = (uid, declarado) => {
     const v = uid && unifiedByUid ? unifiedByUid[uid] : null;
     if (Number.isFinite(v)) return v;
-    return declaredLevelToUnified(declarado);
+    return playerLevelValue(modality, declarado);
   };
   const isDoubles = modality.format === MODALITY_FORMAT.DOUBLES;
+  // Em outro esporte o CÓDIGO não entra: a tabela de nivelamento é do
+  // pickleball, e um id igual nas duas listas seria lido errado.
+  const codigos = (reg) => registrationLevelMeta(modality, reg, { doubles: isDoubles });
   return registrations.map((reg) => ({
     id: reg.id,
     // nível declarado (caminho histórico, ainda usado quando não há conta)
-    level: reg.player_a_level || null,
-    partner_level: isDoubles ? reg.player_b_level || null : null,
+    level: codigos(reg).level,
+    partner_level: codigos(reg).partner_level,
     // nível na RÉGUA UNIFICADA (DUPR → plataforma → ELO → declarado)
     level_value: nivelDe(reg.player_a_user_id, reg.player_a_level),
     partner_level_value: isDoubles ? nivelDe(reg.player_b_user_id, reg.player_b_level) : null,
@@ -138,9 +145,9 @@ function buildAmericanoPlayerMeta(registrations, modality, unifiedByUid = null) 
     if (usaUnificada) {
       const v = unifiedByUid[reg.player_a_user_id];
       // quem não tem rating entra pelo nível declarado, NA MESMA RÉGUA
-      level = Number.isFinite(v) ? v : declaredLevelToUnified(reg.player_a_level);
+      level = Number.isFinite(v) ? v : playerLevelValue(modality, reg.player_a_level);
     } else {
-      const rank = levelRank(reg.player_a_level);
+      const rank = playerLevelRank(modality, reg.player_a_level);
       level = rank >= 0 ? rank : null;
     }
     meta[reg.id] = { gender, level };
