@@ -12,6 +12,9 @@
  *  5. ⭐ página do dia de jogo: o painel do jogo aberto conta os convidados da
  *     arena (lotado oferece a fila) e entra pelo mesmo botão da arena;
  *  6. a linha do jogo aberto na página da arena leva ao dia de jogo;
+ *  8. ⭐ outro esporte (docs/62 §5E): o esporte sai das quadras, a faixa é
+ *     pedida e dita com os nomes do nível DAQUELE esporte, e o meu nível é o
+ *     que declarei nele — o de pickleball não entra;
  *  7. guardas de fonte: a página do dia de jogo monta o painel sob demanda, e a
  *     seção "Dias de jogo" da arena não repete o jogo aberto.
  */
@@ -24,6 +27,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const estado = {
   slot: null, slotErro: false, participantes: [], fila: [], gameDay: null, quadrasErro: false, ligados: new Set(),
+  flags: {}, perfil: null,
 };
 const criar = vi.fn(() => Promise.resolve({ slotId: 's9', gameDayId: 'gd9' }));
 const editar = vi.fn(() => Promise.resolve());
@@ -33,8 +37,10 @@ const erro = vi.fn();
 const mut = (fn = vi.fn(() => Promise.resolve())) => ({ mutateAsync: fn, isPending: false });
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: (...a) => erro(...a) } }));
-vi.mock('@/core/lib/FirebaseAuthContext', () => ({ useAuth: () => ({ user: { uid: 'eu' }, isAuthenticated: true }) }));
-vi.mock('@/core/lib/FeatureFlagsContext', () => ({ useFeatureFlag: () => false }));
+vi.mock('@/core/lib/FirebaseAuthContext', () => ({ useAuth: () => ({ user: { uid: 'eu' }, isAuthenticated: true, userProfile: estado.perfil }) }));
+vi.mock('@/core/lib/FeatureFlagsContext', () => ({
+  useFeatureFlag: () => false, useFeatureFlags: () => ({ flags: estado.flags }),
+}));
 vi.mock('@/modules/rating/hooks/useMyUnifiedLevel', () => ({ useMyUnifiedLevel: () => ({ level: 3.5 }) }));
 vi.mock('@/modules/arenas/hooks/useBookings', () => ({ useArenaBookings: () => ({ data: [] }) }));
 vi.mock('@/modules/athletes/hooks/useAthletes', () => ({ useAthletes: () => ({ data: [] }) }));
@@ -71,7 +77,10 @@ vi.mock('@/modules/arenas/hooks/useArenaV3', () => ({
 const { default: OpenMatchForm } = await import('./OpenMatchForm.jsx');
 const { default: OpenMatchGameDayPanel } = await import('./OpenMatchGameDayPanel.jsx');
 const { default: ArenaOpenMatchAdminPanel } = await import('./ArenaOpenMatchAdminPanel.jsx');
-const { OpenSlotRow } = await import('./OpenSlotCard.jsx');
+const { OpenSlotRow, OpenSlotCard } = await import('./OpenSlotCard.jsx');
+const { useMyLevelFor } = await import('@/modules/rating/hooks/useMyLevelFor');
+const { SPORT } = await import('@/core/domain/sports');
+const { sportLevelSteps, SPORT_LEVELS } = await import('@/core/domain/sportLevels');
 
 const COURTS = [{ id: 'q1', name: 'Quadra 1' }, { id: 'q2', name: 'Quadra 2' }];
 const vaga = (over = {}) => ({
@@ -84,6 +93,7 @@ let root;
 beforeEach(() => {
   Object.assign(estado, {
     slot: null, slotErro: false, participantes: [], fila: [], gameDay: null, quadrasErro: false, ligados: new Set(),
+    flags: {}, perfil: null,
   });
   [criar, editar, ligar, entrar, erro].forEach((f) => f.mockClear());
   container = document.createElement('div');
@@ -267,5 +277,67 @@ describe('guardas de fonte', () => {
   it('a seção "Dias de jogo" da arena não repete o jogo aberto', () => {
     const src = readFileSync('src/v2/components/arenas/ArenaGameDaysSection.jsx', 'utf8');
     expect(src).toMatch(/\.filter\(\(g\) => !isOpenMatchGameDay\(g\)\)/);
+  });
+});
+
+describe('⭐ outro esporte: o esporte sai das quadras e o nível é o dele (docs/62 §5E)', () => {
+  const DE_PADEL = [{ id: 'q1', name: 'Quadra 1', sports: [SPORT.PADEL] }, { id: 'q2', name: 'Quadra 2' }];
+  const PASSOS = sportLevelSteps(SPORT.PADEL);
+  function CartaoComMeuNivel({ slot }) {
+    const { levelFor } = useMyLevelFor();
+    return <OpenSlotCard slot={slot} meuNivel={levelFor} />;
+  }
+
+  it('publicar em quadra de outro esporte: diz o esporte, pede a faixa com os nomes dele e manda o esporte', async () => {
+    await render(<OpenMatchForm arenaId="a1" courts={DE_PADEL} onClose={vi.fn()} />);
+    await act(async () => { digitar('#om-data', '2099-05-10'); });
+    await clicar(botao('Quadra 1'));
+    expect(container.textContent).toContain('Esporte: Padel.');
+    const opcoes = [...container.querySelectorAll('#om-min option')].map((o) => o.textContent);
+    expect(opcoes).toContain(PASSOS[1].label);
+    expect(opcoes).not.toContain('3.5');
+    await act(async () => { digitar('#om-min', String(PASSOS[1].value)); });
+    await enviar();
+    expect(criar.mock.calls[0][0].input).toMatchObject({ court_ids: ['q1'], min_level: PASSOS[1].value });
+  });
+
+  it('quadras sem esporte em comum: avisa e não publica', async () => {
+    await render(<OpenMatchForm arenaId="a1" courts={DE_PADEL} onClose={vi.fn()} />);
+    await act(async () => { digitar('#om-data', '2099-05-10'); });
+    await clicar(botao('Quadra 1'));
+    await clicar(botao('Quadra 2'));
+    expect(container.textContent).toContain('não têm um esporte em comum');
+    await enviar();
+    expect(criar).not.toHaveBeenCalled();
+  });
+
+  it('trocar para quadra de outro esporte limpa a faixa de nível que era do pickleball', async () => {
+    await render(<OpenMatchForm arenaId="a1" courts={DE_PADEL} onClose={vi.fn()} />);
+    await clicar(botao('Quadra 2'));
+    await act(async () => { digitar('#om-min', '3.5'); });
+    expect(container.querySelector('#om-min').value).toBe('3.5');
+    await clicar(botao('Quadra 2'));
+    await clicar(botao('Quadra 1'));
+    expect(container.querySelector('#om-min').value).toBe('');
+  });
+
+  it('o cartão diz a faixa e o MEU nível com os nomes do esporte — o de pickleball (3.5) não entra', async () => {
+    estado.flags = { sport_padel: true };
+    estado.perfil = { sports: [SPORT.PADEL], sport_levels: { [SPORT.PADEL]: SPORT_LEVELS[SPORT.PADEL][1].id } };
+    const slot = vaga({ sport: SPORT.PADEL, min_level: PASSOS[3].value, max_level: null });
+    await render(<CartaoComMeuNivel slot={slot} />);
+    expect(container.textContent).toContain('Padel');
+    expect(container.textContent).toContain(PASSOS[3].label);
+    expect(container.textContent).toContain(`o seu é ${PASSOS[1].label}`);
+    expect(container.textContent).toContain('fora da faixa desta vaga');
+    expect(container.textContent).not.toContain('3.5');
+  });
+
+  it('sem nível declarado no esporte, a pessoa entra — mesmo com nível de pickleball', async () => {
+    estado.perfil = { sports: [SPORT.PADEL] };
+    const slot = vaga({ sport: SPORT.PADEL, min_level: PASSOS[3].value });
+    await render(<CartaoComMeuNivel slot={slot} />);
+    expect(container.textContent).toContain('ainda não temos o seu nível');
+    expect(botao('Quero jogar')).toBeTruthy();
   });
 });

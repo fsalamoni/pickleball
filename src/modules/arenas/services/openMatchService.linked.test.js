@@ -14,6 +14,9 @@
  *     dentro (antes o diálogo dizia "serão avisados" e ninguém era);
  *  6. ⭐ marcar presença pelo lado do dia de jogo é entrar no jogo aberto;
  *  7. a arena inserindo alguém pela tela do dia de jogo: a vitrine espelha.
+ *  8. ⭐ outro esporte (docs/62 §5E): a vitrine diz o esporte do dia de jogo
+ *     dela (pickleball não grava nada), a peneira usa o nível DAQUELE esporte,
+ *     e trocar o esporte — pelo jogo aberto ou pelo dia — muda os dois.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
@@ -261,5 +264,66 @@ describe('o outro lado: o dia de jogo', () => {
     await addGameDayParticipant(gameDayId, { name: 'Convidado' }, GESTOR);
     // O convidado não vira uid na vitrine, mas ocupa o último lugar: lotado.
     expect(banco.get(`arena_open_slots/${slotId}`)).toMatchObject({ participants: ['bia'], status: 'full' });
+  });
+});
+
+describe('⭐ outro esporte: a vitrine e o dia dizem o mesmo, e o nível é o dele (docs/62 §5E)', async () => {
+  const { SPORT } = await import('@/core/domain/sports');
+  const { sportLevelSteps } = await import('@/core/domain/sportLevels');
+  const niveis = await import('@/modules/rating/services/unifiedLevelService.js');
+  const { updateGameDay } = await import('@/modules/games/services/gameDayService.js');
+  const PASSOS = sportLevelSteps(SPORT.PADEL);
+  const SO_PADEL = [{ id: 'q1', name: 'Quadra 1', sports: [SPORT.PADEL] }, { id: 'q2', name: 'Quadra 2', sports: [SPORT.PADEL] }];
+  const DOS_DOIS = SO_PADEL.map((c) => ({ ...c, sports: [SPORT.PICKLEBALL, SPORT.PADEL] }));
+  const publicarEm = (courts, over = {}) => svc.createOpenMatch('A', { ...INPUT, ...over }, GESTOR, { courts });
+
+  it('quadra só de outro esporte: a vitrine e o dia nascem com ele; no pickleball, nada é gravado', async () => {
+    const { slotId, gameDayId } = await publicarEm(SO_PADEL);
+    expect(banco.get(`arena_open_slots/${slotId}`).sport).toBe(SPORT.PADEL);
+    expect(banco.get(`game_days/${gameDayId}`).sport).toBe(SPORT.PADEL);
+    const pb = await publicar({ date: AMANHA, start: '08:00', end: '09:00' });
+    expect('sport' in banco.get(`arena_open_slots/${pb.slotId}`)).toBe(false);
+    expect('sport' in banco.get(`game_days/${pb.gameDayId}`)).toBe(false);
+  });
+
+  it('a peneira usa o nível declarado NAQUELE esporte e diz o nome dele; o participante não guarda o código do cadastro', async () => {
+    const { slotId, gameDayId } = await publicarEm(SO_PADEL, { min_level: PASSOS[3].value });
+    niveis.fetchUnifiedLevelValues.mockClear();
+    niveis.fetchUnifiedLevelsByParticipant.mockResolvedValueOnce({ ana: PASSOS[1].value });
+    await expect(svc.joinOpenSlot(slotId, ANA, {})).rejects.toThrow(`a partir do nível ${PASSOS[3].label} — o seu é ${PASSOS[1].label}`);
+    expect(niveis.fetchUnifiedLevelValues).not.toHaveBeenCalled();
+    expect(niveis.fetchUnifiedLevelsByParticipant.mock.calls.at(-1)[1]).toMatchObject({ sport: SPORT.PADEL });
+    // Sem nível declarado no esporte, entra — e o código de nível do pickleball fica de fora.
+    await svc.joinOpenSlot(slotId, ANA, { level: '3.5' });
+    expect(participantes(gameDayId)[0].play_level ?? null).toBeNull();
+  });
+
+  it('editar sem falar de esporte nunca o troca; pedir outro muda o dia E a vitrine', async () => {
+    const { slotId, gameDayId } = await publicarEm(DOS_DOIS);
+    expect('sport' in banco.get(`game_days/${gameDayId}`)).toBe(false);
+    await svc.updateOpenMatch(slotId, { ...INPUT, sport: SPORT.PADEL }, GESTOR, { courts: DOS_DOIS });
+    expect(banco.get(`game_days/${gameDayId}`).sport).toBe(SPORT.PADEL);
+    expect(banco.get(`arena_open_slots/${slotId}`).sport).toBe(SPORT.PADEL);
+    await svc.updateOpenMatch(slotId, { ...INPUT, total_spots: 6 }, GESTOR, { courts: DOS_DOIS });
+    expect(banco.get(`game_days/${gameDayId}`).sport).toBe(SPORT.PADEL);
+    expect(banco.get(`arena_open_slots/${slotId}`).sport).toBe(SPORT.PADEL);
+  });
+
+  it('com partida criada, o esporte não muda mais', async () => {
+    const { slotId, gameDayId } = await publicarEm(DOS_DOIS);
+    banco.set(`game_days/${gameDayId}/games/g1`, { id: 'g1', side_a: [], side_b: [] });
+    await expect(svc.updateOpenMatch(slotId, { ...INPUT, sport: SPORT.PADEL }, GESTOR, { courts: DOS_DOIS }))
+      .rejects.toThrow(/o esporte não muda mais/);
+    expect('sport' in banco.get(`game_days/${gameDayId}`)).toBe(false);
+  });
+
+  it('trocar o esporte nas configurações do DIA: a vitrine acompanha e a faixa de nível (do outro esporte) cai', async () => {
+    const { slotId, gameDayId } = await publicarEm(DOS_DOIS, { min_level: 3, max_level: 4 });
+    await updateGameDay(gameDayId, { sport: SPORT.PADEL }, GESTOR);
+    expect(banco.get(`arena_open_slots/${slotId}`)).toMatchObject({ sport: SPORT.PADEL, min_level: null, max_level: null });
+    // Mudar outra coisa não mexe na faixa.
+    await svc.updateOpenMatch(slotId, { ...INPUT, min_level: PASSOS[2].value }, GESTOR, { courts: DOS_DOIS });
+    await updateGameDay(gameDayId, { notes: 'traga água' }, GESTOR);
+    expect(banco.get(`arena_open_slots/${slotId}`).min_level).toBe(PASSOS[2].value);
   });
 });

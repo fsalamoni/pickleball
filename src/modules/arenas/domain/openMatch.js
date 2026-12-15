@@ -12,6 +12,15 @@
  * filtrava errado. Ver `docs/13-NIVEL-UNIFICADO.md` e
  * `modules/rating/domain/unifiedLevel.js`.
  *
+ * ## Em outro esporte, o nível é o DAQUELE esporte (docs/62 §5E)
+ *
+ * A vaga diz o esporte (`sport`, ausente = pickleball). Numa vaga de outro
+ * esporte a faixa guarda o número do nível daquele esporte no mesmo eixo 2–8
+ * (`sportLevelValue`), e o nível do atleta tem de ser o que ele declarou
+ * NAQUELE esporte — o de pickleball nunca vale. Por isso `level` aceita uma
+ * FUNÇÃO `(vaga) => número` (o `levelFor` de `useMyLevelFor`), e os textos
+ * recebem `fmt` (o `label` de `dayLevelScale(vaga)`) para dizer o nome do nível.
+ *
  * ## A vaga aberta OCUPA a quadra
  *
  * Uma vaga publicada às 19h na Quadra 1 é a Quadra 1 comprometida às 19h. Se o
@@ -142,7 +151,7 @@ export function canJoinOpenSlot(slot, user, athlete, now = Date.now()) {
   }
 
   // Peneira de nível, na régua única.
-  const fit = slotLevelFit(slot, athlete?.level);
+  const fit = slotLevelFit(slot, athlete?.level, athlete?.fmt);
   if (!fit.ok) return { ok: false, reason: fit.reason };
 
   return { ok: true };
@@ -166,29 +175,31 @@ function nivelValido(v) {
  * afastaria justamente quem mais precisa achar jogo.
  *
  * @param {Object} slot
- * @param {number|null|undefined} level — na régua 2.0–8.0
+ * @param {number|null|undefined|((slot: object) => number|null)} level — na
+ *   régua 2.0–8.0, ou a função que escolhe o nível pelo esporte da vaga
+ * @param {(n: number) => string} [fmt] como dizer um nível (o nome, noutro esporte)
  * @returns {{ ok: boolean, reason?: string, known: boolean }}
  */
-export function slotLevelFit(slot, level) {
+export function slotLevelFit(slot, level, fmt = formatLevel) {
   const min = nivelValido(slot?.min_level);
   const max = nivelValido(slot?.max_level);
   if (min == null && max == null) return { ok: true, known: false };
 
-  const n = nivelValido(level);
+  const n = nivelValido(typeof level === 'function' ? level(slot) : level);
   if (n == null) return { ok: true, known: false };
 
   if (min != null && n < min) {
     return {
       ok: false,
       known: true,
-      reason: t('Esta vaga é a partir do nível {min} — o seu é {n}.', { min: formatLevel(min), n: formatLevel(n) }),
+      reason: t('Esta vaga é a partir do nível {min} — o seu é {n}.', { min: fmt(min), n: fmt(n) }),
     };
   }
   if (max != null && n > max) {
     return {
       ok: false,
       known: true,
-      reason: t('Esta vaga vai até o nível {max} — o seu é {n}.', { max: formatLevel(max), n: formatLevel(n) }),
+      reason: t('Esta vaga vai até o nível {max} — o seu é {n}.', { max: fmt(max), n: fmt(n) }),
     };
   }
   return { ok: true, known: true };
@@ -205,12 +216,12 @@ export function formatLevel(value) {
  * "até 4.0" ou `null` (aberta a todos os níveis).
  * @returns {string|null}
  */
-export function slotLevelRangeLabel(slot) {
+export function slotLevelRangeLabel(slot, fmt = formatLevel) {
   const min = nivelValido(slot?.min_level);
   const max = nivelValido(slot?.max_level);
-  if (min != null && max != null) return `${formatLevel(min)} a ${formatLevel(max)}`;
-  if (min != null) return t('a partir de {min}', { min: formatLevel(min) });
-  if (max != null) return t('até {max}', { max: formatLevel(max) });
+  if (min != null && max != null) return `${fmt(min)} a ${fmt(max)}`;
+  if (min != null) return t('a partir de {min}', { min: fmt(min) });
+  if (max != null) return t('até {max}', { max: fmt(max) });
   return null;
 }
 

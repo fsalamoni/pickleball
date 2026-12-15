@@ -1848,4 +1848,5 @@ export default {
   "Escolha o esporte da reserva.": "Elige el deporte de la reserva.",
   "Esta quadra não recebe o esporte da reserva.": "Esta cancha no recibe el deporte de la reserva.",
   "Escolha pelo menos um esporte para a quadra.": "Elige al menos un deporte para la cancha.",
+  "O jogo já tem partidas — o esporte não muda mais. Encerre e publique outro jogo aberto, se preciso.": "El partido ya tiene juegos, así que el deporte ya no cambia. Ciérralo y publica otro partido abierto si hace falta.",
 };

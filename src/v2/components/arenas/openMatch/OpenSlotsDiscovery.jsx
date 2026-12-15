@@ -25,19 +25,21 @@ import { useGlobalOpenSlots, useUserWaitlist } from '@/modules/arenas/hooks/useA
 import { useModuleOnInArenas } from '@/modules/arenas/hooks/useArenaModules';
 import { ARENA_MODULE_ID } from '@/modules/arenas/domain/modules';
 import { openSlotsForDiscovery } from '@/modules/arenas/domain/openMatchView';
-import { useMyUnifiedLevel } from '@/modules/rating/hooks/useMyUnifiedLevel';
+import { useMyLevelFor } from '@/modules/rating/hooks/useMyLevelFor';
 import { OpenSlotCard } from './OpenSlotCard';
 import { useOpenSlotActions } from './useOpenSlotActions';
 import { V2ErrorState } from '@/v2/ui/primitives';
+import { sportOf } from '@/core/domain/sports';
 import { t } from '@/core/i18n';
 
 const LIMITE = 6;
 
-export default function OpenSlotsDiscovery() {
+/** `sport`: o filtro de esporte da lista (`''` = todos) — docs/62 §5E. */
+export default function OpenSlotsDiscovery({ sport = '' }) {
   const { user, isAuthenticated } = useAuth();
   const vagasQ = useGlobalOpenSlots({ limit: 100 });
   const { data: fila = [] } = useUserWaitlist();
-  const { level } = useMyUnifiedLevel();
+  const { levelFor } = useMyLevelFor();
   const acoes = useOpenSlotActions();
 
   const arenaIds = useMemo(() => (vagasQ.data || []).map((s) => s.arena_id), [vagasQ.data]);
@@ -45,7 +47,8 @@ export default function OpenSlotsDiscovery() {
   // Conta barata (no máximo 100 vagas): refeita a cada render, nunca fica
   // atrás de uma arena que ligou ou desligou o módulo.
   // O jogo LOTADO em que a pessoa está continua — é onde fica o "Sair".
-  const vagas = openSlotsForDiscovery(vagasQ.data || [], isOnIn, Date.now(), { uid: user?.uid });
+  const vagas = openSlotsForDiscovery(vagasQ.data || [], isOnIn, Date.now(), { uid: user?.uid })
+    .filter((s) => !sport || sportOf(s) === sport);
   const naFila = useMemo(() => new Set(fila.map((f) => f.slot_id)), [fila]);
   // A vaga não guarda a cidade: ela vem da arena (mesma chave de cache da
   // página da arena). Só com a Minha região ligada — senão não há o que medir.
@@ -80,7 +83,7 @@ export default function OpenSlotsDiscovery() {
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {visiveis.slice(0, LIMITE).map((s) => (
           <OpenSlotCard
-            key={s.id} slot={s} meuNivel={level} mostrarArena
+            key={s.id} slot={s} meuNivel={levelFor} mostrarArena
             jaEstou={Boolean(user?.uid) && (s.participants || []).includes(user.uid)}
             naFila={naFila.has(s.id)} semConta={!isAuthenticated} ocupado={acoes.ocupado}
             onEntrar={acoes.onEntrar} onSair={acoes.onSair} onFila={acoes.onFila}

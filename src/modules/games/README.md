@@ -593,6 +593,9 @@ pickleball**: grave por `sportField(id)` (criação) e `sportPatch(id)`
   guarda de fonte): em dia de outro esporte devolve o nível declarado naquele
   esporte. A lista de níveis que a tela oferece é `dayLevelScale(dia)`
   (`domain/dayLevels.js`); nunca use `PLAY_GROUP_LEVEL_STEPS` numa tela.
+  O jogo aberto da arena segue a mesma regra (`docs/62` §5E): a vaga copia o
+  esporte do dia e `updateGameDay({ sport })` espelha a troca e limpa a faixa
+  dela.
   `declaredLevelFor` decide o que o participante guarda (o código do cadastro
   não é gravado em dia de outro esporte) e `updateGameDay({ sport })` limpa as
   faixas dos grupos e o `play_level` dos participantes.

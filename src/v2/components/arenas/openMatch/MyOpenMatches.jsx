@@ -21,7 +21,7 @@ import { useMyOpenSlots, useOpenSlotsByIds, useUserWaitlist } from '@/modules/ar
 import { myUpcomingOpenSlots, pendingWaitlistCalls, promotionWindowLabel } from '@/modules/arenas/domain/openMatchView';
 import { WAITLIST_STATUS } from '@/modules/arenas/domain/waitlist';
 import { formatSlotLabel } from '@/modules/arenas/domain/calendar';
-import { useMyUnifiedLevel } from '@/modules/rating/hooks/useMyUnifiedLevel';
+import { useMyLevelFor } from '@/modules/rating/hooks/useMyLevelFor';
 import { OpenSlotCard, WaitlistCallCard } from './OpenSlotCard';
 import { useOpenSlotActions } from './useOpenSlotActions';
 import { V2Button, V2ErrorState } from '@/v2/ui/primitives';
@@ -30,7 +30,7 @@ import { t } from '@/core/i18n';
 export default function MyOpenMatches() {
   const meusQ = useMyOpenSlots();
   const { data: fila = [] } = useUserWaitlist();
-  const { level } = useMyUnifiedLevel();
+  const { levelFor } = useMyLevelFor();
   const acoes = useOpenSlotActions();
 
   const idsDaFila = useMemo(
@@ -70,7 +70,7 @@ export default function MyOpenMatches() {
       ))}
 
       {meus.map((s) => (
-        <OpenSlotCard key={s.id} slot={s} meuNivel={level} jaEstou mostrarArena
+        <OpenSlotCard key={s.id} slot={s} meuNivel={levelFor} jaEstou mostrarArena
           ocupado={acoes.ocupado} onSair={acoes.onSair} />
       ))}
 

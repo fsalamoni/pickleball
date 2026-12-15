@@ -380,3 +380,21 @@ describe('slotLevelRangeLabel', () => {
     expect(slotLevelRangeLabel({ min_level: 0, max_level: 99 })).toBeNull();
   });
 });
+
+describe('⭐ vaga de outro esporte: o nível é o DAQUELE esporte (docs/62 §5E)', () => {
+  const nome = (n) => `nível-${n}`;
+
+  it('o nível pode chegar como função da vaga — é ela que escolhe pelo esporte', () => {
+    const slot = { sport: 'x', min_level: 4 };
+    const porEsporte = (s) => (s.sport ? 2.75 : 5);
+    expect(slotLevelFit(slot, porEsporte).ok).toBe(false);
+    expect(slotLevelFit({ min_level: 4 }, porEsporte).ok).toBe(true);
+    expect(slotLevelFit(slot, () => null)).toEqual({ ok: true, known: false });
+  });
+
+  it('a faixa e o motivo são ditos com o nome que o esporte dá ao nível', () => {
+    expect(slotLevelRangeLabel({ min_level: 3, max_level: 5 }, nome)).toBe('nível-3 a nível-5');
+    expect(slotLevelFit({ min_level: 4 }, 2.75, nome).reason).toBe('Esta vaga é a partir do nível nível-4 — o seu é nível-2.75.');
+    expect(slotLevelFit({ max_level: 3 }, 5, nome).reason).toBe('Esta vaga vai até o nível nível-3 — o seu é nível-5.');
+  });
+});

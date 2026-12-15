@@ -195,6 +195,22 @@ Doc: `docs/62-MULTI-ESPORTES.md` §5A.
 - Na tela, a escolha é `useSportChoice(opções)` + `SportPicker` com `options`;
   "mesa" no lugar de "quadra" sai de `playsOnTable(esporte)`.
 
+## Jogo aberto por esporte (multi esportes, etapa 4 — 2026-12-15)
+
+Doc: `docs/62-MULTI-ESPORTES.md` §5E.
+
+- `arena_open_slots.sport` (opcional; ausente = pickleball) é a cópia do
+  esporte do dia de jogo do jogo aberto. Grave por
+  `sportField(dia.value.sport)` (criar) e `sportPatch(dia.value.sport)`
+  (editar); leia por `sportOf(vaga)`.
+- O esporte sai das quadras escolhidas (`arenaGameDaySports`); com mais de
+  um, o `OpenMatchForm` pergunta. Com partidas, não muda mais.
+- A faixa (`min_level`/`max_level`) é do esporte da vaga. O nível de quem
+  entra vem de `useMyLevelFor().levelFor(vaga)` na tela e de `nivelDoAtleta`
+  no serviço; o nome do nível, de `dayLevelScale(vaga).label`. **Nunca**
+  compare a faixa de uma vaga com `useMyUnifiedLevel` direto (guarda).
+- Trocar o esporte pelo dia de jogo limpa a faixa da vitrine.
+
 ## Wave B (Sprint 14, 2026-07-27) — página pública completa
 
 - **`ArenaCourtsSection`** (em `V2ArenaDetail`): lista de quadras

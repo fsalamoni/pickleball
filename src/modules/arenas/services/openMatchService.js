@@ -39,7 +39,8 @@ import { openSlotConflict } from '../domain/openMatch.js';
 import { formatSlotLabel, todayISO } from '../domain/calendar.js';
 import { getNextInLine, WAITLIST_STATUS, compactPositions, computePromotionExpiresAt, DEFAULT_PROMOTION_WINDOW_MINUTES } from '../domain/waitlist.js';
 import { getArena, listArenaManagerIds } from './arenaService.js';
-import { fetchUnifiedLevelValues } from '@/modules/rating/services/unifiedLevelService.js';
+import { fetchUnifiedLevelValues, fetchUnifiedLevelsByParticipant } from '@/modules/rating/services/unifiedLevelService.js';
+import { isDefaultSport, sportField, sportOf, sportPatch } from '@/core/domain/sports.js';
 import { checkBookingConflict } from '../domain/booking_conflict.js';
 import {
   normalizeOpenMatchInput, isLinkedOpenSlot, canJoinLinkedGameDay, OPEN_MATCH_GAME_FORMATS,
@@ -51,7 +52,7 @@ import { GD_PARTICIPANT_SOURCE } from '@/modules/games/domain/gameDay.js';
 import { playGenderOf } from '@/modules/athletes/domain/profileMeta.js';
 import {
   getGameDay, listGameDayParticipants, listGameDayGames, buildGameDayParticipant,
-  sealParticipantBeforeRemoval, resolveEntryGroup,
+  sealParticipantBeforeRemoval, resolveEntryGroup, updateGameDay,
 } from '@/modules/games/services/gameDayService.js';
 import {
   buildArenaGameDayPayload, syncArenaGameDayBlocks, archiveArenaGameDay,
@@ -75,16 +76,28 @@ function displayName(user, profile) {
  * Antes a peneira comparava `profile.level`, que não vive nessa escala: ou não
  * filtrava nada, ou filtrava errado. Falha de leitura devolve `null`, e nível
  * desconhecido nunca barra ninguém.
+ *
+ * Numa vaga de OUTRO esporte vale o nível que a pessoa declarou naquele
+ * esporte — o de pickleball nunca entra (docs/62 §5E).
  */
-async function nivelDoAtleta(uid) {
+async function nivelDoAtleta(uid, slot) {
   if (!uid) return null;
   try {
-    const mapa = await fetchUnifiedLevelValues([uid], { side: 'doubles' });
+    const mapa = isDefaultSport(slot)
+      ? await fetchUnifiedLevelValues([uid], { side: 'doubles' })
+      : await fetchUnifiedLevelsByParticipant([{ id: uid, user_id: uid }], slot);
     const v = Number(mapa?.[uid]);
     return Number.isFinite(v) ? v : null;
   } catch {
     return null;
   }
+}
+
+/** Como dizer um nível desta vaga: o número no pickleball, o nome no outro esporte. */
+async function nomeDoNivel(slot) {
+  if (isDefaultSport(slot)) return undefined;
+  const { dayLevelScale } = await import('@/modules/games/domain/dayLevels.js');
+  return dayLevelScale(slot).label;
 }
 
 /**
@@ -169,6 +182,8 @@ export async function createOpenMatch(arenaId, input, actor, { courts = [], form
     arena_id: arenaId,
     arena_name: arena.name || '',
     ...norm.slot,
+    // A vitrine diz o esporte do dia de jogo dela (pickleball não grava nada).
+    ...sportField(dia.value.sport),
     game_day_id: gameDayId,
     game_format: dia.value.format,
     filled_spots: 0,
@@ -227,20 +242,24 @@ export async function updateOpenMatch(slotId, input, actor, { courts = [], forma
   // O formato que o dia JÁ tem vale mesmo com a flag desligada: desligar uma
   // flag tira a opção de CRIAR, nunca pode travar uma edição.
   const formatosValidos = formats.includes(gdAtual.format) ? formats : [...formats, gdAtual.format];
-  const norm = normalizeOpenMatchInput(input, { courts, formats: formatosValidos });
+  // Editar nunca troca o esporte calado: sem pedido, fica o que o dia já tem.
+  const norm = normalizeOpenMatchInput({ sport: sportOf(gdAtual), ...input }, { courts, formats: formatosValidos });
   if (!norm.valid) throw new Error(Object.values(norm.errors)[0] || t('Dados inválidos.'));
   const dia = normalizeArenaGameDayInput(norm.gameDay, { courts });
   if (!dia.valid) throw new Error(Object.values(dia.errors)[0] || t('Dados inválidos.'));
+  const trocouEsporte = sportOf(dia.value) !== sportOf(gdAtual);
 
   const participants = await listGameDayParticipants(gameDayId);
   const inscritos = Math.max((atual.participants || []).length, participants.length);
   if (norm.slot.total_spots < inscritos) {
     throw new Error(t('Já há {inscritos} inscrito(s). Para diminuir as vagas, tire alguém da lista antes.', { inscritos }));
   }
-  if (dia.value.format !== gdAtual.format) {
+  if (dia.value.format !== gdAtual.format || trocouEsporte) {
     const jogos = await listGameDayGames(gameDayId);
     if (jogos.length > 0) {
-      throw new Error(t('O jogo já tem partidas — o formato não muda mais. Encerre e publique outro jogo aberto, se preciso.'));
+      throw new Error(trocouEsporte
+        ? t('O jogo já tem partidas — o esporte não muda mais. Encerre e publique outro jogo aberto, se preciso.')
+        : t('O jogo já tem partidas — o formato não muda mais. Encerre e publique outro jogo aberto, se preciso.'));
     }
   }
 
@@ -252,9 +271,14 @@ export async function updateOpenMatch(slotId, input, actor, { courts = [], forma
     ? (Math.max(uids.length, participants.length) >= norm.slot.total_spots ? OPEN_SLOT_STATUS.FULL : OPEN_SLOT_STATUS.OPEN)
     : atual.status;
 
+  // A troca de esporte passa pela porta do dia de jogo: as travas e a limpeza
+  // do nível do esporte anterior moram lá (docs/62 §5D), e a vitrine acompanha.
+  if (trocouEsporte) await updateGameDay(gameDayId, { sport: sportOf(dia.value) }, actor);
+
   const batch = writeBatch(db);
   batch.update(doc(db, COL, slotId), {
     ...norm.slot,
+    ...sportPatch(dia.value.sport),
     game_format: dia.value.format,
     status: statusVitrine,
     updated_at: serverTimestamp(),
@@ -331,6 +355,9 @@ export async function linkOpenSlotToGameDay(slotId, input, actor, { courts = [],
     game_day_id: gameDayId,
     game_format: dia.value.format,
     court_ids: norm.slot.court_ids,
+    // Vaga antiga em quadra de outro esporte: a vitrine passa a dizê-lo, e a
+    // faixa (que era da régua do pickleball) deixa de valer.
+    ...(dia.value.sport ? { sport: dia.value.sport, min_level: null, max_level: null } : {}),
     updated_at: serverTimestamp(),
   });
   await batch.commit();
@@ -547,8 +574,8 @@ export async function joinOpenSlot(slotId, user, profile) {
   if (!slot) throw new Error(t('Slot não encontrado.'));
 
   // A peneira de nível usa a RÉGUA ÚNICA, não o campo do perfil.
-  const level = await nivelDoAtleta(user.uid);
-  const check = canJoinOpenSlot(slot, user, { level });
+  const level = await nivelDoAtleta(user.uid, slot);
+  const check = canJoinOpenSlot(slot, user, { level, fmt: await nomeDoNivel(slot) });
   if (!check.ok) throw new Error(check.reason);
 
   if (isLinkedOpenSlot(slot)) {
@@ -639,7 +666,7 @@ async function entrarNoJogoLigado(slot, user, profile) {
     batch.set(doc(db, COL_GAME_DAYS, gdId, 'participants', pid), buildGameDayParticipant(pid, {
       ...entrada,
       ...(grupo ? { play_group_id: grupo } : {}),
-    }));
+    }, gameDay));
     batch.update(doc(db, COL_GAME_DAYS, gdId), {
       member_uids: arrayUnion(user.uid),
       updated_at: serverTimestamp(),

@@ -10,9 +10,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BellRing, Building2, Check, Clock, Info, MapPin, Swords, Users } from 'lucide-react';
-import {
-  formatLevel, getSlotFillPct, slotLevelFit, slotLevelRangeLabel,
-} from '@/modules/arenas/domain/openMatch';
+import { getSlotFillPct, slotLevelFit, slotLevelRangeLabel } from '@/modules/arenas/domain/openMatch';
+import { dayLevelScale } from '@/modules/games/domain/dayLevels';
+import { sportOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 import { formatSlotLabel } from '@/modules/arenas/domain/calendar';
 import { formatPrice } from '@/modules/arenas/domain/pricing';
 import { OPEN_SLOT_FORMAT_LABEL, slotActionState, waitlistCallDeadline } from '@/modules/arenas/domain/openMatchView';
@@ -68,6 +69,17 @@ export function SlotAction({ estado, semConta, ocupado, onEntrar, onSair, onFila
 }
 
 /**
+ * O nível desta vaga, dos dois lados, no ESPORTE dela (docs/62 §5E): a faixa
+ * escrita com os nomes do esporte, e o MEU nível naquele esporte — `meuNivel`
+ * chega como número (pickleball) ou como o `levelFor` de `useMyLevelFor`.
+ */
+function nivelDaVaga(slot, meuNivel) {
+  const fmt = dayLevelScale(slot).label;
+  const meu = typeof meuNivel === 'function' ? meuNivel(slot) : meuNivel;
+  return { fmt, meu, faixa: slotLevelRangeLabel(slot, fmt) };
+}
+
+/**
  * A linha compacta de um jogo aberto — para a seção da página da arena, onde
  * o cartão grande empurraria o resto da página para baixo. Mesmas regras do
  * cartão (`slotActionState`); só a altura muda.
@@ -76,15 +88,17 @@ export function OpenSlotRow({
   slot, meuNivel = null, jaEstou = false, naFila = false,
   onEntrar, onSair, onFila, ocupado = false, semConta = false,
 }) {
-  const faixa = slotLevelRangeLabel(slot);
-  const { estado, vagas, motivo } = slotActionState(slot, { jaEstou, naFila, level: meuNivel });
+  const { fmt, meu, faixa } = nivelDaVaga(slot, meuNivel);
+  const { estado, vagas, motivo } = slotActionState(slot, { jaEstou, naFila, level: meu, fmt });
   return (
     <li className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3 ${
       jaEstou ? 'border-acid/60 bg-acid/[0.05]' : 'border-gray-100 bg-paper'
     }`}
     >
       <div className="min-w-0">
-        <p className="text-sm font-bold text-ink">{formatSlotLabel(slot)}</p>
+        <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-ink">
+          {formatSlotLabel(slot)} <SportBadges sports={[sportOf(slot)]} />
+        </p>
         <p className="mt-0.5 text-xs text-gray-500">
           {[
             slot.game_format ? t(openMatchFormatLabel(slot.game_format)) : null,
@@ -109,7 +123,7 @@ export function OpenSlotRow({
 
 /**
  * @param {{
- *   slot: object, meuNivel?: number|null, jaEstou?: boolean, naFila?: boolean,
+ *   slot: object, meuNivel?: number|null|Function, jaEstou?: boolean, naFila?: boolean,
  *   onEntrar?: Function, onSair?: Function, onFila?: Function, ocupado?: boolean,
  *   mostrarArena?: boolean, semConta?: boolean,
  * }} props
@@ -122,16 +136,18 @@ export function OpenSlotCard({
   onEntrar, onSair, onFila, ocupado = false, mostrarArena = false, semConta = false,
 }) {
   const pct = getSlotFillPct(slot);
-  const faixa = slotLevelRangeLabel(slot);
-  const encaixe = slotLevelFit(slot, meuNivel);
-  const { estado, vagas } = slotActionState(slot, { jaEstou, naFila, level: meuNivel });
+  const { fmt, meu, faixa } = nivelDaVaga(slot, meuNivel);
+  const encaixe = slotLevelFit(slot, meu, fmt);
+  const { estado, vagas } = slotActionState(slot, { jaEstou, naFila, level: meu, fmt });
   const lotado = vagas <= 0;
 
   return (
     <V2Surface className={jaEstou ? 'border-acid/60 bg-acid/[0.05]' : undefined}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="font-display text-lg font-bold text-ink">{formatSlotLabel(slot)}</h3>
+          <h3 className="flex flex-wrap items-center gap-2 font-display text-lg font-bold text-ink">
+            {formatSlotLabel(slot)} <SportBadges sports={[sportOf(slot)]} />
+          </h3>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
             {mostrarArena && slot.arena_name && (
               <Link to={`/arenas/${slot.arena_id}`} className="inline-flex items-center gap-1 font-bold text-ink hover:underline">
@@ -178,8 +194,8 @@ export function OpenSlotCard({
           <Info className="mt-px h-3.5 w-3.5 shrink-0" />
           <span>
             {t('Nível')} <strong>{faixa}</strong>
-            {Number.isFinite(meuNivel)
-              ? ` · ${t('o seu é {nivel}', { nivel: formatLevel(meuNivel) })}`
+            {Number.isFinite(meu)
+              ? ` · ${t('o seu é {nivel}', { nivel: fmt(meu) })}`
               : ` · ${t('ainda não temos o seu nível, então você pode entrar')}`}
             {!encaixe.ok && ` — ${t('fora da faixa desta vaga.')}`}
           </span>

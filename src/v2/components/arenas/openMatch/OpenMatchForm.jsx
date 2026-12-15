@@ -20,7 +20,7 @@
  * antes da Onda CA, ganhando o dia de jogo dele).
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { CalendarDays, Info, LayoutGrid, ShieldCheck, Swords, Users, X } from 'lucide-react';
 import { cn } from '@/core/lib/utils';
@@ -30,7 +30,6 @@ import { ARENA_MODULE_ID } from '@/modules/arenas/domain/modules';
 import {
   useCreateOpenMatch, useUpdateOpenMatch, useLinkOpenSlotToGameDay,
 } from '@/modules/arenas/hooks/useArenaV3';
-import { formatLevel } from '@/modules/arenas/domain/openMatch';
 import {
   normalizeOpenMatchInput, OPEN_MATCH_DEFAULT_TITLE, openMatchFormatLabel, suggestedCourtCount,
   openSlotCourtIds,
@@ -40,7 +39,10 @@ import { GAME_DAY_FORMAT, formatHasScores } from '@/modules/clubs/domain/gameDay
 import { formatRhythm } from '@/modules/games/domain/gameDayRules';
 import { GAME_DAY_MANAGE_MODE } from '@/modules/games/domain/gameDayRoles';
 import { useGameDayFormatChoices } from '@/modules/games/hooks/useGameDayFormatChoices';
-import { DUPR_MAX, DUPR_MIN } from '@/modules/rating/domain/duprScale';
+import { arenaGameDaySports, normalizeArenaGameDayInput } from '@/modules/games/domain/arenaGameDay';
+import { dayLevelScale } from '@/modules/games/domain/dayLevels';
+import { sportLabel, sportOf } from '@/core/domain/sports';
+import { SportPicker } from '@/v2/components/sports/SportChips';
 import {
   V2Badge, V2Button, V2Field, V2Input, V2Surface, V2Textarea,
 } from '@/v2/ui/primitives';
@@ -55,11 +57,6 @@ const MODALIDADES = [
   { id: 'treino', label: tk('Treino') },
 ];
 
-/** Os degraus da régua: 2.0, 2.5, … 8.0. */
-const NIVEIS = Array.from(
-  { length: Math.round((DUPR_MAX - DUPR_MIN) / 0.5) + 1 },
-  (_, i) => DUPR_MIN + i * 0.5,
-);
 
 const SELECT = 'h-11 w-full rounded-2xl border border-gray-200 bg-paper-pure px-4 text-sm text-ink';
 
@@ -95,11 +92,12 @@ function Escolha({ ativo, onClick, titulo, descricao, selo }) {
   );
 }
 
-function NivelSelect({ id, value, onChange, placeholder }) {
+/** Os degraus do nível NO ESPORTE do jogo: 2.0 … 8.0 no pickleball, os nomes no outro. */
+function NivelSelect({ id, value, onChange, placeholder, steps }) {
   return (
     <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={SELECT}>
       <option value="">{placeholder}</option>
-      {NIVEIS.map((n) => <option key={n} value={n}>{formatLevel(n)}</option>)}
+      {steps.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
     </select>
   );
 }
@@ -110,7 +108,7 @@ function estadoInicial(slot, gameDay) {
   if (!slot) {
     return {
       date: '', start: '19:00', end: '21:00', court_ids: [], total_spots: 8, format: 'duplas',
-      price: '', min_level: '', max_level: '', notes: '', title: '',
+      price: '', min_level: '', max_level: '', notes: '', title: '', sport: '',
       game_format: GAME_DAY_FORMAT.AMERICANO, manage_mode: GAME_DAY_MANAGE_MODE.OWNER_ONLY,
     };
   }
@@ -125,6 +123,8 @@ function estadoInicial(slot, gameDay) {
     min_level: vazioSe(slot.min_level),
     max_level: vazioSe(slot.max_level),
     notes: slot.notes || '',
+    // Ao editar, o esporte é o que o dia já tem; a vaga antiga (sem dia) deriva das quadras.
+    sport: gameDay ? sportOf(gameDay) : '',
     title: gameDay?.title && gameDay.title !== OPEN_MATCH_DEFAULT_TITLE ? gameDay.title : '',
     game_format: gameDay?.format || slot.game_format || GAME_DAY_FORMAT.AMERICANO,
     manage_mode: gameDay?.manage_mode === GAME_DAY_MANAGE_MODE.PARTICIPANTS
@@ -162,15 +162,34 @@ export default function OpenMatchForm({
   // ("Criar o dia de jogo"), do formato que a própria vaga guardou.
   const formatos = useGameDayFormatChoices({ current: gameDay?.format || slot?.game_format || null });
 
+  // O esporte do jogo (docs/62 §5E): um dos que TODAS as quadras marcadas
+  // recebem. O escolhido vale enquanto couber nelas; senão, o que elas dão.
+  const esportes = arenaGameDaySports(form.court_ids.map((id) => ({ court_id: id })), courts);
   const numeroOuNulo = (v) => (v === '' || v == null ? null : Number(v));
   const entrada = () => ({
     ...form,
+    sport: esportes.includes(form.sport) ? form.sport : undefined,
     total_spots: Number(form.total_spots) || 0,
     price: numeroOuNulo(form.price),
     min_level: numeroOuNulo(form.min_level),
     max_level: numeroOuNulo(form.max_level),
   });
   const previa = normalizeOpenMatchInput(entrada(), { courts, formats: formatos });
+  // A MESMA conta que o serviço faz para o dia de jogo: o esporte que vai valer.
+  const dia = normalizeArenaGameDayInput(previa.gameDay, { courts });
+  const esporte = sportOf(dia.value);
+  const escala = dayLevelScale(dia.value);
+  // Trocou o esporte, a faixa de nível (que era do outro) deixa de valer.
+  const esporteAnterior = useRef(esporte);
+  useEffect(() => {
+    if (esporteAnterior.current === esporte) return;
+    esporteAnterior.current = esporte;
+    setForm((f) => ({ ...f, min_level: '', max_level: '' }));
+  }, [esporte]);
+
+  const hintNivel = escala.sport
+    ? t('{termo} de {esporte}', { termo: escala.term, esporte: sportLabel(esporte) })
+    : t('Régua 2.0–8.0');
 
   const alternarQuadra = (id) => set({
     court_ids: form.court_ids.includes(id)
@@ -184,8 +203,8 @@ export default function OpenMatchForm({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!previa.valid) {
-      toast.error(Object.values(previa.errors)[0]);
+    if (!previa.valid || dia.errors.sport) {
+      toast.error(Object.values(previa.errors)[0] || dia.errors.sport);
       return;
     }
     const ctx = { courts, formats: formatos, bookings: Array.isArray(bookings) ? bookings : null };
@@ -265,6 +284,18 @@ export default function OpenMatchForm({
                 })}
               </div>
             )}
+            {dia.errors.sport && form.court_ids.length > 0 && (
+              <p className="mt-2 flex gap-1.5 text-xs text-amber-800" role="alert">
+                <Info className="mt-px h-3.5 w-3.5 shrink-0" /> {dia.errors.sport}
+              </p>
+            )}
+            {esportes.length > 1 && (
+              <div className="mt-3">
+                <p className="text-sm font-semibold text-ink">{t('Esporte')}</p>
+                <SportPicker multiple={false} options={esportes} value={esporte}
+                  onChange={(id) => set({ sport: id })} label={t('Esporte do jogo aberto')} />
+              </div>
+            )}
             {poucasQuadras && (
               <p className="mt-2 flex gap-1.5 text-xs text-amber-800">
                 <Info className="mt-px h-3.5 w-3.5 shrink-0" />
@@ -337,15 +368,17 @@ export default function OpenMatchForm({
             </V2Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <V2Field label={t('Nível mínimo')} htmlFor="om-min" hint={t('Régua 2.0–8.0')}>
-              <NivelSelect id="om-min" value={form.min_level} onChange={(v) => set({ min_level: v })} placeholder={t('Qualquer')} />
+            <V2Field label={t('Nível mínimo')} htmlFor="om-min" hint={hintNivel}>
+              <NivelSelect id="om-min" steps={escala.steps} value={form.min_level} onChange={(v) => set({ min_level: v })} placeholder={t('Qualquer')} />
             </V2Field>
-            <V2Field label={t('Nível máximo')} htmlFor="om-max" hint={t('Régua 2.0–8.0')}>
-              <NivelSelect id="om-max" value={form.max_level} onChange={(v) => set({ max_level: v })} placeholder={t('Qualquer')} />
+            <V2Field label={t('Nível máximo')} htmlFor="om-max" hint={hintNivel}>
+              <NivelSelect id="om-max" steps={escala.steps} value={form.max_level} onChange={(v) => set({ max_level: v })} placeholder={t('Qualquer')} />
             </V2Field>
           </div>
           <p className="text-xs text-gray-500">
-            {t('Atletas sem nível na plataforma também podem entrar — ela nunca inventa um nível.')}
+            {escala.sport
+              ? t('Vale o nível que cada atleta declarou em {esporte}. Quem ainda não declarou também pode entrar.', { esporte: sportLabel(esporte) })
+              : t('Atletas sem nível na plataforma também podem entrar — ela nunca inventa um nível.')}
           </p>
         </Secao>
 
@@ -362,6 +395,7 @@ export default function OpenMatchForm({
               {mode === 'edit' ? t('Fica um dia de jogo em') : t('Vira um dia de jogo em')} <strong>{t(openMatchFormatLabel(previa.gameDay.format))}</strong>,{' '}
               {tn(previa.gameDay.arena_slots.length, 'em {n} quadra', 'em {n} quadras')},
               {' '}{t('para até')} <strong>{t('{n} atletas', { n: previa.slot.total_spots })}</strong>{t(', em {data} das {inicio} às {fim}.', { data: formatDateShortBR(previa.slot.date), inicio: previa.slot.start, fim: previa.slot.end })}
+              {escala.sport && ` ${t('Esporte: {esporte}.', { esporte: sportLabel(esporte) })}`}
               {!formatHasScores(previa.gameDay.format) && ` ${t('No Play não há placar, então este jogo não alimenta ranking.')}`}
             </span>
           </p>

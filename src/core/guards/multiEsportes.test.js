@@ -142,3 +142,31 @@ describe('o nível do esporte no dia de jogo (etapa 4, docs/62 §5D)', () => {
     expect(semDia, `passe o dia: fetchUnifiedLevelsByParticipant(participantes, gameDay):\n  ${semDia.join('\n  ')}`).toEqual([]);
   });
 });
+
+describe('jogo aberto da arena e "Encontrar jogadores" por esporte (etapa 4, docs/62 §5E)', () => {
+  // A vaga de outro esporte confere o nível DAQUELE esporte. A porta por onde o
+  // nível de pickleball voltaria, sem erro: uma tela de vaga pedir o nível da
+  // régua única direto, em vez do nível pelo esporte da vaga.
+  it('⭐ tela de jogo aberto e o "Jogar" pedem o nível por useMyLevelFor, nunca useMyUnifiedLevel direto', () => {
+    const daVaga = (c) => /^src\/v2\/components\/arenas\/openMatch\//.test(c) || /usePlayDiscovery\.js$/.test(c);
+    const quem = fontes.filter((c) => daVaga(c) && /useMyUnifiedLevel/.test(semComentarios(ler(c))));
+    expect(quem, `use useMyLevelFor() (rating/hooks/useMyLevelFor.js):\n  ${quem.join('\n  ')}`).toEqual([]);
+  });
+
+  it('a vitrine grava o esporte só por sportField/sportPatch (pickleball não grava nada)', () => {
+    const svc = semComentarios(ler('src/modules/arenas/services/openMatchService.js'));
+    expect(svc).toMatch(/\.\.\.sportField\(dia\.value\.sport\)/);
+    expect(svc).toMatch(/\.\.\.sportPatch\(dia\.value\.sport\)/);
+  });
+
+  it('o dia de jogo que troca de esporte leva a vitrine junto e derruba a faixa de nível dela', () => {
+    const svc = semComentarios(ler('src/modules/games/services/gameDayService.js'));
+    expect(svc).toMatch(/trocouEsporte \? \{ sport: editable\.sport, min_level: null, max_level: null \}/);
+  });
+
+  it('"Encontrar jogadores" de outro esporte não lê ranking nem rating de pickleball', () => {
+    const tela = semComentarios(ler('src/v2/components/sports/SportPlayersFinder.jsx'));
+    expect(tela).not.toMatch(/useNationalRanking|useDuprMode|useMyUnifiedLevel|\.rating\b|dupr/i);
+    expect(semComentarios(ler('src/modules/athletes/domain/sportPlayers.js'))).not.toMatch(/rating|dupr|\.level\b/i);
+  });
+});

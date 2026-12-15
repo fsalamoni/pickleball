@@ -309,9 +309,14 @@ export async function updateGameDay(id, patch, actor) {
   // nunca pediu. (Ele tem serviço próprio: `arenaGameDayService`.)
   if (current.arena_id) {
     // O jogo aberto mostra o formato na vitrine (Onda CA): troca aqui, troca lá.
-    if (current.open_slot_id && 'format' in editable) {
+    // …e o esporte: trocou no dia, troca na vitrine — e a faixa de nível dela
+    // (do esporte anterior) deixa de valer (docs/62 §5E).
+    const trocouEsporte = 'sport' in editable && sportOf(editable) !== sportOf(current);
+    if (current.open_slot_id && ('format' in editable || trocouEsporte)) {
       await updateDoc(doc(db, COL_OPEN_SLOTS, current.open_slot_id), {
-        game_format: editable.format, updated_at: serverTimestamp(),
+        ...('format' in editable ? { game_format: editable.format } : {}),
+        ...(trocouEsporte ? { sport: editable.sport, min_level: null, max_level: null } : {}),
+        updated_at: serverTimestamp(),
       }).catch(() => {});
     }
     await createAuditLog({ action: 'game_day_updated', actor, details: { game_day_id: id } });

@@ -22,11 +22,12 @@ import { ArrowRight, Info, Trophy, Users } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useOpenSlot, useUserWaitlist } from '@/modules/arenas/hooks/useArenaV3';
 import { useGameDayParticipants } from '@/modules/games/hooks/useGameDays';
-import { useMyUnifiedLevel } from '@/modules/rating/hooks/useMyUnifiedLevel';
+import { useMyLevelFor } from '@/modules/rating/hooks/useMyLevelFor';
 import { useArenaModules } from '@/modules/arenas/hooks/useArenaModules';
 import { ARENA_MODULE_ID } from '@/modules/arenas/domain/modules';
 import { formatHasScores } from '@/modules/clubs/domain/gameDayFormats';
-import { formatLevel, slotLevelRangeLabel, slotLevelFit } from '@/modules/arenas/domain/openMatch';
+import { slotLevelRangeLabel, slotLevelFit } from '@/modules/arenas/domain/openMatch';
+import { dayLevelScale } from '@/modules/games/domain/dayLevels';
 import { OPEN_SLOT_FORMAT_LABEL, slotActionState } from '@/modules/arenas/domain/openMatchView';
 import { linkedOccupancy } from '@/modules/arenas/domain/openMatchGameDay';
 import { formatPrice } from '@/modules/arenas/domain/pricing';
@@ -41,7 +42,7 @@ export default function OpenMatchGameDayPanel({ gameDay, className = '' }) {
   const slotQ = useOpenSlot(slotId);
   const { data: participants } = useGameDayParticipants(slotId ? gameDay.id : null);
   const { data: minhaFila = [] } = useUserWaitlist();
-  const { level } = useMyUnifiedLevel();
+  const { levelFor } = useMyLevelFor();
   const acoes = useOpenSlotActions();
   // O ranking da casa (Onda CB): o jogo aberto com placar soma pontos nele.
   const { isOn: moduloLigado } = useArenaModules(slotId ? gameDay.arena_id : null);
@@ -72,9 +73,12 @@ export default function OpenMatchGameDayPanel({ gameDay, className = '' }) {
   const cancelado = slot.status === 'cancelled';
   // Os convidados da arena ocupam lugar: a conta do botão usa a ocupação real.
   const slotEfetivo = { ...slot, participants: undefined, filled_spots: occ.usados };
-  const { estado, motivo } = slotActionState(slotEfetivo, { jaEstou, naFila, level });
-  const faixa = slotLevelRangeLabel(slot);
-  const encaixe = slotLevelFit(slot, level);
+  // O nível é o do ESPORTE da vaga, dito com os nomes dele (docs/62 §5E).
+  const fmt = dayLevelScale(slot).label;
+  const level = levelFor(slot);
+  const { estado, motivo } = slotActionState(slotEfetivo, { jaEstou, naFila, level, fmt });
+  const faixa = slotLevelRangeLabel(slot, fmt);
+  const encaixe = slotLevelFit(slot, level, fmt);
 
   return (
     <V2Surface className={className}>
@@ -115,7 +119,7 @@ export default function OpenMatchGameDayPanel({ gameDay, className = '' }) {
               <span>
                 {t('Nível')} <strong>{faixa}</strong>
                 {Number.isFinite(level)
-                  ? ` · ${t('o seu é {nivel}', { nivel: formatLevel(level) })}`
+                  ? ` · ${t('o seu é {nivel}', { nivel: fmt(level) })}`
                   : ` · ${t('ainda não temos o seu nível, então você pode entrar')}`}
                 {!encaixe.ok && ` — ${t('fora da faixa deste jogo.')}`}
               </span>

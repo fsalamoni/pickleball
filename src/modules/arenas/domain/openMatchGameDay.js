@@ -165,6 +165,8 @@ export function normalizeOpenMatchInput(input = {}, { courts = [], formats = OPE
     notes: base.value.notes || '',
     format,
     manage_mode: manageMode,
+    // O esporte pedido; sem pedido, o dia deriva das quadras (docs/62 §5E).
+    sport: input.sport,
     // No jogo aberto a lista é UMA para o dia inteiro — a arena distribui as
     // quadras pelo formato, e o teto é o número de vagas da vitrine.
     signup_mode: ARENA_SIGNUP_MODE.DAY,

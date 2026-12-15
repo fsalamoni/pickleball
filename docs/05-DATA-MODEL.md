@@ -1718,6 +1718,10 @@ e sem `queue_removed`. É exatamente esse conjunto que vira o CSV.
     ligam a vitrine ao dia de jogo; `arena_open_slots.court_ids[]` (o jogo pode
     rodar em mais de uma quadra; `court_id` segue com a primeira) e
     `arena_open_slots.game_format` (cópia do formato do dia, para a vitrine).
+    `arena_open_slots.sport?` (2026-12-15, multi esportes etapa 4): cópia do
+    esporte do dia; só existe quando não é pickleball, e nesse caso
+    `min_level`/`max_level` são números dos níveis daquele esporte
+    (`docs/62-MULTI-ESPORTES.md` §5E).
     Ausentes, a vaga antiga segue como sempre. Entrar/sair grava a vitrine, o
     participante e `member_uids` num LOTE só, cada escrita pela regra de "só a
     si mesmo" que já existia — **nenhuma regra nova**. A vaga ligada não deriva

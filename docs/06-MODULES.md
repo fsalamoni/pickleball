@@ -244,8 +244,11 @@ Perfis públicos pesquisáveis, privacidade, exportação de dados do titular,
   nas listas e filtro por esporte no "Jogar". Só o dia de pickleball vai ao
   ranking da plataforma, ao DUPR e ao controle de linhas. Em dia de outro
   esporte o sorteio e os grupos do Play usam o nível declarado naquele esporte
-  (`dayLevelScale`, `fetchUnifiedLevelsByParticipant(participantes, dia)`). Ver
-  `docs/62-MULTI-ESPORTES.md` §5C e §5D.
+  (`dayLevelScale`, `fetchUnifiedLevelsByParticipant(participantes, dia)`). O
+  jogo aberto da arena diz o esporte e confere a faixa pelo nível dele
+  (`arena_open_slots.sport`, `useMyLevelFor`), e "Encontrar jogadores" tem o
+  seletor de esporte (`SportPlayersFinder`, `sportPlayers`). Ver
+  `docs/62-MULTI-ESPORTES.md` §5C, §5D e §5E.
 
 ### chat/ — mensagens
 Conversas 1:1 e em grupo; gera avisos de mensagem e convite.

@@ -46,6 +46,9 @@ import {
 import { OPEN_SLOT_FORMAT_LABEL, waitlistBySlot } from '@/modules/arenas/domain/openMatchView';
 import { isLinkedOpenSlot, openMatchFormatLabel } from '@/modules/arenas/domain/openMatchGameDay';
 import { formatSlotLabel, todayISO } from '@/modules/arenas/domain/calendar';
+import { dayLevelScale } from '@/modules/games/domain/dayLevels';
+import { sportOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 import { formatPrice } from '@/modules/arenas/domain/pricing';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import {
@@ -81,7 +84,7 @@ function VagaCard({ slot, onCancel, onDelete, onEdit, onLink, pessoas = [], fila
   const inscritos = (slot.participants || []).length;
   const total = slot.total_spots || 0;
   const pct = total > 0 ? Math.round((inscritos / total) * 100) : 0;
-  const faixa = slotLevelRangeLabel(slot);
+  const faixa = slotLevelRangeLabel(slot, dayLevelScale(slot).label);
   const cancelada = slot.status === 'cancelled';
 
   const tom = cancelada ? 'red'
@@ -102,7 +105,9 @@ function VagaCard({ slot, onCancel, onDelete, onEdit, onLink, pessoas = [], fila
     <div className={`rounded-2xl border p-4 ${cancelada ? 'border-gray-100 bg-paper opacity-70' : 'border-gray-100 bg-paper-pure'}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-display text-base font-bold text-ink">{formatSlotLabel(slot)}</p>
+          <p className="flex flex-wrap items-center gap-2 font-display text-base font-bold text-ink">
+            {formatSlotLabel(slot)} <SportBadges sports={[sportOf(slot)]} />
+          </p>
           <p className="mt-0.5 text-xs text-gray-500">
             {slot.court || t('Sem quadra definida')}
             {slot.format ? ` · ${t(FORMATO_LABEL[slot.format] || slot.format)}` : ''}
