@@ -36,7 +36,7 @@ import {
   buildCourts,
 } from '@/modules/tournament/domain/scheduling';
 import { normalizePhases, validatePhases, defaultPhase, hasSingleGroupStage } from '@/modules/tournament/domain/phases';
-import { formatScoringSummary } from '@/modules/tournament/domain/scoring';
+import { formatScoringSummary, resolveStageScoringConfig } from '@/modules/tournament/domain/scoring';
 import StageExplanation from '@/modules/tournament/components/StageExplanation';
 import PhasesEditor from '@/modules/tournament/components/PhasesEditor';
 import TeamModalityConfig, { defaultTeamConfig } from '@/v2/components/tournament/TeamModalityConfig';
@@ -489,6 +489,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
           {multiPhaseEnabled ? (
             <PhasesEditor
               tournament={tournament}
+              sport={esporte}
               format={form.format}
               phases={form.phases}
               onChange={(phases) => set('phases', phases)}
@@ -664,7 +665,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {m.stages.map((stage, index) => (
                           <V2Badge key={`${m.id}-${index}`} tone="neutral" className="px-2 py-0.5 text-2xs">
-                            {t('Fase')} {index + 1}: {formatScoringSummary(stage.scoring_override || {})}
+                            {t('Fase')} {index + 1}: {formatScoringSummary(resolveStageScoringConfig(m, tournament, index))}
                           </V2Badge>
                         ))}
                       </div>

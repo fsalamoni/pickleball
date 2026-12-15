@@ -219,6 +219,12 @@ Básicos: `type`, `name`, `scoring_override`, `division_mode`, `group_count`,
 `max_per_group`, `seed_count`, `qualifiers_per_group`, `qualifier_mode`,
 `feed_mode`, `merge_size`, `pairing_mode`, `bracket_seeding`, `third_place`.
 
+`scoring_override` guarda `target_score` e `sets_per_match` (pickleball) e,
+numa modalidade de outro esporte, os opcionais `format` e `deuce`: o formato
+do placar do esporte NAQUELA fase, com os ids de `core/domain/sportScoring.js`
+(ausente = padrão de torneio do esporte). Leia só por
+`resolveStageScoringConfig`/`phaseSportScoring` (`docs/62` §5J).
+
 Configuração avançada do admin do torneio (**todos opcionais**, Onda AT):
 
 | Campo | Padrão | O que faz |
@@ -277,6 +283,9 @@ pickleball deixam o jogo de outro esporte de fora sem ler a modalidade
 opcional `sport`, que diz de que esporte são `player_a_level`/`player_b_level`
 (`docs/62` §5I); numa modalidade de outro esporte `skill_level` guarda um
 nível daquele esporte ou `open`.
+Em `games[]` (as parciais do jogo, `{ a, b }`), o opcional `mtb: true` marca
+a parcial que foi match tie-break num jogo de outro esporte: ela vale um set
+e um game em toda soma (`gamesTotal`, `docs/62` §5J).
 Opcional `exception` (só no jogo de complemento do Americano com exceção,
 flag `format_exceptions`): `{ kind: 'americano_complement', pair: [id, id],
 borrowed: [id, id], opponents, count }` — ver `docs/61-SUGESTAO-E-EXCECOES.md` §5.

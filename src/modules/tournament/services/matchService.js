@@ -21,7 +21,7 @@ import { db } from '@/core/config/firebase';
 import { createAuditLog } from '@/core/services/auditService';
 import { MATCH_STATUS } from '../domain/constants.js';
 import { canDiscardStageMatches } from '../domain/drawSafety.js';
-import { getMatchResult } from '../domain/scoring.js';
+import { getMatchResult, stampGames } from '../domain/scoring.js';
 import { normalizeWoReason } from '@/modules/rating/domain/walkoverPolicy.js';
 import { assignSchedule, remapMatchCourts } from '../domain/scheduling.js';
 import {
@@ -499,7 +499,7 @@ export async function advanceBracketAfterResult(matchId, actor) {
 
 export async function recordMatchResult(matchId, payload, scoringConfig, actor) {
   const updates = {
-    games: payload.games || [],
+    games: stampGames(payload.games || [], scoringConfig),
     walkover: payload.walkover || null,
     // Motivo do W.O. (docs/18 §12): o fato; a regra do admin decide quanto vale.
     wo_reason: payload.walkover ? normalizeWoReason(payload.wo_reason) : null,

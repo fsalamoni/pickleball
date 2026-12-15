@@ -13,10 +13,22 @@
  *  - Em regras CBP, o "rally scoring" é uma variante: ponto a cada bola jogada.
  *    Em regras USAP tradicionais, só pontua quem sacou.
  *    Para fins de pontuação no torneio, só o placar final do game importa.
+ *
+ * MODALIDADE DE OUTRO ESPORTE (multi esportes, etapa 6 — docs/62 §5J): o placar
+ * é o do esporte. `resolveStageScoringConfig` devolve a configuração com
+ * `sport_scoring` (o formato da fase, de `core/domain/sportScoring.js`) e todo
+ * o motor passa a segui-lo: quantas parciais, o nome delas, o match tie-break
+ * valendo UM set e UM game. Ali vence a parcial quem fez mais; o que foge do
+ * formato é AVISADO na tela (`gameIssue`), nunca barrado — como no dia de
+ * jogo. No pickleball nada muda.
  */
 
-import { RULESET, TARGET_SCORE, MATCH_STATUS } from './constants.js';
+import { RULESET, RULESET_LABELS, TARGET_SCORE, MATCH_STATUS } from './constants.js';
 import { t } from '@/core/i18n';
+import { sportField, sportOf } from '@/core/domain/sports';
+import {
+  SCORE_UNIT, isMatchTiebreak, scoringOf, scoringSummary, setIssue,
+} from '@/core/domain/sportScoring';
 
 /** Configuração padrão de pontuação do torneio. */
 export const DEFAULT_SCORING_CONFIG = Object.freeze({
@@ -46,6 +58,8 @@ export const DEFAULT_SCORING_CONFIG = Object.freeze({
 export function normalizeScoringConfig(config) {
   const cfg = { ...DEFAULT_SCORING_CONFIG, ...(config || {}) };
   cfg.points = { ...DEFAULT_SCORING_CONFIG.points, ...(config?.points || {}) };
+  // Outro esporte: os números do pickleball (11/15/21, 1/3/5 sets) não valem.
+  if (cfg.sport_scoring?.custom) return cfg;
   if (!Object.values(TARGET_SCORE).includes(cfg.target_score)) {
     cfg.target_score = TARGET_SCORE.ELEVEN;
   }
@@ -85,7 +99,22 @@ export function normalizeStageScoringOverride(config) {
   return {
     target_score: cfg.target_score,
     sets_per_match: cfg.sets_per_match,
+    // O formato do esporte da modalidade (ids do catálogo; quem lê confere).
+    ...(config?.format ? { format: String(config.format) } : {}),
+    ...(config?.deuce ? { deuce: String(config.deuce) } : {}),
   };
+}
+
+/**
+ * O placar do ESPORTE numa fase (`null` no pickleball). O formato é o da
+ * própria fase — nunca herdado de outra —, e sem ele vale o padrão de torneio
+ * do esporte.
+ * @param {string|null|undefined} sport
+ * @param {object|null|undefined} phase
+ */
+export function phaseSportScoring(sport, phase) {
+  const sc = scoringOf({ ...sportField(sport), scoring: phase?.scoring_override }, 'tour');
+  return sc.custom ? sc : null;
 }
 
 /**
@@ -99,13 +128,18 @@ export function resolveStageScoringConfig(modality, tournament, stageIndex = 0) 
   const stages = Array.isArray(modality?.stages) ? modality.stages : [];
   const normalizedStageIndex = Math.max(0, Number(stageIndex) || 0);
   const stage = stages[normalizedStageIndex] || null;
-  return normalizeScoringConfig(
+  const cfg = normalizeScoringConfig(
     mergeScoringLayers([
       tournament?.scoring,
       modality?.scoring_override,
       stage?.scoring_override,
     ]),
   );
+  const sc = phaseSportScoring(sportOf(modality), stage);
+  if (!sc) return cfg;
+  return {
+    ...cfg, sport_scoring: sc, sets_per_match: sc.bestOf, target_score: sc.to, max_score_cap: sc.cap, win_by_two: true,
+  };
 }
 
 export function formatSetsPerMatchLabel(setsPerMatch) {
@@ -115,7 +149,19 @@ export function formatSetsPerMatchLabel(setsPerMatch) {
 
 export function formatScoringSummary(config) {
   const cfg = normalizeScoringConfig(config);
+  if (cfg.sport_scoring) return scoringSummary(cfg.sport_scoring);
   return t('{target_score} pontos · {sets_per_match}', { target_score: cfg.target_score, sets_per_match: formatSetsPerMatchLabel(cfg.sets_per_match) });
+}
+
+/**
+ * A linha que resume a fase para quem lê: "Regras · pontuação". Em modalidade
+ * de outro esporte sai só o formato do placar — as regras brasileiras e
+ * americanas são do pickleball.
+ */
+export function phaseScoringLine(config) {
+  const cfg = normalizeScoringConfig(config);
+  if (cfg.sport_scoring) return formatScoringSummary(cfg);
+  return `${RULESET_LABELS[cfg.ruleset] || cfg.ruleset} · ${formatScoringSummary(cfg)}`;
 }
 
 /**
@@ -130,6 +176,10 @@ export function getGameWinner(game, config) {
   const b = Number(game?.b ?? 0);
   if (!Number.isFinite(a) || !Number.isFinite(b) || a < 0 || b < 0) {
     return { winner: null, valid: false, reason: t('Placar inválido.') };
+  }
+  if (cfg.sport_scoring) {
+    if (a === b) return { winner: null, valid: false, reason: t('A parcial precisa de um vencedor.') };
+    return { winner: a > b ? 'a' : 'b', valid: true };
   }
   if (a === b) return { winner: null, valid: false, reason: t('Empate não permitido em pickleball.') };
   const target = cfg.target_score;
@@ -195,12 +245,13 @@ export function getMatchResult(match, config) {
   let setsA = 0;
   let setsB = 0;
   let diff = 0;
-  const gameResults = games.map((g) => {
+  const gameResults = games.map((g, i) => {
     const res = getGameWinner(g, cfg);
     if (res.valid) {
       if (res.winner === 'a') setsA += 1;
       else if (res.winner === 'b') setsB += 1;
-      diff += (Number(g.a) || 0) - (Number(g.b) || 0);
+      const d = (Number(g.a) || 0) - (Number(g.b) || 0);
+      diff += g?.mtb || isMatchTiebreak(cfg.sport_scoring, i) ? Math.sign(d) : d;
     }
     return res;
   });
@@ -247,5 +298,53 @@ export function getMatchPoints(match, config) {
     sets_a: result.sets_a,
     sets_b: result.sets_b,
     points_diff: result.points_diff,
+  };
+}
+
+/**
+ * O que NÃO bate com o formato do esporte na parcial `index` — um aviso para a
+ * tela de lançamento, ou `null` (pickleball, em branco ou tudo certo).
+ */
+export function gameIssue(config, game, index) {
+  return setIssue(config?.sport_scoring, game, index);
+}
+
+/**
+ * As parciais como vão ser GRAVADAS: a que foi match tie-break leva
+ * `mtb: true` — vale UM set e UM game nas somas (docs/62 §5J), mesmo que
+ * tenham jogado o set inteiro por engano.
+ */
+export function stampGames(games, config) {
+  const sc = config?.sport_scoring;
+  if (!sc?.mtb) return games;
+  return games.map((g, i) => (isMatchTiebreak(sc, i) ? { ...g, mtb: true } : g));
+}
+
+/**
+ * O total de um lado nas parciais de um jogo (pontos, ou games no esporte de
+ * games e sets). É a ÚNICA soma: classificação, confronto direto, Mexicano e
+ * complemento passam por aqui, para o match tie-break valer um game em todas.
+ * @param {Array<{a:number,b:number,mtb?:boolean}>|null|undefined} games
+ * @param {'a'|'b'} side
+ */
+export function gamesTotal(games, side) {
+  const other = side === 'a' ? 'b' : 'a';
+  return (games || []).reduce((s, g) => {
+    const v = Number(g?.[side]) || 0;
+    return s + (g?.mtb ? Number(v > (Number(g?.[other]) || 0)) : v);
+  }, 0);
+}
+
+/**
+ * Os nomes das colunas da classificação. `sc` é o que a fase conta
+ * (`{ unit, piece }` do placar do esporte) ou `null` no pickleball.
+ */
+export function standingsWords(sc) {
+  const games = sc?.unit === SCORE_UNIT.GAMES;
+  return {
+    pieces: sc?.piece === 'game' ? t('Games') : t('Sets'),
+    pf: games ? t('GF') : t('PF'),
+    pc: games ? t('GC') : t('PC'),
+    note: games ? t('GF e GC são os games ganhos e perdidos. O match tie-break vale um set e um game.') : null,
   };
 }

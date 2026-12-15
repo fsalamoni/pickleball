@@ -18,7 +18,7 @@
  * (o ranking é por jogador, não por dupla).
  */
 
-import { getMatchResult } from './scoring.js';
+import { gamesTotal, getMatchResult } from './scoring.js';
 import { buildHeadToHead, rankByOfficialCriteria } from './tiebreak.js';
 
 function emptyStats(id) {
@@ -80,10 +80,10 @@ export function buildStandings(matches, participantIds, scoringConfig, options =
     // EQUIPES, a soma dos pontos de todas as etapas (gravada no confronto).
     const gamesForA = m.team_confrontation
       ? Number(m.points_a) || 0
-      : (m.games || []).reduce((s, g) => s + (Number(g?.a) || 0), 0);
+      : gamesTotal(m.games, 'a');
     const gamesForB = m.team_confrontation
       ? Number(m.points_b) || 0
-      : (m.games || []).reduce((s, g) => s + (Number(g?.b) || 0), 0);
+      : gamesTotal(m.games, 'b');
 
     idsA.forEach((id) => {
       let s = stats.get(id);
@@ -134,7 +134,7 @@ export function headToHeadFromMatches(matches, scoringConfig, options = {}) {
       if (!r.finished || !r.winner) return null;
       const pontos = (lado) => (m.team_confrontation
         ? Number(m[lado === 'a' ? 'points_a' : 'points_b']) || 0
-        : (m.games || []).reduce((soma, g) => soma + (Number(g?.[lado]) || 0), 0));
+        : gamesTotal(m.games, lado));
       return { winner: r.winner, pointsA: pontos('a'), pointsB: pontos('b') };
     },
   });

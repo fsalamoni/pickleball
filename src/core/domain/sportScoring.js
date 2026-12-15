@@ -12,6 +12,10 @@ import { SPORT, sportOf } from './sports.js';
  *    GAMES vencidos (6-4), com tie-break no empate e, se combinado, o set
  *    decisivo trocado por um match tie-break de 10 pontos.
  *
+ * No TORNEIO (etapa 6, docs/62 §5J) o formato é de cada FASE da modalidade
+ * (`stages[].scoring_override = { format, deuce }`) e o padrão é outro: a
+ * partida inteira do esporte (`tour`), não a partida curta do dia (`day`).
+ *
  * O jogo é gravado do MESMO jeito nas duas (`games/domain/gameSets.js`): com
  * uma parcial, `score_*` é o placar dela; com duas ou mais, `score_*` são as
  * parciais vencidas, `sets` o placar de cada uma e `points_*` o total (de
@@ -59,16 +63,17 @@ const STAR = { id: 'star', label: tk('Star point (até duas vantagens; depois, u
 
 /**
  * O placar de cada esporte que não é pickleball. `day` é o formato sugerido
- * para o DIA DE JOGO (partidas curtas, com rodízio); `piece` é como o esporte
- * chama a parcial; a primeira regra de `deuce` é a padrão.
+ * para o DIA DE JOGO (partidas curtas, com rodízio) e `tour` o do TORNEIO (a
+ * partida do regulamento do esporte); `piece` é como o esporte chama a
+ * parcial; a primeira regra de `deuce` é a padrão.
  */
 const SPORT_SCORING = Object.freeze({
-  [SPORT.TENNIS]: { formats: GAME_FORMATS, day: 'set1', piece: 'set', deuce: [AD, NOAD] },
-  [SPORT.PADEL]: { formats: GAME_FORMATS, day: 'set1', piece: 'set', deuce: [GOLDEN, AD, STAR] },
-  [SPORT.BEACH_TENNIS]: { formats: GAME_FORMATS, day: 'set1', piece: 'set', deuce: [NOAD] },
-  [SPORT.BADMINTON]: { formats: [pts(1, 21, 30), pts(3, 21, 30), pts(1, 15, 21), pts(3, 15, 21)], day: '1x21', piece: 'game' },
-  [SPORT.TABLE_TENNIS]: { formats: [pts(1, 11), pts(3, 11), pts(5, 11), pts(7, 11)], day: '3x11', piece: 'set' },
-  [SPORT.SQUASH]: { formats: [pts(1, 11), pts(3, 11), pts(5, 11)], day: '3x11', piece: 'game' },
+  [SPORT.TENNIS]: { formats: GAME_FORMATS, day: 'set1', tour: 'sets3', piece: 'set', deuce: [AD, NOAD] },
+  [SPORT.PADEL]: { formats: GAME_FORMATS, day: 'set1', tour: 'sets3', piece: 'set', deuce: [GOLDEN, AD, STAR] },
+  [SPORT.BEACH_TENNIS]: { formats: GAME_FORMATS, day: 'set1', tour: 'sets3_mtb', piece: 'set', deuce: [NOAD] },
+  [SPORT.BADMINTON]: { formats: [pts(1, 21, 30), pts(3, 21, 30), pts(1, 15, 21), pts(3, 15, 21)], day: '1x21', tour: '3x21', piece: 'game' },
+  [SPORT.TABLE_TENNIS]: { formats: [pts(1, 11), pts(3, 11), pts(5, 11), pts(7, 11)], day: '3x11', tour: '5x11', piece: 'set' },
+  [SPORT.SQUASH]: { formats: [pts(1, 11), pts(3, 11), pts(5, 11)], day: '3x11', tour: '5x11', piece: 'game' },
 });
 
 /** O placar de sempre (pickleball e todo documento sem esporte). */
@@ -97,24 +102,26 @@ export function scoringFormats(sport) {
 /**
  * As regras do 40 a 40 que o esporte oferece NAQUELE formato (`[]` quando não
  * há o que escolher: esporte de pontos, formato por pontos ou regra única).
+ * `base` é o padrão quando o formato não veio: `'day'` ou `'tour'`.
  */
-export function deuceChoices(sport, format) {
+export function deuceChoices(sport, format, base = 'day') {
   const cfg = SPORT_SCORING[sport];
-  const f = cfg?.formats.find((x) => x.id === format) || cfg?.formats.find((x) => x.id === cfg.day);
+  const f = cfg?.formats.find((x) => x.id === format) || cfg?.formats.find((x) => x.id === cfg[base]);
   if (!cfg?.deuce || f?.unit !== G) return [];
   return cfg.deuce.map((d) => ({ id: d.id, label: t(d.label) }));
 }
 
 /**
  * O placar que vale para um documento com `sport` e `scoring` (o dia de jogo).
- * Formato que não é do esporte (sobrou de uma troca) vale o padrão do esporte.
+ * Formato que não é do esporte (sobrou de uma troca) vale o padrão do esporte:
+ * o do dia de jogo, ou o do torneio com `base = 'tour'`.
  */
-export function scoringOf(doc) {
+export function scoringOf(doc, base = 'day') {
   const sport = sportOf(doc);
   const cfg = SPORT_SCORING[sport];
   if (!cfg) return { ...CLASSIC, sport };
   const gravado = doc?.scoring || {};
-  const f = cfg.formats.find((x) => x.id === gravado.format) || cfg.formats.find((x) => x.id === cfg.day);
+  const f = cfg.formats.find((x) => x.id === gravado.format) || cfg.formats.find((x) => x.id === cfg[base]);
   const regras = f.unit === G ? cfg.deuce || [] : [];
   const deuce = regras.find((d) => d.id === gravado.deuce) || regras[0] || null;
   return {
@@ -139,11 +146,11 @@ export function scoringOf(doc) {
  * O que gravar em `scoring` a partir do que a tela mandou: só ids do esporte;
  * sem nada válido (ou no pickleball), `null` — o campo sai do documento.
  */
-export function scoringPatch(sport, input) {
+export function scoringPatch(sport, input, base = 'day') {
   const cfg = SPORT_SCORING[sport];
   if (!cfg || !input) return null;
   const f = cfg.formats.find((x) => x.id === input.format);
-  const deuce = deuceChoices(sport, f?.id).find((d) => d.id === input.deuce);
+  const deuce = deuceChoices(sport, f?.id, base).find((d) => d.id === input.deuce);
   const out = { ...(f ? { format: f.id } : {}), ...(deuce ? { deuce: deuce.id } : {}) };
   return Object.keys(out).length ? out : null;
 }

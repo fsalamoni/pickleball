@@ -262,8 +262,10 @@ Perfis públicos pesquisáveis, privacidade, exportação de dados do titular,
   modalidade e o nível de cada inscrito são os do esporte dela
   (`tournament/domain/modalityLevel.js`, fonte única; a inscrição leva a cópia
   `tournament_registrations.sport`), e os cabeças do sorteio saem do nível
-  declarado naquele esporte. O placar do esporte no torneio ainda não existe.
-  Ver `docs/62` §5H e §5I.
+  declarado naquele esporte. O placar de cada fase segue o esporte (formato
+  por fase em `stages[].scoring_override.format`, fora do formato é aviso, o
+  match tie-break vale um set e um game, e a classificação mostra games onde
+  o esporte conta games). Ver `docs/62` §5H a §5J.
 
 ### chat/ — mensagens
 Conversas 1:1 e em grupo; gera avisos de mensagem e convite.

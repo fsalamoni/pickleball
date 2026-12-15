@@ -23,6 +23,7 @@
  */
 
 import { seededRng, shuffle } from './drawPrimitives.js';
+import { gamesTotal } from './scoring.js';
 import { t } from '@/core/i18n';
 
 const COURT_SIZE = 4;
@@ -61,8 +62,8 @@ export function mexicanoStandings(matches, playerIds) {
     const idsB = sideIds(m, 'b');
     [...idsA, ...idsB].forEach((id) => playedInRound.get(r).add(id));
 
-    const ptsA = (m.games || []).reduce((s, g) => s + (Number(g?.a) || 0), 0);
-    const ptsB = (m.games || []).reduce((s, g) => s + (Number(g?.b) || 0), 0);
+    const ptsA = gamesTotal(m.games, 'a');
+    const ptsB = gamesTotal(m.games, 'b');
     const finished = m.status === 'finished' || m.status === 'walkover';
     if (!finished) return;
     idsA.forEach((id) => points.set(id, (points.get(id) || 0) + ptsA));

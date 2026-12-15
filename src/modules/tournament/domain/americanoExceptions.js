@@ -28,7 +28,7 @@
  */
 import { t, tk } from '@/core/i18n';
 import { seededRng, shuffle } from './drawPrimitives.js';
-import { getMatchResult } from './scoring.js';
+import { gamesTotal, getMatchResult } from './scoring.js';
 import { MATCH_STATUS, TOURNAMENT_STAGE_TYPE } from './constants.js';
 
 export const EXCEPTION_KIND = Object.freeze({
@@ -482,7 +482,7 @@ export function complementSkip(matches, scoringConfig, countMode) {
     pular.get(m).add(String(id));
   };
   const resultado = (m) => getMatchResult(m, typeof scoringConfig === 'function' ? scoringConfig(m) : scoringConfig);
-  const pontos = (m, lado) => (m.games || []).reduce((s, g) => s + (Number(g?.[lado]) || 0), 0);
+  const pontos = (m, lado) => gamesTotal(m.games, lado);
 
   complementos.forEach((c) => {
     const modo = valido(COMPLEMENT_COUNT, countMode || c.exception?.count, COMPLEMENT_COUNT.DROP_WORST);

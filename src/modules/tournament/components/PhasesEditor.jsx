@@ -3,7 +3,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { formatSetsPerMatchLabel, formatScoringSummary, normalizeStageScoringOverride } from '@/modules/tournament/domain/scoring';
+import {
+  formatSetsPerMatchLabel, formatScoringSummary, normalizeStageScoringOverride, phaseSportScoring,
+} from '@/modules/tournament/domain/scoring';
+import { deuceChoices, scoringFormats } from '@/core/domain/sportScoring';
 import { Plus, Trash2, ArrowDown, Sparkles, Info, AlertTriangle, Users2, User } from 'lucide-react';
 import { CollapsibleSection } from '@/components/ui/collapsible-section';
 import {
@@ -113,10 +116,36 @@ function computePlayUnits(phases, format) {
   });
 }
 
+/** O formato de placar do esporte numa fase: formato e, se houver escolha, o 40 a 40. */
+function SportScoringFields({ id, sport, scoring, onChange }) {
+  const regras = deuceChoices(sport, scoring.format, 'tour');
+  const campo = 'w-full h-9 rounded-md border border-input bg-background px-2 text-sm mt-1';
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div>
+        <Label htmlFor={`${id}-formato`} className="text-xs">{t('Formato do placar')}</Label>
+        <select id={`${id}-formato`} className={campo} value={scoring.format} onChange={(e) => onChange({ format: e.target.value })}>
+          {scoringFormats(sport).map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+        </select>
+      </div>
+      {regras.length > 1 && (
+        <div>
+          <Label htmlFor={`${id}-40`} className="text-xs">{t('No 40 a 40')}</Label>
+          <select id={`${id}-40`} className={campo} value={scoring.deuce || ''} onChange={(e) => onChange({ deuce: e.target.value })}>
+            {regras.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+          </select>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Resumo de uma fase em linguagem simples (para o cabeçalho colapsado). */
-function phaseSummary(phase, index, phases) {
+function phaseSummary(phase, index, phases, sport) {
   const parts = [TOURNAMENT_STAGE_TYPE_LABELS[phase.type]];
-  if (phase.scoring_override) parts.push(formatScoringSummary(phase.scoring_override));
+  if (phase.scoring_override || phaseSportScoring(sport, phase)) {
+    parts.push(formatScoringSummary({ ...phase.scoring_override, sport_scoring: phaseSportScoring(sport, phase) }));
+  }
   if (isEtapas(phase.type)) {
     parts.push(tn(phase.etapa_count, '{n} etapa', '{n} etapas'));
     parts.push(t('grupos de {max_per_group}', { max_per_group: phase.max_per_group }));
@@ -173,7 +202,11 @@ function phaseIssues(phase, index, phases, format) {
  * a divisão em grupos, a classificação para a próxima fase e como alimenta a
  * fase seguinte. Cada opção traz uma explicação e avisos do que falta preencher.
  */
-export default function PhasesEditor({ phases, format, onChange, unit = 'atletas', tournament = null }) {
+/**
+ * `sport` é o esporte da modalidade: fora do pickleball, a "Pontuação da fase"
+ * vira o formato de placar do esporte (docs/62 §5J).
+ */
+export default function PhasesEditor({ phases, format, onChange, unit = 'atletas', tournament = null, sport = null }) {
   const DIVISION_HELP = divisionHelp(unit);
   // Americano em etapas: só se OFERECE com a flag. A fase que já está nele
   // continua com ele no seletor (flag tira a opção de escolher, não a de manter).
@@ -278,7 +311,7 @@ export default function PhasesEditor({ phases, format, onChange, unit = 'atletas
             className="border-gray-200 bg-paper/40"
             headerClassName="py-1.5"
             title={t('Fase {v1}', { v1: index + 1 })}
-            subtitle={phaseSummary(phase, index, normalized)}
+            subtitle={phaseSummary(phase, index, normalized, sport)}
             badges={(
               <>
                 <Badge variant="secondary" className="gap-1">
@@ -428,9 +461,19 @@ export default function PhasesEditor({ phases, format, onChange, unit = 'atletas
                 <div>
                   <div className="text-xs font-medium text-gray-600">{t('Pontuação da fase')}</div>
                   <p className="text-[11px] leading-snug text-gray-500 mt-1">
-                    {t('Cada fase pode ter sua própria configuração de pontos por game e sets por partida.')}
+                    {phaseSportScoring(sport, phase)
+                      ? t('Cada fase pode ter o seu formato de placar. O que for lançado fora dele é avisado, nunca barrado.')
+                      : t('Cada fase pode ter sua própria configuração de pontos por game e sets por partida.')}
                   </p>
                 </div>
+                {phaseSportScoring(sport, phase) ? (
+                  <SportScoringFields
+                    id={`fase-${index}`}
+                    sport={sport}
+                    scoring={phaseSportScoring(sport, phase)}
+                    onChange={(patch) => updateScoring(index, patch)}
+                  />
+                ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <Label className="text-xs">{t('Pontos por game')}</Label>
@@ -473,6 +516,7 @@ export default function PhasesEditor({ phases, format, onChange, unit = 'atletas
                     </div>
                   </div>
                 </div>
+                )}
               </div>
 
               {/* Classificação para a próxima fase (não aparece na última). */}

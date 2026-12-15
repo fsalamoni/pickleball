@@ -11,6 +11,7 @@ import { computeModalityRankingStructured } from '@/modules/tournament/services/
 import { MODALITY_FORMAT_LABELS } from '@/modules/tournament/domain/constants';
 import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
 import { normalizePhases } from '@/modules/tournament/domain/phases';
+import { standingsWords } from '@/modules/tournament/domain/scoring';
 import V2BracketTree from '@/v2/components/tournament/V2BracketTree';
 import TiebreakCaption from '@/v2/components/tournament/TiebreakCaption';
 import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
@@ -264,9 +265,9 @@ function PrintModality({ tournament, modality }) {
                         <th className="py-1 text-center" title={t('Partidas jogadas')}>{t('PJ')}</th>
                         <th className="py-1 text-center" title={t('Vitórias')}>V</th>
                         <th className="py-1 text-center" title={t('Derrotas')}>D</th>
-                        <th className="py-1 text-center">{t('Sets')}</th>
-                        <th className="py-1 text-center" title={t('Pontos a favor')}>{t('PF')}</th>
-                        <th className="py-1 text-center" title={t('Pontos contra')}>{t('PC')}</th>
+                        <th className="py-1 text-center">{standingsWords(phase.scoring).pieces}</th>
+                        <th className="py-1 text-center" title={standingsWords(phase.scoring).note ? undefined : t('Pontos a favor')}>{standingsWords(phase.scoring).pf}</th>
+                        <th className="py-1 text-center" title={standingsWords(phase.scoring).note ? undefined : t('Pontos contra')}>{standingsWords(phase.scoring).pc}</th>
                         <th className="py-1 text-right">{t('Saldo')}</th>
                       </tr>
                     </thead>
@@ -289,6 +290,9 @@ function PrintModality({ tournament, modality }) {
                       })}
                     </tbody>
                   </table>
+                  {standingsWords(phase.scoring).note && (
+                    <p className="mt-1 text-[11px] leading-4 text-gray-600">{standingsWords(phase.scoring).note}</p>
+                  )}
                   {!modality.team_config && (
                     <TiebreakNotes rows={group.rows} order={phase.tiebreakOrder} className="mt-1 rounded-none border-0 bg-transparent px-0 py-0 text-[11px] leading-4" />
                   )}

@@ -5,6 +5,7 @@ import {
   useAllModalityMatches, useModalities, useModalityRankingStructured, useRegistrations,
 } from '@/modules/tournament/hooks/useTournament';
 import { normalizePhases } from '@/modules/tournament/domain/phases';
+import { standingsWords } from '@/modules/tournament/domain/scoring';
 import { describeTiebreakOrder } from '@/core/domain/tiebreak';
 import { tournamentTiebreakSummary } from '@/modules/tournament/domain/tournamentTiebreak';
 import V2BracketTree from './V2BracketTree';
@@ -38,7 +39,8 @@ function RankStat({ label, value, strong, tone }) {
   );
 }
 
-function GroupRanking({ group, showName, isTeam = false, order = null }) {
+function GroupRanking({ group, showName, isTeam = false, order = null, scoring = null }) {
+  const palavras = standingsWords(scoring);
   return (
     <div>
       {showName && group.name && <div className="mb-1 text-xs font-bold text-ink">{group.name}</div>}
@@ -65,9 +67,9 @@ function GroupRanking({ group, showName, isTeam = false, order = null }) {
               <th className="px-3 py-2 text-center font-semibold">{t('PJ')}</th>
               <th className="px-3 py-2 text-center font-semibold" title={t('Vitórias')}>V</th>
               <th className="px-3 py-2 text-center font-semibold">D</th>
-              <th className="px-3 py-2 text-center font-semibold">{isTeam ? t('Etapas') : t('Sets')}</th>
-              <th className="px-3 py-2 text-center font-semibold">{t('PF')}</th>
-              <th className="px-3 py-2 text-center font-semibold">{t('PC')}</th>
+              <th className="px-3 py-2 text-center font-semibold">{isTeam ? t('Etapas') : palavras.pieces}</th>
+              <th className="px-3 py-2 text-center font-semibold">{palavras.pf}</th>
+              <th className="px-3 py-2 text-center font-semibold">{palavras.pc}</th>
               <th className="px-3 py-2 text-center font-semibold">{t('Saldo')}</th>
             </tr>
           </thead>
@@ -114,9 +116,9 @@ function GroupRanking({ group, showName, isTeam = false, order = null }) {
                 <RankStat label={t('PJ')} value={r.played} />
                 <RankStat label="V" value={r.wins} strong />
                 <RankStat label="D" value={r.losses} />
-                <RankStat label={isTeam ? t('Etapas') : t('Sets')} value={`${r.sets_won}–${r.sets_lost}`} />
-                <RankStat label={t('PF')} value={r.points_for} />
-                <RankStat label={t('PC')} value={r.points_against} />
+                <RankStat label={isTeam ? t('Etapas') : palavras.pieces} value={`${r.sets_won}–${r.sets_lost}`} />
+                <RankStat label={palavras.pf} value={r.points_for} />
+                <RankStat label={palavras.pc} value={r.points_against} />
                 <RankStat label={t('Saldo')} value={balance > 0 ? `+${balance}` : balance} tone={balance > 0 ? 'text-green-600' : balance < 0 ? 'text-red-500' : 'text-gray-700'} />
               </div>
             </div>
@@ -125,6 +127,7 @@ function GroupRanking({ group, showName, isTeam = false, order = null }) {
       </div>
 
       {!isTeam && <TiebreakNotes rows={group.rows} order={order} />}
+      {palavras.note && <p className="mt-1 text-xs text-gray-500">{palavras.note}</p>}
     </div>
   );
 }
@@ -179,6 +182,7 @@ export function V2ModalityRanking({ modality }) {
                     showName={phase.groups.length > 1 || Boolean(group.name)}
                     isTeam={isTeam}
                     order={phase.tiebreakOrder}
+                    scoring={phase.scoring}
                   />
                 ))}
               </div>

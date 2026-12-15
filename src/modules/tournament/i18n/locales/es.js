@@ -2134,4 +2134,10 @@ export default {
   "Com inscritos ou jogos, o esporte da modalidade não muda mais.": "Con inscritos o partidos, el deporte de la modalidad ya no cambia.",
   "Cada modalidade é de um esporte: o mesmo torneio pode ter categorias de esportes diferentes.": "Cada modalidad es de un deporte: el mismo torneo puede tener categorías de deportes distintos.",
   "Por enquanto, só as modalidades de pickleball vão para o ranking da plataforma e o DUPR, e têm o formato de equipes.": "Por ahora, solo las modalidades de pickleball van al ranking de la plataforma y al DUPR, y tienen el formato por equipos.",
+  "Formato do placar": "Formato del marcador",
+  "Cada fase pode ter o seu formato de placar. O que for lançado fora dele é avisado, nunca barrado.": "Cada fase puede tener su formato de marcador. Lo que se cargue fuera de él se avisa, nunca se bloquea.",
+  "A parcial precisa de um vencedor.": "Cada set o juego necesita un ganador.",
+  "GF": "JF",
+  "GC": "JC",
+  "GF e GC são os games ganhos e perdidos. O match tie-break vale um set e um game.": "JF y JC son los juegos ganados y perdidos. El match tie-break vale un set y un juego.",
 };
