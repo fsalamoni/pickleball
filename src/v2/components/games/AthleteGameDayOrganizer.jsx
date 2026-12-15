@@ -26,7 +26,7 @@ import { useGameDayRoles } from '@/modules/games/hooks/useGameDayRoles';
 import { useGameDayFormatChoices } from '@/modules/games/hooks/useGameDayFormatChoices';
 import { useAthletes } from '@/modules/athletes/hooks/useAthletes';
 import { suggestRounds, suggestSinglesRounds } from '@/modules/clubs/domain/gameDayDraw';
-import { GAME_KIND, gameKindOf, slotsForKind } from '@/modules/games/domain/gameKind';
+import { GAME_KIND, defaultKindOf, gameKindOf, slotsForKind } from '@/modules/games/domain/gameKind';
 import { GameKindBadge, GameKindToggle } from '@/v2/components/games/GameKindToggle';
 import GridScoreCell from '@/v2/components/games/GridScoreCell';
 import { splitGamesByResult } from '@/modules/clubs/domain/gameDayDrawMerge';
@@ -320,8 +320,9 @@ function GamesSection({ gameDay, participants, isOwner }) {
   const formatosDoSorteio = useGameDayFormatChoices({ current: gameDay.format || null, scope: 'draw' });
   const [drawOpen, setDrawOpen] = useState(false);
   // Simples ou duplas no sorteio (Onda CF). Só o Americano tem simples:
-  // Mexicano e Rei da Quadra são duplas por definição.
-  const [drawKind, setDrawKind] = useState(GAME_KIND.DOUBLES);
+  // Mexicano e Rei da Quadra são duplas por definição. Começa no padrão do
+  // esporte do dia (simples no tênis de mesa e no squash).
+  const [drawKind, setDrawKind] = useState(() => defaultKindOf(gameDay));
   const [replaceUnscored, setReplaceUnscored] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);

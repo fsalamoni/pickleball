@@ -75,6 +75,15 @@ export function playsOnTable(id) {
   return isSport(id) && SPORT_META[id].venue === 'table';
 }
 
+/**
+ * O esporte começa em SIMPLES? Tênis de mesa e squash são, antes de tudo,
+ * jogos de um contra um; nos outros o padrão é duplas. É só o ponto de
+ * partida: simples e duplas seguem disponíveis em todos.
+ */
+export function startsInSingles(id) {
+  return id === SPORT.TABLE_TENNIS || id === SPORT.SQUASH;
+}
+
 /** O esporte de um documento com campo `sport` (ausente = pickleball). */
 export function sportOf(doc) {
   const s = doc?.sport;

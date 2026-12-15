@@ -55,6 +55,8 @@ const {
   createManualAmericanoLiveGame, syncGameDayRankingIfPublished, createPlayRoundForFreeCourts,
 } = await import('./gameDayService.js');
 
+const { SPORT } = await import('@/core/domain/sports');
+
 const ACTOR = { uid: 'dono' };
 const snap = (arr) => ({ docs: arr.map((d) => ({ id: d.id, data: () => d })) });
 const pessoa = (id, i) => ({ id, name: id.toUpperCase(), user_id: `u_${id}`, available_since: 100 + i, available_tie: 0, created_at_ms: 1 });
@@ -194,5 +196,34 @@ describe('a mensagem de "falta gente" da rodada', () => {
   it('com uma quadra de simples livre, cita 2', async () => {
     h.dados.participants = [pessoa('a', 0)];
     await expect(createPlayRoundForFreeCourts('gd1', ACTOR, { courtKinds: { 2: 'singles' } })).rejects.toThrow(/mínimo 2/);
+  });
+});
+
+describe('⭐ o padrão do esporte do dia (multi esportes, etapa 5)', () => {
+  beforeEach(() => { h.dados.gameDay = { ...h.dados.gameDay, sport: SPORT.TABLE_TENNIS }; });
+
+  it('⭐ tênis de mesa: sem pedir tipo, a mesa nova começa em simples', async () => {
+    const r = await createNextPlayGame('gd1', ACTOR, { court: 1 });
+    expect(r.kind).toBe('singles');
+    expect(jogosGravados()[0].side_a).toHaveLength(1);
+  });
+
+  it('pedindo duplas, é duplas — o padrão é só o ponto de partida', async () => {
+    const r = await createNextPlayGame('gd1', ACTOR, { court: 1, kind: 'doubles' });
+    expect(r.kind).toBe('doubles');
+    expect(jogosGravados()[0].side_a).toHaveLength(2);
+  });
+
+  it('⭐ a rodada enche as mesas livres com simples, e a que a tela pôs em duplas fica em duplas', async () => {
+    await createPlayRoundForFreeCourts('gd1', ACTOR, { courtKinds: { 2: 'doubles' } });
+    const gravados = jogosGravados();
+    expect(gravados.find((g) => g.court === 1).kind).toBe('singles');
+    expect(gravados.find((g) => g.court === 2).kind).toBe('doubles');
+  });
+
+  it('Americano aprimorado: a próxima partida também começa em simples', async () => {
+    h.dados.gameDay = { ...h.dados.gameDay, format: 'americano_live' };
+    const r = await createNextAmericanoLiveGame('gd1', ACTOR, { court: 1 });
+    expect(r.kind).toBe('singles');
   });
 });

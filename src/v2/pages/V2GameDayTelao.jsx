@@ -786,7 +786,7 @@ export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
         return buildGroupedPlayView({
           participants: grupos.participants, games, courts: courtsDoDia, drawer: grupos.drawer,
           history: rodizioEquilibrado ? buildPlayHistory(games) : null,
-          courtKinds: courtKindsFromGames(games, courtsDoDia),
+          courtKinds: courtKindsFromGames(games, courtsDoDia, gameDay),
         });
       }
       const bruto = computePlayOrder({ participants, games });
@@ -795,10 +795,10 @@ export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
       // que alimenta a numeração e o destaque "entra a seguir".
       return applyPlayEntryOrder(bruto, {
         courts: courtsDoDia, games, history: buildPlayHistory(games),
-        courtKinds: courtKindsFromGames(games, courtsDoDia),
+        courtKinds: courtKindsFromGames(games, courtsDoDia, gameDay),
       });
     },
-    [board.isPlay, participants, games, rodizioEquilibrado, gameDay?.play_courts, comGrupos, grupos.participants, grupos.drawer],
+    [board.isPlay, participants, games, rodizioEquilibrado, gameDay, comGrupos, grupos.participants, grupos.drawer],
   );
   // Ranking do dia só existe onde há placar. O Play não grava resultado, então
   // nem calculamos: a lista viria vazia de qualquer jeito. O Americano
@@ -822,7 +822,7 @@ export default function V2GameDayTelao({ gameDayId: idDoEvento } = {}) {
   const quadras = Math.max(1, Number(gameDay?.play_courts) || 1);
   // SIMPLES × DUPLAS por quadra (Onda CF) — a mesma conta do painel: o tipo do
   // último jogo de cada quadra, com a escolha de quem organiza por cima.
-  const { tipos: tiposDasQuadras, definir: definirTipo, pedido: pedidoDoTipo } = useCourtKinds(games, quadras);
+  const { tipos: tiposDasQuadras, definir: definirTipo, pedido: pedidoDoTipo } = useCourtKinds(games, quadras, gameDay);
   const comSimples = hasSinglesCourt(tiposDasQuadras);
   // Quantos entram na PRÓXIMA partida: os da primeira quadra livre (ou da
   // quadra 1, com todas ocupadas) — 2 no simples, 4 nas duplas.

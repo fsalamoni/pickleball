@@ -1107,11 +1107,13 @@ function applySkipDecrement(batch, gdId, participants) {
 /**
  * O TIPO da partida que vai nascer numa quadra (Onda CF): o que quem organiza
  * escolheu agora ou, sem escolha, o tipo do último jogo daquela quadra — a
- * quadra "lembra". Quadra que nunca teve jogo é de duplas.
+ * quadra "lembra". Quadra que nunca teve jogo começa no padrão do esporte do
+ * dia (`defaultKindOf`) — a mesma conta da tela.
  */
-function kindForCourt(kind, games, court, courts) {
+function kindForCourt(kind, games, court, gd) {
   if (kind) return normalizeGameKind(kind);
-  return kindOfCourt(courtKindsFromGames(games, courts), court);
+  const quadras = Math.max(Number(gd.play_courts) || 1, Number(court) || 1);
+  return kindOfCourt(courtKindsFromGames(games, quadras, gd), court);
 }
 
 /**
@@ -1171,7 +1173,7 @@ export async function createNextPlayGame(gdId, actor, { court = null, kind = nul
     listGameDayParticipants(gdId), listGameDayGames(gdId),
   ]);
   const targetCourt = quadraParaPartida(court, gd, games);
-  const tipo = kindForCourt(kind, games, targetCourt, gd.play_courts || 1);
+  const tipo = kindForCourt(kind, games, targetCourt, gd);
   const vagas = slotsForKind(tipo);
 
   // RODÍZIO EQUILIBRADO (flag `play_smart_rotation`, padrão DESLIGADA) e GRUPOS
@@ -1337,7 +1339,7 @@ export async function createPlayRoundForFreeCourts(gdId, actor, { courtKinds = n
 
   // O tipo de cada quadra: o que a tela escolheu agora por cima do que cada
   // quadra já era (o último jogo dela). É a MESMA conta da previsão da tela.
-  const tipos = mergeCourtKinds(courtKindsFromGames(games, totalCourts), courtKinds);
+  const tipos = mergeCourtKinds(courtKindsFromGames(games, totalCourts, gd), courtKinds);
   const sorteador = grupos
     ? makeGroupsDrawer(grupos, { games, participants, courtGroups: courtGroups || {} })
     : null;
@@ -2200,7 +2202,7 @@ export async function createNextAmericanoLiveGame(gdId, actor, { court = null, k
   // terciário de equilíbrio de força.
   const niveis = await fetchUnifiedLevelsByParticipant(participants, gd).catch(() => ({}));
 
-  const tipo = kindForCourt(kind, games, targetCourt, gd.play_courts || 1);
+  const tipo = kindForCourt(kind, games, targetCourt, gd);
   const escolha = drawNextAmericanoLiveMatch(order, { games, levels: niveis, kind: tipo });
   if (!escolha) throw new Error(faltaGente(tipo, 'a próxima partida'));
 
@@ -2249,7 +2251,7 @@ export async function createAmericanoLiveRoundForFreeCourts(gdId, actor, { court
   const niveis = await fetchUnifiedLevelsByParticipant(participants, gd).catch(() => ({}));
 
   // Mesma conta de tipo por quadra da previsão da tela (ver Play acima).
-  const tipos = mergeCourtKinds(courtKindsFromGames(games, totalCourts), courtKinds);
+  const tipos = mergeCourtKinds(courtKindsFromGames(games, totalCourts, gd), courtKinds);
   const rodada = drawAmericanoLiveRoundForFreeCourts(order, {
     courts: totalCourts, games, levels: niveis, slots: PLAY_SLOTS, courtKinds: tipos,
   });

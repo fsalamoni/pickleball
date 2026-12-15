@@ -551,6 +551,12 @@ previsão e o sorteio saem da MESMA simulação com o tipo por quadra
 `courtKinds`): o que se anuncia é o que se cria. Sem quadra de simples, o
 caminho é bit a bit o de antes (há teste travando).
 
+A quadra que ainda não teve jogo começa no padrão do ESPORTE do dia
+(`defaultKindOf`): simples no tênis de mesa e no squash, duplas nos outros e
+no pickleball. Por isso `courtKindsFromGames(jogos, quadras, dia)` e
+`useCourtKinds(jogos, quadras, dia)` levam sempre o dia, na tela e no
+serviço (guarda em `multiEsportes.test.js`; `docs/62` §5G).
+
 ### 11.4. O ranking do dia
 
 `computeGameDayLeaderboards` devolve **uma tabela por tipo**. Com um tipo só,

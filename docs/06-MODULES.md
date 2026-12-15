@@ -250,8 +250,9 @@ Perfis públicos pesquisáveis, privacidade, exportação de dados do titular,
   seletor de esporte (`SportPlayersFinder`, `sportPlayers`). O placar do dia
   segue o esporte (etapa 5): games e sets no tênis, padel e beach tennis,
   pontos nos demais, no formato escolhido nas configurações
-  (`game_days.scoring`, `core/domain/sportScoring.js`, `useDayScoring`). Ver
-  `docs/62-MULTI-ESPORTES.md` §5C a §5F.
+  (`game_days.scoring`, `core/domain/sportScoring.js`, `useDayScoring`), e
+  tênis de mesa e squash começam em simples (`defaultKindOf`). Ver
+  `docs/62-MULTI-ESPORTES.md` §5C a §5G.
 
 ### chat/ — mensagens
 Conversas 1:1 e em grupo; gera avisos de mensagem e convite.

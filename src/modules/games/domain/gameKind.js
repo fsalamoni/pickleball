@@ -1,4 +1,5 @@
 import { tk } from '@/core/i18n';
+import { sportOf, startsInSingles } from '@/core/domain/sports';
 /**
  * SIMPLES × DUPLAS no dia de jogo (Onda CF) — lógica pura, sem I/O.
  *
@@ -23,6 +24,13 @@ import { tk } from '@/core/i18n';
  * simples até alguém trocar. Isso é DERIVADO dos jogos — nenhum campo novo no
  * dia de jogo, nenhuma regra nova —, então todos os aparelhos (painel e telão)
  * enxergam o mesmo tipo sem combinar nada.
+ *
+ * ## O tipo de quem ainda não tem jogo (multi esportes, etapa 5)
+ *
+ * Quadra que nunca recebeu jogo começa no padrão do ESPORTE do dia
+ * (`defaultKindOf`): simples no tênis de mesa e no squash, duplas nos outros.
+ * Por isso `courtKindsFromGames` leva sempre o DIA — a tela que esquece
+ * anuncia duplas e o serviço cria simples (há guarda).
  */
 
 export const GAME_KIND = Object.freeze({
@@ -87,15 +95,22 @@ export function gameKindsIn(games = []) {
   return GAME_KIND_ORDER.filter((k) => presentes.has(k));
 }
 
+/** O tipo em que um dia de jogo COMEÇA: o padrão do esporte dele. */
+export function defaultKindOf(day) {
+  return startsInSingles(sportOf(day)) ? GAME_KIND.SINGLES : GAME_KIND.DOUBLES;
+}
+
 /**
  * O tipo de cada quadra, derivado do último jogo criado NELA (aberto ou
- * encerrado). Quadra que nunca recebeu jogo é de duplas.
+ * encerrado). Quadra que nunca recebeu jogo começa no padrão do esporte do
+ * dia (duplas no pickleball e em dia sem esporte).
  *
  * @param {Array} games
  * @param {number} courts
+ * @param {object|null} day  o dia de jogo (para o padrão do esporte)
  * @returns {Record<number, 'doubles'|'singles'>}
  */
-export function courtKindsFromGames(games = [], courts = 1) {
+export function courtKindsFromGames(games = [], courts = 1, day = null) {
   const total = Math.max(1, Math.floor(Number(courts)) || 1);
   const ultimo = new Map();
   (games || []).forEach((g) => {
@@ -105,8 +120,9 @@ export function courtKindsFromGames(games = [], courts = 1) {
     const atual = ultimo.get(c);
     if (!atual || ordem >= atual.ordem) ultimo.set(c, { ordem, kind: gameKindOf(g) });
   });
+  const padrao = defaultKindOf(day);
   const out = {};
-  for (let c = 1; c <= total; c += 1) out[c] = ultimo.get(c)?.kind || GAME_KIND.DOUBLES;
+  for (let c = 1; c <= total; c += 1) out[c] = ultimo.get(c)?.kind || padrao;
   return out;
 }
 

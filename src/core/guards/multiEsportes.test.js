@@ -166,6 +166,22 @@ describe('o placar de cada esporte (etapa 5, docs/62 §5F)', () => {
   });
 });
 
+describe('simples ou duplas como padrão de cada esporte (etapa 5, docs/62 §5G)', () => {
+  // A quadra sem jogo começa no padrão do ESPORTE do dia. Quem faz a conta sem
+  // o dia anuncia duplas onde o serviço cria simples (previsão ≠ criação).
+  it('⭐ toda conta do tipo das quadras leva o dia: courtKindsFromGames(jogos, quadras, dia) e useCourtKinds(jogos, quadras, dia)', () => {
+    const donos = ['src/modules/games/domain/gameKind.js', 'src/v2/components/games/useCourtKinds.js'];
+    const semDia = [];
+    fontes.filter((c) => !donos.includes(c)).forEach((c) => {
+      [...semComentarios(ler(c)).matchAll(/\b(courtKindsFromGames|useCourtKinds)\(([^()]*)\)/g)].forEach((m) => {
+        if (m[2].split(',').length < 3) semDia.push(`${c}: ${m[0]}`);
+      });
+    });
+    expect(semDia, `passe o dia de jogo como terceiro argumento:\n  ${semDia.join('\n  ')}`).toEqual([]);
+    expect(semComentarios(ler(donos[1]))).toMatch(/courtKindsFromGames\(games, courts, gameDay\)/);
+  });
+});
+
 describe('jogo aberto da arena e "Encontrar jogadores" por esporte (etapa 4, docs/62 §5E)', () => {
   // A vaga de outro esporte confere o nível DAQUELE esporte. A porta por onde o
   // nível de pickleball voltaria, sem erro: uma tela de vaga pedir o nível da

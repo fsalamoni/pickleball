@@ -17,6 +17,7 @@ import {
 /**
  * @param {Array} games
  * @param {number} courts
+ * @param {object} gameDay  o dia (o padrão de quadra sem jogo é o do esporte dele)
  * @returns {{
  *   tipos: Record<number, string>,
  *   definir: (court: number, kind: string) => void,
@@ -26,9 +27,9 @@ import {
  *   difere do que a quadra JÁ é — sem troca, o serviço chega ao mesmo tipo
  *   sozinho (o do último jogo da quadra), e a chamada fica idêntica à de antes.
  */
-export function useCourtKinds(games, courts) {
+export function useCourtKinds(games, courts, gameDay) {
   const [escolha, setEscolha] = useState({});
-  const derivado = useMemo(() => courtKindsFromGames(games, courts), [games, courts]);
+  const derivado = useMemo(() => courtKindsFromGames(games, courts, gameDay), [games, courts, gameDay]);
   const tipos = useMemo(() => mergeCourtKinds(derivado, escolha), [derivado, escolha]);
   const definir = useCallback((court, kind) => {
     setEscolha((atual) => ({ ...atual, [court]: normalizeGameKind(kind) }));
