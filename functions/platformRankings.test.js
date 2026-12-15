@@ -112,6 +112,19 @@ describe('normalizeMatches — as duas fontes de resultado', () => {
     expect(out).toHaveLength(0);
   });
 
+  it('jogo de modalidade de OUTRO esporte fica fora (docs/62 §5H), sem contar como lido', () => {
+    const report = require('../functions/platformRankings.js').relatorioVazio();
+    const out = normalizeMatches({
+      tournamentMatches: [partidaTorneio({ sport: 'outro' }), partidaTorneio()],
+      clubEventMatches: [],
+      regById,
+      eligibleTournamentIds: elegiveis,
+      report,
+    });
+    expect(out).toHaveLength(1);
+    expect(report.torneio.lidas).toBe(1);
+  });
+
   it('confronto de EQUIPES é ignorado (já vem espelhado como jogo de evento)', () => {
     const out = normalizeMatches({
       tournamentMatches: [partidaTorneio({ team_confrontation: true })],

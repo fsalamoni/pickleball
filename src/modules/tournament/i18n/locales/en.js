@@ -2129,4 +2129,9 @@ export default {
   "{a} e {b} seguem empatados em todos os critérios.": "{a} and {b} remain tied on every criterion.",
   "{a} à frente de {b} — {criterio}.": "{a} ahead of {b} — {criterio}.",
   "O confronto direto só conta quando todos os empatados já jogaram entre si.": "Head-to-head only counts once all tied players have played each other.",
+  "Esta modalidade já tem inscritos ou jogos: o esporte não muda mais. Crie outra modalidade para o outro esporte.": "This category already has entries or matches: its sport can no longer change. Create another category for the other sport.",
+  "Esporte da modalidade": "Sport of the category",
+  "Com inscritos ou jogos, o esporte da modalidade não muda mais.": "Once there are entries or matches, the sport of the category can no longer change.",
+  "Cada modalidade é de um esporte: o mesmo torneio pode ter categorias de esportes diferentes.": "Each category belongs to one sport: the same tournament can have categories of different sports.",
+  "Por enquanto, só as modalidades de pickleball vão para o ranking da plataforma e o DUPR, e têm o formato de equipes.": "For now, only pickleball categories go to the platform ranking and DUPR, and have the team format.",
 };

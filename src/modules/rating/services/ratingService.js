@@ -28,6 +28,7 @@ import { db } from '@/core/config/firebase';
 import { MATCH_STATUS, MODALITY_FORMAT } from '@/modules/tournament/domain/constants';
 import { toMillis } from '@/modules/tournament/domain/participation';
 import { t } from '@/core/i18n';
+import { isDefaultSport } from '@/core/domain/sports';
 
 const RATINGS_COLLECTION = 'player_ratings';
 const HISTORY_COLLECTION = 'rating_history';
@@ -123,6 +124,7 @@ export async function listFinishedEngineMatches() {
   finished.forEach((m) => {
     // Confrontos de equipes são espelhados por etapa em `club_event_games`.
     if (m.team_confrontation) return;
+    if (!isDefaultSport(m)) return; // outro esporte (docs/62 §5H)
     if (m.winner_side !== 'a' && m.winner_side !== 'b') return;
     const a = resolveSideUids(m.side_a_ids, regById);
     const b = resolveSideUids(m.side_b_ids, regById);

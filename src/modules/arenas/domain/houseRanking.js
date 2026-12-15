@@ -38,6 +38,7 @@ import { LADDER_POINTS, LADDER_POINTS_PARTICIPATION, ladderPointsFor } from './l
 import { isOpenMatchGameDay, openMatchFormatLabel } from './openMatchGameDay.js';
 import { houseEventDate, tournamentHouseDate } from './houseTournaments.js';
 import { t } from '@/core/i18n';
+import { isDefaultSport } from '@/core/domain/sports';
 
 // As funções de LISTAR torneios moram em `houseTournaments.js` (leve, sem o
 // motor). Reexportadas aqui para quem já importa tudo do ranking.
@@ -262,7 +263,8 @@ export function tournamentHouseEvents({ tournament, modalities = [], registratio
   const data = tournamentHouseDate(tournament);
   const status = isHouseTournamentCounted(tournament) ? 'counted' : 'waiting';
 
-  return (modalities || []).filter((m) => m?.id).map((modality) => {
+  // Os esportes não se misturam no ranking da casa (docs/62 §1): só as categorias de pickleball.
+  return (modalities || []).filter((m) => m?.id && isDefaultSport(m)).map((modality) => {
     const colocacao = modalityPlacement({
       modality, tournament, matches: (matches || []).filter((x) => x?.modality_id === modality.id),
     });

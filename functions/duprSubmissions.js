@@ -123,6 +123,9 @@ function buildCandidates({ tournamentMatches = [], clubEventMatches = [], regByI
     });
   });
   tournamentMatches.forEach((m) => {
+    // Jogo de modalidade de OUTRO esporte (o jogo leva a cópia do esporte;
+    // pickleball não grava nada): fora do que é só de pickleball (docs/62 §5H).
+    if (m.sport) return;
     if (m.team_confrontation || m.status === 'walkover') return;
     if (m.winner_side !== 'a' && m.winner_side !== 'b') return;
     const t = tournamentById.get(m.tournament_id);

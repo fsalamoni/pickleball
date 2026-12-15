@@ -205,6 +205,9 @@ async function recomputeAllRatings(db) {
   const engineMatches = [];
   matchesSnap.docs.forEach((docSnap) => {
     const m = docSnap.data();
+    // Jogo de modalidade de OUTRO esporte (o jogo leva a cópia do esporte;
+    // pickleball não grava nada): fora do que é só de pickleball (docs/62 §5H).
+    if (m.sport) return;
     if (m.winner_side !== 'a' && m.winner_side !== 'b') return;
     if (!eligibleIds.has(m.tournament_id)) return;
     const a = resolveSideUids(m.side_a_ids, regById);

@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { sportOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 import { Link } from 'react-router-dom';
 import {
   Calendar,
@@ -367,6 +369,7 @@ function ModalityCard({ modality, confirmed, tournament, currentUserId, allRegis
             {myInviteBadge && <V2Badge tone={myInviteBadge.tone}>{myInviteBadge.text}</V2Badge>}
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
+            <SportBadges sports={[sportOf(modality)]} />
             <V2Badge tone="neutral">{MODALITY_FORMAT_LABELS[modality.format]}</V2Badge>
             <V2Badge tone="neutral">{SKILL_LEVEL_LABELS[modality.skill_level]}</V2Badge>
             <V2Badge tone="neutral">{GENDER_CATEGORY_LABELS[modality.gender_category]}</V2Badge>

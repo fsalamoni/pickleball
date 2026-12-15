@@ -39,6 +39,7 @@ import { listRegistrations } from './registrationService.js';
 import { getModality } from './modalityService.js';
 import { logger } from '@/core/lib/logger';
 import { t } from '@/core/i18n';
+import { sportField, sportOf } from '@/core/domain/sports';
 
 const COL = 'tournament_matches';
 const GROUPS_COL = 'tournament_groups';
@@ -71,9 +72,14 @@ export async function persistMatches(tournamentId, modalityId, stageIndex, draw,
 
   // 1) Monta os payloads (com ids estáveis) antes de agendar.
   const isTeam = Boolean(scheduleOptions.teamConfrontation);
+  // O jogo leva a CÓPIA do esporte da modalidade (docs/62 §5H): é por ela que
+  // ranking, DUPR e estatísticas de pickleball deixam o jogo de fora sem ler a
+  // modalidade. Pickleball não grava nada.
+  const esporte = sportField(sportOf(scheduleOptions.schedulingConfig));
   const payloads = draw.matches.map((m, idx) => {
     const id = doc(collection(db, COL)).id;
     return {
+      ...esporte,
       // Confronto de equipes: marcado desde o sorteio (aditivo — jogos comuns
       // não ganham nenhum campo novo).
       ...(isTeam
@@ -308,6 +314,7 @@ async function applyStageAdvance(tournamentId, modalityId, stageIndex, modality,
   // EQUIPES, as novas rodadas também nascem marcadas como confronto.
   const isTeam = Boolean(modality?.team_config);
   const payloads = (result.matches || []).map((m, idx) => ({
+    ...sportField(sportOf(modality)),
     ...(isTeam
       ? {
           team_confrontation: true,

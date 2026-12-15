@@ -209,3 +209,42 @@ describe('jogo aberto da arena e "Encontrar jogadores" por esporte (etapa 4, doc
     expect(semComentarios(ler('src/modules/athletes/domain/sportPlayers.js'))).not.toMatch(/rating|dupr|\.level\b/i);
   });
 });
+
+describe('modalidade de torneio com esporte (etapa 6, docs/62 §5H)', () => {
+  // O jogo leva a CÓPIA do esporte da modalidade, e é só por ela que ranking,
+  // DUPR e estatísticas de pickleball o deixam de fora. Jogo criado sem a cópia
+  // não dá erro: o resultado de tênis entra no rating de pickleball.
+  it('⭐ todo jogo de torneio nasce com a cópia do esporte da modalidade', () => {
+    const svc = ['matchService', 'phaseService']
+      .map((n) => semComentarios(ler(`src/modules/tournament/services/${n}.js`))).join('\n');
+    expect(svc).toMatch(/sportField\(sportOf\(scheduleOptions\.schedulingConfig\)\)/);
+    const criadores = svc.match(/const payloads = [^\n]*\.map\(/g) || [];
+    const comEsporte = svc.match(/\.\.\.(esporte|sportField\(sportOf\(modality\)\)),/g) || [];
+    expect(criadores.length).toBeGreaterThan(0);
+    expect(comEsporte.length, 'cada `const payloads = ….map(` de jogos espalha o esporte').toBe(criadores.length);
+    expect(semComentarios(ler('src/modules/tournament/domain/groupSwap.js'))).toMatch(/KEEP_FIELDS = \[[^\]]*'sport'/);
+  });
+
+  it('a modalidade grava o esporte só por sportField/sportPatch e não o troca com inscritos ou jogos', () => {
+    const svc = semComentarios(ler('src/modules/tournament/services/modalityService.js'));
+    expect(svc).toMatch(/\.\.\.sportField\(data\.sport\)/);
+    expect(svc).toMatch(/sportPatch\(normalizedUpdates\.sport\)/);
+    expect(svc).toMatch(/if \(await modalityInUse\(id\)\) \{\s*throw/);
+  });
+
+  it('⭐ as somas de pickleball do servidor pulam o jogo de outro esporte', () => {
+    ['platformRankings', 'ranking', 'clubRanking', 'duprSubmissions', 'index']
+      .forEach((n) => expect(semComentarios(ler(`functions/${n}.js`)), n).toMatch(/\.sport\) return;/));
+  });
+
+  it('as somas de pickleball do aplicativo também', () => {
+    [
+      'performance/domain/playerStats.js',
+      'rating/services/headToHeadService.js',
+      'rating/services/ratingService.js',
+      'rating/domain/duprMatchExport.js',
+      'arenas/domain/houseRanking.js',
+      'federations/services/federationService.js',
+    ].forEach((c) => expect(semComentarios(ler(`src/modules/${c}`)), c).toMatch(/isDefaultSport\(/));
+  });
+});

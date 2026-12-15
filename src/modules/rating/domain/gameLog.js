@@ -55,6 +55,7 @@ export function normalizeFinishedGames({ tournamentMatches = [], clubEventMatche
   // 4a) Jogos de torneio (regId → uids via inscrições).
   tournamentMatches.forEach((m) => {
     if (m.team_confrontation) return; // espelhado em club_event_games
+    if (m.sport) return; // modalidade de outro esporte (docs/62 §5H)
     if (m.winner_side !== 'a' && m.winner_side !== 'b') return;
     const a = sideUids(m.side_a_ids, regById);
     const b = sideUids(m.side_b_ids, regById);

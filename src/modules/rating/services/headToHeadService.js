@@ -10,6 +10,7 @@
 import { listMyRegistrations, listRegistrations } from '@/modules/tournament/services/registrationService';
 import { listAllMatchesForModality } from '@/modules/tournament/services/matchService';
 import { toMillis } from '@/modules/tournament/domain/participation';
+import { isDefaultSport } from '@/core/domain/sports';
 
 function regLabel(reg) {
   if (!reg) return '';
@@ -47,6 +48,7 @@ export async function getPlayerH2HRecords(uid) {
     });
 
     matches.forEach((m) => {
+      if (!isDefaultSport(m)) return; // outro esporte: fora do confronto direto de pickleball (docs/62 §5H)
       if (m.winner_side !== 'a' && m.winner_side !== 'b') return;
       const aIds = m.side_a_ids || [];
       const bIds = m.side_b_ids || [];

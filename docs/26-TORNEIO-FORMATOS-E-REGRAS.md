@@ -802,3 +802,23 @@ regerava TODOS os jogos da fase, apagando todos os placares.
   dois `tournament_groups` (`participants`, e `entrants` quando o grupo os
   tem) e os jogos refeitos (mesmo id); auditoria `group_entrants_swapped`.
   Zero campo, coleção, índice ou regra novos.
+
+## 19. A modalidade diz o esporte (2026-12-15)
+
+Com uma flag `sport_*` ligada, "Nova modalidade" pergunta o esporte no topo
+(`SportPicker`, no esporte ativo de quem cria). O esporte é da modalidade:
+o mesmo torneio pode ter categorias de esportes diferentes. Sem escolha, é
+pickleball, e nada é gravado.
+
+- **Trava**: com alguma inscrição não cancelada ou algum jogo, o esporte não
+  muda mais (`updateModality` confere no banco e recusa com o motivo).
+- **Só do pickleball**: formato de equipes, envio ao DUPR, pickleball
+  adaptado e ranking oficial de federação. A modalidade de outro esporte não
+  os oferece, e o serviço os zera.
+- **Jogos**: cada jogo nasce com a cópia do esporte e fica fora de todo
+  ranking e estatística de pickleball (`docs/18` §13).
+- **Ainda igual ao pickleball**: a faixa de nível, os cabeças do sorteio e o
+  placar. Entram nas próximas partes da etapa 6 (`docs/62` §5H e §7).
+
+Zero coleção, índice ou regra novos: `tournament_modalities.sport` e
+`tournament_matches.sport`, opcionais.

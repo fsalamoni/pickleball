@@ -1,4 +1,6 @@
 import React from 'react';
+import { sportOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 import { Link } from 'react-router-dom';
 import { Trophy, Users, Wallet, BookOpen, Layers, CalendarClock } from 'lucide-react';
 import {
@@ -41,6 +43,7 @@ export default function V2ModalityInfoContent({ modality, tournament, registrati
     <div className="space-y-5 text-sm text-gray-600">
       <section>
         <div className="flex flex-wrap gap-1.5">
+          <SportBadges sports={[sportOf(modality)]} />
           <V2Badge tone="neutral">{MODALITY_FORMAT_LABELS[modality.format]}</V2Badge>
           <V2Badge tone="neutral">{SKILL_LEVEL_LABELS[modality.skill_level]}</V2Badge>
           <V2Badge tone="neutral">{GENDER_CATEGORY_LABELS[modality.gender_category]}</V2Badge>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { Calendar, Layers, Plus, ShieldCheck, Target, Trophy, Users, Wallet } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
@@ -102,6 +103,7 @@ export default function V2ModalityPage() {
   const registerLabel = registerLabelFor({ alreadyRegistered, canRegister, slotsFull, isAdmin: !!isAdmin, isTeam, windowBlock });
 
   const badges = [
+    ...(isDefaultSport(modality) ? [] : [sportLabel(sportOf(modality))]),
     isTeam ? t('Equipes') : MODALITY_FORMAT_LABELS[modality.format],
     SKILL_LEVEL_LABELS[modality.skill_level],
     GENDER_CATEGORY_LABELS[modality.gender_category],

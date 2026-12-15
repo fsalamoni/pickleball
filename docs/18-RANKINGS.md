@@ -554,3 +554,14 @@ existe. Até ele existir, o dia de outro esporte não é publicado:
 publicação não há espelho em `club_event_games`, então nenhum motor (ELO,
 2.0–8.0, duplas, DUPR, ranking do clube) recebe o jogo. O ranking do DIA segue
 valendo em todo esporte. Ver `docs/62` §5C.
+
+**No torneio** o esporte é da modalidade, e cada jogo leva a cópia dele
+(`tournament_matches.sport`; pickleball não grava). O jogo com `sport` é
+pulado em `normalizeMatches` (ELO, 2.0–8.0, duplas e gamificação), em
+`functions/ranking.js`, no ranking interno do clube e no envio ao DUPR, sem
+contar como "lido" nem como excluído; os gatilhos de partida nem disparam o
+recálculo. No aplicativo, perfil, Meu desempenho, confronto direto, planilha
+do DUPR, ranking da casa e ranking oficial da federação fazem o mesmo. A
+impressão da recuperação agendada (§3) conta todo jogo de torneio
+encerrado: um resultado de outro esporte pode custar uma conferência a
+mais, sem mudar número nenhum. Ver `docs/62` §5H.

@@ -1,4 +1,5 @@
 import React from 'react';
+import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   Archive, Calendar, CalendarClock, CalendarPlus, Check, Copy, Eye, EyeOff, Hash, Images, MapPin, MonitorPlay, Share2, ShieldCheck, Trophy, Users,
@@ -276,7 +277,7 @@ export default function V2Tournament() {
           {modalities.map((m) => (
             <Link key={m.id} to={`/torneios/${tournamentId}/modalidades/${m.id}`}>
               <V2Badge tone="neutral">
-                {m.name} · {MODALITY_FORMAT_LABELS[m.format] || m.format}{m.skill_level ? ` · ${SKILL_LEVEL_LABELS[m.skill_level] || m.skill_level}` : ''}
+                {m.name} · {isDefaultSport(m) ? '' : `${sportLabel(sportOf(m))} · `}{MODALITY_FORMAT_LABELS[m.format] || m.format}{m.skill_level ? ` · ${SKILL_LEVEL_LABELS[m.skill_level] || m.skill_level}` : ''}
               </V2Badge>
             </Link>
           ))}

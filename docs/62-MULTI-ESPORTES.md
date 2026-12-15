@@ -10,15 +10,17 @@
 > A implementação é por etapas (§7). **Este documento descreve o que o código
 > faz hoje**, e a seção de cada etapa entra quando a etapa é publicada.
 >
-> **O que existe hoje (etapas 1 a 3 e as duas primeiras partes da 4).** O catálogo de
+> **O que existe hoje (etapas 1 a 5 e a primeira parte da 6).** O catálogo de
 > esportes, uma flag por esporte no painel do admin, a quadra que diz quais
 > esportes recebe (com os pisos de cada esporte), os esportes na página da
 > arena, o filtro por esporte na lista de arenas, a reserva que escolhe e
 > guarda o esporte, o atleta que diz quais esportes joga, declara o nível em
 > cada um e escolhe o esporte ativo, o dia de jogo e o convite do
 > "Procura-se jogo" que dizem o esporte, e o sorteio do dia e os grupos do Play
-> que usam o nível de cada pessoa NAQUELE esporte. Torneios, ligas e ranking
-> por esporte **ainda não existem**: seguem só de pickleball.
+> que usam o nível de cada pessoa NAQUELE esporte, o jogo aberto da arena e
+> "Encontrar jogadores" por esporte, o placar do dia de jogo contado como o
+> esporte conta e a modalidade do torneio que diz o seu esporte (§5H). Ligas e
+> ranking por esporte **ainda não existem**: seguem só de pickleball.
 
 ## 1. As regras de ouro
 
@@ -583,6 +585,73 @@ duplas (é o que define os dois formatos). O organizador legado do clube não
 tem esporte e segue em duplas. O dia de jogo ainda diz "quadra" no tênis de
 mesa; a troca da palavra por "mesa" fica para a revisão de textos (etapa 10).
 
+## 5H. A modalidade do torneio com esporte (etapa 6, primeira parte)
+
+No torneio, o esporte é da **modalidade**, não do torneio: o mesmo torneio
+pode ter duplas de pickleball e duplas de beach tennis (um aberto de arena,
+um evento de clube). Quem não escolhe nada cria uma modalidade de pickleball,
+e com as flags desligadas nada aparece nem é gravado.
+
+**Como funciona.**
+
+- **A modalidade** guarda `tournament_modalities.sport` (opcional; pickleball
+  não grava). Cria por `...sportField(data.sport)` e edita por
+  `sportPatch(...)` (`modalityService.js`). O formulário de "Nova modalidade"
+  (`V2TournamentModalitiesTab`) pergunta o esporte no topo com `SportPicker`,
+  já no esporte ativo de quem cria (`useNewSportChoice`).
+- **O esporte não muda depois de inscritos ou jogos.** `updateModality`
+  confere no banco (`modalityInUse`: algum jogo, ou alguma inscrição que não
+  esteja cancelada) e recusa dizendo o que fazer (criar outra modalidade).
+  Nível, placar e ranking daquela gente são do esporte em que se inscreveram.
+  Editar sem trocar o esporte não grava o campo.
+- **O que é só do pickleball sai da modalidade de outro esporte**: o formato
+  de equipes (`team_config`), a escolha de enviar ao DUPR (`dupr_submit`) e a
+  categoria de pickleball adaptado (`adapted_class`). O formulário não os
+  oferece e o serviço os zera (`soDoPickleball`), na criação e na troca.
+- **Cada jogo leva a CÓPIA do esporte da modalidade**
+  (`tournament_matches.sport`, opcional; pickleball não grava). Ela é posta
+  nos três lugares em que um jogo nasce: o sorteio (`persistMatches`), o
+  avanço da chave e das rodadas (`autoAdvanceBracket`/avanço de fase) e o
+  jogo de complemento (`phaseService`). A troca de grupo refaz o jogo
+  mantendo a cópia (`KEEP_FIELDS` de `groupSwap.js`), e duplicar o torneio
+  copia o esporte da modalidade.
+- **Por que a cópia.** Ranking, rating, DUPR e estatísticas leem
+  `tournament_matches` aos milhares, sem ler a modalidade. Com a cópia, cada
+  soma de pickleball deixa o jogo de outro esporte de fora com uma linha, e
+  sem nenhuma leitura a mais.
+
+**O que deixa o jogo de outro esporte de fora** (os esportes não se
+misturam, regra de ouro 4; ranking por esporte é a etapa 7):
+
+| Onde | Como |
+|---|---|
+| Ranking da plataforma (ELO/nacional, 2.0–8.0, duplas) e gamificação do servidor | `normalizeMatches` (`functions/platformRankings.js`) pula o jogo com `sport`; o gatilho `recomputeRankingOnTournamentMatch` nem recalcula |
+| Rating antigo por torneio | `functions/ranking.js` |
+| Ranking interno do clube | `functions/clubRanking.js` e o gatilho `recomputeClubRankingOnTournamentMatch` |
+| Envio automático ao DUPR | `buildCandidates` (`functions/duprSubmissions.js`) |
+| Planilha do DUPR | `normalizeExportMatches` (`rating/domain/duprMatchExport.js`) |
+| Perfil e Meu desempenho | `buildPlayerStats` (`performance/domain/playerStats.js`) tira a categoria de outro esporte |
+| Confronto direto | `getPlayerH2HRecords` |
+| Rankings derivados no navegador | `listFinishedEngineMatches` (`ratingService.js`) |
+| Ranking da casa da arena | `tournamentHouseEvents` (`arenas/domain/houseRanking.js`) |
+| Ranking oficial da federação | o botão de enviar o resultado some (`FederationResultButton`) e `sendFederationResult` recusa |
+
+**O que segue valendo em todo esporte:** inscrição, sorteio, fases, chaves,
+horários e quadras, telão, página pública, impressão, pódio, cartão de
+campeões, estante de troféus e o histórico de torneios da pessoa. A
+modalidade mostra o selo do esporte (`SportBadges`) na lista de modalidades,
+na página dela, no resumo do torneio e no histórico; na página pública, na
+impressão e nas listas em texto o nome do esporte entra antes do formato
+quando não é pickleball.
+
+**O que ainda NÃO existe (próximas partes da etapa 6).** A faixa de nível da
+modalidade ainda é a lista do pickleball, e o sorteio ainda ordena os cabeças
+pelo nível de pickleball. O placar do torneio ainda é o do pickleball. O
+"Sugerir modalidades" cria só modalidades de pickleball. A liga não tem
+esporte. A impressão `rankingCatchUp` conta todo jogo de torneio encerrado,
+então um resultado de outro esporte pode custar uma conferência a mais (sem
+mudar nenhum número).
+
 ## 6. As peças de tela (`src/v2/components/sports/`)
 
 | Peça | Uso |
@@ -607,16 +676,17 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 3 | Atleta: esportes que joga, nível por esporte e esporte ativo | **publicada** (§5B) |
 | 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | **publicada** em três partes: dia de jogo e convite com esporte (§5C), o nível do esporte no sorteio e nos grupos do Play (§5D) e o jogo aberto da arena e "Encontrar jogadores" por esporte (§5E) |
 | 5 | Placar de cada esporte (games e sets) | **publicada** em duas partes: o placar do dia de jogo por esporte (§5F) e simples ou duplas como padrão de cada esporte (§5G) |
-| 6 | Torneio e liga | a fazer |
+| 6 | Torneio e liga | **em partes**: publicada a modalidade do torneio com esporte (§5H). A fazer: categorias e cabeças pelo nível do esporte, placar do torneio por esporte, sugestão de modalidades e liga |
 | 7 | Ranking e desempenho por esporte | a fazer |
 | 8 | Professor, clube e federação | a fazer |
 | 9 | Lojas, divulgação e busca | a fazer |
 | 10 | Textos, ajuda e documentos legais | a fazer |
 | 11 | Revisão geral | a fazer |
 
-**O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** o
-torneio, a liga, os rankings (o dia de jogo de outro esporte
-fica só no ranking do dia), o professor, o clube, a
+**O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** as
+categorias e o placar do torneio (a modalidade já diz o esporte, §5H), a
+liga, os rankings (o dia de jogo e o torneio de outro esporte
+ficam fora deles), o professor, o clube, a
 federação, o Mercado e os textos gerais da plataforma. Ligar uma flag hoje
 serve para as arenas marcarem as quadras e receberem reservas do esporte,
 para cada pessoa dizer que joga o esporte e em que nível, e para criar dias
@@ -641,6 +711,8 @@ o esporte conta (§5F). A lista de espera de horário
 | `open_games/{id}` | `sport` | id | opcional (etapa 4); como no dia de jogo. O convite de um dia de jogo copia o do dia |
 | `game_days/{id}` | `scoring` | `{ format, deuce }` | opcional (etapa 5, §5F); ids do catálogo de placar; ausente = padrão do esporte; pickleball nunca grava; leia por `scoringOf` |
 | `game_days/{id}/games/{id}` | `sets[].mtb` | booleano | opcional (etapa 5); marca o set que foi match tie-break (vale um game no total) |
+| `tournament_modalities/{id}` | `sport` | id | opcional (etapa 6, §5H); ausente ou `null` = pickleball; pickleball nunca é gravado; não muda com inscritos ou jogos |
+| `tournament_matches/{id}` | `sport` | id | opcional (etapa 6, §5H); cópia do esporte da modalidade, posta quando o jogo nasce; pickleball nunca é gravado |
 | `arena_open_slots/{id}` | `sport` | id | opcional (etapa 4, §5E); cópia do esporte do dia de jogo do jogo aberto; pickleball nunca é gravado |
 | `arena_open_slots/{id}` | `min_level`, `max_level` | número | campos que já existiam. Em jogo aberto de outro esporte guardam os números dos níveis do esporte (§5E) |
 | `game_days/{id}/participants/{id}` | `play_level` | texto ou número | campo que já existia. Em dia de outro esporte (§5D): `null` para quem tem conta; para o convidado avulso, o número do nível do esporte |
@@ -648,7 +720,9 @@ o esporte conta (§5F). A lista de espera de horário
 
 Nenhuma coleção nova, nenhum índice, nenhuma regra, nenhuma Cloud Function
 nova (a `eventInvite` só deixou de gravar o nível de pickleball em dia de
-outro esporte). Nada do que existia foi migrado.
+outro esporte; na etapa 6 as funções de ranking, do ranking do clube e do
+envio ao DUPR passaram a pular o jogo de torneio com `sport`). Nada do que
+existia foi migrado.
 
 ## 9. Guardas e testes
 
@@ -735,6 +809,15 @@ outro esporte). Nada do que existia foi migrado.
   partida e a rodada de um dia de tênis de mesa nascem em simples; a escolha
   da tela vence) e o guarda `multiEsportes.test.js` (toda chamada de
   `courtKindsFromGames`/`useCourtKinds` leva o dia).
+- Etapa 6, primeira parte: `modalityService.sport.test.js` (pickleball não
+  grava; outro esporte tira equipes, DUPR e adaptado; não troca com inscrito
+  ou jogo), `matchService.test.js` (o jogo novo leva a cópia),
+  `groupSwap.test.js` e `duplication.test.js` (a cópia segue),
+  `functions/platformRankings.test.js` e `functions/duprSubmissions.test.js`
+  (o servidor pula o jogo), `playerStats.test.js`, `duprMatchExport.test.js`
+  e `houseRanking.test.js` (o aplicativo também) e o guarda
+  `multiEsportes.test.js` (todo criador de jogo espalha o esporte; toda soma
+  de pickleball tem o filtro).
 - `tests/e2e/esportes.spec.js` (navegador de verdade, `@emuladores`): o gestor
   marca o esporte da quadra, a arena entra no filtro da lista e, com a flag
   desligada de novo, o esporte sai do filtro e o gravado continua na página
@@ -755,7 +838,9 @@ jogo", mesmas flags); desde a segunda parte ele explica o nível do esporte no
 sorteio e nos grupos do Play, e desde a terceira o jogo aberto da arena e
 "Encontrar jogadores" por esporte. Etapa 5: o mesmo artigo explica o placar
 de cada esporte e onde se escolhe o formato, e que tênis de mesa e squash
-começam em simples.
+começam em simples. Etapa 6: artigo "Torneio com modalidades de outros
+esportes" (parte Atleta, depois de "Organizar um torneio", mesmas flags), que
+diz também o que ainda usa os nomes e as regras do pickleball.
 
 ## 11. Fontes da pesquisa
 

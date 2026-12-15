@@ -21,8 +21,10 @@ garimpar o que não interessa.
 | **Professor** | quem dá aula | 8 |
 | **Conta e privacidade** | todos | 9 |
 
-137 artigos no total (134 recontados no código em 2026-12-09, mais 3 em
-2026-12-15), 62 atrás de flag (§4). Em 2026-12-15 entraram 3, que aparecem
+138 artigos no total (134 recontados no código em 2026-12-09, mais 4 em
+2026-12-15), 63 atrás de flag (§4). O quarto de 2026-12-15 é "Torneio com
+modalidades de outros esportes" (Atleta, depois de "Organizar um torneio",
+mesmas flags `sport_*`; `docs/62` §5H). Em 2026-12-15 entraram 3, que aparecem
 com qualquer uma das seis flags `sport_*` ligada — `docs/62-MULTI-ESPORTES.md`:
 "Esportes de cada quadra" (Arena, depois de "Estrutura, preços e regras"),
 "Esportes que você joga e o nível em cada um" (Começar aqui, depois de "Nível,

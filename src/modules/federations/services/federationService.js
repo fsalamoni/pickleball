@@ -20,6 +20,7 @@ import { deleteObject, ref as storageRef, uploadBytes, uploadBytesResumable } fr
 import { db, functions, storage } from '@/core/config/firebase';
 import { createAuditLog } from '@/core/services/auditService';
 import { t } from '@/core/i18n';
+import { isDefaultSport } from '@/core/domain/sports';
 import { notifyUsers, NOTIFICATION_TYPE } from '@/core/services/notificationService';
 import {
   AFFILIATION_STATUS, FED_COLLECTIONS as C, FED_PERMISSION, FEDERATION_STATUS, NEWS_AUDIENCE, NEWS_STATUS, REPORT_KIND, REPORT_KINDS_DISCIPLINE, RESULT_STATUS, fedRankingDocId, fedResultDocId, fedUserDocId,
@@ -817,6 +818,7 @@ const anoFechado = (season) => t('A temporada {ano} do ranking oficial fechou em
 export async function sendFederationResult({ tournament, modality, matches, registrations, uid }) {
   const st = sanctionState(tournament);
   if (!st.approved) throw new FederationError(t('O torneio precisa da chancela aprovada para enviar resultados.'));
+  if (!isDefaultSport(modality)) throw new FederationError(t('O ranking oficial da federação é de pickleball: esta categoria é de outro esporte.'));
   // `allRounds`: no mata-mata quem caiu nas quartas é 5º, nas oitavas 9º… — a tabela da categoria pontua cada rodada.
   const colocacao = modalityPlacement({ modality, tournament, matches, allRounds: true });
   const rows = [];

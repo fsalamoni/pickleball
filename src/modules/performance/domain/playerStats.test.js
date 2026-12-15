@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { SPORT } from '@/core/domain/sports';
 import {
   buildPlayerStats, winRate, normalizeStatsFormat, resolveEntryFormat,
 } from './playerStats.js';
@@ -88,6 +89,15 @@ describe('buildPlayerStats', () => {
     expect(s.winRate).toBeCloseTo(4 / 6);
     expect(s.byFormat.doubles).toMatchObject({ played: 4, wins: 3, losses: 1 });
     expect(s.byFormat.singles).toMatchObject({ played: 2, wins: 1, losses: 1 });
+  });
+
+  it('categoria de OUTRO esporte fica fora dos números de pickleball (docs/62 §5H)', () => {
+    const tenis = { modality: { format: 'doubles', sport: SPORT.TENNIS }, ranking: { played: 9, wins: 9, losses: 0, position: 1 } };
+    const s = buildPlayerStats([
+      { tournament: { status: TOURNAMENT_FINISHED }, entries: [entry('doubles', { played: 4, wins: 3, losses: 1, position: 2 }), tenis] },
+      { tournament: { status: TOURNAMENT_FINISHED }, entries: [tenis] },
+    ]);
+    expect(s).toMatchObject({ tournaments: 1, registrations: 1, played: 4, wins: 3, titles: 0 });
   });
 
   it('conta títulos e pódios apenas em torneios encerrados', () => {

@@ -326,3 +326,16 @@ consolação" (`bracketLayout.js`). O serviço é `setConsolationException`
 
 Ver `docs/61-SUGESTAO-E-EXCECOES.md`.
 
+## Modalidade com esporte (docs/62 §5H, docs/26 §19)
+
+- `tournament_modalities.sport` (opcional; pickleball não grava): cria por
+  `sportField`, edita por `sportPatch`, em `modalityService.js`. Com inscrito
+  ou jogo o esporte não muda (`modalityInUse`).
+- Modalidade de outro esporte não tem equipes, DUPR nem adaptado
+  (`soDoPickleball`).
+- **Todo lugar que cria um jogo espalha `sportField(sportOf(modality))`**
+  (`persistMatches`, o avanço em `matchService.js`, o complemento em
+  `phaseService.js`) e `KEEP_FIELDS` de `groupSwap.js` mantém `sport`. Criador
+  novo de jogo sem a cópia põe o resultado de outro esporte no ranking de
+  pickleball, sem erro: o guarda `multiEsportes.test.js` conta os criadores.
+- Leia o esporte por `sportOf(modality)`; mostre por `SportBadges`.

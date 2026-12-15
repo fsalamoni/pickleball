@@ -4,6 +4,7 @@
  * nenhum comando (lançar e sortear é da gestão do evento).
  */
 import React, { useState } from 'react';
+import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
 import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import { V2ModalityMatches } from '@/v2/components/tournament/V2MatchesBlock';
@@ -20,6 +21,7 @@ export default function EventModalityView({ tournament, modality }) {
   const [aba, setAba] = useState('classificacao');
   const isTeam = !!modality.team_config;
   const badges = [
+    ...(isDefaultSport(modality) ? [] : [sportLabel(sportOf(modality))]),
     isTeam ? t('Equipes') : MODALITY_FORMAT_LABELS[modality.format],
     SKILL_LEVEL_LABELS[modality.skill_level],
     GENDER_CATEGORY_LABELS[modality.gender_category],
