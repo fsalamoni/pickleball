@@ -231,6 +231,20 @@ Cada entrada é avisada no máximo uma vez a cada `INTERVALO_HORAS = 6`; a
 pessoa fica na lista até pedir aula ou sair. Textos por `tx` (catálogo
 `functions/i18n/avisos.json`). **Testes**: `functions/coachWaitlist.test.js`.
 
+### 4.1b Horários reservados da arena (`arenaBookedSlots`, `functions/arenaBookedSlots.js`)
+
+Callable, conta logada. A reserva (`arena_bookings`) guarda nome, contato e
+valor, e a regra só deixa ler quem é dela, quem gere a arena e o admin; o
+atleta precisa saber o que está tomado para ver o calendário e para o pedido
+dele não cair em cima de outro. A função devolve `{ bookings }` com `id`,
+`arena_id`, `court_id`, `status`, `kind` e os `slots` de ontem em diante —
+nada de quem reservou (`athlete_id` só nas reservas de quem chamou). Não
+escreve nada. O cliente só a chama quando a consulta direta é recusada
+(`listArenaBookings`, `docs/23-ARENA-CALENDARIO-E-RESERVA.md` §16). Lê todas
+as reservas da arena a cada chamada (30 s de limite). **Testes**:
+`functions/arenaBookedSlots.test.js`; ponta a ponta em
+`tests/e2e/esportes.spec.js`.
+
 ### 4.2 Rotinas agendadas das arenas (código em `index.js`, sem módulo próprio)
 
 | Função | Agenda | Faz | Lê / escreve |

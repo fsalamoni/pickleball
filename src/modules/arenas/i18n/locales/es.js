@@ -1841,5 +1841,11 @@ export default {
   "Areia": "Arena",
   "Saibro": "Tierra batida",
   "Grama sintética": "Césped sintético",
+  "Esporte": "Deporte",
+  "Esporte da reserva": "Deporte de la reserva",
+  "Mesas": "Mesas",
+  "Esta quadra não recebe o esporte escolhido.": "Esta cancha no recibe el deporte elegido.",
+  "Escolha o esporte da reserva.": "Elige el deporte de la reserva.",
+  "Esta quadra não recebe o esporte da reserva.": "Esta cancha no recibe el deporte de la reserva.",
   "Escolha pelo menos um esporte para a quadra.": "Elige al menos un deporte para la cancha.",
 };

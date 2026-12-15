@@ -71,6 +71,11 @@ import {
   findFirstFreeDate,
 } from '@/modules/arenas/domain/calendar_aggregate';
 import { courtsWithoutSchedule } from '@/modules/arenas/domain/court_schedule';
+import { arenaSportsFromCourts } from '@/modules/arenas/domain/court';
+import { courtsForSport } from '@/modules/arenas/domain/bookingSport';
+import { playsOnTable } from '@/core/domain/sports';
+import { useSportChoice } from '@/core/lib/useSports';
+import { SportPicker } from '@/v2/components/sports/SportChips';
 import { V2Button, V2Skeleton } from '@/v2/ui/primitives';
 /**
  * O diálogo do dia (com a matriz de quadras e o pedido de reserva dentro) é
@@ -195,7 +200,13 @@ export default function V2BookingCalendar({ arenaId, arena: arenaProp }) {
   const [courtId, setCourtId] = useState('all');
   const [selectedDate, setSelectedDate] = useState(null);
 
-  const activeCourts = useMemo(() => courts.filter((c) => c.is_active !== false), [courts]);
+  const quadrasAtivas = useMemo(() => courts.filter((c) => c.is_active !== false), [courts]);
+  // Arena de vários esportes (docs/62): a pessoa escolhe UM, e o calendário
+  // inteiro — filtro de quadra, ocupação, próximo dia livre, grade do dia —
+  // passa a falar só das quadras dele. Com um esporte só, nada muda.
+  const esportesDaArena = useMemo(() => arenaSportsFromCourts(quadrasAtivas), [quadrasAtivas]);
+  const [sport, setSport] = useSportChoice(esportesDaArena);
+  const activeCourts = useMemo(() => courtsForSport(quadrasAtivas, sport), [quadrasAtivas, sport]);
   const showCourtFilter = activeCourts.length > 1;
 
   const grid = useMemo(() => buildMonthGrid(yearMonth), [yearMonth]);
@@ -356,6 +367,15 @@ export default function V2BookingCalendar({ arenaId, arena: arenaProp }) {
 
   return (
     <div className="space-y-3">
+      {/* O esporte vem antes de tudo: ele decide quais quadras o mês mostra.
+          Trocar de esporte volta o filtro para todas as quadras dele. */}
+      <SportPicker
+        multiple={false}
+        options={esportesDaArena}
+        value={sport}
+        onChange={(id) => { setSport(id); setCourtId('all'); }}
+        label={t('Esporte da reserva')}
+      />
       {/* Header: navegação de mês + filtro de quadra */}
       <div className="flex flex-wrap items-center gap-2">
         <V2Button size="sm" variant="ghost" onClick={() => setYearMonth(addMonths(yearMonth, -1))}>
@@ -374,7 +394,7 @@ export default function V2BookingCalendar({ arenaId, arena: arenaProp }) {
             onChange={(e) => setCourtId(e.target.value)}
             className="rounded-2xl border border-gray-200 bg-paper px-3 py-2 text-sm"
           >
-            <option value="all">{t('Todas as quadras')}</option>
+            <option value="all">{playsOnTable(sport) ? t('Todas as mesas') : t('Todas as quadras')}</option>
             {activeCourts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         )}
@@ -602,6 +622,7 @@ export default function V2BookingCalendar({ arenaId, arena: arenaProp }) {
           date={selectedDate}
           courtId={courtId === 'all' ? null : courtId}
           courts={activeCourts}
+          sport={sport}
           gameDays={gameDaysByDate.get(selectedDate) || []}
           openSlots={vagasAbertas}
           classes={aulas}

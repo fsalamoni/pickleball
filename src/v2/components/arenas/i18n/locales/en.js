@@ -1850,5 +1850,8 @@ export default {
   "Voltar ao ar": "Go live again",
   "Voltar ao estoque": "Back to stock",
   "Esportes desta quadra": "Sports on this court",
+  "Todas as mesas": "All tables",
+  "Filtrar por mesa": "Filter by table",
+  "Por mesa": "By table",
   "Marque todos os esportes que se jogam nela. A mesma quadra pode receber mais de um.": "Mark every sport played on it. The same court can take more than one.",
 };

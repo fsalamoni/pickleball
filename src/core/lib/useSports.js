@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useFeatureFlags } from '@/core/lib/FeatureFlagsContext';
 import { enabledSports, sportChoices, showsSports } from '@/core/domain/sports';
 
@@ -21,4 +21,19 @@ export function useSports() {
       shows: (sports) => showsSports(flags, sports),
     };
   }, [flags]);
+}
+
+/**
+ * A escolha de UM esporte entre os que a coisa recebe (a quadra, a arena) —
+ * é o que a reserva pergunta. Com menos de dois não há o que escolher: devolve
+ * `''` e a tela não pergunta nada (a arena só de pickleball fica como sempre).
+ * Com dois ou mais, começa no primeiro da lista e nunca fica sem escolha.
+ *
+ * @param {string[]} options os esportes da coisa (`sportsOf`, `arenaSportsFromCourts`)
+ * @returns {[string, (id: string) => void]}
+ */
+export function useSportChoice(options = []) {
+  const [picked, setPicked] = useState('');
+  const sport = options.length > 1 ? (options.includes(picked) ? picked : options[0]) : '';
+  return [sport, setPicked];
 }

@@ -18,11 +18,11 @@
 | Coleções raiz no `firestore.rules` | 248 |
 | Blocos `match` (raiz + subcoleções) | 277 |
 | Índices compostos (`firestore.indexes.json`) | 38 |
-| Cloud Functions exportadas | 144 |
+| Cloud Functions exportadas | 145 |
 | Feature flags ligáveis (`FEATURE_FLAG`) | 32 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1100 |
+| Arquivos de teste (`*.test.js(x)`) | 1103 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 68 |
 
@@ -40,7 +40,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | `achievements` | 2 | 1 | 2 | 3 | · | · | sim |
 | `admin` | 13 | 7 | 2 | 3 | · | 2 | sim |
 | `analytics` | 1 | · | 1 | 1 | · | · | sim |
-| `arenas` | 62 | 24 | 17 | 6 | · | 2 | sim |
+| `arenas` | 63 | 24 | 17 | 6 | · | 2 | sim |
 | `athletes` | 8 | 1 | 2 | 1 | · | · | sim |
 | `avatar` | 6 | 2 | 2 | · | · | 2 | sim |
 | `career` | 11 | 2 | 2 | · | · | 2 | sim |
@@ -374,6 +374,7 @@ Cada coleção raiz tem um bloco `match`; a linha leva à regra exata. Campos e 
 | `adminMergeAccountHistory` | chamável (callable) |  |
 | `adminSetAccountStatus` | chamável (callable) |  |
 | `adminSupportReveal` | chamável (callable) |  |
+| `arenaBookedSlots` | chamável (callable) |  |
 | `opsIncidents` | chamável (callable) |  |
 | `tournamentLinkRegistrationAccount` | chamável (callable) |  |
 | `marketPlaceOrders` | chamável (callable) |  |

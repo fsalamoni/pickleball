@@ -395,3 +395,57 @@ existia. O preço corrigido é gravado no campo que **já** existia
   produto a produto, em sequência: se a segunda escrita falhar, a primeira
   já baixou. É um achado real, de caminho de ESCRITA — merece uma rodada
   própria, com teste, e não de carona numa de leitura.
+
+## 15. A reserva por esporte (2026-12-15)
+
+Na arena com quadras de mais de um esporte, o calendário e a grade deste
+documento falam só das quadras do esporte escolhido, e a reserva guarda o
+esporte (`arena_bookings.sport`). Arena de um esporte só segue como descrito
+acima. Tudo em `docs/62-MULTI-ESPORTES.md` §5A.
+
+## 16. O atleta vê a ocupação e consegue pedir (2026-12-15)
+
+🐞 **O defeito.** A reserva guarda nome, contato e valor, e por isso a regra de
+`arena_bookings` só deixa ler quem é da reserva, quem gere a arena e o admin
+da plataforma. Só que o calendário, a grade do dia e a conferência de conflito
+de TODO criador de reserva liam a coleção por `arena_id` — consulta que a
+regra recusa para quem não gere a arena. Resultado, desde que a reserva
+existe (2026-07-01): o atleta comum via "Não foi possível carregar a ocupação
+dos dias" e o pedido de reserva dele falhava com "permissão negada". Quem
+gere a arena e o admin da plataforma nunca viram o defeito, porque para eles
+a consulta passa — a lição de `listArenaGameDays`, de novo: **teste com uma
+conta que não é admin nem gestora.** Achado pelo teste em navegador da
+reserva por esporte, que entra como atleta.
+
+**A correção, num lugar só.** `listArenaBookings` (`bookingService.js`), por
+onde todas as telas e todos os criadores passam:
+
+1. tenta a consulta direta (quem gere a arena recebe as reservas inteiras,
+   como sempre);
+2. recusada pela regra (`permission-denied`), pede a **ocupação** ao servidor,
+   pela função `arenaBookedSlots` (`functions/arenaBookedSlots.js`): só
+   `id`, `arena_id`, `court_id`, `status`, `kind` e os `slots` de ontem em
+   diante — **nada de quem reservou**. `athlete_id` volta só nas reservas de
+   quem perguntou. A recusa é lembrada na sessão (por conta e arena), para
+   não pagar outra consulta recusada a cada recarga;
+3. as reservas de QUEM PERGUNTA voltam **inteiras** (lidas por
+   `listMyBookings`, que a regra aceita, e trocadas pelo `id`): a grade do
+   dia deixa cancelar e convidar a partir delas, e convidar sobre uma reserva
+   sem `participants` regravaria a lista de convidados.
+
+É o formato que `slot_status.js`, `booking_conflict.js` e `calendar.js` já
+leem; nenhuma tela mudou. O horário tomado aparece ao atleta como "Reservado:
+outro atleta" (o nome só existe na leitura do gestor). `sharedBookingService`
+tinha uma cópia própria da consulta e passou a usar a mesma função.
+
+**O que não muda:** a regra de `arena_bookings` (segue fechada; prova em
+`tests/rules/multiEsportes.rules.test.js`: o atleta não lista, o gestor
+lista), nenhum dado gravado, nenhuma coleção nova. **Teto conhecido:** a
+função lê todas as reservas da arena a cada chamada (a data mora dentro de
+`slots`, não dá para recortar na consulta) — o mesmo custo que a tela do
+gestor já tinha; se o volume pedir, o caminho é um espelho por dia mantido
+por gatilho. **Testes:** `functions/arenaBookedSlots.test.js` (o que sai e o
+que não sai), `services/listArenaBookings.test.js` (gestor lê direto; recusa
+cai no servidor e devolve as próprias inteiras; falha de rede segue falha) e
+`tests/e2e/esportes.spec.js` (o atleta vê o horário tomado,
+sem o nome, e reserva o seguinte).
