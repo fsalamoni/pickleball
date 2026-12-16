@@ -66,6 +66,7 @@ import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import DuplicateTournamentDialog from '@/modules/tournament/components/DuplicateTournamentDialog';
 import TournamentAnnouncementsCard from '@/modules/tournament/components/TournamentAnnouncementsCard';
 import { t, tk } from '@/core/i18n';
+import { CompetitionTextField } from '@/v2/components/competition/CompetitionText';
 
 function buildFormState(tournament) {
   return {
@@ -389,12 +390,9 @@ export default function TournamentAdminTab({ tournament }) {
                   <Input value={form.name} onChange={(e) => set('name', e.target.value)} className="mt-2" />
                 </div>
                 <div className="md:col-span-2">
-                  <Label>{t('Descrição')}</Label>
-                  <textarea
-                    className="mt-2 flex min-h-28 w-full rounded-[1rem] border border-input bg-background px-3 py-3 text-sm"
-                    value={form.description}
-                    onChange={(e) => set('description', e.target.value)}
-                  />
+                  <Label htmlFor="torneio-descricao">{t('Descrição')}</Label>
+                  <p className="mt-1 text-xs text-gray-500">{t('Use a barra para títulos, negrito, listas e tabelas. Enter quebra a linha; uma linha em branco começa outro parágrafo.')}</p>
+                  <CompetitionTextField id="torneio-descricao" className="mt-2" value={form.description} onChange={(v) => set('description', v)} />
                 </div>
                 <div>
                   <Label>{t('Cidade')}</Label>

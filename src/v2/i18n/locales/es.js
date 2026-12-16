@@ -882,4 +882,7 @@ export default {
   "Quem procura produtos destes esportes encontra o anúncio.": "Quien busca productos de estos deportes encuentra el anuncio.",
   "Mais esportes ({n})": "Más deportes ({n})",
   "Seu nível no pickleball": "Tu nivel en pickleball",
+  "Use a barra para títulos, negrito, listas e tabelas. Enter quebra a linha; uma linha em branco começa outro parágrafo.": "Usa la barra para títulos, negrita, listas y tablas. Enter salta de línea; una línea en blanco empieza otro párrafo.",
+  "Ler a descrição completa": "Leer la descripción completa",
+  "Sobre o torneio": "Sobre el torneo",
 };

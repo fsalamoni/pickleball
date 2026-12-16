@@ -356,3 +356,12 @@ Ver `docs/61-SUGESTAO-E-EXCECOES.md`.
   `gamesTotal` (classificação, confronto direto, Mexicano, complemento,
   resultados recentes). Colunas da tabela por `standingsWords`, a linha da
   fase por `phaseScoringLine`.
+
+## Descrição formatada (docs/26 §20)
+
+A descrição do torneio e as observações da modalidade são Markdown, escritas
+por `CompetitionTextField` e lidas SÓ por `CompetitionText`
+(`v2/components/competition/CompetitionText.jsx`), sem flag; a capa mostra o
+resumo de `textSummary` e os cartões, `plainTextExcerpt`. Nunca desenhe a
+descrição como texto corrido nem com `dangerouslySetInnerHTML`. Texto antigo
+não é migrado: as quebras de linha dele valem (`preserveBreaks`).

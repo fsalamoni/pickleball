@@ -37,7 +37,7 @@ function ToolbarButton({ title, onClick, children, disabled }) {
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-acid/15 hover:text-ink disabled:opacity-40"
+      className="flex h-8 w-8 items-center justify-center rounded-md coarse:h-10 coarse:w-10 text-gray-500 transition-colors hover:bg-acid/15 hover:text-ink disabled:opacity-40"
     >
       {children}
     </button>

@@ -196,7 +196,7 @@ function camposDaLiga(d) {
     out.name = texto(d.name, 100);
     if (out.name.length < 3) falha('invalid-argument', 'O nome da liga precisa de pelo menos 3 letras.');
   }
-  if ('description' in d) out.description = texto(d.description, 2000);
+  if ('description' in d) out.description = texto(d.description, 5000);
   if ('city' in d) out.city = texto(d.city, 80);
   if ('state' in d) out.state = texto(d.state, 2).toUpperCase();
   if ('location' in d) out.location = texto(d.location, 160);
