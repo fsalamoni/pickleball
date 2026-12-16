@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as trofeus from './trophies.js';
+import { DEFAULT_SPORT, SPORT_IDS, sportLabel } from '@/core/domain/sports.js';
 import { groupTrophies, leagueTrophies, tournamentTrophies, trophyContextId, TROPHY_KIND } from './trophies.js';
 
 const jogo = (id, round, a, b, winner, position = 1, extra = {}) => ({
@@ -30,6 +31,14 @@ describe('tournamentTrophies', () => {
     expect(t[0].people.map((p) => p.name)).toEqual(['Ana', 'Bia']);
     expect(trophyContextId(t[0])).toBe('trofeu:t1:m1:1');
     expect(tournamentTrophies('ua', ctx('in_progress'))).toEqual([]);
+  });
+
+  it('categoria de outro esporte: o troféu diz o esporte; pickleball fica como sempre (docs/62 §5M)', () => {
+    const c = ctx();
+    const [esporte] = SPORT_IDS.filter((id) => id !== DEFAULT_SPORT);
+    c.modalityById = new Map([['m1', { id: 'm1', name: 'Simples', sport: esporte, stages: [{ type: 'knockout' }] }]]);
+    expect(tournamentTrophies('ua', c)[0].subtitle).toBe(`${sportLabel(esporte)} · Simples`);
+    expect(trofeus.withSportLabel('Mistas', {})).toBe('Mistas');
   });
 
   it('3º dividido: cada semifinalista perde a final e leva bronze marcado como dividido', () => {

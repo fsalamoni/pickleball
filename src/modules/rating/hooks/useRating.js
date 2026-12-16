@@ -6,6 +6,7 @@ import {
   getRankingWorkerStatus,
   getPlayerRating,
   listSportRanking,
+  listSportRankingsOf,
 } from '../services/ratingService.js';
 import { computeDoublesRanking } from '../domain/doublesRanking.js';
 import { listDoublesRanking, listMyDoublesRankings } from '../services/doublesRankingService.js';
@@ -27,6 +28,16 @@ export function useSportRanking(sport) {
     queryKey: ['sport-ranking', sport],
     queryFn: () => listSportRanking(sport),
     enabled: Boolean(sport),
+    staleTime: 60_000,
+  });
+}
+
+/** As linhas de `uid` nos rankings dos outros esportes (docs/62 §5M). */
+export function useSportRankingsOf(uid, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['sport-rankings-of', uid],
+    queryFn: () => listSportRankingsOf(uid),
+    enabled: Boolean(uid) && enabled,
     staleTime: 60_000,
   });
 }

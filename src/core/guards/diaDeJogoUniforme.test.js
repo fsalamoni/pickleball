@@ -248,7 +248,7 @@ describe('⭐ ranking e rating não dependem de botão', () => {
     // (docs/62 §5M): nenhuma escrita é concedida, e nenhum bloco próprio
     // pode reabrir uma delas.
     const regras = semComentarios(ler('firestore.rules'));
-    const bloco = regras.match(/match \/\{c\}\/\{d\} \{([\s\S]*?)\n    \}/);
+    const bloco = regras.match(/match \/\{c\}\/\{d\} \{([\s\S]*?)\n {4}\}/);
     expect(bloco, 'regra única das coleções de ranking não encontrada').toBeTruthy();
     expect(bloco[1]).not.toMatch(/allow (write|create|update|delete)/);
     ['player_ratings', 'rating_history', 'player_skill_ratings', 'skill_rating_history', 'doubles_rankings', 'sport_rankings']

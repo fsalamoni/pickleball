@@ -14,6 +14,7 @@ import { brandingOf } from '@/modules/arenas/domain/whiteLabel';
 import { isAllowedImageUrl } from '@/core/domain/storageUrl.js';
 import { useModalityPodium } from '@/modules/trophies/hooks/useTrophies';
 import { CARD_MODE } from '@/modules/trophies/domain/medalCard.js';
+import { withSportLabel } from '@/modules/trophies/domain/trophies.js';
 import { V2Avatar, V2Button } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
 import { METAL } from './MedalCard';
@@ -33,7 +34,7 @@ export function useHostOf(tournament) {
 export function eventOf(tournament, modality) {
   return {
     title: tournament?.name || t('Torneio'),
-    subtitle: modality?.name || '',
+    subtitle: withSportLabel(modality?.name || '', modality || {}),
     date: tournament?.ends_at || tournament?.starts_at || null,
     city: tournament?.city || '', state: tournament?.state || '',
     kind: 'torneio',

@@ -79,6 +79,16 @@ export async function listSportRanking(sport) {
 }
 
 /**
+ * As linhas de UMA pessoa nos rankings dos outros esportes (docs/62 §5M), uma
+ * por esporte em que ela jogou. Uma igualdade, sem índice composto.
+ */
+export async function listSportRankingsOf(uid) {
+  if (!db || !uid) return [];
+  const snap = await getDocs(query(collection(db, 'sport_rankings'), where('uid', '==', uid)));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+/**
  * Estado do recálculo no servidor (`platform_settings/ranking_worker`), ou null
  * quando ele nunca registrou passada. Leitura pública, como o resto de
  * `platform_settings`. Uma consulta que FALHA lança — quem chama distingue

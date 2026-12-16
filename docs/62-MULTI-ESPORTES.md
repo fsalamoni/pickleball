@@ -913,7 +913,7 @@ liga.
 `V2Leagues`) e o chip no topo da liga (`V2League`), que aparece mesmo com a
 flag desligada (o que está gravado nunca some).
 
-## 5M. O ranking de cada esporte (etapa 7, primeira a terceira partes)
+## 5M. O ranking de cada esporte (etapa 7, primeira a quarta partes)
 
 Cada esporte tem um ranking próprio, e os esportes nunca se misturam: o
 ranking de pickleball segue o de sempre (nacional, 2.0–8.0, duplas, DUPR), e
@@ -973,9 +973,23 @@ filtro `doEsporte`), `duprSubmissions` e o ranking do clube
 continua sem poder ser trocado. A gamificação conta o jogo em todo esporte
 (XP é um só por pessoa).
 
-**O que ainda não entra.** Perfil, "Meu desempenho", confronto direto,
-Carreira, troféus e o ranking da casa da arena ainda mostram os números de
-pickleball (quarta parte).
+**Os números da pessoa** (quarta parte). O perfil público e "Meu
+desempenho" ganham o bloco "Outros esportes" (`SportStatsCard`,
+`src/v2/components/rating/`): uma linha por esporte em que a pessoa jogou,
+com a posição, o rating, os jogos e as vitórias do ranking daquele esporte
+(`listSportRankingsOf(uid)` / `useSportRankingsOf`, consulta `uid ==`, uma
+igualdade). Os números de cima seguem só de pickleball, e o bloco diz isso.
+Ele só consulta com algum esporte liberado ou com a pessoa tendo marcado
+outro esporte no perfil (flags desligadas e só pickleball: nada muda), não
+aparece sem linha e diz quando a consulta falha. O troféu e o cartão de
+campeão de uma categoria de outro esporte dizem o esporte na frente
+("Tênis · Simples", `withSportLabel` em `trophies/domain/trophies.js`, usado
+pela estante e pelo pódio); pickleball fica como sempre.
+
+**O que fica de pickleball, de propósito.** O confronto direto, o ranking da
+casa da arena e as curvas de rating seguem só de pickleball: o confronto
+direto por esporte e o ranking da casa por esporte ficam para quando houver
+pedido (os jogos já levam o esporte, então nada precisa ser regravado).
 
 ## 6. As peças de tela (`src/v2/components/sports/`)
 
@@ -1002,7 +1016,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | **publicada** em três partes: dia de jogo e convite com esporte (§5C), o nível do esporte no sorteio e nos grupos do Play (§5D) e o jogo aberto da arena e "Encontrar jogadores" por esporte (§5E) |
 | 5 | Placar de cada esporte (games e sets) | **publicada** em duas partes: o placar do dia de jogo por esporte (§5F) e simples ou duplas como padrão de cada esporte (§5G) |
 | 6 | Torneio e liga | **publicada** em cinco partes: a modalidade do torneio com esporte (§5H), a categoria e o nível do jogador no esporte (§5I), o placar do esporte no torneio (§5J), a sugestão de modalidades por esporte (§5K) e a liga com esporte (§5L). Fica para depois: o formato de placar por esporte na liga |
-| 7 | Ranking e desempenho por esporte | em andamento: o ranking de cada esporte com os jogos de torneio, de liga e de dia de jogo publicado (§5M). Faltam os números por esporte no perfil, em "Meu desempenho", no confronto direto, na Carreira e nos troféus |
+| 7 | Ranking e desempenho por esporte | publicada: o ranking de cada esporte com os jogos de torneio, de liga e de dia de jogo publicado, o bloco "Outros esportes" no perfil e em "Meu desempenho" e o esporte no troféu (§5M). Confronto direto e ranking da casa seguem só de pickleball |
 | 8 | Professor, clube e federação | a fazer |
 | 9 | Lojas, divulgação e busca | a fazer |
 | 10 | Textos, ajuda e documentos legais | a fazer |
@@ -1011,8 +1025,8 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 **O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** a
 o formato de equipes do torneio (a modalidade já diz o esporte, a categoria
 é a dele, o placar também e a sugestão de modalidades planeja nele, §5H a
-§5K), o formato de equipes da liga (§5L), os números do perfil e de "Meu
-desempenho" (o ranking de cada esporte já existe, §5M), o professor, o clube, a
+§5K), o formato de equipes da liga (§5L), o confronto direto e o ranking da
+casa da arena (§5M), o professor, o clube, a
 federação, o Mercado e os textos gerais da plataforma. Ligar uma flag hoje
 serve para as arenas marcarem as quadras e receberem reservas do esporte,
 para cada pessoa dizer que joga o esporte e em que nível, e para criar dias
@@ -1185,6 +1199,10 @@ foi migrado.
   `leaguePolicy.parity.test.js` (a regra `sport_level` nos dois lados),
   `leagueRanking.test.js` e `leagueRankingGames.test.js` (a liga de outro
   esporte fora do ranking e dos números do atleta).
+- Etapa 7, quarta parte: `SportStatsCard.runtime.test.jsx` (flags desligadas
+  e só pickleball não consulta; uma linha por esporte; quem marcou outro
+  esporte consulta; falha é dita) e `trophies.test.js` (o troféu de outro
+  esporte diz o esporte).
 - Etapa 7, terceira parte: `gameDayRanking.test.js` (o espelho leva a cópia
   do esporte; pickleball não grava nada), `gameDaySport.test.js` (o dia de
   outro esporte também diz "Só depois de publicado") e o guarda

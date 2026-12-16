@@ -860,4 +860,9 @@ export default {
   "Assim que houver jogos com placar deste esporte, os atletas aparecem aqui.": "Los jugadores aparecen aquí en cuanto haya partidos con resultado de este deporte.",
   "Esporte do ranking": "Deporte del ranking",
   "Publique os resultados decididos no ranking de {esporte} da plataforma, feito só com os jogos deste esporte e separado do pickleball. Os jogos não vão ao DUPR nem ao ranking do clube. Depois de publicado, cada resultado novo ou corrigido entra sozinho.": "Publique los resultados decididos en el ranking de {esporte} de la plataforma, hecho solo con los partidos de este deporte y separado del pickleball. Los partidos no van al DUPR ni al ranking del club. Una vez publicado, cada resultado nuevo o corregido entra solo.",
+  "Os números dos outros esportes não carregaram": "Los números de los otros deportes no cargaron",
+  "Outros esportes": "Otros deportes",
+  "Cada esporte tem o próprio ranking, feito só com os jogos dele. Os números acima são os de pickleball.": "Cada deporte tiene su propio ranking, hecho solo con sus partidos. Los números de arriba son de pickleball.",
+  "{p}º no ranking": "{p}º en el ranking",
+  "Ver os rankings": "Ver los rankings",
 };
