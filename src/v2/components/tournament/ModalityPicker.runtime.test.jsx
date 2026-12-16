@@ -1,7 +1,9 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+
+vi.mock('@/modules/athletes/hooks/useAthletes', () => ({ useAthlete: () => ({ data: undefined }) }));
 import ModalityPicker from './ModalityPicker';
 
 const M = Array.from({ length: 7 }, (_, i) => ({

@@ -16,7 +16,8 @@ explorador:
 |---|---|
 | **Suas modalidades** | Faixa no topo com as modalidades em que a pessoa está inscrita (atalho para o cartão). |
 | **Busca** | Por nome e pelos nomes dos filtros ("mista 50+", "iniciante"); sem acento e sem caixa; cada palavra precisa aparecer. |
-| **Todas / Para você** | Só com perfil carregado. "Para você" esconde o que a inscrição recusaria. |
+| **Para quem** | "Todas", "Para você" (com perfil carregado), "Para outra pessoa" e "Com minha dupla" (com conta; ver §1b). Fora de "Todas", esconde o que a inscrição recusaria. |
+| **Compartilhar** | Manda o endereço da lista como está (busca, filtros, para quem) pelo compartilhar do aparelho; sem ele, copia o link. |
 | **Chips de categoria** | Masculino, Feminino, Misto, Aberto, com ícone e contagem — o filtro mais usado fica à vista. |
 | **Filtros** (diálogo) | Categoria, faixa etária, nível, simples/duplas/equipes, esporte, dia, situação (minhas, com vaga, lotada) e valor; contagem por opção; botão "Mostrar N modalidades". |
 | **Filtros aplicados** | Um chip com × por opção ligada e "Limpar tudo". |
@@ -50,6 +51,27 @@ Com a flag ligada e **6 modalidades ou mais** (`FINDER_MIN_MODALITIES`):
   "N modalidades · Ver e filtrar", que leva à Visão geral.
 - Menos de 6 modalidades, ou flag desligada: tudo empilhado, como sempre.
 
+## 1b. Para outra pessoa e com a minha dupla (PR 3)
+
+- **Para outra pessoa**: o `PersonPicker` (diretório `listados`, a própria
+  pessoa fora) escolhe um atleta, e o selo e o filtro passam a usar o **perfil
+  público** dele (`athlete_profiles` por `useAthlete`, traduzido por
+  `profileFromPublic`: idade já calculada, categoria, gênero e níveis —
+  nenhum dado privado). A régua aceita a idade calculada quando não há data de
+  nascimento (`evaluatePlayerEligibility`). O chip vira "Para Ana" e o selo
+  "Serve para Ana".
+- **Com minha dupla**: `pairFit` — cada um pela régua da inscrição, simples
+  nunca é "juntos", misto em duplas exige um homem e uma mulher
+  (`evaluateMixedDoublesEligibility`; categoria faltando é "não sei"), e vale o
+  pior dos dois. Só com o próprio perfil carregado.
+- Os motivos detalhados do selo (escritos para "você") só aparecem no modo
+  "Para você"; para outra pessoa ou a dupla o diálogo mostra o selo e a linha
+  explica de onde vêm os dados.
+- Perfil carregando ⇒ aviso e lista sem selo; falha ⇒ `V2ErrorState` com
+  "Tentar de novo"; conta fora do diretório público ⇒ aviso e lista sem selo.
+  Sem conta, o link com `para=<uid>` mostra todas (o diretório é de quem entrou).
+- É só para MOSTRAR: quem decide na inscrição continua sendo a régua de lá.
+
 ## 2. As regras (fonte única)
 
 Tudo o que a lista decide mora em `src/modules/tournament/domain/modalityFinder.js`
@@ -80,7 +102,8 @@ Tudo o que a lista decide mora em `src/modules/tournament/domain/modalityFinder.
 ## 3. Endereço e preferências (zero banco)
 
 - Busca, filtros e "para você" ficam no endereço:
-  `?q=…&modalidade=<id>&categoria=female,mixed&idade=50plus&nivel=pickleball:beginner&tipo=doubles&esporte=…&dia=2027-01-10&situacao=vaga&valor=gratuita&para=eu`.
+  `?q=…&modalidade=<id>&categoria=female,mixed&idade=50plus&nivel=pickleball:beginner&tipo=doubles&esporte=…&dia=2027-01-10&situacao=vaga&valor=gratuita&para=eu`
+  (`para=<uid>` = outra pessoa; `para=dupla-<uid>` = eu e essa dupla).
   Os nomes dos parâmetros são **contrato de link** (indicar a alguém = mandar o
   link). Os outros parâmetros da página são preservados.
 - Agrupar e ordenar ficam no navegador, por pessoa:
@@ -91,10 +114,10 @@ Tudo o que a lista decide mora em `src/modules/tournament/domain/modalityFinder.
 
 Artigo `achar-modalidades-torneio` na Central de Ajuda (atrás da flag). Âncoras
 de dica: `torneio-modalidades-explorador`, `torneio-modalidades-para-voce`,
-`torneio-modalidades-filtros`.
+`torneio-modalidades-filtros`. O artigo explica também "Para outra pessoa",
+"Com minha dupla" e "Compartilhar".
 
-## 5. Próximas partes (ainda NÃO existem)
+## 5. O que ficou de fora
 
-- PR 3: "Para outra pessoa" (escolher um atleta pelo `PersonPicker` e ver o que
-  serve para ele pelo espelho público), "para mim e minha dupla" e botão de
-  compartilhar o link filtrado.
+- O torneio de um evento de clube (`EventModalityView`) segue com a sua lista
+  própria de modalidades: ali elas são poucas e montadas por quem organiza.

@@ -44,17 +44,19 @@ import { ageCategoryOf, ageReferenceDate, ageReferenceText } from './tournamentL
  * torneio escolheu (`ageReferenceDate`: no dia da inscrição, como sempre,
  * quando o torneio não diz nada).
  */
-function ageIssue(faixa, birthDate, tournament) {
+function ageIssue(faixa, profile, tournament) {
   const { label, min, max } = faixa;
   if (min == null && max == null) return null;
-  if (!birthDate) {
-    return t('Esta modalidade tem categoria de idade ({label}). Informe sua data de nascimento no perfil para se inscrever.', { label });
-  }
-  const age = calculateAge(birthDate, ageReferenceDate(tournament));
+  const birthDate = profile?.birth_date || null;
+  // Sem data de nascimento, vale a idade já calculada do perfil PÚBLICO
+  // (`athlete_profiles.age`, a de hoje): é o que o explorador tem de outra
+  // pessoa. Ela não sabe a idade em 31/12, então a mensagem fala da de hoje.
+  const publica = !birthDate && Number.isFinite(profile?.age) ? profile.age : null;
+  const age = birthDate ? calculateAge(birthDate, ageReferenceDate(tournament)) : publica;
   if (age == null) {
     return t('Esta modalidade tem categoria de idade ({label}). Informe sua data de nascimento no perfil para se inscrever.', { label });
   }
-  const quando = ageReferenceText(tournament);
+  const quando = birthDate ? ageReferenceText(tournament) : null;
   if (min != null && age < min) {
     return quando
       ? t('Categoria {label} exige idade mínima de {min} anos {quando} (você terá {age}).', { label, min, age, quando })
@@ -145,7 +147,7 @@ export function evaluatePlayerEligibility(modality, profile, { tournament = null
   const errors = [];
   const warnings = [];
 
-  const ageErr = ageIssue(ageCategoryOf(modality), profile?.birth_date || null, tournament);
+  const ageErr = ageIssue(ageCategoryOf(modality), profile, tournament);
   if (ageErr) errors.push(ageErr);
 
   if (modality.gender_category && modality.gender_category !== GENDER_CATEGORY.OPEN

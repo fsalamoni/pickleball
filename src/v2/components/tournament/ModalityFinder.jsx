@@ -13,10 +13,13 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  AlertTriangle, CheckCircle2, CircleHelp, Mars, Search, SearchX, SlidersHorizontal, Users, Venus, VenusAndMars, X, XCircle,
+  AlertTriangle, CheckCircle2, CircleHelp, Mars, Search, SearchX, Share2, SlidersHorizontal, Users, Venus, VenusAndMars, X, XCircle,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { V2Badge, V2Button, V2FilterChip, V2SearchInput, V2Select, V2Surface } from '@/v2/ui/primitives';
+import { V2Badge, V2Button, V2ErrorState, V2FilterChip, V2SearchInput, V2Select, V2Surface } from '@/v2/ui/primitives';
+import PersonPicker from '@/v2/components/people/PersonPicker';
+import { useAthlete } from '@/modules/athletes/hooks/useAthletes';
+import { useClipboard } from '@/core/lib/useClipboard';
 import { cn } from '@/core/lib/utils';
 import { t, fmtMoeda } from '@/core/i18n';
 import { readViewPreference, writeViewPreference } from '@/core/lib/viewPreference';
@@ -24,7 +27,7 @@ import { sportOf } from '@/core/domain/sports';
 import {
   FIT, FINDER_GROUPS, FINDER_GROUP_LABEL, FINDER_SORTS, FINDER_SORT_LABEL,
   activeFilterCount, applyFinder, buildFacets, facetValues, finderStateFromParams, finderStateToParams,
-  groupModalities, modalityCategory, modalityFit, sortModalities, FINDER_MIN_MODALITIES,
+  groupModalities, modalityCategory, modalityFit, pairFit, profileFromPublic, sortModalities, FINDER_MIN_MODALITIES,
 } from '@/modules/tournament/domain/modalityFinder';
 
 /** Com poucas modalidades, filtro e agrupamento atrapalham mais que ajudam. */
@@ -59,13 +62,32 @@ function lerPreferencias(uid) {
   }
 }
 
-function FitBadge({ fit }) {
+/** O texto do selo diz DE QUEM se fala: eu, outra pessoa ou eu com a dupla. */
+function textoDoSelo(status, quem) {
+  if (!quem) return t(FIT_VISUAL[status].texto);
+  if (quem.kind === 'pair') {
+    return {
+      [FIT.FITS]: t('Serve para a dupla'),
+      [FIT.WARN]: t('Serve, com aviso de nível'),
+      [FIT.BLOCKED]: t('Não serve para a dupla'),
+      [FIT.UNKNOWN]: t('Falta dado no perfil para saber'),
+    }[status];
+  }
+  return {
+    [FIT.FITS]: t('Serve para {nome}', { nome: quem.nome }),
+    [FIT.WARN]: t('Serve, com aviso de nível'),
+    [FIT.BLOCKED]: t('Não serve para {nome}', { nome: quem.nome }),
+    [FIT.UNKNOWN]: t('Falta dado no perfil para saber'),
+  }[status];
+}
+
+function FitBadge({ fit, quem = null }) {
   if (!fit) return null;
   const v = FIT_VISUAL[fit.status];
   const Icone = v.icone;
   return (
-    <V2Badge tone={v.tone} className="gap-1" title={fit.reasons.join(' ')}>
-      <Icone className="h-3.5 w-3.5" aria-hidden="true" /> {t(v.texto)}
+    <V2Badge tone={v.tone} className="gap-1" title={quem ? undefined : fit.reasons.join(' ')}>
+      <Icone className="h-3.5 w-3.5" aria-hidden="true" /> {textoDoSelo(fit.status, quem)}
     </V2Badge>
   );
 }
@@ -82,7 +104,7 @@ function Vagas({ stat }) {
   );
 }
 
-function ModalityRow({ modality, stat, fit, ctx, onOpen }) {
+function ModalityRow({ modality, stat, fit, quem, ctx, onOpen }) {
   const vis = visualDe(modality);
   const Icone = vis.icone;
   const fee = Number(modality.entry_fee_cents || 0);
@@ -120,7 +142,7 @@ function ModalityRow({ modality, stat, fit, ctx, onOpen }) {
             </span>
           </span>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-12 sm:pl-0 sm:justify-end">
-            <FitBadge fit={fit} />
+            <FitBadge fit={fit} quem={quem} />
             <Vagas stat={stat} />
             <span className="text-xs font-semibold text-ink">{fee > 0 ? fmtMoeda(fee / 100) : t('Gratuita')}</span>
           </span>
@@ -188,12 +210,29 @@ export default function ModalityFinder({ modalities, stats = {}, profile, uid, t
   const [prefs, setPrefs] = useState(() => lerPreferencias(uid));
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [abertaId, setAbertaId] = useState(null);
+  const [escolhendo, setEscolhendo] = useState(null); // 'other' | 'pair' | null
+  const { copy } = useClipboard();
+
+  // Para outra pessoa ou "com minha dupla": só com conta (o diretório é de quem
+  // entrou) e só o perfil PÚBLICO dela (idade, categoria, níveis).
+  const pessoa = uid && state.person && (state.person.kind === 'other' || profile) ? state.person : null;
+  const outro = useAthlete(pessoa?.uid || null);
+  const perfilOutro = useMemo(() => profileFromPublic(outro.data), [outro.data]);
+  const nomeOutro = String(outro.data?.platform_name || outro.data?.full_name || '').trim().split(/\s+/)[0] || t('a pessoa');
+  const quem = pessoa ? { kind: pessoa.kind, nome: nomeOutro } : null;
 
   const multiSport = useMemo(() => new Set(modalities.map(sportOf)).size > 1, [modalities]);
   const fits = useMemo(() => {
+    const um = (fn) => Object.fromEntries(modalities.map((m) => [m.id, fn(m)]));
+    if (pessoa) {
+      if (!perfilOutro) return {};
+      return pessoa.kind === 'pair'
+        ? um((m) => pairFit(m, profile, perfilOutro, { tournament }))
+        : um((m) => modalityFit(m, perfilOutro, { tournament }));
+    }
     if (!profile) return {};
-    return Object.fromEntries(modalities.map((m) => [m.id, modalityFit(m, profile, { tournament })]));
-  }, [modalities, profile, tournament]);
+    return um((m) => modalityFit(m, profile, { tournament }));
+  }, [modalities, profile, tournament, pessoa, perfilOutro]);
   const ctx = useMemo(() => ({ stats, multiSport, fitOf: (m) => fits[m.id] || null }), [stats, multiSport, fits]);
 
   const poucas = modalities.length < POUCAS;
@@ -215,7 +254,21 @@ export default function ModalityFinder({ modalities, stats = {}, profile, uid, t
     setPrefs(p);
     writeViewPreference(uid, PREF, JSON.stringify(p));
   };
-  const limparTudo = () => mudar({ q: '', filters: {}, forPerson: false });
+  const limparTudo = () => mudar({ q: '', filters: {}, forPerson: false, person: null });
+  const escolherPessoa = (p) => {
+    const id = p?.user_id || p?.uid || p?.id;
+    if (id && escolhendo) mudar({ forPerson: true, person: { kind: escolhendo, uid: id } });
+    setEscolhendo(null);
+  };
+  const compartilhar = async () => {
+    const url = window.location.href;
+    if (navigator.share) {
+      try { await navigator.share({ title: tournament?.name || t('Modalidades'), url }); return; } catch (e) {
+        if (e?.name === 'AbortError') return;
+      }
+    }
+    copy(url, t('Link copiado: quem abrir vê esta mesma lista.'));
+  };
 
   // As opções ligadas, com o nome, para o "×" de cada uma.
   const aplicados = facets.flatMap((f) => f.options.filter((o) => o.selected).map((o) => ({ facet: f.id, ...o })));
@@ -245,12 +298,27 @@ export default function ModalityFinder({ modalities, stats = {}, profile, uid, t
           wrapperClassName="flex-1"
         />
         <div className="flex flex-wrap items-center gap-2">
-          {profile && (
-            <div role="group" aria-label={t('Para quem')} className="flex gap-2" data-dica="torneio-modalidades-para-voce">
-              <V2FilterChip active={!state.forPerson} className="px-4 py-2" onClick={() => mudar({ forPerson: false })}>{t('Todas')}</V2FilterChip>
-              <V2FilterChip active={state.forPerson} className="px-4 py-2" onClick={() => mudar({ forPerson: true })}>{t('Para você')}</V2FilterChip>
+          {(profile || uid) && (
+            <div role="group" aria-label={t('Para quem')} className="flex flex-wrap gap-2" data-dica="torneio-modalidades-para-voce">
+              <V2FilterChip active={!state.forPerson} className="px-4 py-2" onClick={() => mudar({ forPerson: false, person: null })}>{t('Todas')}</V2FilterChip>
+              {profile && (
+                <V2FilterChip active={state.forPerson && !pessoa} className="px-4 py-2" onClick={() => mudar({ forPerson: true, person: null })}>{t('Para você')}</V2FilterChip>
+              )}
+              {uid && (
+                <V2FilterChip active={pessoa?.kind === 'other'} className="px-4 py-2" onClick={() => setEscolhendo('other')}>
+                  {pessoa?.kind === 'other' ? t('Para {nome}', { nome: nomeOutro }) : t('Para outra pessoa')}
+                </V2FilterChip>
+              )}
+              {uid && profile && (
+                <V2FilterChip active={pessoa?.kind === 'pair'} className="px-4 py-2" onClick={() => setEscolhendo('pair')}>
+                  {pessoa?.kind === 'pair' ? t('Você e {nome}', { nome: nomeOutro }) : t('Com minha dupla')}
+                </V2FilterChip>
+              )}
             </div>
           )}
+          <V2Button type="button" variant="ghost" onClick={compartilhar} aria-label={t('Compartilhar esta lista')}>
+            <Share2 className="h-4 w-4" aria-hidden="true" /> {t('Compartilhar')}
+          </V2Button>
           {!poucas && facets.length > 0 && (
             <V2Button type="button" variant={nFiltros > 0 ? 'secondary' : 'ghost'} onClick={() => setFiltrosAbertos(true)}>
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -259,6 +327,25 @@ export default function ModalityFinder({ modalities, stats = {}, profile, uid, t
           )}
         </div>
       </div>
+
+      {pessoa && outro.isLoading && (
+        <p className="text-sm text-gray-500" aria-live="polite">{t('Lendo o perfil público da pessoa escolhida…')}</p>
+      )}
+      {pessoa && outro.isError && (
+        <V2ErrorState inline title={t('Não deu para ler o perfil da pessoa escolhida.')} onRetry={() => outro.refetch()} />
+      )}
+      {pessoa && outro.isSuccess && !outro.data && (
+        <p className="rounded-3xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          {t('Essa conta não aparece no diretório público, então a lista mostra todas as modalidades, sem o selo.')}
+        </p>
+      )}
+      {pessoa && perfilOutro && (
+        <p className="text-sm text-gray-500">
+          {pessoa.kind === 'pair'
+            ? t('O selo confere você e {nome} jogando juntos: idade e categoria de cada um, e no misto um homem e uma mulher.', { nome: nomeOutro })
+            : t('O selo usa o perfil público de {nome}: idade, categoria em que joga e nível.', { nome: nomeOutro })}
+        </p>
+      )}
 
       {!poucas && categoria && (
         <div className="flex flex-wrap gap-2" aria-label={categoria.label} role="group">
@@ -329,7 +416,11 @@ export default function ModalityFinder({ modalities, stats = {}, profile, uid, t
           <SearchX className="mx-auto h-6 w-6 text-gray-500" aria-hidden="true" />
           <p className="mt-2 text-sm text-gray-500">
             {state.forPerson && nFiltros === 0 && !state.q
-              ? t('As modalidades deste torneio não aceitam o seu perfil. Veja todas para indicar a alguém.')
+              ? (pessoa?.kind === 'pair'
+                ? t('As modalidades deste torneio não aceitam você e {nome} jogando juntos.', { nome: nomeOutro })
+                : pessoa
+                  ? t('As modalidades deste torneio não aceitam o perfil de {nome}.', { nome: nomeOutro })
+                  : t('As modalidades deste torneio não aceitam o seu perfil. Veja todas para indicar a alguém.'))
               : t('Os filtros escolhidos escondem todas as modalidades.')}
           </p>
           <V2Button type="button" variant="ghost" className="mt-3" onClick={limparTudo}>{t('Ver todas')}</V2Button>
@@ -345,7 +436,7 @@ export default function ModalityFinder({ modalities, stats = {}, profile, uid, t
               )}
               <ul className="grid gap-2 lg:grid-cols-2">
                 {g.items.map((m) => (
-                  <ModalityRow key={m.id} modality={m} stat={stats[m.id]} fit={fits[m.id] || null} ctx={ctx} onOpen={() => abrir(m)} />
+                  <ModalityRow key={m.id} modality={m} stat={stats[m.id]} fit={fits[m.id] || null} quem={quem} ctx={ctx} onOpen={() => abrir(m)} />
                 ))}
               </ul>
             </section>
@@ -370,7 +461,7 @@ export default function ModalityFinder({ modalities, stats = {}, profile, uid, t
           </DialogHeader>
           {aberta && (
             <div className="space-y-3 p-2">
-              {fits[aberta.id] && fits[aberta.id].reasons.length > 0 && (
+              {!quem && fits[aberta.id] && fits[aberta.id].reasons.length > 0 && (
                 <div className={cn(
                   'rounded-3xl border p-4 text-sm leading-6',
                   fits[aberta.id].status === FIT.BLOCKED ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-900',
@@ -379,8 +470,32 @@ export default function ModalityFinder({ modalities, stats = {}, profile, uid, t
                   <ul className="mt-2 list-disc pl-5">{fits[aberta.id].reasons.map((r) => <li key={r}>{r}</li>)}</ul>
                 </div>
               )}
-              {renderDetail(aberta, () => setAbertaId(null))}
+              {quem && fits[aberta.id] && (
+                <div className="px-2"><FitBadge fit={fits[aberta.id]} quem={quem} /></div>
+              )}
+              {renderDetail?.(aberta, () => setAbertaId(null))}
             </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(escolhendo)} onOpenChange={(o) => !o && setEscolhendo(null)}>
+        <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{escolhendo === 'pair' ? t('Com quem você vai jogar?') : t('Para quem você procura?')}</DialogTitle>
+            <DialogDescription>
+              {escolhendo === 'pair'
+                ? t('A lista passa a mostrar onde vocês dois podem jogar juntos.')
+                : t('A lista passa a mostrar onde essa pessoa pode se inscrever. Depois, "Compartilhar" manda o link para ela.')}
+            </DialogDescription>
+          </DialogHeader>
+          {escolhendo && (
+            <PersonPicker
+              diretorio="listados"
+              onEscolher={escolherPessoa}
+              rotuloAcao={t('Escolher')}
+              ocultar={uid ? [uid] : []}
+            />
           )}
         </DialogContent>
       </Dialog>

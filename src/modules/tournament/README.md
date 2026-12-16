@@ -243,6 +243,10 @@ Ver `docs/55-TORNEIO-MINHA-PARTICIPACAO.md`.
   (`ModalityPicker`, `?modalidade=`) e só ela consulta jogos/ranking/inscritos;
   vagas e "Suas modalidades" por `finderStatsFrom` (inscrições do torneio numa
   consulta).
+- "Para outra pessoa" e "Com minha dupla": o perfil PÚBLICO (`useAthlete` →
+  `profileFromPublic`) pela mesma régua; a dupla por `pairFit` (cada um +
+  `evaluateMixedDoublesEligibility`, vale o pior). `para=<uid>` /
+  `para=dupla-<uid>` no endereço; "Compartilhar" manda o link.
 
 Ver `docs/63-TORNEIO-ACHAR-MODALIDADES.md`.
 

@@ -14,11 +14,11 @@
  *
  * Lógica pura (sem React nem Firebase).
  */
-import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
+import { isDefaultSport, sportLabel, sportLevelsOf, sportOf } from '@/core/domain/sports';
 import { LEVEL_BRACKETS } from '@/core/domain/levelBrackets';
 import { t, tk, fmtData } from '@/core/i18n';
 import { GENDER_CATEGORY, GENDER_CATEGORY_LABELS, MODALITY_FORMAT } from './constants.js';
-import { evaluatePlayerEligibility } from './eligibility.js';
+import { evaluateMixedDoublesEligibility, evaluatePlayerEligibility } from './eligibility.js';
 import { modalityLevelLabel } from './modalityLevel.js';
 import { ageCategoryKey, ageCategoryOf } from './tournamentLists.js';
 import { countOccupiedRegistrations, hasUnlimitedEntries, isRegistrationCapacityReached } from './capacity.js';
@@ -209,11 +209,54 @@ export function modalityFit(modality, profile, opts = {}) {
   const precisaCategoria = cat === GENDER_CATEGORY.MALE || cat === GENDER_CATEGORY.FEMALE;
   // Dado que falta vira um erro "informe…" na régua da inscrição; ele não é
   // recusa: é não saber. Recusa é o erro que sobra além dos que faltam.
-  const faltando = (precisaIdade && !profile.birth_date ? 1 : 0) + (precisaCategoria && !profile.competition_gender ? 1 : 0);
+  const semIdade = !profile.birth_date && !Number.isFinite(profile.age);
+  const faltando = (precisaIdade && semIdade ? 1 : 0) + (precisaCategoria && !profile.competition_gender ? 1 : 0);
   if (errors.length > faltando) return { status: FIT.BLOCKED, reasons: errors };
   if (faltando > 0) return { status: FIT.UNKNOWN, reasons: errors };
   if (warnings.length > 0) return { status: FIT.WARN, reasons: warnings };
   return { status: FIT.FITS, reasons: [] };
+}
+
+const PESO = { [FIT.FITS]: 0, [FIT.WARN]: 1, [FIT.UNKNOWN]: 2, [FIT.BLOCKED]: 3 };
+
+/**
+ * "Para mim e minha dupla": onde os DOIS podem jogar JUNTOS. Cada um passa pela
+ * régua da inscrição (idade e categoria de cada um, nível só avisa); simples
+ * não é "juntos"; misto em duplas exige um homem e uma mulher
+ * (`evaluateMixedDoublesEligibility`). Vale o pior dos dois. Só MOSTRA: quem
+ * decide na inscrição continua sendo a régua de lá.
+ */
+export function pairFit(modality, profileA, profileB, opts = {}) {
+  if (!modality || !profileA || !profileB) return null;
+  if (modality.format === MODALITY_FORMAT.SINGLES) {
+    return { status: FIT.BLOCKED, reasons: [t('Modalidade de simples: cada um joga sozinho.')] };
+  }
+  const fits = [modalityFit(modality, profileA, opts), modalityFit(modality, profileB, opts)];
+  const misto = evaluateMixedDoublesEligibility(modality, profileA, profileB);
+  if (misto.errors.length > 0) {
+    // Categoria que falta é "não sei"; dois do mesmo lado é recusa.
+    const falta = !profileA.competition_gender || !profileB.competition_gender;
+    fits.push({ status: falta ? FIT.UNKNOWN : FIT.BLOCKED, reasons: misto.errors });
+  }
+  const pior = fits.reduce((a, b) => (PESO[b.status] > PESO[a.status] ? b : a));
+  return { status: pior.status, reasons: [...new Set(fits.filter((f) => f.status === pior.status).flatMap((f) => f.reasons))] };
+}
+
+/**
+ * O que o cadastro PÚBLICO de outra pessoa (`athlete_profiles`) tem para a
+ * régua: idade (já calculada), categoria e níveis. Nenhum dado privado.
+ */
+export function profileFromPublic(pub) {
+  if (!pub) return null;
+  return {
+    age: Number.isFinite(pub.age) ? pub.age : null,
+    competition_gender: pub.competition_gender || null,
+    gender: pub.gender || null,
+    dupr_rating: pub.dupr_rating ?? null,
+    level: pub.level || null,
+    leveling_level: pub.leveling_level || null,
+    ...(pub.sports ? { sports: pub.sports, sport_levels: sportLevelsOf(pub) } : {}),
+  };
 }
 
 /** "Para você" mostra o que a pessoa pode se inscrever (e o que ainda não dá para saber). */
@@ -354,7 +397,27 @@ export function finderStateFromParams(params) {
     const raw = get(f);
     if (raw) filters[f] = raw.split(',').map((s) => s.trim()).filter(Boolean);
   }
-  return { q: get('q') || '', filters, forPerson: get('para') === 'eu' };
+  const para = get('para') || '';
+  const person = parsePara(para);
+  return { q: get('q') || '', filters, forPerson: para === 'eu' || Boolean(person), ...(person ? { person } : {}) };
+}
+
+/**
+ * `para=eu` (eu), `para=<uid>` (outra pessoa) ou `para=dupla-<uid>` (eu e a
+ * minha dupla). Contrato de link: indicar a alguém é mandar o endereço.
+ * @returns {{ kind: 'other'|'pair', uid: string }|null}
+ */
+function parsePara(para) {
+  if (!para || para === 'eu') return null;
+  if (para.startsWith('dupla-')) return para.length > 6 ? { kind: 'pair', uid: para.slice(6) } : null;
+  return /^[A-Za-z0-9_]+$/.test(para) ? { kind: 'other', uid: para } : null;
+}
+
+function paraDe(state) {
+  if (!state.forPerson) return null;
+  if (state.person?.kind === 'pair') return `dupla-${state.person.uid}`;
+  if (state.person?.kind === 'other') return state.person.uid;
+  return 'eu';
 }
 
 /** Grava o estado no endereço, sem tocar nos outros parâmetros. */
@@ -366,6 +429,7 @@ export function finderStateToParams(state, current) {
     else next.delete(f);
   }
   if (state.q) next.set('q', state.q); else next.delete('q');
-  if (state.forPerson) next.set('para', 'eu'); else next.delete('para');
+  const para = paraDe(state);
+  if (para) next.set('para', para); else next.delete('para');
   return next;
 }
