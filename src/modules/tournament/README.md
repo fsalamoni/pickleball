@@ -1,5 +1,12 @@
 # `tournament/` — Núcleo: torneios e modalidades
 
+> **Painel do torneio** (2026-12-16, docs/65 §1): a primeira aba da gestão
+> (`?secao=resumo`, rótulo "Painel", aba padrão) junta linha do tempo,
+> "Precisa de você" (cada item com a `secao` da aba que resolve), "No dia",
+> números, dinheiro da sacola e atalhos. Conta pura em `domain/painel.js`
+> (`tournamentTimeline`, `tournamentDay`, `tournamentMoney`, `tournamentNeeds`)
+> sobre `domain/ops.js`; zero banco novo.
+
 > ⭐ **Onda AT — formatos, grupos e chaves com qualquer número de inscritos.**
 > Existe um padrão bom (regulamento USA Pickleball + práticas dos circuitos) e
 > **o admin do torneio pode trocar tudo**. Domínios novos:

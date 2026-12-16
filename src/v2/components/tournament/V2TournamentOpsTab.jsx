@@ -1,13 +1,22 @@
-import React, { useMemo } from 'react';
-import { AlertTriangle, CalendarClock, CheckCircle2, Hourglass, ListChecks, Users, Wallet } from 'lucide-react';
-import { V2Surface, V2ErrorState} from '@/v2/ui/primitives';
+import React from 'react';
+import {
+  AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, Circle, CircleDot, ExternalLink, Hourglass,
+  ListChecks, MonitorPlay, Printer, Users, Wallet,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { V2Surface, V2ErrorState, V2Button } from '@/v2/ui/primitives';
 import {
   useModalities,
   useRegistrationsByTournament,
   useMatchesByTournament,
 } from '@/modules/tournament/hooks/useTournament';
+import { useEventFinance } from '@/modules/events/hooks/useEventFinance';
 import { computeTournamentOps } from '@/modules/tournament/domain/ops';
-import { t } from '@/core/i18n';
+import { tournamentTimeline, tournamentDay, tournamentMoney, tournamentNeeds } from '@/modules/tournament/domain/painel';
+import { useRelogio } from '@/core/lib/useRelogio';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { t, fmtData, fmtMoeda } from '@/core/i18n';
 
 const ALERT_TONES = {
   amber: 'border-amber-200 bg-amber-50 text-amber-900',
@@ -15,15 +24,27 @@ const ALERT_TONES = {
   blue: 'border-blue-200 bg-blue-50 text-blue-900',
 };
 
-function OpsTile({ icon: Icon, label, value, hint }) {
-  return (
-    <V2Surface variant="compacto" className="p-5">
-      <div className="flex items-center gap-2 text-gray-400">
+const reais = (cents) => fmtMoeda((cents || 0) / 100);
+const quando = (ms) => fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Um número do Painel; com `onClick`, leva à aba que o explica. */
+function OpsTile({ icon: Icon, label, value, hint, onClick }) {
+  const corpo = (
+    <>
+      <div className="flex items-center gap-2 text-gray-500">
         <Icon className="h-4 w-4" />
         <span className="text-2xs font-bold uppercase tracking-widest">{label}</span>
       </div>
       <p className="mt-2 font-display text-3xl font-bold text-ink">{value}</p>
       {hint && <p className="mt-1 text-xs font-medium text-gray-500">{hint}</p>}
+    </>
+  );
+  if (!onClick) return <V2Surface variant="compacto" className="p-5">{corpo}</V2Surface>;
+  return (
+    <V2Surface variant="compacto" className="p-0">
+      <button type="button" onClick={onClick} className="block w-full rounded-2xl p-5 text-left transition hover:bg-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
+        {corpo}
+      </button>
     </V2Surface>
   );
 }
@@ -36,75 +57,205 @@ function ProgressBar({ pct }) {
   );
 }
 
-/**
- * Aba "Resumo" do hub administrativo (flag tournament_ops_dashboard):
- * visão única e somente-leitura de inscrições, pagamentos e progresso dos
- * jogos, com alertas de pendências.
- */
-export default function V2TournamentOpsTab({ tournament }) {
-  const {
-    data: modalities = [], isError: falhouModalidades, refetch: recarregarModalidades,
-  } = useModalities(tournament.id);
-  const { data: registrations = [] } = useRegistrationsByTournament(tournament.id);
-  const { data: matches = [] } = useMatchesByTournament(tournament.id);
-
-  const ops = useMemo(
-    () => computeTournamentOps({ tournament, modalities, registrations, matches }),
-    [tournament, modalities, registrations, matches],
+function Timeline({ timeline }) {
+  if (timeline.cancelled) {
+    return <p className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">{t('Este torneio foi cancelado.')}</p>;
+  }
+  return (
+    <ol className="flex flex-wrap gap-2" aria-label={t('Linha do tempo do torneio')}>
+      {timeline.steps.map((s) => {
+        const Icone = s.state === 'done' ? CheckCircle2 : s.state === 'current' ? CircleDot : Circle;
+        const tom = s.state === 'current'
+          ? 'border-ink bg-ink text-white'
+          : s.state === 'done' ? 'border-gray-200 bg-paper text-ink' : 'border-dashed border-gray-200 text-gray-500';
+        return (
+          <li key={s.id} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${tom}`} aria-current={s.state === 'current' ? 'step' : undefined}>
+            <Icone className="h-3.5 w-3.5 shrink-0" />
+            {t(s.label)}
+            {s.at && <span className="font-medium opacity-75">· {quando(s.at)}</span>}
+          </li>
+        );
+      })}
+      {timeline.paymentDeadline && (
+        <li className="flex items-center gap-1.5 rounded-full border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-500">
+          <Wallet className="h-3.5 w-3.5" /> {t('Prazo de pagamento · {data}', { data: quando(timeline.paymentDeadline) })}
+        </li>
+      )}
+    </ol>
   );
+}
+
+/**
+ * Aba "Painel" da gestão do torneio (docs/65), a primeira, no torneio básico
+ * e no com ferramentas de evento: linha do tempo, "Precisa de você" com o
+ * botão que leva à aba certa, "No dia", os números (e o dinheiro, com a
+ * sacola) e os atalhos. Só lê o que as outras abas já leem.
+ *
+ * `onNavigate(secao)` troca a aba da gestão; `embedded` = torneio de um
+ * evento de clube (o dinheiro e as páginas são as do evento).
+ */
+export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = false }) {
+  const agora = useRelogio().ms;
+  const modQ = useModalities(tournament.id);
+  const regQ = useRegistrationsByTournament(tournament.id);
+  const jogQ = useMatchesByTournament(tournament.id);
+  const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && !embedded;
+  const finQ = useEventFinance({ kind: 'tournament', id: tournament.id }, { enabled: bagOn });
+
+  const modalities = modQ.data || [];
+  const registrations = regQ.data || [];
+  const matches = jogQ.data || [];
+  const ir = onNavigate ? (secao) => () => onNavigate(secao) : () => undefined;
+
+  // Contas lineares sobre o que já está em memória: sem memo.
+  const ops = computeTournamentOps({ tournament, modalities, registrations, matches });
+  const timeline = tournamentTimeline(tournament, { matches, now: agora });
+  const day = jogQ.isSuccess ? tournamentDay(matches, { now: agora }) : null;
+  const money = bagOn && finQ.isSuccess ? tournamentMoney(finQ.data) : null;
+  // Os alertas do resumo só valem com as três leituras em mãos: com uma
+  // falhando, "nada pendente" seria um palpite.
+  const leituras = [modQ, regQ, jogQ, ...(bagOn ? [finQ] : [])];
+  const falhou = leituras.filter((q) => q.isError);
+  const tudoCarregado = leituras.every((q) => q.isSuccess);
+  const needs = tournamentNeeds({
+    tournament,
+    ops: modQ.isSuccess && regQ.isSuccess && jogQ.isSuccess ? ops : null,
+    day,
+    money,
+  });
 
   return (
     <div className="space-y-5">
-      {ops.alerts.length > 0 && (
-        <div className="space-y-2">
-          {ops.alerts.map((alert, index) => (
-            <div
-              key={index}
-              className={`flex items-start gap-2 rounded-2xl border p-3 text-sm ${ALERT_TONES[alert.severity] || ALERT_TONES.amber}`}
-            >
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              {alert.text}
-            </div>
-          ))}
-        </div>
+      <Timeline timeline={timeline} />
+
+      {/* Os quadros da junção de modalidades abaixo do mínimo (frente
+          "Formatos padrão") entram aqui, acima do "Precisa de você". */}
+
+      <V2Surface className="p-5 sm:p-6">
+        <h4 className="font-display text-lg font-bold text-ink">{t('Precisa de você')}</h4>
+        {falhou.length > 0 && (
+          <V2ErrorState
+            inline
+            className="mt-3"
+            title={t('Parte do painel não carregou')}
+            description={t('As pendências podem estar incompletas — a conexão é que falhou.')}
+            onRetry={() => falhou.forEach((q) => q.refetch())}
+          />
+        )}
+        {needs.length > 0 ? (
+          <ul className="mt-3 space-y-2">
+            {needs.map((a) => (
+              <li key={a.id} className={`flex flex-wrap items-center gap-2 rounded-2xl border p-3 text-sm ${ALERT_TONES[a.severity] || ALERT_TONES.amber}`}>
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span className="min-w-0 flex-1">{a.vars ? t(a.text, a.vars) : t(a.text)}</span>
+                {onNavigate && a.secao && (a.secao !== 'financeiro' || bagOn) && (
+                  <V2Button size="sm" variant="ghost" onClick={ir(a.secao)}>
+                    {t('Resolver')} <ArrowRight className="h-4 w-4" />
+                  </V2Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : tudoCarregado && (
+          <p className="mt-3 text-sm text-gray-500">{t('Tudo em dia por aqui.')}</p>
+        )}
+      </V2Surface>
+
+      {day?.active && (
+        <V2Surface className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-display text-lg font-bold text-ink">{t('No dia')}</h4>
+            {!embedded && (
+              <V2Button asChild size="sm" variant="ghost">
+                <a href={`/torneios/${tournament.id}/telao`} target="_blank" rel="noopener noreferrer"><MonitorPlay className="h-4 w-4" /> {t('Abrir o telão')}</a>
+              </V2Button>
+            )}
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-3">
+            <OpsTile icon={CircleDot} label={t('Em quadra')} value={day.inProgress} onClick={onNavigate && ir('resultados')} />
+            <OpsTile icon={CalendarClock} label={t('Na próxima hora')} value={day.soon} onClick={onNavigate && ir('resultados')} />
+            <OpsTile icon={AlertTriangle} label={t('Atrasados')} value={day.late} onClick={onNavigate && ir('resultados')} />
+          </div>
+        </V2Surface>
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-        <OpsTile icon={Users} label={t('Inscrições')} value={ops.registrations.total} hint={t('{cancelled} cancelada(s)', { cancelled: ops.registrations.cancelled })} />
+        <OpsTile icon={Users} label={t('Inscrições')} value={ops.registrations.total} hint={t('{cancelled} cancelada(s)', { cancelled: ops.registrations.cancelled })} onClick={onNavigate && ir('inscricoes')} />
         <OpsTile
           icon={CheckCircle2}
           label={t('Confirmadas')}
           value={ops.registrations.confirmed}
           hint={ops.registrations.checkedIn > 0 ? t('{checkedIn} com check-in', { checkedIn: ops.registrations.checkedIn }) : null}
+          onClick={onNavigate && ir('inscricoes')}
         />
         <OpsTile
           icon={Wallet}
           label={t('Aguardando pgto.')}
           value={ops.registrations.pendingPayment}
           hint={ops.registrations.paymentDeclared > 0 ? t('{paymentDeclared} declararam ter pago', { paymentDeclared: ops.registrations.paymentDeclared }) : null}
+          onClick={onNavigate && ir(bagOn ? 'financeiro' : 'inscricoes')}
         />
-        <OpsTile icon={Hourglass} label={t('Lista de espera')} value={ops.registrations.waitlist} />
+        <OpsTile icon={Hourglass} label={t('Lista de espera')} value={ops.registrations.waitlist} onClick={onNavigate && ir('inscricoes')} />
         <OpsTile
           icon={ListChecks}
           label={t('Jogos concluídos')}
           value={`${ops.matches.done}/${ops.matches.total}`}
           hint={t('{completionPct}% · {inProgress} em andamento', { completionPct: ops.matches.completionPct, inProgress: ops.matches.inProgress })}
+          onClick={onNavigate && ir('resultados')}
         />
-        <OpsTile icon={CalendarClock} label={t('Sem horário')} value={ops.matches.unscheduled} />
+        <OpsTile icon={CalendarClock} label={t('Sem horário')} value={ops.matches.unscheduled} onClick={onNavigate && ir('sorteio')} />
       </div>
+
+      {money && (
+        <V2Surface className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-display text-lg font-bold text-ink">{t('Dinheiro')}</h4>
+            {onNavigate && (
+              <V2Button size="sm" variant="ghost" onClick={ir('financeiro')}>
+                {t('Abrir o financeiro')} <ArrowRight className="h-4 w-4" />
+              </V2Button>
+            )}
+          </div>
+          {!money.enabled ? (
+            <p className="mt-3 text-sm text-gray-500">{t('A cobrança das inscrições ainda não está ligada.')}</p>
+          ) : (
+            <>
+              <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
+                {[
+                  [t('Previsto'), money.expected],
+                  [t('Recebido'), money.received],
+                  [t('A receber'), money.toReceive],
+                  [t('Despesas'), money.expense],
+                  [t('Saldo previsto'), money.expectedBalance],
+                ].map(([rotulo, v]) => (
+                  <div key={rotulo} className="rounded-2xl bg-paper p-3">
+                    <dt className="text-xs font-semibold text-gray-500">{rotulo}</dt>
+                    <dd className={`mt-1 font-display text-lg font-bold ${v < 0 ? 'text-red-700' : 'text-ink'}`}>{reais(v)}</dd>
+                  </div>
+                ))}
+              </dl>
+              {money.missingToCover > 0 && (
+                <p className="mt-3 text-sm font-medium text-amber-800">
+                  {t('Faltam cerca de {n} inscrição(ões) no valor médio para cobrir as despesas.', { n: money.missingToCover })}
+                </p>
+              )}
+            </>
+          )}
+        </V2Surface>
+      )}
 
       <V2Surface className="p-5 sm:p-6">
         <h4 className="font-display text-lg font-bold text-ink">{t('Por modalidade')}</h4>
         {ops.perModality.length === 0 ? (
-          falhouModalidades ? (
+          modQ.isError ? (
             <V2ErrorState
               inline
               className="mt-3"
               title={t('Não foi possível carregar as modalidades')}
               description={t('Elas continuam lá — a conexão é que falhou.')}
-              onRetry={recarregarModalidades}
+              onRetry={modQ.refetch}
             />
-          ) : <p className="mt-3 text-sm text-gray-500">{t('Nenhuma modalidade cadastrada ainda.')}</p>
+          ) : modQ.isSuccess && <p className="mt-3 text-sm text-gray-500">{t('Nenhuma modalidade cadastrada ainda.')}</p>
         ) : (
           <ul className="mt-4 space-y-4">
             {ops.perModality.map((entry) => (
@@ -129,7 +280,26 @@ export default function V2TournamentOpsTab({ tournament }) {
             ))}
           </ul>
         )}
+        {onNavigate && (
+          <V2Button size="sm" variant="ghost" className="mt-4" onClick={ir('modalidades')}>
+            {t('Abrir as modalidades')} <ArrowRight className="h-4 w-4" />
+          </V2Button>
+        )}
       </V2Surface>
+
+      {!embedded && (
+        <div className="flex flex-wrap gap-2" aria-label={t('Atalhos')}>
+          <V2Button asChild size="sm" variant="ghost">
+            <Link to={`/torneios/${tournament.id}`}><ExternalLink className="h-4 w-4" /> {t('Página pública')}</Link>
+          </V2Button>
+          <V2Button asChild size="sm" variant="ghost">
+            <a href={`/torneios/${tournament.id}/telao`} target="_blank" rel="noopener noreferrer"><MonitorPlay className="h-4 w-4" /> {t('Telão')}</a>
+          </V2Button>
+          <V2Button asChild size="sm" variant="ghost">
+            <a href={`/torneios/${tournament.id}/imprimir`} target="_blank" rel="noopener noreferrer"><Printer className="h-4 w-4" /> {t('Imprimir')}</a>
+          </V2Button>
+        </div>
+      )}
     </div>
   );
 }
