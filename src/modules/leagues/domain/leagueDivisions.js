@@ -10,7 +10,11 @@
  *  - `dupr_range`: faixa de DUPR digitada (a da primeira versão; segue
  *    valendo, mas o seletor novo oferece a lista oficial);
  *  - `dupr_sum`: teto da SOMA da equipe, com teto individual opcional — o
- *    modelo da Minor League Pickleball (`MILP_DIVISIONS`).
+ *    modelo da Minor League Pickleball (`MILP_DIVISIONS`);
+ *  - `sport_level`: a liga de OUTRO esporte (docs/62 §5L) — os níveis do
+ *    esporte que entram (`levels`, ids de `core/domain/sportLevels.js`), pelo
+ *    nível que cada atleta declarou NAQUELE esporte. As de DUPR são só do
+ *    pickleball (`divisionRuleKinds`).
  *
  * DUPR desconhecido não barra na faixa (a menos que a organização exija) e,
  * na soma, vale o padrão da divisão — a mesma regra da MiLP. O servidor refaz
@@ -20,13 +24,23 @@ import { tk } from '@/core/i18n';
 import { bracketRange, isOfficialBracket, levelBracketText } from '@/core/domain/levelBrackets.js';
 import { formatMeta } from './leagueFormats.js';
 
-export const DIVISION_RULE = Object.freeze({ OPEN: 'open', BRACKET: 'bracket', DUPR_RANGE: 'dupr_range', DUPR_SUM: 'dupr_sum' });
+export const DIVISION_RULE = Object.freeze({ OPEN: 'open', BRACKET: 'bracket', DUPR_RANGE: 'dupr_range', DUPR_SUM: 'dupr_sum', SPORT_LEVEL: 'sport_level' });
+
+/** As regras que valem em cada liga: as de DUPR no pickleball, o nível do esporte nos outros. */
+export const divisionRuleKinds = (otherSport) => (otherSport
+  ? [DIVISION_RULE.OPEN, DIVISION_RULE.SPORT_LEVEL]
+  : [DIVISION_RULE.OPEN, DIVISION_RULE.BRACKET, DIVISION_RULE.DUPR_RANGE, DIVISION_RULE.DUPR_SUM]);
+
+/** Id de nível de esporte como a regra o guarda (o servidor confere o mesmo). */
+const NIVEL = /^[a-z0-9_]{1,20}$/;
+export const MAX_RULE_LEVELS = 20;
 
 export const DIVISION_RULE_LABELS = Object.freeze({
   open: tk('Livre (qualquer nível)'),
   bracket: tk('Faixa de nível (lista oficial)'),
   dupr_range: tk('Faixa de DUPR personalizada'),
   dupr_sum: tk('Teto da soma do DUPR da equipe'),
+  sport_level: tk('Níveis do esporte'),
 });
 
 export const DIVISION_GENDER = Object.freeze({ OPEN: 'open', MALE: 'male', FEMALE: 'female', MIXED: 'mixed' });
@@ -84,6 +98,11 @@ export function normalizeDivisionRule(raw = {}) {
   if (kind === DIVISION_RULE.DUPR_SUM) {
     return { kind, cap: num(r.cap), individual_cap: num(r.individual_cap), unrated_value: num(r.unrated_value) || 3.0 };
   }
+  if (kind === DIVISION_RULE.SPORT_LEVEL) {
+    const levels = [...new Set((Array.isArray(r.levels) ? r.levels : []).filter((v) => typeof v === 'string' && NIVEL.test(v)))].slice(0, MAX_RULE_LEVELS);
+    if (!levels.length) return { kind: DIVISION_RULE.OPEN };
+    return { kind, levels, allow_unrated: r.allow_unrated !== false };
+  }
   return { kind };
 }
 
@@ -94,6 +113,8 @@ export const ELIGIBILITY_REASON_LABELS = Object.freeze({
   missing_dupr: tk('Esta divisão exige DUPR de todos os atletas.'),
   over_cap: tk('A soma do DUPR passa do teto da divisão.'),
   over_individual_cap: tk('Um atleta passa do teto individual da divisão.'),
+  missing_level: tk('Esta divisão exige o nível no esporte de todos os atletas.'),
+  out_of_level: tk('O nível de um atleta no esporte não é um dos níveis da divisão.'),
   gender: tk('A categoria dos atletas não combina com a divisão.'),
   gender_unknown: tk('Falta a categoria (masculina ou feminina) no perfil de um atleta.'),
   team_size: tk('A equipe não tem o número de atletas do formato.'),
@@ -137,7 +158,7 @@ function confereGenero(gender, players) {
  * Esta inscrição cabe na divisão?
  *
  * @param {{ rule?: object, gender?: string }} division
- * @param {Array<{ dupr?: number|null, gender?: string|null }>} players
+ * @param {Array<{ dupr?: number|null, level?: string|null, gender?: string|null }>} players
  * @returns {{ ok: boolean, reason: string|null, value: number|null, unrated: boolean }}
  */
 export function divisionEligibility(division, players) {
@@ -146,6 +167,14 @@ export function divisionEligibility(division, players) {
   const genero = confereGenero(division?.gender, lista);
   const resp = (reason, value = null, unrated = false) => ({ ok: !reason, reason, value, unrated });
   if (genero) return resp(genero);
+  if (rule.kind === DIVISION_RULE.SPORT_LEVEL) {
+    // O nível declarado no esporte da liga; quem não declarou entra se a divisão aceitar.
+    const niveis = lista.map((p) => (typeof p?.level === 'string' && p.level ? p.level : null));
+    const semNivel = niveis.some((n) => n == null);
+    if (semNivel && !rule.allow_unrated) return resp('missing_level');
+    if (niveis.some((n) => n != null && !rule.levels.includes(n))) return resp('out_of_level', null, semNivel);
+    return resp(null, null, semNivel);
+  }
   const duprs = lista.map((p) => num(p?.dupr));
   const semDupr = duprs.some((d) => d == null);
   const faixa = rule.kind === DIVISION_RULE.BRACKET ? bracketRange(rule.bracket) : null;
@@ -179,6 +208,7 @@ export function describeDivisionRule(division, fmt = (n) => n.toFixed(3)) {
     if (r.min) return { key: 'min', min: fmt(r.min) };
     if (r.max) return { key: 'max', max: fmt(r.max) };
   }
+  if (r.kind === DIVISION_RULE.SPORT_LEVEL) return { key: 'sport_level', levels: r.levels };
   if (r.kind === DIVISION_RULE.DUPR_SUM && r.cap) {
     return { key: r.individual_cap ? 'sum_ind' : 'sum', cap: fmt(r.cap), ind: r.individual_cap ? fmt(r.individual_cap) : null };
   }

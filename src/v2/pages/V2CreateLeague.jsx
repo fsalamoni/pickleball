@@ -3,6 +3,10 @@
  * quem organiza → formato → temporada → divisões → dados. A liga nasce em
  * rascunho (só a organização vê) e abre as inscrições quando ela quiser.
  * Torneio tem a sua própria tela (`/torneios/criar`); aqui nada se mistura.
+ *
+ * O esporte da liga (docs/62 §5L) é escolhido no passo do formato, só com
+ * mais de um esporte liberado, e não muda depois: outro esporte não tem
+ * equipes nem DUPR, e as divisões vão pelo nível declarado no esporte.
  */
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -12,6 +16,9 @@ import { t, tk } from '@/core/i18n';
 import { cn } from '@/core/lib/utils';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { BR_UFS } from '@/core/domain/ufs';
+import { isDefaultSport, sportField } from '@/core/domain/sports';
+import { useNewSportChoice } from '@/core/lib/useActiveSport';
+import { SportPicker } from '@/v2/components/sports/SportChips';
 import {
   V2BackLink, V2Badge, V2Button, V2Field, V2Input, V2Page, V2SectionHeader, V2Select, V2Surface, V2Textarea, V2Toggle,
 } from '@/v2/ui/primitives';
@@ -26,7 +33,7 @@ import { useLeagueAction, useLeaguesVisible } from '@/modules/leagues/hooks/useL
 import { LEAGUE_FLAG_BY_ORGANIZER, LEAGUE_ORGANIZER, LEAGUE_ORGANIZER_LABELS, leagueOrganizerOptions } from '@/modules/leagues/domain/leagueAccess';
 import { LEAGUE_FORMAT, LEAGUE_FORMAT_FAMILY, LEAGUE_FORMAT_META, formatMeta, isTeamFormat } from '@/modules/leagues/domain/leagueFormats';
 import LeaguesGate from '@/v2/components/leagues/LeaguesGate';
-import DivisionFields, { suggestedDivisions, emptyDivision, milpDivisions } from '@/v2/components/leagues/DivisionFields';
+import DivisionFields, { suggestedDivisions, suggestedSportDivisions, emptyDivision, milpDivisions } from '@/v2/components/leagues/DivisionFields';
 import SeasonFields from '@/v2/components/leagues/SeasonFields';
 import PointsFields from '@/v2/components/leagues/PointsFields';
 import { isLadderFormat } from '@/modules/leagues/domain/leagueLadder';
@@ -62,6 +69,9 @@ function Criar() {
   const coach = useCoach(on(LEAGUE_ORGANIZER.COACH) ? user?.uid : null);
   const papeis = useMyFederationRoles({ enabled: on(LEAGUE_ORGANIZER.FEDERATION) });
   const criar = useLeagueAction();
+  const esporteNovo = useNewSportChoice();
+  // `null` = pickleball, que não grava esporte nenhum.
+  const sport = isDefaultSport({ sport: esporteNovo.sport }) ? null : esporteNovo.sport;
 
   const opcoes = useMemo(() => leagueOrganizerOptions({
     flags,
@@ -92,6 +102,15 @@ function Criar() {
     if (isTeamFormat(id) && !isTeamFormat(format)) setStandings((s) => ({ ...s, mode: 'win_pct' }));
   }
 
+  // Trocar de esporte recomeça as divisões: a régua de nível de um não vale no
+  // outro (DUPR × nível declarado), e equipes são só do pickleball.
+  function escolherEsporte(id) {
+    esporteNovo.setSport(id);
+    setDivisoes([emptyDivision(1)]);
+    if (!isDefaultSport({ sport: id }) && isTeamFormat(format)) setFormat(LEAGUE_FORMAT.DIVISIONAL_PAIRS);
+  }
+  const sugestaoDoEsporte = sport ? suggestedSportDivisions(sport) : null;
+
   const problema = (() => {
     if (passo === 0 && !org) return t('Escolha em nome de quem a liga é criada.');
     if (passo === 3) {
@@ -117,6 +136,7 @@ function Criar() {
         season,
         standings,
         divisions: divisoes,
+        ...sportField(sport),
         ...dados,
         state: String(dados.state || '').toUpperCase(),
       });
@@ -206,7 +226,17 @@ function Criar() {
         {passo === 1 && (
           <section className="space-y-5" data-dica="criar-liga-formato">
             <V2SectionHeader eyebrow={t('Passo 2')} title={t('Como a liga é jogada?')} />
-            {Object.values(LEAGUE_FORMAT_FAMILY).map((fam) => (
+            {esporteNovo.options.length > 1 && (
+              <div className="space-y-2">
+                <span className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Esporte')}</span>
+                <SportPicker multiple={false} options={esporteNovo.options} value={esporteNovo.sport} onChange={escolherEsporte} label={t('Esporte da liga')} />
+                <p className="text-xs text-gray-500">
+                  {t('O esporte não muda depois de criada a liga.')}
+                  {sport && ` ${t('Por enquanto, só as ligas de pickleball vão para o ranking da plataforma e o DUPR, e têm o formato de equipes.')}`}
+                </p>
+              </div>
+            )}
+            {Object.values(LEAGUE_FORMAT_FAMILY).filter((fam) => !sport || fam.id !== LEAGUE_FORMAT_FAMILY.TEAMS.id).map((fam) => (
               <div key={fam.id}>
                 <p className="mb-2 text-2xs font-bold uppercase tracking-widest text-gray-500">{t(fam.label)}</p>
                 <div className="grid gap-3 md:grid-cols-2">
@@ -251,7 +281,9 @@ function Criar() {
               eyebrow={t('Passo 4')}
               title={t('Divisões')}
              
-              description={t('Cada divisão é uma tabela própria: quem entra nela só enfrenta quem está nela. Separe por nível (DUPR) e por categoria.')}
+              description={sport
+                ? t('Cada divisão é uma tabela própria: quem entra nela só enfrenta quem está nela. Separe pelo nível do esporte e por categoria.')
+                : t('Cada divisão é uma tabela própria: quem entra nela só enfrenta quem está nela. Separe por nível (DUPR) e por categoria.')}
             />
             <div className="flex flex-wrap gap-2">
               {equipes && (
@@ -259,21 +291,27 @@ function Criar() {
                   {t('Divisões da MiLP (teto da soma do DUPR)')}
                 </V2Button>
               )}
-              <V2Button type="button" variant="ghost" size="sm" onClick={() => setDivisoes(suggestedDivisions())}>
-                {t('Uma divisão por faixa de DUPR')}
-              </V2Button>
+              {sport ? sugestaoDoEsporte && (
+                <V2Button type="button" variant="ghost" size="sm" onClick={() => setDivisoes(sugestaoDoEsporte)}>
+                  {t('Uma divisão por nível do esporte')}
+                </V2Button>
+              ) : (
+                <V2Button type="button" variant="ghost" size="sm" onClick={() => setDivisoes(suggestedDivisions())}>
+                  {t('Uma divisão por faixa de DUPR')}
+                </V2Button>
+              )}
             </div>
             {divisoes.map((d, i) => (
               <div key={i} className="rounded-3xl border border-gray-100 p-4 sm:p-5">
                 <div className="mb-4 flex items-center justify-between gap-2">
-                  <p className="text-sm font-bold text-ink">{d.name || t('Divisão {n}', { n: i + 1 })} <span className="font-normal text-gray-500">· {divisionSummary(d)}</span></p>
+                  <p className="text-sm font-bold text-ink">{d.name || t('Divisão {n}', { n: i + 1 })} <span className="font-normal text-gray-500">· {divisionSummary(d, sport)}</span></p>
                   {divisoes.length > 1 && (
                     <V2Button type="button" variant="danger" size="sm" onClick={() => setDivisoes((ds) => ds.filter((_, j) => j !== i))} aria-label={t('Tirar a divisão {nome}', { nome: d.name })}>
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </V2Button>
                   )}
                 </div>
-                <DivisionFields idPrefix={`div-${i}`} value={d} pairs={duplas || equipes} teams={equipes} onChange={(nova) => setDivisoes((ds) => ds.map((x, j) => (j === i ? nova : x)))} />
+                <DivisionFields idPrefix={`div-${i}`} value={d} pairs={duplas || equipes} teams={equipes} sport={sport} onChange={(nova) => setDivisoes((ds) => ds.map((x, j) => (j === i ? nova : x)))} />
               </div>
             ))}
             {divisoes.length < 12 && (

@@ -50,7 +50,16 @@ describe('paridade com o servidor', () => {
     expect(LEAGUE_FORA).toEqual(servidor.LEAGUE_FORA);
     ['draft', 'open', 'running', 'finished', 'cancelled', undefined].forEach((status) => {
       expect(isLeagueRankingEligible({ status })).toBe(servidor.isLeagueRankingEligible({ status }));
+      expect(isLeagueRankingEligible({ status, sport: 'padel' })).toBe(servidor.isLeagueRankingEligible({ status, sport: 'padel' }));
     });
+  });
+
+  it('a liga de outro esporte não entra nos números do atleta (docs/62 §5L)', () => {
+    const lg = { id: 'l1', status: 'running', sport: 'padel', format: 'divisional_pairs' };
+    const entries = [{ id: 'e1', players: [{ uid: 'u1' }, { uid: 'u2' }] }, { id: 'e2', players: [{ uid: 'u3' }, { uid: 'u4' }] }];
+    const matches = [{ id: 'm1', status: 'done', side_a: 'e1', side_b: 'e2', games: [{ a: 6, b: 3 }] }];
+    expect(leagueGamesOfPlayer('u1', lg, entries, matches)).toEqual([]);
+    expect(leagueGamesOfPlayer('u1', { ...lg, sport: undefined }, entries, matches)).toHaveLength(1);
   });
 
   it('⭐ cada jogo dá o mesmo resultado nos dois lados', () => {

@@ -60,11 +60,43 @@ function generoDe(u) {
   return null;
 }
 
-/** O atleta como a inscrição o guarda: conta e nome público (nenhum contato). */
-async function atleta(ctx, uid) {
+/**
+ * O nível que a pessoa declarou no esporte da liga (`users.sport_levels`), a
+ * mesma leitura de `sportLevelsOf` do aplicativo: só vale o de um esporte que
+ * ela ainda tem na lista. O DUPR é do pickleball e nunca entra no lugar.
+ */
+function nivelNoEsporte(u, sport) {
+  const { sports, sport_levels: niveis } = u || {};
+  const joga = Array.isArray(sports) && sports.includes(sport);
+  const v = joga && niveis && typeof niveis === 'object' && Object.hasOwn(niveis, sport) ? niveis[sport] : null;
+  return typeof v === 'string' && v && v.length <= 20 ? v : null;
+}
+
+/**
+ * O atleta como a inscrição o guarda: conta e nome público (nenhum contato).
+ * Na liga de outro esporte (`sport`), o nível declarado nele no lugar do DUPR.
+ */
+async function atleta(ctx, uid, sport = null) {
   const u = await usuario(ctx, uid);
   if (!u) falha('not-found', 'Não encontramos a conta de um dos atletas.');
+  if (sport) return { uid, name: nomeDe(u), dupr: null, level: nivelNoEsporte(u, sport), gender: generoDe(u) };
   return { uid, name: nomeDe(u), dupr: duprDe(u), gender: generoDe(u) };
+}
+
+/** O esporte gravado na liga (`null` = pickleball). */
+const esporteDe = ({ sport } = {}) => (typeof sport === 'string' && sport ? sport : null);
+
+/**
+ * O esporte da liga na criação (docs/62 §5L): ausente = pickleball, que não
+ * grava nada. Outro esporte só entra com a flag dele ligada (`sport_<id>`, a
+ * chave do catálogo `core/domain/sports.js`) — o id nunca é escrito aqui.
+ */
+function esporteDaLiga(raw, fl) {
+  if (raw == null || raw === '') return null;
+  if (typeof raw !== 'string' || !/^[a-z_]{2,30}$/.test(raw) || fl[`sport_${raw}`] !== true) {
+    falha('invalid-argument', 'Este esporte não está liberado na plataforma.');
+  }
+  return raw;
 }
 
 function aviso(ctx, batch, userId, { title, message, link }) {
@@ -127,16 +159,19 @@ async function exigeGerir(ctx, actor, lg) {
   if (!(await podeGerir(ctx, actor, lg))) falha('permission-denied', 'Só quem organiza a liga pode fazer isso.');
 }
 
-function divisaoDe(raw, ordem) {
+function divisaoDe(raw, ordem, sport = null) {
   const d = raw && typeof raw === 'object' ? raw : {};
   const name = texto(d.name, 60);
   if (!name) falha('invalid-argument', 'Dê um nome a cada divisão.');
   const max = Math.floor(Number(d.max_entries)) || 0;
+  const rule = P.normalizeDivisionRule(d.rule);
+  // DUPR é do pickleball; o nível do esporte, dos outros (docs/62 §5L).
+  if (!P.ruleKinds(Boolean(sport)).includes(rule.kind)) falha('invalid-argument', 'Esta regra de nível não vale no esporte da liga.');
   return {
     name,
     order: Number.isFinite(Number(d.order)) ? Number(d.order) : ordem,
     gender: P.GENDERS.includes(d.gender) ? d.gender : 'open',
-    rule: P.normalizeDivisionRule(d.rule),
+    rule,
     max_entries: max >= 2 && max <= MAX_ENTRIES ? max : 0,
   };
 }
@@ -193,15 +228,22 @@ async function create(ctx, actor, data) {
   if (!orgId || !(await respondePor(ctx, actor, org.type, orgId))) falha('permission-denied', 'Você não responde por quem organiza.');
   const fmt = P.FORMATS[data.format];
   if (!fmt || !fmt.available) falha('invalid-argument', 'Formato de liga indisponível.');
-  const divisoes = (Array.isArray(data.divisions) ? data.divisions : []).map(divisaoDe);
+  const sport = esporteDaLiga(data.sport, fl);
+  // As equipes são o modelo da liga de pickleball (MiLP): só nele.
+  if (sport && fmt.entry === 'team') falha('invalid-argument', 'O formato de equipes é só do pickleball.');
+  const divisoes = (Array.isArray(data.divisions) ? data.divisions : []).map((d, i) => divisaoDe(d, i, sport));
   if (!divisoes.length) falha('invalid-argument', 'A liga precisa de pelo menos uma divisão.');
   if (divisoes.length > MAX_DIVISIONS) falha('invalid-argument', `No máximo ${MAX_DIVISIONS} divisões.`);
   const campos = camposDaLiga({ standings: {}, season: {}, visibility: 'public', self_registration: true, ...data });
   if (!campos.name) falha('invalid-argument', 'Dê um nome à liga.');
+  // Outro esporte não vai ao DUPR (docs/62 §5L).
+  if (sport) delete campos.dupr_submit;
   const leagueRef = ctx.db.collection(COL).doc();
   const batch = ctx.db.batch();
   batch.set(leagueRef, {
     ...campos,
+    // O esporte não muda depois (não está em `camposDaLiga`).
+    ...(sport ? { sport } : {}),
     format: data.format,
     entry_type: fmt.entry,
     organizer: { type: org.type, id: orgId, name: await nomeDoOrganizador(ctx, actor, org.type, orgId) },
@@ -214,7 +256,7 @@ async function create(ctx, actor, data) {
     created_at: ts(ctx), updated_at: ts(ctx),
   });
   divisoes.forEach((d, i) => batch.set(leagueRef.collection('divisions').doc(), { ...d, order: i, created_at: ts(ctx) }));
-  auditoria(ctx, batch, actor, 'league_created', { league_id: leagueRef.id, organizer: org.type, format: data.format });
+  auditoria(ctx, batch, actor, 'league_created', { league_id: leagueRef.id, organizer: org.type, format: data.format, ...(sport ? { sport } : {}) });
   await batch.commit();
   return { leagueId: leagueRef.id };
 }
@@ -223,6 +265,7 @@ async function update(ctx, actor, data) {
   const lg = await liga(ctx, data.leagueId);
   await exigeGerir(ctx, actor, lg);
   const campos = camposDaLiga(data.patch && typeof data.patch === 'object' ? data.patch : {});
+  if (esporteDe(lg)) delete campos.dupr_submit;
   if (!Object.keys(campos).length) return { ok: true };
   await ref(ctx, lg.id).update({ ...campos, updated_at: ts(ctx) });
   return { ok: true };
@@ -247,13 +290,13 @@ async function divisionSave(ctx, actor, data) {
   if (data.divisionId) {
     const s = await col.doc(data.divisionId).get();
     if (!s.exists) falha('not-found', 'Divisão não encontrada.');
-    await col.doc(data.divisionId).update({ ...divisaoDe(data.division, s.data().order), updated_at: ts(ctx) });
+    await col.doc(data.divisionId).update({ ...divisaoDe(data.division, s.data().order, esporteDe(lg)), updated_at: ts(ctx) });
     return { divisionId: data.divisionId };
   }
   const todas = await col.get();
   if (todas.size >= MAX_DIVISIONS) falha('failed-precondition', `No máximo ${MAX_DIVISIONS} divisões.`);
   const nova = col.doc();
-  await nova.set({ ...divisaoDe(data.division, todas.size), order: todas.size, created_at: ts(ctx) });
+  await nova.set({ ...divisaoDe(data.division, todas.size, esporteDe(lg)), order: todas.size, created_at: ts(ctx) });
   return { divisionId: nova.id };
 }
 
@@ -275,6 +318,8 @@ const MOTIVO = {
   missing_dupr: 'Esta divisão exige DUPR de todos os atletas.',
   over_cap: 'A soma do DUPR passa do teto da divisão.',
   over_individual_cap: 'Um atleta passa do teto individual da divisão.',
+  missing_level: 'Esta divisão exige o nível no esporte de todos os atletas.',
+  out_of_level: 'O nível de um atleta no esporte não é um dos níveis da divisão.',
   gender: 'A categoria dos atletas não combina com a divisão.',
   gender_unknown: 'Falta a categoria (masculina ou feminina) no perfil de um atleta.',
   team_size: 'A equipe não tem o número de atletas do formato.',
@@ -355,7 +400,7 @@ async function register(ctx, actor, data) {
     if (!parceiro || parceiro === actor.uid) falha('invalid-argument', 'Escolha a sua dupla.');
     uids.push(parceiro);
   }
-  const players = await Promise.all(uids.map((u) => atleta(ctx, u)));
+  const players = await Promise.all(uids.map((u) => atleta(ctx, u, esporteDe(lg))));
   return gravarInscricao(ctx, actor, lg, data, players);
 }
 
@@ -367,10 +412,10 @@ async function entryAdd(ctx, actor, data) {
   const brutos = Array.isArray(data.players) ? data.players.slice(0, fmt.players || 1) : [];
   if (brutos.length !== fmt.players) falha('invalid-argument', `Informe ${fmt.players} atleta(s).`);
   const players = await Promise.all(brutos.map(async (p) => {
-    if (p && p.uid) return atleta(ctx, texto(p.uid, 128));
+    if (p && p.uid) return atleta(ctx, texto(p.uid, 128), esporteDe(lg));
     const name = texto(p && p.name, 80);
     if (!name) falha('invalid-argument', 'Informe o nome de quem não tem conta.');
-    return { uid: null, name, dupr: null, gender: null };
+    return { uid: null, name, dupr: null, ...(esporteDe(lg) ? { level: null } : {}), gender: null };
   }));
   // Como no torneio: a organização inscreve mesmo fora da regra da divisão, e a
   // inscrição fica marcada como exceção (`eligibility.override`).

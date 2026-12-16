@@ -8,13 +8,18 @@
  * descritiva é o nome da divisão e não barra ninguém. A soma do DUPR só
  * aparece em formato de equipe (o modelo da MiLP); a faixa de DUPR digitada da
  * primeira versão continua editável na divisão que já a usa.
+ *
+ * Na liga de outro esporte (`sport`, docs/62 §5L) não há DUPR: a divisão é
+ * aberta ou vai de um nível a outro do esporte (`sport_level`), pelo nível que
+ * cada atleta declarou nele.
  */
 import React from 'react';
 import { t, fmtNumero } from '@/core/i18n';
 import { V2Field, V2Input, V2Select, V2Toggle } from '@/v2/ui/primitives';
 import { V2NumberInput } from '@/v2/ui/V2NumberInput';
 import { bracketRange, levelBracketOptions, levelBracketText } from '@/core/domain/levelBrackets';
-import { DIVISION_GENDER_LABELS, DIVISION_RULE, DIVISION_RULE_LABELS, MILP_DIVISIONS } from '@/modules/leagues/domain/leagueDivisions';
+import { sportLevelOptions, sportLevelTerm } from '@/core/domain/sportLevels';
+import { DIVISION_GENDER_LABELS, DIVISION_RULE, DIVISION_RULE_LABELS, MILP_DIVISIONS, divisionRuleKinds } from '@/modules/leagues/domain/leagueDivisions';
 
 /** As faixas numéricas da lista oficial, uma divisão cada (o organizador ajusta depois). */
 const SUGERIDAS = ['2.000-2.999', '3.000-3.499', '3.500-3.999', '4.000-4.499', '4.500+'];
@@ -29,6 +34,17 @@ export const milpDivisions = (players = 4) => MILP_DIVISIONS[players === 3 ? 'th
   rule: { kind: DIVISION_RULE.DUPR_SUM, cap: d.cap, individual_cap: d.individual_cap, unrated_value: d.unrated_value },
 }));
 
+/**
+ * Liga de outro esporte (docs/62 §5L): uma divisão por nível do esporte, do
+ * mais fraco ao mais forte. Esporte com níveis demais para a liga (o rating do
+ * tênis de mesa) não tem sugestão: a organização monta as faixas.
+ */
+export const suggestedSportDivisions = (sport) => {
+  const ops = sportLevelOptions(sport);
+  if (!ops.length || ops.length > 12) return null;
+  return ops.map((o) => ({ name: o.label, gender: 'open', rule: { kind: DIVISION_RULE.SPORT_LEVEL, levels: [o.value], allow_unrated: false }, max_entries: 0 }));
+};
+
 export const emptyDivision = (n = 1) => ({ name: t('Divisão {n}', { n }), gender: 'open', rule: { kind: 'open' }, max_entries: 0 });
 
 const media = (teams, pairs) => {
@@ -38,7 +54,7 @@ const media = (teams, pairs) => {
 
 const tres = (n) => fmtNumero(n, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
-export default function DivisionFields({ value, onChange, idPrefix, pairs = true, teams = false }) {
+export default function DivisionFields({ value, onChange, idPrefix, pairs = true, teams = false, sport = null }) {
   const d = value || {};
   const rule = d.rule || { kind: 'open' };
   const set = (patch) => onChange({ ...d, ...patch });
@@ -47,9 +63,22 @@ export default function DivisionFields({ value, onChange, idPrefix, pairs = true
   const generos = Object.entries(DIVISION_GENDER_LABELS)
     .filter(([k]) => pairs || k !== 'mixed')
     .map(([value, label]) => ({ value, label: t(label) }));
-  const kinds = [DIVISION_RULE.OPEN, DIVISION_RULE.BRACKET]
-    .concat(teams || rule.kind === DIVISION_RULE.DUPR_SUM ? [DIVISION_RULE.DUPR_SUM] : [])
-    .concat(rule.kind === DIVISION_RULE.DUPR_RANGE ? [DIVISION_RULE.DUPR_RANGE] : []);
+  // Outro esporte (docs/62 §5L): DUPR é do pickleball; vale o nível declarado no esporte.
+  const kinds = sport
+    ? divisionRuleKinds(true)
+    : [DIVISION_RULE.OPEN, DIVISION_RULE.BRACKET]
+      .concat(teams || rule.kind === DIVISION_RULE.DUPR_SUM ? [DIVISION_RULE.DUPR_SUM] : [])
+      .concat(rule.kind === DIVISION_RULE.DUPR_RANGE ? [DIVISION_RULE.DUPR_RANGE] : []);
+  const niveis = sport ? sportLevelOptions(sport, { gender: d.gender }) : [];
+  const escolhidos = (rule.levels || []).map((v) => niveis.findIndex((o) => o.value === v)).filter((i) => i >= 0);
+  const de = escolhidos.length ? Math.min(...escolhidos) : 0;
+  const ate = escolhidos.length ? Math.max(...escolhidos) : niveis.length - 1;
+  const faixaDoEsporte = (a, b) => setRule({ levels: niveis.slice(Math.min(a, b), Math.max(a, b) + 1).map((o) => o.value) });
+  const novaRegra = (kind) => {
+    if (kind === DIVISION_RULE.BRACKET) return { kind, bracket: '3.000-3.499', allow_unrated: true };
+    if (kind === DIVISION_RULE.SPORT_LEVEL) return { kind, levels: niveis.map((o) => o.value), allow_unrated: true };
+    return { kind };
+  };
   const faixa = rule.kind === DIVISION_RULE.BRACKET ? bracketRange(rule.bracket) : null;
 
   function escolherFaixa(bracket) {
@@ -69,14 +98,43 @@ export default function DivisionFields({ value, onChange, idPrefix, pairs = true
         </V2Field>
       </div>
 
-      <V2Field label={t('Nível de quem pode entrar')} htmlFor={id('regra')} hint={t('Pelo DUPR que está no perfil de cada atleta.')}>
+      <V2Field
+        label={t('Nível de quem pode entrar')}
+        htmlFor={id('regra')}
+        hint={sport ? t('Pelo nível que cada atleta declarou no esporte, no perfil.') : t('Pelo DUPR que está no perfil de cada atleta.')}
+      >
         <V2Select
           id={id('regra')}
           value={rule.kind || 'open'}
-          onChange={(e) => set({ rule: e.target.value === DIVISION_RULE.BRACKET ? { kind: DIVISION_RULE.BRACKET, bracket: '3.000-3.499', allow_unrated: true } : { kind: e.target.value } })}
+          onChange={(e) => set({ rule: novaRegra(e.target.value) })}
           options={kinds.map((k) => ({ value: k, label: t(DIVISION_RULE_LABELS[k]) }))}
         />
       </V2Field>
+
+      {rule.kind === DIVISION_RULE.SPORT_LEVEL && niveis.length > 0 && (
+        <div className="space-y-3 rounded-2xl bg-paper p-4">
+          <div className="grid grid-cols-2 gap-3">
+            <V2Field label={t('De ({termo})', { termo: sportLevelTerm(sport) })} htmlFor={id('nivel-de')}>
+              <V2Select id={id('nivel-de')} value={niveis[de]?.value || ''} onChange={(e) => faixaDoEsporte(niveis.findIndex((o) => o.value === e.target.value), ate)} options={niveis} />
+            </V2Field>
+            <V2Field label={t('Até ({termo})', { termo: sportLevelTerm(sport) })} htmlFor={id('nivel-ate')}>
+              <V2Select id={id('nivel-ate')} value={niveis[ate]?.value || ''} onChange={(e) => faixaDoEsporte(de, niveis.findIndex((o) => o.value === e.target.value))} options={niveis} />
+            </V2Field>
+          </div>
+          <p className="text-xs leading-5 text-gray-500">
+            {pairs
+              ? t('Cada atleta da inscrição precisa ter declarado um nível dentro da faixa.')
+              : t('O atleta precisa ter declarado um nível dentro da faixa.')}
+          </p>
+          <V2Toggle
+            id={id('sem-nivel')}
+            checked={rule.allow_unrated !== false}
+            onChange={(v) => setRule({ allow_unrated: v })}
+            label={t('Aceitar quem ainda não declarou o nível')}
+            hint={t('Desligado, todo atleta precisa ter o nível do esporte no perfil.')}
+          />
+        </div>
+      )}
 
       {rule.kind === DIVISION_RULE.BRACKET && (
         <div className="space-y-3 rounded-2xl bg-paper p-4">

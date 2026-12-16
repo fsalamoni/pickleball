@@ -386,3 +386,64 @@ describe('liga flexível: quem joga lança e o outro lado confirma', () => {
     await expect(chama(db, BIA, { action: 'report', leagueId, matchId: jogoPath.split('/').pop(), games: [{ a: 11, b: 7 }] })).rejects.toThrow(/quem lança o placar é a organização/);
   });
 });
+
+describe('liga de outro esporte (docs/62 §5L)', () => {
+  const tenis = {
+    ...base, sport: 'tennis', format: 'divisional_singles',
+    divisions: [{ name: 'Classe 4', rule: { kind: 'sport_level', levels: ['c4', 'c3', 'x y'], allow_unrated: false } }],
+  };
+  function bancoTenis(flags = { leagues_athletes: true, sport_tennis: true }) {
+    const db = banco(flags);
+    db.store.docs.set('users/bia', { ...db.store.docs.get('users/bia'), sports: ['tennis'], sport_levels: { tennis: 'c4' } });
+    db.store.docs.set('users/cau', { ...db.store.docs.get('users/cau'), sports: ['tennis'], sport_levels: { tennis: 'c1' } });
+    // Nível largado: a pessoa tirou o esporte da lista, o nível não vale.
+    db.store.docs.set('users/duda', { ...db.store.docs.get('users/duda'), sports: [], sport_levels: { tennis: 'c4' } });
+    return db;
+  }
+
+  it('o esporte só entra com a flag dele ligada e fica gravado na liga', async () => {
+    await expect(chama(bancoTenis({ leagues_athletes: true }), ANA, tenis)).rejects.toThrow(/não está liberado/);
+    await expect(chama(bancoTenis(), ANA, { ...tenis, sport: 'x/y' })).rejects.toThrow(/não está liberado/);
+    const db = bancoTenis();
+    const { leagueId } = await chama(db, ANA, { ...tenis, dupr_submit: true });
+    const lg = db.store.docs.get(`leagues/${leagueId}`);
+    expect(lg.sport).toBe('tennis');
+    expect(lg).not.toHaveProperty('dupr_submit');
+    const [[, div]] = docs(db, `leagues/${leagueId}/divisions/`);
+    expect(div.rule).toEqual({ kind: 'sport_level', levels: ['c4', 'c3'], allow_unrated: false });
+  });
+
+  it('pickleball não grava esporte e não aceita a regra de nível de outro esporte', async () => {
+    const db = bancoTenis();
+    const { leagueId } = await chama(db, ANA, base);
+    expect(db.store.docs.get(`leagues/${leagueId}`)).not.toHaveProperty('sport');
+    await expect(chama(db, ANA, { ...base, divisions: tenis.divisions })).rejects.toThrow(/não vale no esporte/);
+  });
+
+  it('equipes e regra de DUPR são só do pickleball', async () => {
+    const db = bancoTenis();
+    await expect(chama(db, ANA, { ...tenis, format: 'team_milp' })).rejects.toThrow(/equipes é só do pickleball/);
+    await expect(chama(db, ANA, { ...tenis, divisions: base.divisions })).rejects.toThrow(/não vale no esporte/);
+  });
+
+  it('a inscrição confere o nível declarado no esporte, nunca o DUPR', async () => {
+    const db = bancoTenis();
+    const { leagueId } = await chama(db, ANA, tenis);
+    await chama(db, ANA, { action: 'status', leagueId, to: 'open' });
+    const [[divPath]] = docs(db, `leagues/${leagueId}/divisions/`);
+    const divisionId = divPath.split('/').pop();
+    const { entryId } = await chama(db, BIA, { action: 'register', leagueId, divisionId });
+    expect(db.store.docs.get(`leagues/${leagueId}/entries/${entryId}`).players[0]).toEqual({ uid: 'bia', name: 'Bia Lima', dupr: null, level: 'c4', gender: 'female' });
+    await expect(chama(db, CAU, { action: 'register', leagueId, divisionId })).rejects.toThrow(/não é um dos níveis/);
+    await expect(chama(db, DUDA, { action: 'register', leagueId, divisionId })).rejects.toThrow(/exige o nível/);
+  });
+
+  it('a edição não liga o envio ao DUPR e não troca o esporte', async () => {
+    const db = bancoTenis();
+    const { leagueId } = await chama(db, ANA, tenis);
+    await chama(db, ANA, { action: 'update', leagueId, patch: { dupr_submit: true, sport: 'padel' } });
+    const lg = db.store.docs.get(`leagues/${leagueId}`);
+    expect(lg).not.toHaveProperty('dupr_submit');
+    expect(lg.sport).toBe('tennis');
+  });
+});

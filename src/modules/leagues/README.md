@@ -92,3 +92,9 @@ de gestão, cartões da lista e da criação saem de `src/v2/components/competit
     (`leagueDivisionPodium`) e quem saiu não sobe; "Próximos" só mostra jogo
     sem placar de inscrição ativa. Quem junta liga e torneio é o módulo de
     troféus, a Carreira e as telas — a liga não importa nada deles.
+15. **Liga de outro esporte** (docs/57 §16, docs/62 §5L): `leagues.sport` só
+    o servidor grava (com a flag do esporte) e não muda; as divisões usam
+    `open` ou `sport_level` (`divisionRuleKinds`, paridade), o atleta leva o
+    nível declarado no esporte (`playerFromProfile`), nunca o de pickleball;
+    equipes e DUPR são recusados; e a liga fica fora do ranking e dos números
+    do atleta nos dois lados (`isLeagueRankingEligible`, `leagueGamesOfPlayer`).

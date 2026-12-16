@@ -1910,6 +1910,22 @@ const ATLETA = {
       ],
     },
     {
+      id: 'liga-esportes',
+      flags: [...SPORT_FLAGS],
+      title: tk('Liga de outro esporte'),
+      summary: tk('A liga inteira é de um esporte, com as divisões pelo nível dele.'),
+      keywords: ['liga', 'ligas', 'esporte', 'esportes', 'divisão', 'divisões', 'classe', 'categoria', 'ranking', 'dupr'],
+      blocks: [
+        p(tk('Na liga, o esporte é da liga inteira: todas as divisões jogam o mesmo esporte. Escolha o esporte no passo "Formato" de "Criar liga"; o campo já vem no seu esporte ativo. Depois de criada, a liga não muda de esporte.')),
+        list(
+          tk('DIVISÕES — em outro esporte não há DUPR: a divisão é aberta a todos ou vai de um nível a outro do esporte (por exemplo, da 5ª à 3ª classe no tênis), pelo nível que cada atleta declarou no perfil. "Uma divisão por nível do esporte" monta uma divisão para cada nível.'),
+          tk('INSCRIÇÃO — quem se inscreve leva o nível que declarou no esporte. Quem ainda não declarou só entra se a divisão aceitar; a organização pode inscrever fora da faixa, e a inscrição fica marcada como exceção.'),
+          tk('PLACAR — cada jogo tem até 5 parciais (sets ou games): ganha a parcial quem fez mais, e ganha o jogo quem ganhou mais parciais.'),
+        ),
+        warn(tk('Por enquanto, só as ligas de pickleball vão para o ranking da plataforma, o DUPR e os números de "Meus jogos", e só elas têm o formato de equipes. A agenda, a Carreira e os troféus valem em todo esporte.')),
+      ],
+    },
+    {
       id: 'torneio-rascunho-e-prazos',
       title: tk('Rascunho, publicação e prazos das inscrições'),
       summary: tk('Quem vê o torneio antes de publicar, e como as inscrições abrem e encerram sozinhas.'),

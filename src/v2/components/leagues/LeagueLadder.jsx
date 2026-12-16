@@ -61,7 +61,7 @@ export default function LeagueLadder(props) {
       <V2Surface className="overflow-hidden p-0">
         {div && (
           <p className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-3 text-sm text-gray-500">
-            <span><span className="font-bold text-ink">{div.name}</span> · {divisionSummary(div)}</span>
+            <span><span className="font-bold text-ink">{div.name}</span> · {divisionSummary(div, league?.sport)}</span>
             <span>{ultima ? t('Depois da sessão {n}', { n: ultima.session }) : t('Ordem inicial (pelo DUPR)')}</span>
           </p>
         )}

@@ -27,7 +27,7 @@ import SeasonFields from './SeasonFields';
 import PointsFields from './PointsFields';
 import LeagueSessionPanel from './LeagueSessionPanel';
 import { isLadderFormat } from '@/modules/leagues/domain/leagueLadder';
-import { LeagueStatusBadge, divisionSummary, entryNoun, personUid } from './leagueUi';
+import { LeagueStatusBadge, divisionSummary, entryNoun, personUid, playerFromProfile } from './leagueUi';
 
 const SECOES = [
   { value: 'situacao', label: tk('Situação'), icon: Flag, dica: 'liga-aba-situacao' },
@@ -155,7 +155,7 @@ function Dados({ league }) {
       <div className="space-y-4 rounded-2xl bg-paper p-4">
         <V2Toggle id="g-lista" checked={f.visibility === 'public'} onChange={(v) => set({ visibility: v ? 'public' : 'unlisted' })} label={t('Aparecer na lista de ligas')} hint={t('Desligado, só quem tem o link encontra a liga.')} />
         <V2Toggle id="g-auto" checked={f.self_registration} onChange={(v) => set({ self_registration: v })} label={t('Os atletas se inscrevem sozinhos')} hint={t('Desligado, só a organização inscreve.')} />
-        <DuprSubmitChoice id="g-dupr" bucket={leagueDuprBucket(league.format)} value={f.dupr_submit} onChange={(v) => set({ dupr_submit: v })} />
+        {!league.sport && <DuprSubmitChoice id="g-dupr" bucket={leagueDuprBucket(league.format)} value={f.dupr_submit} onChange={(v) => set({ dupr_submit: v })} />}
       </div>
       <V2Button type="button" disabled={pending} onClick={() => salvar({ action: 'update', leagueId: league.id, patch: f }, t('Dados salvos.'))}>{t('Salvar')}</V2Button>
     </V2Surface>
@@ -199,7 +199,7 @@ function Divisoes({ league, divisions, entries }) {
         <V2Surface key={d.id} className="space-y-3">
           {editando === d.id ? (
             <>
-              <DivisionFields idPrefix={`g-div-${d.id}`} value={rascunho} onChange={setRascunho} pairs={duplas} teams={equipes} />
+              <DivisionFields idPrefix={`g-div-${d.id}`} value={rascunho} onChange={setRascunho} pairs={duplas} teams={equipes} sport={league.sport} />
               {conta(d.id) > 0 && <p className="text-xs text-amber-700">{t('Mudar a regra não tira quem já está inscrito.')}</p>}
               <div className="flex gap-2">
                 <V2Button type="button" size="sm" disabled={pending} onClick={gravar}>{t('Salvar')}</V2Button>
@@ -210,7 +210,7 @@ function Divisoes({ league, divisions, entries }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-semibold text-ink">{d.name}</p>
-                <p className="text-sm text-gray-500">{divisionSummary(d)} · {conta(d.id)} {entryNoun(league.format, true)}</p>
+                <p className="text-sm text-gray-500">{divisionSummary(d, league.sport)} · {conta(d.id)} {entryNoun(league.format, true)}</p>
               </div>
               <div className="flex gap-2">
                 <V2Button type="button" size="sm" variant="ghost" onClick={() => abrir(d)}>{t('Editar')}</V2Button>
@@ -227,7 +227,7 @@ function Divisoes({ league, divisions, entries }) {
       ))}
       {editando === 'nova' ? (
         <V2Surface className="space-y-3">
-          <DivisionFields idPrefix="g-div-nova" value={rascunho} onChange={setRascunho} pairs={duplas} teams={equipes} />
+          <DivisionFields idPrefix="g-div-nova" value={rascunho} onChange={setRascunho} pairs={duplas} teams={equipes} sport={league.sport} />
           <div className="flex gap-2">
             <V2Button type="button" size="sm" disabled={pending} onClick={gravar}>{t('Criar divisão')}</V2Button>
             <V2Button type="button" size="sm" variant="ghost" onClick={() => setEditando(null)}>{t('Cancelar')}</V2Button>
@@ -260,8 +260,8 @@ function Inscricoes({ league, divisions, entries }) {
   // Como no torneio: a organização vê o que não cabe na divisão como AVISO e
   // pode inscrever assim mesmo — a inscrição fica marcada como exceção.
   const jogadoresDaPrevia = [
-    ...comConta.map((p) => ({ dupr: Number(p?.dupr_rating) || null, gender: p?.competition_gender || p?.gender || null })),
-    ...nomesSemConta.map(() => ({ dupr: null, gender: null })),
+    ...comConta.map((p) => playerFromProfile(p, league.sport)),
+    ...nomesSemConta.map(() => playerFromProfile(null, league.sport)),
   ].slice(0, n);
   const elig = div && players.length === n ? divisionEligibility(div, jogadoresDaPrevia) : null;
   const montagem = players.length === n ? teamCompositionError(league.format, jogadoresDaPrevia) : null;
@@ -279,7 +279,7 @@ function Inscricoes({ league, divisions, entries }) {
         <V2Surface className="space-y-4">
           <V2SectionHeader eyebrow={t('Inscrever pela organização')} title={equipe ? t('Uma equipe') : n === 2 ? t('Uma dupla') : t('Um atleta')} description={t('Escolha quem tem conta ou escreva o nome de quem ainda não tem.')} />
           <V2Field label={t('Divisão')} htmlFor="g-insc-div">
-            <V2Select id="g-insc-div" value={div.id} onChange={(e) => setDivisionId(e.target.value)} options={divs.map((d) => ({ value: d.id, label: `${d.name} · ${divisionSummary(d)}` }))} />
+            <V2Select id="g-insc-div" value={div.id} onChange={(e) => setDivisionId(e.target.value)} options={divs.map((d) => ({ value: d.id, label: `${d.name} · ${divisionSummary(d, league.sport)}` }))} />
           </V2Field>
           {equipe && (
             <V2Field label={t('Nome da equipe')} htmlFor="g-insc-equipe" hint={t('Em branco, usamos os primeiros nomes.')}>
