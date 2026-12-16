@@ -71,7 +71,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | `search` | 1 | · | · | · | · | · | sim |
 | `sharing` | 1 | · | · | 2 | · | · | sim |
 | `social` | 1 | 1 | 2 | 1 | · | · | sim |
-| `tournament` | 66 | 16 | 5 | 17 | · | 2 | sim |
+| `tournament` | 67 | 16 | 5 | 17 | · | 2 | sim |
 | `training` | 19 | 13 | 12 | · | · | 2 | sim |
 | `trophies` | 2 | 1 | 1 | · | · | · | sim |
 

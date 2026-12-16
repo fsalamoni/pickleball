@@ -871,3 +871,50 @@ lista: as quebras de linha que o organizador digitou sumiam.
 (e `notes`) em texto. **Nada migrado**: texto antigo, sem marcação, aparece
 com as quebras de linha que já tinha (`preserveLineBreaks`). Avisos e
 comunicados seguem texto simples (vão para notificação e WhatsApp).
+
+## 21. Padrões de formato por número de inscritos (2026-12-16, em construção)
+
+Pedido do dono: o torneio (e a plataforma, no Painel admin) guarda PADRÕES
+que dizem como a modalidade é jogada conforme o número de inscritos — "até
+3: juntar ou cancelar; 4 a 5: todos contra todos; 6 a 7: dois grupos e
+mata-mata…" — e a modalidade escolhe um deles, um da plataforma ou configura
+à mão. Plano aprovado em 2026-12-16 (fora do repositório:
+`/mnt/project-files/torneios/plano-formatos-padrao.md`), em cinco partes.
+
+**O que já existe (parte 1): só a regra, sem tela e sem banco.**
+`tournament/domain/formatPatterns.js`:
+
+- Um padrão = nome, descrição, a que serve (`applies.kinds`: simples,
+  duplas, equipes; `applies.sport` opcional), o **mínimo** (`minimum.count`
+  e `minimum.action`: a organização decide, cancelar, juntar ou jogar assim
+  mesmo; `auto` = "fazer sozinho", só para cancelar e juntar), as **faixas**
+  (`bands[]`: `from`, `to` — `null` = sem teto —, as MESMAS `stages[]` da
+  modalidade, `match_duration_minutes` e uma nota), os valores que podem vir
+  prontos para a modalidade (`defaults`: vagas, valor, quadras, DUPR,
+  observações — `null` = em aberto) e se é público.
+- `validatePattern`: faixa sobreposta é erro; buraco entre faixas é AVISO
+  (aquele número fica para a modalidade); as fases de cada faixa passam por
+  `validatePhases` para cada tipo de modalidade a que o padrão serve; a 1ª
+  fase é conferida número a número da faixa (grupo com menos de 3, Americano
+  que não fecha sem a exceção do complemento); entrada direta por lista de
+  nomes é recusada e grupos escritos à mão só valem numa faixa de um número só.
+- `patternOutcome(padrão, n)`: `below` (vale o mínimo), `band` (as fases da
+  faixa) ou `open` (nenhuma faixa: fica para a modalidade);
+  `simulatePattern` monta o quadro de vários números.
+- `buildFormatRule` faz a FOTOGRAFIA que a modalidade vai guardar
+  (`origin`, `pattern_id`, `version`, `name`, `snapshot`): mudar o padrão
+  depois não muda modalidade já criada.
+- Padrões de fábrica (`FACTORY_PATTERNS`, valem enquanto
+  `platform_settings/tournament_formats` não existir — `platformPatterns`):
+  **Padrão PickleRush** (simples e duplas: 4 ida e volta; 5–6 todos contra
+  todos; 7–10 dois grupos + mata-mata com 3º; 11–12 três grupos + 2 melhores
+  terceiros; 13–16 quatro grupos; 17–24 grupos de até 5; 25+ dupla
+  eliminação), **Americano PickleRush** (simples: 4–5 grupo único; 8–10 e
+  12+ em etapas, grupos de 4; 6, 7 e 11 em aberto porque não fecham) e
+  **Equipes PickleRush** (3–5 todos contra todos; 6–8 dois grupos + final;
+  9+ grupos de até 4). Mínimo: 4 (3 nas equipes), a organização decide.
+  Placar: o padrão da fase (11 pontos, vantagem de 2, 1 set).
+
+As partes seguintes (editores, escolha na modalidade, regra do mínimo,
+página pública) entram atrás da flag `tournament_format_patterns` e serão
+descritas aqui quando existirem.
