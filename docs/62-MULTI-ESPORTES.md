@@ -1123,7 +1123,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 8 | Professor, clube e federação | publicada: o professor com os esportes que ensina e o filtro da lista, a aula, a clínica e o pacote com esporte, o clube com esportes e o filtro da lista, e a federação de um esporte, com o ranking oficial e a rede nacional só dele (§5N) |
 | 9 | Lojas, divulgação e busca | publicada: o anúncio do Mercado com esportes e o filtro da busca, a campanha e o aviso em massa "Por esporte", a busca geral pelo nome do esporte, o ranking do esporte ativo no início e as métricas "Por esporte" no painel do admin (§5O) |
 | 10 | Textos, ajuda e documentos legais | publicada: documentos legais para os esportes de raquete (sem novo aceite), textos gerais sem "pickleball" onde valem para todo esporte e a ajuda dos esportes atualizada (§5P) |
-| 11 | Revisão geral | a fazer |
+| 11 | Revisão geral | publicada: varredura do que ainda supõe pickleball (os guardas de soma, ranking e nível seguem travando), exclusão de conta com o ranking de cada esporte, exportação conferida e teste de navegador com o ranking de um esporte de cada família (§9) |
 
 **O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** a
 o formato de equipes do torneio (a modalidade já diz o esporte, a categoria
@@ -1331,7 +1331,18 @@ foi migrado.
   (computador e celular rodam juntos sobre o mesmo documento de flags, então
   cada um usa um esporte só seu); e o atleta, que não gere a arena, escolhe o
   esporte, vê o horário tomado sem o nome de quem reservou, pede o seguinte e
-  encontra a reserva com o esporte em Minhas reservas.
+  encontra a reserva com o esporte em Minhas reservas. O mesmo arquivo cobre o
+  nível do esporte no perfil (tênis), o esporte do dia de jogo e, desde a
+  etapa 11, o ranking de um esporte de cada família (padel, de games; squash,
+  de pontos) lido por uma conta que não é admin.
+- Etapa 9: `search.test.js` e `functions/marketSearch.parity.test.js` (filtro
+  `?esporte=` igual nos dois lados), `promo.test.js` (público "Por esporte" e
+  `audiencesFor`) e `globalSearch.test.js` (busca pelo nome do esporte).
+- Etapa 11: `functions/accountDeletion.test.js` (a linha de `sport_rankings`
+  sai na exclusão de conta). A exportação já leva `users.sports`,
+  `users.sport_levels` e o `sport` das aulas, inscrições e reservas; o ranking
+  de cada esporte é dado público derivado e, como o ranking de pickleball, não
+  entra no arquivo.
 
 ## 10. Ajuda
 

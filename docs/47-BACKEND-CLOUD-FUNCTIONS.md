@@ -379,7 +379,9 @@ carreira tem de entrar na exclusão e na exportação). A Carreira
 (`docs/54`) entra por `career_events`, `career_rank` e `career_public` (por `uid`; e o Storage `carreira/` e `carreira-publica/`), `career_partner` (por
 `owner_uid` e por `partner_uid`), o registro dos OUTROS em que a pessoa foi a
 dupla (fica o nome, sai o uid — `patchCareerPartner`, por `partner_uids`) e o
-prefixo `carreira/` do Storage. A gamificação (PR 0b da carreira, 2026-11-04) entra inteira:
+prefixo `carreira/` do Storage. As linhas do ranking de cada esporte
+(`sport_rankings`, por `uid`, docs/62 §5M) saem na hora; a próxima passada do
+ranking não as recria, porque conta excluída fica de fora (`contasExcluidas`). A gamificação (PR 0b da carreira, 2026-11-04) entra inteira:
 concessões, preferências, reputação, Hall da Fama, integridade, moderação,
 sinais, avaliações recebidas, cartas (as escritas também, pelo registro de
 autoria — `coletarCartas`), entradas de atleta em desafio
