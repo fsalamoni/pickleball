@@ -15,6 +15,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 const estado = { uid: 'ana', flags: {} };
 vi.mock('@/core/lib/FirebaseAuthContext', () => ({ useAuth: () => ({ user: { uid: estado.uid } }) }));
 vi.mock('@/core/lib/FeatureFlagsContext', () => ({ useFeatureFlag: (k) => Boolean(estado.flags[k]) }));
+vi.mock('@/modules/arenas/hooks/useArenas', () => ({ useMyManagedArenas: () => ({ data: estado.arenas || [] }) }));
+vi.mock('@/modules/coaches/hooks/useCoaches', () => ({ useCoach: () => ({ data: estado.professor ? { id: 'ana' } : null }) }));
 
 import { useHomeCards, useHomeCardsContext, useHomeCardsOn } from './useHomeCards';
 
@@ -57,6 +59,18 @@ describe('useHomeCards', () => {
     expect(vistos.seletor).toMatchObject({ personalizado: true, padrao: false });
     act(() => vistos.seletor.restaurar());
     expect(vistos.tela).toMatchObject({ escolhidos: ['jogar', 'reservar', 'ranking'], personalizado: false });
+  });
+
+  it('quem gere arena ou dá aula começa com o card do trabalho; escolha salva não muda', () => {
+    estado.arenas = [{ id: 'a1' }];
+    estado.professor = true;
+    montar(<Sonda nome="a" />);
+    expect(vistos.a.escolhidos).toEqual(['arena', 'professor', 'jogar', 'reservar', 'ranking']);
+    expect(vistos.a.padrao).toBe(true);
+    act(() => vistos.a.definir(['ranking']));
+    expect(vistos.a.escolhidos).toEqual(['ranking']);
+    estado.arenas = [];
+    estado.professor = false;
   });
 
   it('desligar tudo é uma escolha (não volta ao padrão)', () => {

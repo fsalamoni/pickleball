@@ -37,6 +37,10 @@ describe('⭐ o padrão', () => {
 
   it('⭐ "não quero nada" é escolha: a lista vazia NÃO volta ao padrão', () => {
     expect(chosenHomeCards([])).toEqual([]);
+    expect(chosenHomeCards(null, { arenas: true })).toEqual(['arena', ...DEFAULT_HOME_CARDS]);
+    expect(chosenHomeCards(['ranking'], { arenas: true, professor: true })).toEqual(['ranking']);
+    expect(isDefaultHomeCards(['professor', ...DEFAULT_HOME_CARDS], { professor: true })).toBe(true);
+    expect(isDefaultHomeCards(DEFAULT_HOME_CARDS, { professor: true })).toBe(false);
   });
 
   it('reconhece o padrão (mesmos cards, mesma ordem)', () => {

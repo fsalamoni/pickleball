@@ -262,14 +262,29 @@ export function normalizeHomeCards(lista) {
  * padrão, quando não há nada salvo.
  * @param {string[]|null|undefined} salvo `null`/`undefined` = nunca escolheu
  */
-export function chosenHomeCards(salvo) {
-  return Array.isArray(salvo) ? normalizeHomeCards(salvo) : [...DEFAULT_HOME_CARDS];
+export function chosenHomeCards(salvo, papeis = {}) {
+  return Array.isArray(salvo) ? normalizeHomeCards(salvo) : defaultHomeCards(papeis);
+}
+
+/**
+ * O padrão de quem nunca escolheu. Quem trabalha com o esporte começa com o
+ * card do trabalho em primeiro (como a barra lateral, que tem um padrão por
+ * papel): o gestor de arena via só jogar/reservar/ranking e tinha de descobrir
+ * o "Personalizar" para ver os pedidos da própria arena.
+ * @param {{ arenas?: boolean, professor?: boolean }} [papeis]
+ */
+export function defaultHomeCards(papeis = {}) {
+  const trabalho = [];
+  if (papeis?.arenas) trabalho.push(HOME_CARD.ARENA);
+  if (papeis?.professor) trabalho.push(HOME_CARD.PROFESSOR);
+  return [...trabalho, ...DEFAULT_HOME_CARDS];
 }
 
 /** A escolha é exatamente o padrão (mesmos cards, mesma ordem)? */
-export function isDefaultHomeCards(lista) {
+export function isDefaultHomeCards(lista, papeis = {}) {
   const l = normalizeHomeCards(lista);
-  return l.length === DEFAULT_HOME_CARDS.length && l.every((id, i) => id === DEFAULT_HOME_CARDS[i]);
+  const padrao = defaultHomeCards(papeis);
+  return l.length === padrao.length && l.every((id, i) => id === padrao[i]);
 }
 
 /**

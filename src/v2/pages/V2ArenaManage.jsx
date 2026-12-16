@@ -319,27 +319,15 @@ function V2ArenaManageContent({ arenaId, user, isPlatformAdmin, arena, managed, 
 
   return (
     <V2Page>
-      <div className="mb-5 flex items-center justify-between gap-2">
+      <div className="mb-5">
         <V2BackLink to={`/arenas/${arena.id}`}>{arena.name}</V2BackLink>
-        {isOwner && (
-          <ConfirmDialog
-            title={t('Excluir arena?')}
-            description={t('A arena, suas reservas e avaliações serão removidas permanentemente.')}
-            confirmLabel={t('Excluir')}
-            onConfirm={async () => {
-              try { await deleteArena.mutateAsync(arena.id); toast.success(t('Arena excluída.')); window.location.assign('/arenas'); }
-              catch (err) { toast.error(err?.message || t('Não foi possível excluir.')); }
-            }}
-            trigger={<V2Button variant="danger" size="sm"><Trash2 className="h-4 w-4" /> {t('Excluir')}</V2Button>}
-          />
-        )}
       </div>
 
-      <div className="relative overflow-hidden rounded-4xl bg-mesh p-8 shadow-organic">
+      <div className="relative overflow-hidden rounded-4xl bg-mesh px-5 py-5 shadow-organic sm:p-8">
         <span className="rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-acid">{t('Central da arena')}</span>
-        <h1 className={`mt-4 ${HERO_TITLE}`}>{arena.name}</h1>
-        <p className="mt-3 max-w-2xl text-sm leading-7 text-gray-300">{t('Gerencie reservas, preços, fotos, admins e informações públicas no mesmo fluxo operacional.')}</p>
-        <div className="mt-5 flex flex-wrap gap-2">
+        <h1 className={`mt-3 sm:mt-4 ${HERO_TITLE}`}>{arena.name}</h1>
+        <p className="mt-3 hidden max-w-2xl text-sm leading-7 text-gray-300 sm:block">{t('Gerencie reservas, preços, fotos, admins e informações públicas no mesmo fluxo operacional.')}</p>
+        <div className="mt-4 flex flex-wrap gap-2 sm:mt-5">
           {arenaModulesOn && (
             <V2Button variant="secondary" size="sm" onClick={() => selectTab('configuracoes', 'modulos')}>
               <Puzzle className="h-4 w-4" /> {t('Módulos adicionais')}
@@ -480,6 +468,23 @@ function V2ArenaManageContent({ arenaId, user, isPlatformAdmin, arena, managed, 
         </>
         )}
         </Suspense>
+        {/* Excluir a arena não tem volta: mora no fim das Configurações, como
+            "zona de perigo", e não ao lado do botão de voltar em toda aba. */}
+        {isOwner && activeSectionId === 'configuracoes' && (
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4">
+            <p className="text-sm text-red-800">{t('A arena, suas reservas e avaliações serão removidas permanentemente.')}</p>
+            <ConfirmDialog
+              title={t('Excluir arena?')}
+              description={t('A arena, suas reservas e avaliações serão removidas permanentemente.')}
+              confirmLabel={t('Excluir')}
+              onConfirm={async () => {
+                try { await deleteArena.mutateAsync(arena.id); toast.success(t('Arena excluída.')); window.location.assign('/arenas'); }
+                catch (err) { toast.error(err?.message || t('Não foi possível excluir.')); }
+              }}
+              trigger={<V2Button type="button" variant="danger" size="sm"><Trash2 className="h-4 w-4" /> {t('Excluir')}</V2Button>}
+            />
+          </div>
+        )}
       </div>
     </V2Page>
   );

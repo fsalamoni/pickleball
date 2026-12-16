@@ -622,15 +622,35 @@ function HubItem({ hub, active, collapsed, onClick }) {
   );
 }
 
-/** Barra superior de subpáginas (nível 2) do hub ativo. Quebra em 2 linhas. */
+/**
+ * Barra superior de subpáginas (nível 2) do hub ativo. No computador quebra em
+ * linhas; no celular é UMA linha que desliza, com a aba ativa trazida para a
+ * vista e o fim esmaecido dizendo que há mais. Quebrar em linhas no celular
+ * custava três linhas (≈130 px) em Torneios e na Minha área antes do conteúdo.
+ */
 function SubnavBar({ hub, pathname, onNavigate }) {
+  const trilhoRef = useRef(null);
+  useEffect(() => {
+    const trilho = trilhoRef.current;
+    const ativa = trilho?.querySelector('[aria-current="page"]');
+    if (!trilho || !ativa || trilho.scrollWidth <= trilho.clientWidth) return;
+    // scrollLeft direto (nunca scrollIntoView: ele rolaria o app inteiro).
+    trilho.scrollLeft = Math.max(0, ativa.offsetLeft - 16);
+  }, [pathname, hub]);
   return (
     // O mesmo recuo e a mesma calha de rolagem do <main>: com barra de rolagem
     // clássica (Windows) a moldura do conteúdo encolhe a largura dela, e a
     // barra de abas precisa encolher junto para começar na mesma linha.
     <div className="z-10 flex-shrink-0 overflow-hidden border-b border-gray-100 bg-paper-pure/95 px-4 py-2 backdrop-blur [scrollbar-gutter:stable] sm:px-6 lg:px-10">
       {/* A mesma moldura das páginas: as abas começam na linha do título. */}
-      <div className={cn(PAGE_FRAME, 'hide-scrollbar flex flex-wrap items-center gap-1.5')}>
+      <div
+        ref={trilhoRef}
+        className={cn(
+          PAGE_FRAME,
+          'hide-scrollbar relative flex items-center gap-1.5 overflow-x-auto pr-8 [mask-image:linear-gradient(to_right,black_calc(100%_-_2.5rem),transparent)]',
+          'sm:flex-wrap sm:overflow-visible sm:pr-0 sm:[mask-image:none]',
+        )}
+      >
         {hub.children.map((c) => {
           const Icon = c.icon;
           const active = isActive(pathname, c);

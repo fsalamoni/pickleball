@@ -11,6 +11,8 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { useMyManagedArenas } from '@/modules/arenas/hooks/useArenas';
+import { useCoach } from '@/modules/coaches/hooks/useCoaches';
 
 import {
   chosenHomeCards, isDefaultHomeCards, moveHomeCard, toggleHomeCard,
@@ -64,7 +66,14 @@ export function useHomeCards() {
     () => homeCardsSnapshot(uid),
     () => homeCardsSnapshot(uid),
   );
-  const escolhidos = useMemo(() => chosenHomeCards(retrato.salvo), [retrato]);
+  // O papel muda o PADRÃO (o card do trabalho vem primeiro); quem já
+  // escolheu não é afetado. As duas consultas são as da barra lateral (cache).
+  const { data: arenasGeridas } = useMyManagedArenas();
+  const { data: perfilProfessor } = useCoach(uid);
+  const arenas = Array.isArray(arenasGeridas) && arenasGeridas.length > 0;
+  const professor = Boolean(perfilProfessor);
+  const papeis = useMemo(() => ({ arenas, professor }), [arenas, professor]);
+  const escolhidos = useMemo(() => chosenHomeCards(retrato.salvo, papeis), [retrato, papeis]);
   const definir = useCallback((lista) => { saveHomeCards(uid, lista); }, [uid]);
   const alternar = useCallback((id) => definir(toggleHomeCard(escolhidos, id)), [definir, escolhidos]);
   const mover = useCallback((id, passo) => definir(moveHomeCard(escolhidos, id, passo)), [definir, escolhidos]);
@@ -72,7 +81,7 @@ export function useHomeCards() {
   return {
     escolhidos,
     personalizado: retrato.salvo !== null,
-    padrao: isDefaultHomeCards(escolhidos),
+    padrao: isDefaultHomeCards(escolhidos, papeis),
     alternar,
     mover,
     definir,
