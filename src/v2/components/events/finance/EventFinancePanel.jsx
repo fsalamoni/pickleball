@@ -38,13 +38,14 @@ export default function EventFinancePanel({ alvo, title, party, self, view }) {
   if (q.isLoading) return <V2Skeleton className="h-40 w-full rounded-3xl" />;
   if (q.isError) return <V2ErrorState inline title={t('Não deu para abrir o financeiro.')} onRetry={q.refetch} />;
   const ligado = settings.enabled === true;
+  const torneio = alvo.kind === 'tournament';
 
   const minha = ligado && role.participates && view !== 'staff'
     ? <MyEventDue alvo={alvo} settings={settings} my={my} party={party} self={self} title={title} coveredBy={q.data?.covered_by} contasFechadas={Boolean(closing)} />
     : null;
 
   if (!role.staff || view === 'participant') {
-    if (!ligado) return <p className="text-sm text-gray-500">{t('Este evento não usa o financeiro.')}</p>;
+    if (!ligado) return <p className="text-sm text-gray-500">{torneio ? t('Este torneio não usa a sacola.') : t('Este evento não usa o financeiro.')}</p>;
     return (
       <div className="space-y-4">
         {minha}
@@ -78,7 +79,7 @@ export default function EventFinancePanel({ alvo, title, party, self, view }) {
   }
   return (
     <div className="space-y-4">
-      {!ligado && role.organizer && <p className="text-sm text-gray-600">{t('O financeiro está desligado. Configure as categorias e o Pix e ligue quando quiser: quem participa só vê depois disso.')}</p>}
+      {!ligado && role.organizer && <p className="text-sm text-gray-600">{torneio ? t('A sacola está desligada. Escolha como cobrar, configure o Pix ou o link e ligue quando quiser: os atletas só veem depois disso.') : t('O financeiro está desligado. Configure as categorias e o Pix e ligue quando quiser: quem participa só vê depois disso.')}</p>}
       {ligado && <V2SubTabs tabs={abas} activeValue={atual} onSelect={(x) => setAba(x.value)} ariaLabel={t('Financeiro do evento')} />}
       {atual === 'configurar'
         ? <EventFinanceSettings alvo={alvo} settings={settings} treasurers={treasurers || []} />

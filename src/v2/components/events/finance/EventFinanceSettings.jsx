@@ -14,6 +14,7 @@ import { parseBrlCents } from '@/modules/federations/domain/charges';
 import { V2Button, V2Field, V2Input, V2Select, V2Textarea, V2Toggle } from '@/v2/ui/primitives';
 import PersonPicker from '@/v2/components/people/PersonPicker';
 import { t } from '@/core/i18n';
+import TournamentBagPricing, { pricingForm, pricingPayload } from '@/v2/components/tournament/bag/TournamentBagPricing';
 
 const reais = (cents) => (Number.isFinite(cents) ? (cents / 100).toFixed(2).replace('.', ',') : '');
 
@@ -30,6 +31,9 @@ function formDe(s = {}, treasurers = []) {
     receiver_name: s.receiver_name || '',
     city: s.city || '',
     instructions: s.instructions || '',
+    pay_link_url: s.pay_link_url || '',
+    pay_link_label: s.pay_link_label || '',
+    pricing: pricingForm(s.pricing || {}),
     categories: (s.categories || []).length ? s.categories.map((c) => ({ ...c, price: reais(c.price_cents) })) : PADRAO(),
     extras: (s.extras || []).map((x) => ({ ...x, price: reais(x.price_cents), options: (x.options || []).join(', ') })),
     pay_by: msToLocalInput(s.pay_by_ms),
@@ -40,6 +44,8 @@ function formDe(s = {}, treasurers = []) {
 
 export default function EventFinanceSettings({ alvo, settings, treasurers }) {
   const acao = useEventFinanceAction(alvo);
+  // O torneio não tem categorias: o valor sai das inscrições (docs/64).
+  const torneio = alvo.kind === 'tournament';
   const [form, setForm] = useState(() => formDe(settings, treasurers));
   useEffect(() => { setForm(formDe(settings, treasurers)); }, [settings, treasurers]);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
@@ -48,8 +54,10 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
 
   async function gravar(e) {
     e.preventDefault();
-    const precos = [...form.categories, ...form.extras].map((x) => parseBrlCents(x.price));
+    const precos = torneio ? [] : [...form.categories, ...form.extras].map((x) => parseBrlCents(x.price));
     if (precos.some((p) => !Number.isFinite(p))) { toast.error(t('Preencha o valor de cada categoria e item (0,00 para gratuito).')); return; }
+    const pr = torneio ? pricingPayload(form.pricing) : {};
+    if (pr.error) { toast.error(pr.error); return; }
     try {
       await acao.mutateAsync({
         action: 'save',
@@ -59,8 +67,11 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
           receiver_name: form.receiver_name,
           city: form.city,
           instructions: form.instructions,
-          categories: form.categories.map((c) => ({ id: c.id, name: c.name, price_cents: parseBrlCents(c.price), kind: c.kind, plays: c.plays })),
-          extras: form.extras.map((x) => ({ id: x.id, name: x.name, price_cents: parseBrlCents(x.price), options: String(x.options || '').split(',').map((o) => o.trim()).filter(Boolean) })),
+          pay_link_url: form.pay_link_url.trim(),
+          pay_link_label: form.pay_link_label,
+          ...(torneio ? { pricing: pr.pricing, categories: [], extras: [] } : {}),
+          categories: torneio ? [] : form.categories.map((c) => ({ id: c.id, name: c.name, price_cents: parseBrlCents(c.price), kind: c.kind, plays: c.plays })),
+          extras: torneio ? [] : form.extras.map((x) => ({ id: x.id, name: x.name, price_cents: parseBrlCents(x.price), options: String(x.options || '').split(',').map((o) => o.trim()).filter(Boolean) })),
           pay_by_ms: localInputToMs(form.pay_by),
           treasurers: form.treasurers.map((p) => p.user_id || p.uid || p.id).filter(Boolean),
           transparency: form.transparency,
@@ -76,10 +87,16 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
         id={`fin-on-${alvo.id}`}
         checked={form.enabled}
         onChange={(v) => setForm((f) => ({ ...f, enabled: v }))}
-        label={t('Usar o financeiro neste evento')}
-        hint={t('Ligado, quem participa escolhe a categoria, vê o valor e paga pelo Pix. Desligado, a aba some para quem participa; nada é apagado.')}
+        label={torneio ? t('Usar a sacola neste torneio') : t('Usar o financeiro neste evento')}
+        hint={torneio
+          ? t('Ligada, cada atleta vê a sacola com as inscrições e o total e paga pelo Pix ou pelo link; o pagamento confirma as inscrições. Desligada, vale o pagamento por inscrição de sempre; nada é apagado.')
+          : t('Ligado, quem participa escolhe a categoria, vê o valor e paga pelo Pix. Desligado, a aba some para quem participa; nada é apagado.')}
       />
 
+      {torneio && <TournamentBagPricing tournamentId={alvo.id} value={form.pricing} onChange={(v) => setForm((f) => ({ ...f, pricing: v }))} />}
+
+      {!torneio && (
+      <>
       <section className="space-y-3">
         <h3 className="text-sm font-bold text-ink">{t('Categorias de participação')}</h3>
         {form.categories.map((c, i) => (
@@ -120,6 +137,8 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
           </V2Button>
         )}
       </section>
+      </>
+      )}
 
       <section className="space-y-3">
         <h3 className="text-sm font-bold text-ink">{t('Pix e prazo')}</h3>
@@ -131,6 +150,14 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
         <V2Field label={t('Pagar até')} htmlFor={`fin-prazo-${alvo.id}`} hint={t('Em branco, sem prazo. Depois dele, quem não pagou aparece como atrasado.')}>
           <V2Input id={`fin-prazo-${alvo.id}`} type="datetime-local" value={form.pay_by} onChange={set('pay_by')} />
         </V2Field>
+        <div className="grid gap-3 sm:grid-cols-[1fr_14rem]">
+          <V2Field label={t('Link de pagamento (opcional)')} htmlFor={`fin-link-${alvo.id}`} hint={t('Cartão ou outra forma, de um serviço da organização. Comece com https://.')}>
+            <V2Input id={`fin-link-${alvo.id}`} type="url" inputMode="url" maxLength={500} placeholder="https://" value={form.pay_link_url} onChange={set('pay_link_url')} />
+          </V2Field>
+          <V2Field label={t('Texto do botão')} htmlFor={`fin-link-l-${alvo.id}`}>
+            <V2Input id={`fin-link-l-${alvo.id}`} maxLength={40} placeholder={t('Pagar pelo link')} value={form.pay_link_label} onChange={set('pay_link_label')} />
+          </V2Field>
+        </div>
         <V2Field label={t('Instruções de pagamento')} htmlFor={`fin-ins-${alvo.id}`}>
           <V2Textarea id={`fin-ins-${alvo.id}`} rows={3} maxLength={500} value={form.instructions} onChange={set('instructions')} placeholder={t('Ex.: em dinheiro, com a Ana na entrada.')} />
         </V2Field>

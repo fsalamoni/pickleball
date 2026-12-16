@@ -180,7 +180,10 @@ export function userAreaPending(fontes = {}) {
 
   // Financeiro do evento (flag `event_finance`): o que falta pagar e ainda não teve "Já paguei".
   // `eventosAPagar`: os itens de `useMyEventDues` (o mais urgente primeiro), undefined = não carregou.
-  const aPagar = lista(fontes.eventosAPagar);
+  // A sacola do torneio (flag `tournament_bag`, docs/64) vem na mesma lista, com `kind: 'tournament'`.
+  const todos = lista(fontes.eventosAPagar);
+  const aPagar = todos && todos.filter((x) => x?.kind !== 'tournament');
+  const sacolas = todos && todos.filter((x) => x?.kind === 'tournament');
   if (aPagar?.length) {
     const primeiro = aPagar[0];
     itens.push({
@@ -188,6 +191,15 @@ export function userAreaPending(fontes = {}) {
       ...(primeiro?.link ? { to: primeiro.link } : { secao: S.CLUBES }),
       detalhe: aPagar.length === 1 ? primeiro?.title || undefined : undefined,
       label: tn(aPagar.length, '{n} evento esperando o seu pagamento', '{n} eventos esperando o seu pagamento'),
+    });
+  }
+  if (sacolas?.length) {
+    const primeiro = sacolas[0];
+    itens.push({
+      id: 'torneios:pagar', count: sacolas.length,
+      ...(primeiro?.link ? { to: primeiro.link } : { secao: S.TORNEIOS }),
+      detalhe: sacolas.length === 1 ? primeiro?.title || undefined : undefined,
+      label: tn(sacolas.length, '{n} torneio esperando o seu pagamento', '{n} torneios esperando o seu pagamento'),
     });
   }
 
