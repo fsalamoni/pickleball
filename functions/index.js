@@ -2367,6 +2367,30 @@ exports.eventWall = federationCallable('eventWall', (ctx, actor, data) => eventW
 // `event_dues` não têm regra — só esta função lê e grava.
 const eventFinanceLib = require('./eventFinance');
 exports.eventFinance = federationCallable('eventFinance', (ctx, actor, data) => eventFinanceLib.finance(comBucket(ctx), actor, data));
+// SACOLA DO TORNEIO (flag `tournament_bag`, docs/63): o mesmo financeiro com o
+// alvo `tournament`. A inscrição que muda refaz a sacola do torneio e acerta a
+// situação das inscrições (paga ⇒ confirmada). Sem a sacola ligada, sai com uma leitura.
+const tournamentBagLib = require('./tournamentBag');
+exports.tournamentBagSync = onDocumentWritten(
+  { document: 'tournament_registrations/{registrationId}', database: DATABASE_ID, region: REGION, timeoutSeconds: 120 },
+  async (event) => {
+    try {
+      await tournamentBagLib.onRegistrationWritten(fedCtx(), antes(event), depois(event), event.params.registrationId);
+    } catch (err) {
+      logger.error('tournamentBagSync falhou', { registrationId: event.params.registrationId, err });
+    }
+  },
+);
+exports.tournamentBagCleanup = onDocumentDeleted(
+  { document: 'tournaments/{tournamentId}', database: DATABASE_ID, region: REGION },
+  async (event) => {
+    try {
+      await eventFinanceLib.cleanupFinance(comBucket(fedCtx()), `tournament_${event.params.tournamentId}`);
+    } catch (err) {
+      logger.error('limpeza da sacola do torneio falhou', { tournamentId: event.params.tournamentId, err });
+    }
+  },
+);
 const limparMural = (prefixo, param) => async (event) => {
   const id = event.params[param];
   try {

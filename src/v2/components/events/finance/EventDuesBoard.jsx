@@ -20,6 +20,7 @@ import { t, fmtData } from '@/core/i18n';
 import DueSelection, { selectionPayload, selectionState, selectionTotal } from './DueSelection';
 import { abrirComprovanteDoEvento } from './dueProof';
 import DuePeople, { peopleLine } from './DuePeople';
+import BagLines from '@/v2/components/tournament/bag/BagLines';
 
 const dataHora = (ms) => (ms ? fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const normaliza = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -32,7 +33,7 @@ function pedirMotivo(pergunta) {
   return m == null ? null : m.trim();
 }
 
-function Resumo({ summary, settings }) {
+function Resumo({ summary, settings, torneio }) {
   const s = summary || {};
   const cats = (settings.categories || []).filter((c) => s.categories?.[c.id]);
   const exts = (settings.extras || []).flatMap((x) => (x.options.length ? x.options : ['']).map((op) => ({ k: `${x.id}|${op}`, nome: op ? `${x.name} ${op}` : x.name }))).filter((x) => s.extras?.[x.k]);
@@ -42,8 +43,9 @@ function Resumo({ summary, settings }) {
         <V2StatCard label={t('Esperado')} value={formatBrlCents(s.expected_cents || 0)} />
         <V2StatCard label={t('Recebido')} value={formatBrlCents(s.received_cents || 0)} accent="acid" />
         <V2StatCard label={t('A receber')} value={formatBrlCents(s.to_receive_cents || 0)} />
-        <V2StatCard label={t('Pessoas')} value={String(s.people || 0)} hint={s.overdue ? t('{n} atrasados', { n: s.overdue }) : undefined} />
+        <V2StatCard label={torneio ? t('Atletas') : t('Pessoas')} value={String(s.people || 0)} hint={s.overdue ? t('{n} atrasados', { n: s.overdue }) : undefined} />
       </div>
+      {s.to_refund_cents > 0 && <p className="text-sm font-semibold text-amber-700">{t('A devolver ou em crédito: {valor}', { valor: formatBrlCents(s.to_refund_cents) })}</p>}
       {(cats.length > 0 || exts.length > 0) && (
         <div className="flex flex-wrap gap-2">
           {cats.map((c) => <V2Badge key={c.id}>{`${s.categories[c.id]}× ${c.name}`}</V2Badge>)}
@@ -54,9 +56,10 @@ function Resumo({ summary, settings }) {
   );
 }
 
-function Pagar({ alvo, due, onFim }) {
+/** Registrar um pagamento recebido — ou, com `devolver`, a devolução do que foi pago a mais (docs/63). */
+function Pagar({ alvo, due, onFim, devolver = false }) {
   const acao = useEventFinanceAction(alvo);
-  const [valor, setValor] = useState(((due.balance_cents || 0) / 100).toFixed(2).replace('.', ','));
+  const [valor, setValor] = useState((((devolver ? due.credit_cents : due.balance_cents) || 0) / 100).toFixed(2).replace('.', ','));
   const [forma, setForma] = useState('pix');
   const [nota, setNota] = useState('');
   async function ok(e) {
@@ -64,8 +67,8 @@ function Pagar({ alvo, due, onFim }) {
     const cents = parseBrlCents(valor);
     if (!(cents > 0)) { toast.error(t('Valor inválido.')); return; }
     try {
-      await acao.mutateAsync({ action: 'pay', dueId: due.id, amount_cents: cents, method: forma, note: nota });
-      toast.success(t('Pagamento registrado.'));
+      await acao.mutateAsync({ action: devolver ? 'refund' : 'pay', dueId: due.id, amount_cents: cents, method: forma, note: nota });
+      toast.success(devolver ? t('Devolução registrada.') : t('Pagamento registrado.'));
       onFim();
     } catch (er) { toast.error(er.message); }
   }
@@ -76,7 +79,34 @@ function Pagar({ alvo, due, onFim }) {
       <V2Field label={t('Observação')} htmlFor={`pg-n-${due.id}`}><V2Input id={`pg-n-${due.id}`} maxLength={200} value={nota} onChange={(e) => setNota(e.target.value)} /></V2Field>
       <div className="flex gap-2">
         <V2Button type="button" size="sm" variant="ghost" onClick={onFim}>{t('Cancelar')}</V2Button>
-        <V2Button type="submit" size="sm" disabled={acao.isPending}>{acao.isPending ? t('Salvando…') : t('Registrar')}</V2Button>
+        <V2Button type="submit" size="sm" disabled={acao.isPending}>{acao.isPending ? t('Salvando…') : devolver ? t('Registrar devolução') : t('Registrar')}</V2Button>
+      </div>
+    </form>
+  );
+}
+
+/** No torneio a sacola sai das inscrições: a organização só AJUSTA o valor (desconto ou acréscimo), com motivo (docs/63). */
+function Ajustar({ alvo, due, onFim }) {
+  const acao = useEventFinanceAction(alvo);
+  const [ajuste, setAjuste] = useState(due.adjust_cents ? (due.adjust_cents / 100).toFixed(2).replace('.', ',') : '');
+  const [motivo, setMotivo] = useState(due.adjust_reason || '');
+  const cents = ajuste.trim() ? parseBrlCents(ajuste.replace(/^-/, '')) * (ajuste.trim().startsWith('-') ? -1 : 1) : 0;
+  async function ok(e) {
+    e.preventDefault();
+    if (!Number.isFinite(cents)) { toast.error(t('Ajuste inválido.')); return; }
+    try {
+      await acao.mutateAsync({ action: 'staff_set', dueId: due.id, adjust_cents: cents, adjust_reason: motivo });
+      toast.success(t('Ajuste salvo.'));
+      onFim();
+    } catch (er) { toast.error(er.message); }
+  }
+  return (
+    <form className="grid gap-2 rounded-2xl bg-paper p-3 sm:grid-cols-[10rem_1fr]" onSubmit={ok}>
+      <V2Field label={t('Ajuste (R$)')} htmlFor={`aj-${due.id}`} hint={t('Negativo é desconto (-10,00).')}><V2Input id={`aj-${due.id}`} inputMode="decimal" value={ajuste} onChange={(e) => setAjuste(e.target.value)} /></V2Field>
+      <V2Field label={t('Motivo do ajuste')} htmlFor={`aj-m-${due.id}`}><V2Input id={`aj-m-${due.id}`} maxLength={200} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={t('Ex.: patrocinado, cortesia')} /></V2Field>
+      <div className="flex justify-end gap-2 sm:col-span-2">
+        <V2Button type="button" size="sm" variant="ghost" onClick={onFim}>{t('Cancelar')}</V2Button>
+        <V2Button type="submit" size="sm" disabled={acao.isPending}>{acao.isPending ? t('Salvando…') : t('Salvar ajuste')}</V2Button>
       </div>
     </form>
   );
@@ -175,6 +205,7 @@ function Montar({ alvo, settings, due, onFim }) {
 
 function Linha({ alvo, settings, due, contasFechadas }) {
   const acao = useEventFinanceAction(alvo);
+  const torneio = alvo.kind === 'tournament';
   const [modo, setModo] = useState(null);
   const [corrigindo, setCorrigindo] = useState(null);
   const fechada = due.status === DUE_STATUS.WAIVED || due.status === DUE_STATUS.CANCELLED;
@@ -194,11 +225,14 @@ function Linha({ alvo, settings, due, contasFechadas }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-semibold text-ink">{due.payer_name}{!due.has_account && <span className="ml-2 text-xs font-normal text-gray-500">{t('sem conta')}</span>}</p>
-          <p className="text-sm text-gray-600">{[...due.lines.map((l) => `${l.qty}× ${l.name}`), ...due.extras.map((x) => `${x.qty}× ${x.name}${x.option ? ` ${x.option}` : ''}`)].join(' · ')}</p>
+          {torneio
+            ? <BagLines lines={due.lines} compact />
+            : <p className="text-sm text-gray-600">{[...due.lines.map((l) => `${l.qty}× ${l.name}`), ...due.extras.map((x) => `${x.qty}× ${x.name}${x.option ? ` ${x.option}` : ''}`)].join(' · ')}</p>}
           {due.people?.length > 0 && <p className="text-xs text-gray-600">{t('Quem vai: {nomes}', { nomes: peopleLine(due.people) })}</p>}
           <p className="text-sm text-ink">
             {formatBrlCents(due.amount_cents)}
             {due.paid_cents > 0 && due.balance_cents > 0 && <span className="text-amber-700"> · {t('falta {valor}', { valor: formatBrlCents(due.balance_cents) })}</span>}
+            {due.credit_cents > 0 && <span className="text-amber-700"> · {t('pago a mais {valor}', { valor: formatBrlCents(due.credit_cents) })}</span>}
             {due.overdue && <span className="font-bold text-red-600"> · {t('atrasado')}</span>}
           </p>
           {due.adjust_cents !== 0 && <p className="text-xs text-gray-500">{t('Ajuste {valor}: {motivo}', { valor: formatBrlCents(due.adjust_cents), motivo: due.adjust_reason })}</p>}
@@ -212,12 +246,12 @@ function Linha({ alvo, settings, due, contasFechadas }) {
         <ul className="space-y-1 text-xs text-gray-600">
           {due.payments.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center gap-2">
-              <span className={p.reverted_ms ? 'line-through' : ''}>{`${formatBrlCents(p.amount_cents)} · ${t(PAY_METHOD_LABELS[p.method] || p.method)} · ${dataHora(p.at_ms)} · ${p.by_name}`}{p.note ? ` · ${p.note}` : ''}</span>
+              <span className={p.reverted_ms ? 'line-through' : ''}>{`${p.kind === 'refund' ? `${t('Devolução')} · ` : ''}${formatBrlCents(p.amount_cents)} · ${t(PAY_METHOD_LABELS[p.method] || p.method)} · ${dataHora(p.at_ms)} · ${p.by_name}`}{p.note ? ` · ${p.note}` : ''}</span>
               {p.reverted_ms
                 ? <span>{t('estornado: {motivo}', { motivo: p.reverted_reason })}</span>
                 : muda && (
                   <>
-                    <button type="button" className="font-semibold text-ink underline" onClick={() => setCorrigindo(p.id)}>{t('Corrigir')}</button>
+                    {p.kind !== 'refund' && <button type="button" className="font-semibold text-ink underline" onClick={() => setCorrigindo(p.id)}>{t('Corrigir')}</button>}
                     <button type="button" className="font-semibold text-red-600 underline" onClick={() => estornar(p)}>{t('Estornar')}</button>
                   </>
                 )}
@@ -234,13 +268,17 @@ function Linha({ alvo, settings, due, contasFechadas }) {
       <div className="flex flex-wrap gap-2">
         {muda && !fechada && due.balance_cents > 0 && <V2Button type="button" size="sm" onClick={() => setModo('pagar')}>{t('Registrar pagamento')}</V2Button>}
         {due.has_proof && <V2Button type="button" size="sm" variant="ghost" onClick={() => abrirComprovanteDoEvento(alvo, due).catch((e) => toast.error(e.message))}><Paperclip className="h-4 w-4" />{t('Comprovante')}</V2Button>}
-        {muda && !fechada && <V2Button type="button" size="sm" variant="ghost" onClick={() => setModo('editar')}>{t('Editar')}</V2Button>}
+        {muda && due.credit_cents > 0 && <V2Button type="button" size="sm" variant="secondary" onClick={() => setModo('devolver')}>{t('Registrar devolução')}</V2Button>}
+        {muda && !fechada && <V2Button type="button" size="sm" variant="ghost" onClick={() => setModo('editar')}>{torneio ? t('Ajustar valor') : t('Editar')}</V2Button>}
         {muda && !fechada && due.balance_cents > 0 && <V2Button type="button" size="sm" variant="ghost" onClick={() => marcar('waive', t('Por que dispensar o pagamento de {nome}?', { nome: due.payer_name }))}>{t('Dispensar')}</V2Button>}
-        {muda && !fechada && <V2Button type="button" size="sm" variant="ghost" onClick={() => marcar('cancel', t('Por que cancelar a participação de {nome}?', { nome: due.payer_name }))}>{t('Cancelar participação')}</V2Button>}
+        {muda && !fechada && !torneio && <V2Button type="button" size="sm" variant="ghost" onClick={() => marcar('cancel', t('Por que cancelar a participação de {nome}?', { nome: due.payer_name }))}>{t('Cancelar participação')}</V2Button>}
         {muda && fechada && <V2Button type="button" size="sm" variant="ghost" onClick={() => marcar('reopen')}>{t('Reabrir')}</V2Button>}
       </div>
       {modo === 'pagar' && <Pagar alvo={alvo} due={due} onFim={() => setModo(null)} />}
-      {modo === 'editar' && <Montar alvo={alvo} settings={settings} due={due} onFim={() => setModo(null)} />}
+      {modo === 'devolver' && <Pagar alvo={alvo} due={due} devolver onFim={() => setModo(null)} />}
+      {modo === 'editar' && (torneio
+        ? <Ajustar alvo={alvo} due={due} onFim={() => setModo(null)} />
+        : <Montar alvo={alvo} settings={settings} due={due} onFim={() => setModo(null)} />)}
     </li>
   );
 }
@@ -249,6 +287,7 @@ export default function EventDuesBoard({ alvo, settings, dues = [], summary, tit
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState('todos');
   const [novo, setNovo] = useState(false);
+  const torneio = alvo.kind === 'tournament';
   const lista = useMemo(() => dues.filter((d) => {
     if (busca && ![d.payer_name, ...(d.people || []).map((x) => x.name)].some((n) => normaliza(n).includes(normaliza(busca)))) return false;
     if (filtro === 'pendentes') return d.balance_cents > 0 && ![DUE_STATUS.WAIVED, DUE_STATUS.CANCELLED].includes(d.status);
@@ -260,19 +299,19 @@ export default function EventDuesBoard({ alvo, settings, dues = [], summary, tit
 
   return (
     <div className="space-y-5" data-dica="evento-financeiro-caixa">
-      <Resumo summary={summary} settings={settings} />
+      <Resumo summary={summary} settings={settings} torneio={torneio} />
       <V2Surface variant="compacto" className="space-y-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <V2SearchInput icon={Search} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={t('Buscar pelo nome')} aria-label={t('Buscar pelo nome')} wrapperClassName="min-w-[12rem] flex-1" />
           <V2Select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label={t('Filtrar')} className="w-auto" options={FILTROS.map((f) => ({ value: f, label: t(FILTRO_LABEL[f]) }))} />
           <V2Button type="button" size="sm" variant="secondary" onClick={baixar} disabled={!dues.length}><Download className="h-4 w-4" />{t('Planilha')}</V2Button>
-          {!contasFechadas && <V2Button type="button" size="sm" onClick={() => setNovo(true)}><Plus className="h-4 w-4" />{t('Participação')}</V2Button>}
+          {!contasFechadas && !torneio && <V2Button type="button" size="sm" onClick={() => setNovo(true)}><Plus className="h-4 w-4" />{t('Participação')}</V2Button>}
         </div>
         {contasFechadas && <p className="text-sm text-gray-600">{t('As contas estão fechadas: nada muda até alguém da organização reabrir.')}</p>}
         {novo && !contasFechadas && <Montar alvo={alvo} settings={settings} onFim={() => setNovo(false)} />}
         {lista.length
           ? <ul className="divide-y divide-gray-100">{lista.map((d) => <Linha key={d.id} alvo={alvo} settings={settings} due={d} contasFechadas={contasFechadas} />)}</ul>
-          : <p className="text-sm text-gray-500">{dues.length ? t('Ninguém neste filtro.') : t('Ninguém escolheu a participação ainda. Quem participa escolhe na aba Financeiro; você também pode montar aqui.')}</p>}
+          : <p className="text-sm text-gray-500">{dues.length ? t('Ninguém neste filtro.') : torneio ? t('Ninguém tem inscrição que cobra ainda. Cada inscrição entra aqui sozinha, na sacola do atleta.') : t('Ninguém escolheu a participação ainda. Quem participa escolhe na aba Financeiro; você também pode montar aqui.')}</p>}
       </V2Surface>
     </div>
   );

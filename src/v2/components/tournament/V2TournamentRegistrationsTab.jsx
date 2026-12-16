@@ -29,6 +29,9 @@ import {
   useSetRegistrationCheckIn,
 } from '@/modules/tournament/hooks/useTournament';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { bagOf } from '@/modules/tournament/domain/bag';
 import { playerLevelOptions } from '@/modules/tournament/domain/modalityLevel';
 import {
   REGISTRATION_STATUS,
@@ -146,6 +149,9 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdm
   const confirmMutation = useConfirmRegistrationPayment(modality.id);
   const promoteMutation = usePromoteFromWaitlist(modality.id);
   const cancelMutation = useCancelRegistration(modality.id);
+  // Com a sacola ligada (docs/63) cancelar mexe no valor de quem joga: diz antes.
+  const sacola = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) ? bagOf(tournament) : null;
+  const semDevolucao = Boolean(sacola?.no_refund_after_ms && Date.now() > sacola.no_refund_after_ms);
   const deleteMutation = useDeleteRegistration(modality.id);
   const checkInMutation = useSetRegistrationCheckIn(modality.id);
   // O check-in é opcional e só confirma presença: a inscrição continua jogando
@@ -323,10 +329,27 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdm
                             <ArrowUp className="w-4 h-4 text-green-600" />
                           </V2Button>
                         )}
-                        {r.status !== REGISTRATION_STATUS.CANCELLED && (
+                        {r.status !== REGISTRATION_STATUS.CANCELLED && !sacola && (
                           <V2Button size="icon" variant="ghost" title={t('Cancelar')} onClick={() => cancelMutation.mutate(r.id)}>
                             <X className="w-4 h-4 text-amber-600" />
                           </V2Button>
+                        )}
+                        {r.status !== REGISTRATION_STATUS.CANCELLED && sacola && (
+                          <ConfirmDialog
+                            title={t('Cancelar esta inscrição?')}
+                            description={semDevolucao
+                              ? t('O prazo de devolução já passou: a inscrição sai das chaves, mas continua na sacola e o valor não volta.')
+                              : sacola.mode === 'count'
+                                ? t('A sacola de quem joga baixa pelo último valor da contagem. O que já foi pago a mais aparece na aba Financeiro, para devolver ou como crédito.')
+                                : t('A sacola de quem joga baixa o valor desta modalidade. O que já foi pago a mais aparece na aba Financeiro, para devolver ou como crédito.')}
+                            confirmLabel={t('Cancelar inscrição')}
+                            onConfirm={() => cancelMutation.mutate(r.id)}
+                            trigger={(
+                              <V2Button size="icon" variant="ghost" title={t('Cancelar')} aria-label={t('Cancelar inscrição')}>
+                                <X className="w-4 h-4 text-amber-600" />
+                              </V2Button>
+                            )}
+                          />
                         )}
                         <ConfirmDialog
                           title={t('Remover inscrição?')}

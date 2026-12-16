@@ -6,6 +6,9 @@
  *   - `club_event`: `club_events/{id}`;
  *   - `game_day`:   `game_days/{id}` do atleta ou da arena. O dia de jogo de
  *     CLUBE (com `club_event_id`) é o evento dele — o alvo vira o evento.
+ *   - `tournament`: `tournaments/{id}` — só o FINANCEIRO (a sacola, docs/63).
+ *     Organiza o criador, quem está em `tournament_admins` e o admin da
+ *     plataforma; vê quem vê o torneio (rascunho, só a equipe).
  *
  * As permissões são as MESMAS das regras do Firestore para ler o documento
  * (`isEventParticipant`, a leitura de `game_days`), mais "quem organiza"
@@ -16,6 +19,8 @@ const { FederationError } = require('./federations.js');
 
 const falha = (code, msg) => { throw new FederationError(code, msg); };
 const KINDS = ['club_event', 'game_day'];
+/** O financeiro também serve ao torneio (a sacola, docs/63); as outras ferramentas, não. */
+const FINANCE_KINDS = [...KINDS, 'tournament'];
 
 async function ler(ctx, col, id) {
   const s = await ctx.db.collection(col).doc(String(id)).get();
@@ -81,19 +86,40 @@ async function alvoDia(ctx, actor, id) {
   };
 }
 
+async function alvoTorneio(ctx, actor, id) {
+  const t = await ler(ctx, 'tournaments', id);
+  if (!t) falha('not-found', 'Torneio não encontrado.');
+  const uid = actor && actor.uid;
+  const organiza = Boolean(actor && actor.isPlatformAdmin) || Boolean(uid && t.creator_uid === uid)
+    || Boolean(uid && (await ler(ctx, 'tournament_admins', `${id}_${uid}`)));
+  const ve = organiza || (Boolean(uid) && t.status !== 'draft');
+  return {
+    kind: 'tournament', id: String(id), key: `tournament_${id}`, doc: t,
+    title: String(t.name || 'Torneio').slice(0, 80),
+    clubId: null,
+    link: `/torneios/${id}`,
+    canSee: ve, participates: ve, canModerate: organiza,
+  };
+}
+
 /**
  * O alvo, com o que QUEM CHAMA pode: `canSee` (ler), `participates` (é do
  * evento: convidado, inscrito, membro) e `canModerate` (organiza).
  */
-async function resolveTarget(ctx, actor, { kind, id } = {}) {
-  if (!KINDS.includes(kind) || !id || String(id).includes('/')) falha('invalid-argument', 'Evento inválido.');
+async function resolveTarget(ctx, actor, { kind, id } = {}, kinds = KINDS) {
+  if (!kinds.includes(kind) || !id || String(id).includes('/')) falha('invalid-argument', 'Evento inválido.');
+  if (kind === 'tournament') return alvoTorneio(ctx, actor, id);
   return kind === 'club_event' ? alvoEvento(ctx, actor, id) : alvoDia(ctx, actor, id);
 }
 
 /** Quem organiza o alvo (para avisos): criador + admins do clube/dia + administradores do evento. */
 async function organizerUids(ctx, alvo) {
   const d = alvo.doc || {};
-  const uids = new Set([d.created_by].filter(Boolean));
+  const uids = new Set([d.created_by, d.creator_uid].filter(Boolean));
+  if (alvo.kind === 'tournament') {
+    const snap = await ctx.db.collection('tournament_admins').where('tournament_id', '==', alvo.id).get();
+    snap.docs.forEach((m) => { const u = m.data().user_id; if (u) uids.add(u); });
+  }
   if (alvo.kind === 'game_day') (d.admin_uids || []).forEach((u) => uids.add(u));
   (alvo.adminUids || []).forEach((u) => uids.add(u));
   if (alvo.clubId) {
@@ -103,4 +129,4 @@ async function organizerUids(ctx, alvo) {
   return [...uids].slice(0, 30);
 }
 
-module.exports = { resolveTarget, organizerUids, KINDS };
+module.exports = { resolveTarget, organizerUids, KINDS, FINANCE_KINDS };

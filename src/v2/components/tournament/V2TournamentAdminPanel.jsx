@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ClipboardCheck, FolderCog, LayoutDashboard, Settings2, Swords, Users } from 'lucide-react';
+import { ClipboardCheck, FolderCog, LayoutDashboard, Settings2, Swords, Users, Wallet } from 'lucide-react';
 import { CompetitionAdminHub } from '@/v2/components/competition/CompetitionHero';
 import V2TournamentOpsTab from '@/v2/components/tournament/V2TournamentOpsTab';
 import V2TournamentModalitiesTab from '@/v2/components/tournament/V2TournamentModalitiesTab';
@@ -13,6 +13,12 @@ import { useModalities, useMatchesByTournament, useMaybeAutoCloseTournament } fr
 import { isTournamentComplete } from '@/modules/tournament/domain/tournamentCompletion';
 import { TOURNAMENT_STATUS } from '@/modules/tournament/domain/constants';
 import { t, tk } from '@/core/i18n';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { V2Skeleton } from '@/v2/ui/primitives';
+
+// Financeiro do torneio (docs/63): o mesmo do evento, só baixa ao abrir a aba.
+const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
 
 /**
  * Encerra o torneio automaticamente quando o último resultado é lançado
@@ -50,7 +56,9 @@ const ADMIN_TABS = [
   { value: 'sorteio', label: tk('Sorteio'), icon: ClipboardCheck, dica: 'torneio-aba-sorteio' },
   { value: 'resultados', label: tk('Resultados'), icon: Swords, dica: 'torneio-aba-resultados' },
 ];
-const TAB_IDS = ['resumo', ...ADMIN_TABS.map((a) => a.value)];
+// A aba Financeiro (sacola, docs/63) entra com a flag `tournament_bag`.
+const TAB_FINANCEIRO = { value: 'financeiro', label: tk('Financeiro'), icon: Wallet, dica: 'torneio-aba-financeiro' };
+const TAB_IDS = ['resumo', ...ADMIN_TABS.map((a) => a.value), TAB_FINANCEIRO.value];
 
 /**
  * `embedded`: dentro da gestão de um EVENTO de clube (docs/59 §12) — o mesmo
@@ -75,8 +83,10 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'geral
   }, [novaModalidade]);
   const opsOn = true;
   useAutoCloseTournament(tournament);
+  // No torneio de um evento de clube o dinheiro é o do evento (docs/59 §6).
+  const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && !embedded;
 
-  const abas = ADMIN_TABS.map((a) => ({ ...a, label: t(a.label) }));
+  const abas = [...ADMIN_TABS, ...(bagOn ? [TAB_FINANCEIRO] : [])].map((a) => ({ ...a, label: t(a.label) }));
   const tabs = opsOn
     ? [{ value: 'resumo', label: t('Resumo'), icon: LayoutDashboard }, ...abas]
     : abas;
@@ -112,6 +122,11 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'geral
         {activeTab === 'inscricoes' && <V2TournamentRegistrationsTab tournament={tournament} isAdmin />}
         {activeTab === 'sorteio' && <V2TournamentDrawTab tournament={tournament} isAdmin />}
         {activeTab === 'resultados' && <V2TournamentMatches tournament={tournament} isAdmin />}
+        {activeTab === 'financeiro' && bagOn && (
+          <Suspense fallback={<V2Skeleton className="h-64 w-full rounded-3xl" />}>
+            <EventFinancePanel alvo={{ kind: 'tournament', id: tournament.id }} title={tournament.name} view="staff" />
+          </Suspense>
+        )}
       </div>
     </div>
   );

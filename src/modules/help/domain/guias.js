@@ -3410,6 +3410,26 @@ const GUIAS_BASE = [
     ],
   },
   {
+    id: 'torneio-sacola',
+    area: GUIA_AREA.COMPETIR,
+    flags: ['tournament_bag'],
+    title: tk('Pagar as inscrições pela sacola'),
+    summary: tk('Ver as inscrições do torneio com o valor de cada uma e pagar tudo de uma vez.'),
+    keywords: ['sacola', 'inscrição', 'pagar', 'pix', 'link de pagamento', 'comprovante'],
+    screens: ['/torneios/*'],
+    steps: [
+      {
+        id: 'sacola',
+        route: '/torneios/*',
+        goTo: '/torneios',
+        awayText: tk('Abra o torneio em que você se inscreveu. A sacola aparece na Visão geral quando a organização a liga.'),
+        target: 'torneio-sacola',
+        title: tk('Sua sacola'),
+        body: tk('Aqui estão as suas inscrições com o valor de cada uma e o total. Pague pelo Pix ou pelo link e toque em "Já paguei" com o comprovante. Quem confirma é a organização.'),
+      },
+    ],
+  },
+  {
     id: 'evento-pagar',
     area: GUIA_AREA.COMUNIDADE,
     flags: ['event_finance'],

@@ -1,0 +1,123 @@
+# 63 — Torneio: sacola de inscrições e valor por número de inscrições
+
+> Flag `tournament_bag` (default OFF, ligável no Painel admin → Funcionalidades,
+> grupo Torneio). Pedido do Flavio em 2026-12-16; plano em
+> `/mnt/project-files/torneios/plano-preco-por-quantidade-e-sacola.md` (fora do
+> repositório), aprovado com as recomendações D1–D6.
+
+## 1. O que é
+
+O torneio passa a ter uma **sacola**: cada atleta vê, num lugar só, as
+inscrições dele no torneio, o valor de cada uma, o total, o que já pagou e o
+que falta — e paga tudo de uma vez pelo Pix do torneio, por um **link de
+pagamento** da organização, pelos dois, ou combina por fora.
+
+A organização escolhe **como cobrar**:
+
+| Modo | Id gravado | Conta |
+|---|---|---|
+| Valor por modalidade (o de sempre) | `modality` | cada inscrição custa `entry_fee_cents` da modalidade; na dupla, o titular paga a inscrição toda |
+| Valor por número de inscrições | `count` | tabela de degraus (`tiers`, centavos): a 1ª custa `tiers[0]`, a 2ª `tiers[1]`… e o último vale para as seguintes. Cada atleta paga a **quantidade** dele, a ordem não importa |
+
+No modo `count` cada modalidade pode **entrar na contagem** (`count`, padrão),
+ter **valor próprio** fora da contagem (`own`, o `entry_fee_cents`) ou ser
+**gratuita** (`free`) — `pricing.modality_kinds[modalityId]`. Equipe paga sempre
+o valor da modalidade, pelo capitão (`kind: 'team'`), fora da contagem.
+
+Exemplo do pedido: tabela 100 / 75 / 50 / 40. Três inscrições = 225; cinco =
+305. Cancelar qualquer uma tira o último degrau (40), nunca a 1ª.
+
+## 2. Decisões (aprovadas em 2026-12-16)
+
+- **D1** Na dupla, cada atleta paga a própria inscrição, na própria sacola
+  (só no modo `count`; no `modality` vale o de sempre: o titular paga).
+- **D2** Pagamento parcial confirma as inscrições **mais antigas** primeiro
+  (`coveredRegs`). Confirmada nunca volta a pendente por dinheiro.
+- **D3** Cancelou inscrição paga: a diferença é **devolvida** (`refund`, padrão)
+  ou vira **crédito** no torneio (`credit`); com `no_refund_after_ms`, depois da
+  data a inscrição cancelada **continua na sacola** (`bag_kept: true`) e o valor
+  não volta.
+- **D4** Depois de pagamentos, a tabela **só baixa**: o "Salvar" roda a sacola
+  em prévia (`dryRun`) e recusa se alguém passaria a dever mais.
+- **D5** Sem lotes de preço por data.
+- **D6** Equipes pagam o valor próprio da modalidade.
+
+## 3. Onde mora (zero coleção nova, zero regra nova, zero índice)
+
+A sacola **é o financeiro dos eventos** (docs/59 §6–§7) com um terceiro tipo de
+alvo, `tournament` (`FINANCE_KINDS` em `functions/eventTargets.js`,
+`alvoTorneio`). Tudo passa pela callable `eventFinance`; as coleções seguem sem
+regra (só o servidor lê e grava).
+
+| Onde | O quê |
+|---|---|
+| `event_finance/tournament_{id}` | a configuração: `enabled`, Pix, `pay_link_url`/`pay_link_label`, tesoureiros, `pricing` (`mode`, `tiers`, `modality_kinds`, `max_per_athlete`, `refund`, `no_refund_after_ms`), contas e fechamento. Categorias e extras ficam vazios no torneio |
+| `event_dues/tournament_{id}__{pessoa}` | a sacola de cada atleta: `lines` (uma por inscrição: `cat` = id da inscrição, `price_cents`, `tier`, `modality_id`, `with`, `outside`), `payments` (com `kind: 'refund'` para devolução), `slot_refs`, `adjust_cents` |
+| `event_ledger` | as contas do torneio (lançamentos e prestação), iguais às do evento |
+| `tournaments/{id}.bag` | **espelho público** só para a tela: `on`, `mode`, `tiers`, `max_per_athlete`, `refund`, `no_refund_after_ms`, `modality_kinds`. Gravado pelo servidor no "Salvar"; nenhuma conta o lê |
+| `tournament_registrations/{id}` | campos opcionais do servidor: `bag_paid_ms` (confirmada pelo pagamento da sacola), `bag_kept` (cancelada depois do prazo de devolução, segue cobrando), `bag_over_max` (recusada por passar do máximo por atleta) |
+
+Quem é "a pessoa" da sacola (`quemPaga` em `functions/tournamentBag.js`): a
+conta do atleta (`uid`); sem conta, o e-mail do contato privado (hash); sem
+os dois, o lugar da inscrição. Quando o inscrito provisório ganha conta, os
+pagamentos acompanham o lugar (`slot_refs`) e a sacola antiga vira
+`merged_into` a nova.
+
+## 4. Quem recalcula (o servidor, sempre)
+
+- `tournamentBagSync` (gatilho em `tournament_registrations/{id}`): a cada
+  escrita relevante (`CAMPOS`), refaz a sacola do torneio inteiro
+  (`sincronizar`). Inscrição que acabou de entrar **confirmada** sem estar
+  coberta volta a `pending_payment` (fecha a brecha da regra, que aceita
+  `confirmed` quando `entry_fee_cents == 0`); passou do máximo por atleta é
+  cancelada com `bag_over_max` e o atleta é avisado; coberta pelo que entrou
+  vira `confirmed` com `bag_paid_ms`.
+- As ações de dinheiro da `eventFinance` (`pay`, `revert`, `refund`,
+  `pay_edit`, `staff_set`, `waive`, `reopen`, `split_*`) refazem a sacola em
+  seguida (`ACERTA_INSCRICOES`).
+- `tournamentBagCleanup` (torneio apagado): apaga configuração, sacolas e
+  lançamentos do torneio.
+- A régua é UMA, com cópia: `functions/tournamentBagPolicy.js` ↔
+  `src/modules/tournament/domain/bag.js` (paridade em
+  `functions/tournamentBag.test.js`). Mexer num lado só reprova.
+- O `choose` e o `cancel` do evento são recusados no torneio (a sacola sai das
+  inscrições, ninguém escolhe categoria). O `staff_set` vira só **ajuste**
+  (`adjust_cents` + motivo: cortesia, patrocínio).
+
+Limite conhecido: `sincronizar` lê e grava sem transação; duas escritas quase
+juntas podem deixar as linhas um instante atrasadas até a próxima escrita no
+torneio (comentário `ponytail:` no código).
+
+## 5. Telas
+
+| Quem | Onde | Peça |
+|---|---|---|
+| Atleta | Visão geral do torneio → "Sacola de inscrições" (`#torneio-sacola`, `?sacola=1` rola até ela) | `TournamentBagCard` → `EventFinancePanel view="participant"` → `MyEventDue` (linhas por `BagLines`, Pix, link, "Já paguei" com comprovante, crédito ou devolução) |
+| Atleta | Diálogo de inscrição | `BagRegistrationPreview`: "Esta será sua 2ª inscrição: R$ 75. Sua sacola passa de R$ 100 para R$ 175", ou o aviso do máximo |
+| Atleta | Cartão da modalidade | "Pela tabela: 1ª R$ 100 · …" e "Ver sacola" no lugar do Pix por inscrição |
+| Atleta | Minha área → "Precisa de você" | `torneios:pagar` ("1 torneio esperando o seu pagamento") |
+| Organização | Console do torneio → aba **Financeiro** (`?secao=financeiro`, só com a flag e fora do torneio do evento) | o MESMO `EventFinancePanel view="staff"`: Configurar (`TournamentBagPricing` + Pix + link), Caixa (`EventDuesBoard`: sacola de cada atleta, "Registrar devolução", "Ajustar valor"), Contas, Prestação de contas |
+| Organização | Inscrições → cancelar | confirmação dizendo o que acontece com a sacola (último degrau, valor da modalidade ou prazo de devolução passado) |
+
+Com a flag desligada, ou com a sacola desligada no torneio, tudo volta ao
+pagamento por inscrição de sempre; nada é apagado nem migrado.
+
+## 6. O que não pode regredir
+
+1. **Dinheiro só no servidor**: preço, cobertura e situação da inscrição saem
+   de `sincronizar`. A tela só mostra (`previewNewRegistration`,
+   `previewCancel` são prévias).
+2. **A ordem não muda o total** (`tierTotal(tiers, n)`); cancelar tira o
+   último degrau.
+3. **Tabela só baixa** depois de pagamentos (D4, prévia no "Salvar").
+4. **Confirmada não volta** a pendente por dinheiro; dispensada cobre tudo.
+5. **O espelho `tournaments.bag` é só vitrine**: nenhuma conta o lê.
+6. Ids gravados (`modality`/`count`, `count`/`own`/`free`, `refund`/`credit`,
+   `kind: 'refund'`, os campos `bag_*`) são contrato: nunca renomeie.
+7. Ajuda (`torneio-sacola`, `torneio-financeiro`) e guia (`torneio-sacola`)
+   levam `flags: ['tournament_bag']`.
+
+## 7. Fora do escopo
+
+Ligas (não usam a sacola). Pix com baixa automática (a federação tem, docs/50
+§43; o torneio usa o "Já paguei" + confirmação). Lotes de preço por data (D5).

@@ -20,15 +20,16 @@ const PAY_METHODS = Object.freeze(['pix', 'cash', 'card', 'transfer']);
 const TRANSPARENCY = Object.freeze(['staff', 'participants']);
 /** Situação de uma participação. */
 const DUE_STATUS = Object.freeze({
-  OPEN: 'open', DECLARED: 'declared', PARTIAL: 'partial', PAID: 'paid', WAIVED: 'waived', CANCELLED: 'cancelled',
+  OPEN: 'open', DECLARED: 'declared', PARTIAL: 'partial', PAID: 'paid', CREDIT: 'credit', WAIVED: 'waived', CANCELLED: 'cancelled',
 });
 /** Ordem da lista da organização: o que pede ação primeiro. */
-const STATUS_ORDER = Object.freeze(['declared', 'partial', 'open', 'paid', 'waived', 'cancelled']);
+const STATUS_ORDER = Object.freeze(['credit', 'declared', 'partial', 'open', 'paid', 'waived', 'cancelled']);
 /** O que acontece com o saldo ao fechar as contas. */
 const CLOSE_DESTINATIONS = Object.freeze(['none', 'returned', 'kept', 'donated', 'other']);
 /** Peso da categoria no rateio, em %: 100 paga a parte inteira, 50 meia, 0 não entra. */
 const SPLIT_WEIGHT_MAX = 100;
 const CLOSE_NOTE_MAX = 500;
+const PAY_LINK_MAX = 500;
 
 const ID_RE = /^[a-z0-9_-]{1,24}$/;
 const EMAIL_RE = /^[^\s@/]+@[^\s@/]+\.[^\s@/]{2,}$/;
@@ -40,7 +41,7 @@ const precoOk = (c) => Number.isInteger(c) && c >= 0 && c <= PRICE_MAX_CENTS;
  * O que quem organiza mandou → os ajustes que valem, ou `{ error }`.
  * Ligado exige ao menos uma categoria.
  */
-function normalizeFinance(s = {}) {
+function normalizeFinance(s = {}, opts = {}) {
   const cats = Array.isArray(s.categories) ? s.categories : [];
   const exts = Array.isArray(s.extras) ? s.extras : [];
   if (cats.length > CATEGORIES_MAX) return { error: 'Categorias demais (até 12).' };
@@ -71,7 +72,11 @@ function normalizeFinance(s = {}) {
     extras.push({ id, name, price_cents: price, options: opts });
   }
   const enabled = s.enabled === true;
-  if (enabled && !categories.length) return { error: 'Cadastre ao menos uma categoria de participação.' };
+  // O torneio (sacola, docs/63) não tem categorias: as linhas saem das inscrições.
+  if (enabled && !categories.length && !opts.noCategories) return { error: 'Cadastre ao menos uma categoria de participação.' };
+  // Link de pagamento de fora (cartão, boleto, plataforma de inscrição): só https.
+  const link = String(s.pay_link_url == null ? '' : s.pay_link_url).trim();
+  if (link && (link.length > PAY_LINK_MAX || !/^https:\/\/[^\s/$.?#][^\s]*$/i.test(link))) return { error: 'Link de pagamento inválido (comece com https://).' };
   const tes = [...new Set((Array.isArray(s.treasurers) ? s.treasurers : []).map((u) => String(u || '').slice(0, 128)).filter(Boolean))];
   if (tes.length > TREASURERS_MAX) return { error: 'Tesoureiros demais (até 10).' };
   const prazo = Number(s.pay_by_ms);
@@ -87,6 +92,8 @@ function normalizeFinance(s = {}) {
       pay_by_ms: Number.isFinite(prazo) && prazo > 0 ? prazo : null,
       treasurers: tes,
       transparency: TRANSPARENCY.includes(s.transparency) ? s.transparency : 'staff',
+      pay_link_url: link,
+      pay_link_label: link ? texto(s.pay_link_label, 40) : '',
     },
   };
 }
@@ -168,17 +175,20 @@ function coveredUids(due = {}) {
   return [...new Set((Array.isArray(due.people) ? due.people : []).map((p) => p && p.uid).filter((u) => u && u !== due.payer_uid))];
 }
 
-/** O valor devido: linhas + extras + parte do rateio + ajuste (desconto negativo), nunca abaixo de zero. */
+/**
+ * O valor devido: linhas + extras + parte do rateio + ajuste (desconto negativo), nunca abaixo de zero.
+ * Linha `outside` (inscrição de torneio paga fora da sacola, docs/63) aparece mas não soma.
+ */
 function dueAmount(due = {}) {
-  const soma = (arr) => (Array.isArray(arr) ? arr : []).reduce((t, l) => t + (inteiro(l.qty) || 0) * (inteiro(l.price_cents) || 0), 0);
+  const soma = (arr) => (Array.isArray(arr) ? arr : []).reduce((t, l) => t + (l && l.outside ? 0 : (inteiro(l.qty) || 0) * (inteiro(l.price_cents) || 0)), 0);
   return Math.max(0, soma(due.lines) + soma(due.extras) + Math.max(0, inteiro(due.split_cents) || 0) + (inteiro(due.adjust_cents) || 0));
 }
 
-/** O que já entrou (pagamentos não estornados). */
+/** O que já entrou (pagamentos não estornados), menos o que foi DEVOLVIDO (`kind: 'refund'`). */
 function paidCents(due = {}) {
   return (Array.isArray(due.payments) ? due.payments : [])
     .filter((p) => p && !p.reverted_ms)
-    .reduce((t, p) => t + Math.max(0, inteiro(p.amount_cents) || 0), 0);
+    .reduce((t, p) => t + (p.kind === 'refund' ? -1 : 1) * Math.max(0, inteiro(p.amount_cents) || 0), 0);
 }
 
 /** A situação, derivada do que está gravado (nunca digitada). */
@@ -187,6 +197,7 @@ function dueStatus(due = {}) {
   if (due.waived) return DUE_STATUS.WAIVED;
   const devido = dueAmount(due);
   const pago = paidCents(due);
+  if (pago > devido) return DUE_STATUS.CREDIT;
   if (pago >= devido) return DUE_STATUS.PAID;
   if (pago > 0) return DUE_STATUS.PARTIAL;
   if (due.declared_ms) return DUE_STATUS.DECLARED;
@@ -200,6 +211,11 @@ function dueBalance(due = {}) {
   return Math.max(0, dueAmount(due) - paidCents(due));
 }
 
+/** Pagou a mais (valor baixou, inscrição cancelada): a devolver ou em crédito. 0 em dispensada/cancelada. */
+function dueCredit(due = {}) {
+  return dueStatus(due) === DUE_STATUS.CREDIT ? paidCents(due) - dueAmount(due) : 0;
+}
+
 /** Passou do prazo de pagamento e ainda falta? */
 function dueOverdue(due, settings, now) {
   return Boolean(settings && settings.pay_by_ms && now > settings.pay_by_ms && dueBalance(due) > 0);
@@ -211,8 +227,8 @@ function dueOverdue(due, settings, now) {
  */
 function financeSummary(dues = [], settings = {}, now = 0) {
   const out = {
-    people: 0, expected_cents: 0, received_cents: 0, to_receive_cents: 0, overdue: 0,
-    by_status: { open: 0, declared: 0, partial: 0, paid: 0, waived: 0, cancelled: 0 },
+    people: 0, expected_cents: 0, received_cents: 0, to_receive_cents: 0, to_refund_cents: 0, overdue: 0,
+    by_status: { open: 0, declared: 0, partial: 0, paid: 0, credit: 0, waived: 0, cancelled: 0 },
     categories: {}, extras: {},
   };
   dues.forEach((d) => {
@@ -223,6 +239,7 @@ function financeSummary(dues = [], settings = {}, now = 0) {
     out.people += (Array.isArray(d.lines) ? d.lines : []).reduce((t, l) => t + (inteiro(l.qty) || 0), 0);
     if (st !== DUE_STATUS.WAIVED) out.expected_cents += dueAmount(d);
     out.to_receive_cents += dueBalance(d);
+    out.to_refund_cents += dueCredit(d);
     if (dueOverdue(d, settings, now)) out.overdue += 1;
     (d.lines || []).forEach((l) => { out.categories[l.cat] = (out.categories[l.cat] || 0) + (inteiro(l.qty) || 0); });
     (d.extras || []).forEach((e) => { const k = `${e.id}|${e.option || ''}`; out.extras[k] = (out.extras[k] || 0) + (inteiro(e.qty) || 0); });
@@ -342,7 +359,7 @@ function normalizeClosing(input = {}, summary = {}) {
 
 module.exports = {
   CATEGORIES_MAX, EXTRAS_MAX, OPTIONS_MAX, TREASURERS_MAX, QTY_MAX, PRICE_MAX_CENTS,
-  CATEGORY_KINDS, PAY_METHODS, TRANSPARENCY, DUE_STATUS, STATUS_ORDER, CLOSE_DESTINATIONS, SPLIT_WEIGHT_MAX, CLOSE_NOTE_MAX,
-  normalizeFinance, normalizeSelection, normalizePeople, coveredUids, dueAmount, paidCents, dueStatus, dueBalance, dueOverdue, financeSummary, sortDues,
+  CATEGORY_KINDS, PAY_METHODS, TRANSPARENCY, DUE_STATUS, STATUS_ORDER, CLOSE_DESTINATIONS, SPLIT_WEIGHT_MAX, CLOSE_NOTE_MAX, PAY_LINK_MAX,
+  normalizeFinance, normalizeSelection, normalizePeople, coveredUids, dueAmount, paidCents, dueStatus, dueBalance, dueCredit, dueOverdue, financeSummary, sortDues,
   ledgerTotals, accountsSummary, normalizeWeights, splitBase, splitShares, normalizeClosing,
 };

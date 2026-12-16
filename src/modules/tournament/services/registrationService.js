@@ -59,8 +59,25 @@ import { isActiveRegistration, selfCheckInState } from '../domain/checkin.js';
 import { t, tk, tx } from '@/core/i18n';
 import { declaredLevelIn, sportField, sportOf } from '@/core/domain/sports';
 
+import { bagOf, modalityKind } from '@/modules/tournament/domain/bag';
+
 const COL = 'tournament_registrations';
 const SAFE_BATCH_WRITE_SIZE = 450; // abaixo do limite de 500 operações por batch do Firestore
+
+/**
+ * A inscrição nova custa algo? Com a sacola no valor por número de inscrições
+ * (docs/63) o preço sai da tabela, não da modalidade; o servidor confere de
+ * novo (`tournamentBagSync` devolve a "confirmada" sem pagamento à fila).
+ */
+function registrationCosts(tournament, modality) {
+  const sacola = bagOf(tournament);
+  if (sacola?.mode === 'count' && !modality.team_config) {
+    const tipo = modalityKind(sacola, modality.id);
+    if (tipo === 'free') return false;
+    if (tipo === 'count') return sacola.tiers.some((c) => c > 0);
+  }
+  return (modality.entry_fee_cents || 0) > 0;
+}
 
 function buildRegistrationLabel(reg, format) {
   if (format === MODALITY_FORMAT.DOUBLES) {
@@ -160,7 +177,7 @@ export async function createRegistration(input, actor) {
     player_b_provisional: Boolean(playerBEmail && !playerBUserId),
     status: capacityReached
       ? REGISTRATION_STATUS.WAITLIST
-      : ((modality.entry_fee_cents || 0) > 0 ? REGISTRATION_STATUS.PENDING_PAYMENT : REGISTRATION_STATUS.CONFIRMED),
+      : (registrationCosts(tournament, modality) ? REGISTRATION_STATUS.PENDING_PAYMENT : REGISTRATION_STATUS.CONFIRMED),
     seed: null,
     created_at: serverTimestamp(),
     updated_at: serverTimestamp(),

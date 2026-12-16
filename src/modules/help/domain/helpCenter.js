@@ -1942,6 +1942,47 @@ const ATLETA = {
       ],
     },
     {
+      id: 'torneio-sacola',
+      flags: ['tournament_bag'],
+      title: tk('A sacola de inscrições do torneio'),
+      summary: tk('Todas as suas inscrições num lugar só, com o valor de cada uma, o total e um pagamento só.'),
+      keywords: ['sacola', 'inscrição', 'inscrições', 'pagar', 'pagamento', 'pix', 'link de pagamento', 'valor', '2ª inscrição', 'desconto', 'comprovante', 'devolução'],
+      guias: ['torneio-sacola'],
+      blocks: [
+        p(tk('Quando a organização liga a sacola, a Visão geral do torneio mostra a "Sacola de inscrições": cada modalidade em que você se inscreveu, o valor de cada uma, o total, o que já foi pago e o que falta.')),
+        list(
+          tk('VALOR POR MODALIDADE — cada inscrição custa o valor da modalidade, como sempre.'),
+          tk('VALOR POR NÚMERO DE INSCRIÇÕES — a 1ª inscrição custa um valor, a 2ª outro, e assim por diante, sem importar a ordem. Ao se inscrever, a tela já diz qual será a sua e quanto a sacola passa a custar.'),
+          tk('NA DUPLA — cada um paga a própria inscrição, na própria sacola. As equipes pagam o valor da modalidade, pelo capitão.'),
+        ),
+        steps(
+          tk('Inscreva-se em todas as modalidades que quiser.'),
+          tk('Na sacola, pague o total pelo Pix (QR ou "copia e cola") ou pelo link de pagamento da organização, o que ela tiver liberado.'),
+          tk('Toque em "Já paguei" e junte o comprovante. Quando a organização confirma, as inscrições ficam confirmadas e você é avisado.'),
+        ),
+        tip(tk('Pagou só uma parte? As inscrições mais antigas são confirmadas primeiro. O que falta aparece em Minha área → "Precisa de você".')),
+        warn(tk('Cancelou uma inscrição já paga? A sacola baixa o último valor da contagem e a diferença é devolvida ou vira crédito no torneio, como a organização escolheu.')),
+      ],
+    },
+    {
+      id: 'torneio-financeiro',
+      flags: ['tournament_bag'],
+      title: tk('Cobrar as inscrições do torneio pela sacola'),
+      summary: tk('Valor por modalidade ou por número de inscrições, Pix, link de pagamento, caixa e contas.'),
+      keywords: ['financeiro', 'sacola', 'cobrar', 'valor por número de inscrições', 'tabela', 'pix', 'link de pagamento', 'tesoureiro', 'devolução', 'crédito', 'prestação de contas'],
+      blocks: [
+        p(tk('No console do torneio, a aba Financeiro reúne tudo o que é dinheiro, como no financeiro dos eventos. A sacola nasce desligada: configure e ligue quando estiver pronto.')),
+        list(
+          tk('COMO COBRAR — por modalidade (o valor de cada uma) ou por número de inscrições (uma tabela: 1ª, 2ª, 3ª e "a partir da", que vale para as seguintes). Cada modalidade pode entrar na contagem, ter valor próprio ou ser gratuita.'),
+          tk('LIMITE E DEVOLUÇÃO — o máximo de inscrições por atleta, e o que acontece quando alguém cancela uma inscrição paga: devolver a diferença, deixar como crédito ou não devolver depois de uma data.'),
+          tk('PAGAMENTO — a chave Pix, um link de pagamento (cartão ou outro serviço), os dois ou nenhum, e as instruções.'),
+          tk('CAIXA — a sacola de cada atleta, o que entrou, os comprovantes, pagamentos em partes, "Registrar devolução" e "Ajustar valor" (cortesia, patrocínio), sempre com motivo.'),
+          tk('CONTAS — despesas, receitas e prestação de contas, com os pagamentos da sacola entrando sozinhos.'),
+        ),
+        warn(tk('Depois de inscrições pagas, a tabela só pode baixar: subir mudaria o valor de quem já pagou.')),
+      ],
+    },
+    {
       id: 'dois-turnos',
       title: tk('Dois turnos (ida e volta)'),
       summary: tk('Cada confronto duas vezes, com os lados trocados no returno.'),

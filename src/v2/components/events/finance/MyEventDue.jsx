@@ -6,7 +6,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { CheckCircle2, Clock, QrCode } from 'lucide-react';
+import { CheckCircle2, Clock, ExternalLink, QrCode } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useEventFinanceAction } from '@/modules/events/hooks/useEventFinance';
 import { uploadProof } from '@/modules/events/services/eventFinanceService';
@@ -22,11 +22,14 @@ import { t, fmtData } from '@/core/i18n';
 import DueSelection, { selectionPayload, selectionState, selectionTotal } from './DueSelection';
 import { abrirComprovanteDoEvento } from './dueProof';
 import DuePeople, { peopleLine } from './DuePeople';
+import BagLines from '@/v2/components/tournament/bag/BagLines';
 
 const dataHora = (ms) => (ms ? fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
 export default function MyEventDue({ alvo, settings, my, party, self = null, title, coveredBy = null, contasFechadas = false }) {
   const { user } = useAuth();
+  // No torneio a sacola sai das inscrições (docs/63): nada a escolher aqui.
+  const torneio = alvo.kind === 'tournament';
   const acao = useEventFinanceAction(alvo);
   const grupo = JSON.stringify(party || []);
   // A categoria em que a pessoa confirmou presença (docs/59 §5.3) sugere a dela.
@@ -36,7 +39,7 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
     [my, settings, grupo, minha],
   );
   const [escolha, setEscolha] = useState(inicial);
-  const [editando, setEditando] = useState(!my);
+  const [editando, setEditando] = useState(!my && !torneio);
   const [nota, setNota] = useState('');
   const [arquivo, setArquivo] = useState(null);
   const [enviando, setEnviando] = useState(false);
@@ -80,6 +83,15 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
     } catch (er) { toast.error(er.message); } finally { setEnviando(false); }
   }
 
+  if (torneio && !my) {
+    return (
+      <V2Surface variant="compacto" className="space-y-1 p-4">
+        <p className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Sua sacola')}</p>
+        <p className="text-sm text-gray-600">{t('Ao se inscrever nas modalidades que cobram, elas entram aqui com o valor de cada uma.')}</p>
+      </V2Surface>
+    );
+  }
+
   // A minha parte está paga na participação de outra pessoa (docs/59 §6.1): nada a escolher nem a pagar aqui.
   if (coveredBy && !my) {
     return (
@@ -94,16 +106,24 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
   return (
     <V2Surface variant="compacto" className="space-y-4 p-4" data-dica="evento-financeiro-meu">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Sua participação')}</p>
+        <div className="min-w-0 flex-1">
+          <p className="text-2xs font-bold uppercase tracking-widest text-gray-500">{torneio ? t('Sua sacola') : t('Sua participação')}</p>
           {my && !editando ? (
             <>
               <p className="font-display text-lg font-bold text-ink">{formatBrlCents(my.amount_cents)}</p>
-              <p className="text-sm text-gray-600">{[...my.lines.map((l) => `${l.qty}× ${l.name}`), ...my.extras.map((x) => `${x.qty}× ${x.name}${x.option ? ` (${x.option})` : ''}`)].join(' · ')}</p>
+              {torneio
+                ? <BagLines lines={my.lines} />
+                : <p className="text-sm text-gray-600">{[...my.lines.map((l) => `${l.qty}× ${l.name}`), ...my.extras.map((x) => `${x.qty}× ${x.name}${x.option ? ` (${x.option})` : ''}`)].join(' · ')}</p>}
               {outros.length > 0 && <p className="text-xs text-gray-500">{t('Você paga também por: {nomes}', { nomes: peopleLine(outros) })}</p>}
               {my.adjust_cents !== 0 && <p className="text-xs text-gray-500">{t('Ajuste da organização: {valor} ({motivo})', { valor: formatBrlCents(my.adjust_cents), motivo: my.adjust_reason })}</p>}
               {my.split_cents > 0 && <p className="text-xs text-gray-500">{t('Sua parte nas despesas: {valor}', { valor: formatBrlCents(my.split_cents) })}</p>}
               {my.paid_cents > 0 && my.balance_cents > 0 && <p className="text-sm font-semibold text-amber-700">{t('Pago {pago} · falta {falta}', { pago: formatBrlCents(my.paid_cents), falta: formatBrlCents(my.balance_cents) })}</p>}
+              {my.credit_cents > 0 && (
+                <p className="text-sm font-semibold text-amber-700">
+                  {t('Você pagou {valor} a mais.', { valor: formatBrlCents(my.credit_cents) })}{' '}
+                  {settings.pricing?.refund === 'credit' ? t('A diferença fica como crédito neste torneio.') : t('A organização devolve a diferença.')}
+                </p>
+              )}
             </>
           ) : (
             <p className="text-sm text-gray-600">{t('Escolha quem vai com você e os extras. O valor sai na hora.')}</p>
@@ -127,7 +147,7 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
           </div>
         </div>
       )}
-      {my && !editando && !fechada && !contasFechadas && <V2Button type="button" size="sm" variant="secondary" onClick={() => setEditando(true)}>{t('Mudar quem vai')}</V2Button>}
+      {my && !editando && !fechada && !contasFechadas && !torneio && <V2Button type="button" size="sm" variant="secondary" onClick={() => setEditando(true)}>{t('Mudar quem vai')}</V2Button>}
 
       {my && !editando && payload && (
         <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center">
@@ -142,7 +162,15 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
           </div>
         </div>
       )}
-      {my && !editando && my.balance_cents > 0 && !settings.pix_key && !fechada && (
+      {my && !editando && my.balance_cents > 0 && settings.pay_link_url && !fechada && (
+        <div className="space-y-1">
+          <a href={settings.pay_link_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:opacity-90">
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />{settings.pay_link_label || t('Pagar pelo link')}
+          </a>
+          <p className="text-xs text-gray-500">{t('Pague {valor} no link da organização e depois toque em "Já paguei".', { valor: formatBrlCents(my.balance_cents) })}</p>
+        </div>
+      )}
+      {my && !editando && my.balance_cents > 0 && !settings.pix_key && !settings.pay_link_url && !fechada && (
         <p className="text-sm text-amber-700">{t('A organização ainda não cadastrou a chave Pix. Combine o pagamento com quem organiza.')}</p>
       )}
       {settings.instructions && my?.balance_cents > 0 && (
@@ -171,7 +199,7 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
       {my?.payments?.some((p) => !p.reverted_ms) && (
         <ul className="space-y-1 text-xs text-gray-600">
           {my.payments.filter((p) => !p.reverted_ms).map((p) => (
-            <li key={p.id}>{t('{valor} em {data} · {forma}', { valor: formatBrlCents(p.amount_cents), data: dataHora(p.at_ms), forma: t(PAY_METHOD_LABELS[p.method] || p.method) })}</li>
+            <li key={p.id}>{p.kind === 'refund' ? `${t('Devolução')} · ` : ''}{t('{valor} em {data} · {forma}', { valor: formatBrlCents(p.amount_cents), data: dataHora(p.at_ms), forma: t(PAY_METHOD_LABELS[p.method] || p.method) })}</li>
           ))}
         </ul>
       )}
