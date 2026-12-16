@@ -150,7 +150,7 @@ export default function V2Tournament() {
       uid: `tournament-${tournament.id}@picklerush`,
       start, end,
       title: tournament.name,
-      description: tournament.description || t('Torneio de pickleball'),
+      description: tournament.description || t('Torneio'),
       location: location !== t('Local a definir') ? location : '',
       url: publicUrl,
     });

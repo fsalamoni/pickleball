@@ -270,7 +270,8 @@ const COMECAR = {
         p(tk('Quem joga mais de um esporte ganha o seletor ESPORTE ATIVO no topo da tela (no celular, dentro do menu). As listas que têm filtro de esporte, como a de arenas e a de atletas, abrem no esporte escolhido. Dá para ver todos a qualquer momento pelo filtro da lista.')),
         link('/perfil/editar', tk('Abrir e completar meu perfil')),
         tip(tk('O nível dos outros esportes é declarado por você: use a classificação do seu clube, do seu professor ou da federação. Ele não muda sozinho com os resultados.')),
-        warn(tk('O dia de jogo, o convite do Procura-se jogo, o torneio e a liga já dizem o esporte, e a tela de Ranking tem o ranking de cada esporte, com os jogos de torneio, de liga e de dia de jogo publicado. Os números do perfil e de "Meu desempenho" ainda são os de pickleball.')),
+        p(tk('O dia de jogo, o convite do Procura-se jogo, o torneio e a liga dizem o esporte, e a tela de Ranking tem o ranking de cada esporte, com os jogos de torneio, de liga e de dia de jogo publicado. No perfil e em "Meu desempenho", o bloco "Outros esportes" mostra a sua posição e os seus jogos em cada um, e o card Ranking do início segue o esporte ativo.')),
+        p(tk('Professores, clubes e anúncios do Mercado também dizem os esportes, e as listas deles têm o filtro por esporte, que abre no seu esporte ativo.')),
       ],
     },
     {
@@ -1466,7 +1467,7 @@ const ATLETA = {
       summary: tk('Raquetes, bolas e acessórios de atletas, professores, arenas e lojas, com Pix direto a quem vende.'),
       keywords: ['mercado', 'comprar', 'compra', 'carrinho', 'raquete', 'usado', 'pix', 'pedido', 'oferta', 'favorito', 'loja', 'marketplace', 'vender', 'busca salva', 'aviso', 'preço'],
       blocks: [
-        p(tk('O Mercado é a vitrine de produtos de pickleball do PickleRush. Quem vende pode ser outro atleta, um professor, uma arena ou uma loja aprovada. O pagamento é por Pix, direto para quem vende: a plataforma não recebe nem guarda o seu dinheiro.')),
+        p(tk('O Mercado é a vitrine de produtos esportivos do PickleRush. Quem vende pode ser outro atleta, um professor, uma arena ou uma loja aprovada. O pagamento é por Pix, direto para quem vende: a plataforma não recebe nem guarda o seu dinheiro.')),
         steps(
           tk('Abra o Mercado (Comprar) e busque pelo nome, ou navegue pelos departamentos. Os filtros ajudam com marca, estado (novo ou usado), preço, cidade e entrega.'),
           tk('No anúncio, veja fotos, vídeo, ficha técnica e as perguntas já respondidas. Toque em "Adicionar ao carrinho" ou em "Comprar agora".'),

@@ -1063,6 +1063,37 @@ modalidades de torneio, dias de jogo e ligas o têm. São contagens do servidor
 (`getCountFromServer`) com igualdade ou `array-contains`, sem índice novo;
 contagem que falhou aparece como "—", nunca zero.
 
+## 5P. Textos, ajuda e documentos legais (etapa 10)
+
+**Documentos legais.** Termos de Uso, Política de Privacidade, Riscos e
+responsabilidade, Política de uso, Termos do Mercado e Termos do professor
+falam da comunidade dos esportes de raquete, não só do pickleball, e a
+privacidade cita os esportes e o nível declarado em cada um. A vigência foi
+para 2026-12-16, sem trocar a `version` (ninguém é parado para aceitar de
+novo); as traduções de cortesia foram refeitas. Detalhe em
+`docs/20-SEGURANCA-E-PRIVACIDADE/07-DOCUMENTOS-LEGAIS.md` §4.1.
+
+**Textos gerais.** O que vale para todo esporte deixou de dizer
+"pickleball": a vitrine e o carrinho do Mercado ("Tudo para jogar"), o item
+Mercado do menu, a lista de professores, o convite de evento, a página das
+federações e o pedido de abertura, o grupo "Se você trabalha com o esporte"
+dos cards do início, o cartão de campeões ("um dia inteiro de jogo"), o
+torneio sem descrição ("Torneio") e a descrição da página pública da
+federação, que diz o esporte DELA. Ficam com "pickleball" de propósito o que
+é do pickleball: regras, história, conduta, nivelamento, DUPR, Centro de
+Treino, pickleball adaptado, o avatar, a experiência no pickleball do
+cadastro, o desempate da USA Pickleball e o texto de divulgação do site e do
+convite de indicação (a marca segue PickleRush e o pickleball em primeiro,
+decisão do dono). A descrição do site (`index.html`, manifesto) segue a de
+pickleball até o primeiro esporte ser liberado.
+
+**Ajuda.** O artigo "Esportes que você joga e o nível em cada um" conta o
+bloco "Outros esportes", o ranking do esporte ativo no início e o filtro por
+esporte de professores, clubes e Mercado; o artigo do Mercado chama a vitrine
+de "produtos esportivos". Os tutoriais e as dicas dos formatos (Play,
+Americano, torneio) valem para todo esporte, e os de pickleball (golpes,
+regras) seguem só dele.
+
 ## 6. As peças de tela (`src/v2/components/sports/`)
 
 | Peça | Uso |
@@ -1091,14 +1122,14 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 7 | Ranking e desempenho por esporte | publicada: o ranking de cada esporte com os jogos de torneio, de liga e de dia de jogo publicado, o bloco "Outros esportes" no perfil e em "Meu desempenho" e o esporte no troféu (§5M). Confronto direto e ranking da casa seguem só de pickleball |
 | 8 | Professor, clube e federação | publicada: o professor com os esportes que ensina e o filtro da lista, a aula, a clínica e o pacote com esporte, o clube com esportes e o filtro da lista, e a federação de um esporte, com o ranking oficial e a rede nacional só dele (§5N) |
 | 9 | Lojas, divulgação e busca | publicada: o anúncio do Mercado com esportes e o filtro da busca, a campanha e o aviso em massa "Por esporte", a busca geral pelo nome do esporte, o ranking do esporte ativo no início e as métricas "Por esporte" no painel do admin (§5O) |
-| 10 | Textos, ajuda e documentos legais | a fazer |
+| 10 | Textos, ajuda e documentos legais | publicada: documentos legais para os esportes de raquete (sem novo aceite), textos gerais sem "pickleball" onde valem para todo esporte e a ajuda dos esportes atualizada (§5P) |
 | 11 | Revisão geral | a fazer |
 
 **O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** a
 o formato de equipes do torneio (a modalidade já diz o esporte, a categoria
 é a dele, o placar também e a sugestão de modalidades planeja nele, §5H a
 §5K), o formato de equipes da liga (§5L), o confronto direto e o ranking da
-casa da arena (§5M), o cupom e o banner (que são por região, §5O) e os textos gerais da plataforma. Ligar uma flag hoje
+casa da arena (§5M), o cupom e o banner (que são por região, §5O) e a descrição do site (§5P). Ligar uma flag hoje
 serve para as arenas marcarem as quadras e receberem reservas do esporte,
 para cada pessoa dizer que joga o esporte e em que nível, e para criar dias
 de jogo, jogos abertos e convites do esporte, com o sorteio, os grupos do

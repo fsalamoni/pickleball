@@ -1833,7 +1833,7 @@ export default {
   "Tradição do clube": "Club tradition",
   "Transforme os golpes que você já sabe fazer \"às vezes\" em ferramentas que você faz \"frequentemente\". Foque especialmente no reset defensivo sob pressão máxima.": "Turn the shots you can hit \"sometimes\" into tools you hit \"often\". Focus especially on the defensive reset under maximum pressure.",
   "Treinar com jogadores mais avançados é uma das formas mais eficazes de evolução. Eles expõem suas fraquezas, forçam adaptações táticas e demonstram padrões de jogo que não aparecem em partidas de mesmo nível. Jogadores que só jogam com pares de mesmo nível evoluem mais lentamente.": "Training with more advanced players is one of the most effective ways to improve. They expose your weaknesses, force tactical adjustments and show patterns of play that don't come up in same-level matches. Players who only play with peers at their level improve more slowly.",
-  "Três degraus, um dia inteiro de pickleball.": "Three steps, a whole day of pickleball.",
+  "Três degraus, um dia inteiro de jogo.": "Three steps, a whole day of play.",
   "Tri-campeão": "Three-peat",
   "Trilhas": "Tracks",
   "Trilhas paralelas": "Side tracks",

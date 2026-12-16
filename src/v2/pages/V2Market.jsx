@@ -79,7 +79,7 @@ function Hero() {
     <section className="overflow-hidden rounded-[2rem] bg-ink p-6 text-white sm:p-10">
       <p className="text-sm font-bold uppercase tracking-widest text-acid">{t('Mercado PickleRush')}</p>
       <h1 className={`mt-2 max-w-2xl ${TITLE_TYPE}`}>
-        {t('Tudo de pickleball, de quem joga com você.')}
+        {t('Tudo para jogar, de quem joga com você.')}
       </h1>
       <p className="mt-3 max-w-xl text-base text-white/80">
         {t('Raquetes novas e usadas, bolas, roupas e acessórios de atletas, professores, arenas e lojas.')}
@@ -181,7 +181,7 @@ function Showcase({ listings, stores, settings, uid }) {
         <V2EmptyState
           icon={Sparkles}
           title={t('O Mercado acabou de abrir')}
-          description={t('Os primeiros anúncios vão aparecer aqui. Tem algo de pickleball parado em casa? Anuncie no Mercado.')}
+          description={t('Os primeiros anúncios vão aparecer aqui. Tem raquete, bola ou outro equipamento parado em casa? Anuncie no Mercado.')}
           action={<V2Button asChild><Link to="/mercado/vender">{t('Anunciar um produto')}</Link></V2Button>}
         />
       ) : (

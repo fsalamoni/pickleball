@@ -395,7 +395,7 @@ function CartPage() {
       <V2EmptyState
         icon={ShoppingCart}
         title={t('Seu carrinho está vazio')}
-        description={t('Encontre raquetes, bolas e tudo de pickleball de quem joga com você.')}
+        description={t('Encontre raquetes, bolas e tudo para jogar, de quem joga com você.')}
         action={<V2Button asChild><Link to="/mercado">{t('Ir às compras')}</Link></V2Button>}
       />
     );

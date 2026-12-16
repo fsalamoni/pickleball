@@ -93,7 +93,7 @@ export default function HomeMarketCard() {
           icon={Store}
           actions={<HomeAction to="/mercado/vender" primary>{t('Anunciar')}</HomeAction>}
         >
-          {t('Os primeiros anúncios vão aparecer aqui. Tem algo de pickleball parado em casa?')}
+          {t('Os primeiros anúncios vão aparecer aqui. Tem raquete, bola ou outro equipamento parado em casa?')}
         </HomeEmpty>
       )}
 

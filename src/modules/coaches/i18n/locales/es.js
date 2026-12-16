@@ -540,7 +540,7 @@ export default {
   "Encerrar vínculo": "Terminar vínculo",
   "Encontrar arena e reservar quadra.": "Encontrar arena y reservar cancha.",
   "Encontrar professor": "Encontrar entrenador",
-  "Encontre coaches de pickleball ou cadastre-se como professor": "Encuentra entrenadores de pickleball o regístrate como entrenador",
+  "Encontre professores ou cadastre-se como professor": "Encuentra entrenadores o regístrate como entrenador",
   "Encontre um professor no diretório e solicite sua primeira aula.": "Encuentra un entrenador en el directorio y solicita tu primera clase.",
   "Engajamento": "Participación",
   "Enquete": "Encuesta",

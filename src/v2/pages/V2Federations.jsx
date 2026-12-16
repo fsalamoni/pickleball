@@ -147,7 +147,7 @@ function Diretorio() {
           <V2EmptyState
             icon={termo ? Search : Landmark}
             title={termo ? t('Nenhuma federação com "{termo}"', { termo: busca.trim() }) : t('Nenhuma federação por aqui ainda')}
-            description={termo ? t('Tente pela sigla ou pela cidade.') : t('Quem organiza o pickleball na sua região pode abrir a federação aqui: a equipe do PickleRush analisa e aprova.')}
+            description={termo ? t('Tente pela sigla ou pela cidade.') : t('Quem organiza o esporte na sua região pode abrir a federação aqui: a equipe do PickleRush analisa e aprova.')}
             action={!termo && <V2Button asChild><Link to="/federacoes/abrir"><Plus className="h-4 w-4" />{t('Abrir uma federação')}</Link></V2Button>}
           />
         ) : (

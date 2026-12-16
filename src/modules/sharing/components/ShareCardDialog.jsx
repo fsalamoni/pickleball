@@ -106,7 +106,7 @@ export default function ShareCardDialog({ tournament, open, onOpenChange }) {
           </div>
 
           <h3 className="mt-3 text-xl font-bold leading-tight">
-            {tournament?.name || t('Torneio de Pickleball')}
+            {tournament?.name || t('Torneio')}
           </h3>
 
           <div className="mt-2 space-y-1 text-sm text-white/70">

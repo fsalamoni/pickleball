@@ -68,7 +68,7 @@ export const HOME_CARD_GROUP_LABEL = Object.freeze({
   [HOME_CARD_GROUP.JOGAR]: tk('Para jogar'),
   [HOME_CARD_GROUP.COMPETIR]: tk('Para competir'),
   [HOME_CARD_GROUP.ROTINA]: tk('O seu dia a dia'),
-  [HOME_CARD_GROUP.TRABALHO]: tk('Se você trabalha com pickleball'),
+  [HOME_CARD_GROUP.TRABALHO]: tk('Se você trabalha com o esporte'),
 });
 
 /**

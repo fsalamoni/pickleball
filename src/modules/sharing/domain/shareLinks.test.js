@@ -44,7 +44,7 @@ describe('buildTournamentShareText', () => {
   });
 
   it('usa um título padrão quando não há nome', () => {
-    expect(buildTournamentShareText({}, '')).toContain('Torneio de Pickleball');
+    expect(buildTournamentShareText({}, '')).toContain('Torneio');
   });
 });
 

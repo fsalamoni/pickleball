@@ -8,16 +8,16 @@ import { LEGAL_CONTACT_EMAIL } from '../../domain/legalDocuments.js';
 
 export default {
   'termos-de-uso': {
-    fonte: '39661c5e',
+    fonte: 'dffd599f',
     title: 'Términos de Uso',
     eyebrow: 'Documento esencial',
     description: 'Condiciones generales que rigen el uso de la plataforma PickleRush por parte de todos los usuarios.',
     sections: [
       {
         title: 'Naturaleza de la plataforma',
-        description: 'Una herramienta tecnológica para la comunidad del pickleball.',
+        description: 'Una herramienta tecnológica para la comunidad de los deportes de raqueta.',
         paragraphs: [
-          'PickleRush es una plataforma tecnológica (aplicación web/PWA) que conecta a la comunidad amateur de pickleball en Brasil: atletas, organizadores de torneos, clubes, arenas y entrenadores. La plataforma ofrece herramientas para crear y gestionar torneos, reservas de canchas, clases, clubes, ranking, comunidad y mensajes.',
+          'PickleRush es una plataforma tecnológica (aplicación web/PWA) que conecta a la comunidad amateur de los deportes de raqueta en Brasil (pickleball, beach tennis, tenis, pádel, bádminton, tenis de mesa, squash y otros): atletas, organizadores de torneos, clubes, arenas y entrenadores. La plataforma ofrece herramientas para crear y gestionar torneos, reservas de canchas, clases, clubes, ranking, comunidad y mensajes.',
           'PickleRush es una facilitadora tecnológica. No organiza eventos, no proporciona canchas, no imparte clases, no intermedia pagos y no es parte en las relaciones entre usuarios (por ejemplo, entre un atleta y una arena, o entre un alumno y un entrenador). Los valores mostrados son responsabilidad de quien los registra y sirven solo como referencia.',
         ],
       },
@@ -67,7 +67,7 @@ export default {
   },
 
   privacidade: {
-    fonte: '264a47b3',
+    fonte: 'ecb98fe1',
     title: 'Política de Privacidad',
     eyebrow: 'Documento esencial · LGPD',
     description: 'Cómo tratamos, protegemos y compartimos sus datos personales, conforme a la LGPD (Ley General de Protección de Datos de Brasil, Ley 13.709/2018).',
@@ -76,7 +76,7 @@ export default {
         title: 'Datos que recopilamos',
         bullets: [
           'Registro: nombre, correo electrónico y, cuando se informen, nombre visible, teléfono, ciudad/estado y fecha de nacimiento.',
-          'Uso deportivo: inscripciones, resultados, ranking, nivelación, reservas, clases, clubes y mensajes.',
+          'Uso deportivo: deportes que practica y nivel declarado en cada uno, inscripciones, resultados, ranking, nivelación, reservas, clases, clubes y mensajes.',
           'Técnicos: identificadores de dispositivo/sesión y registros de auditoría de acciones administrativas.',
           'Fotos y contenido multimedia que usted decida enviar (foto de perfil, imágenes de arena/club).',
         ],
@@ -123,7 +123,7 @@ export default {
   },
 
   'riscos-e-responsabilidade': {
-    fonte: '20f947f5',
+    fonte: 'f0e9b6e2',
     title: 'Reconocimiento de Riesgos y Exención de Responsabilidad',
     eyebrow: 'Documento esencial',
     description: 'Conocimiento de los riesgos propios de la práctica deportiva y de la participación en eventos, reservas y clases organizados por terceros.',
@@ -131,7 +131,7 @@ export default {
       {
         title: 'Riesgos de la actividad física',
         paragraphs: [
-          'El pickleball es una actividad física que implica riesgos inherentes, como caídas, lesiones musculares y articulares, contacto e imprevistos. Al participar en partidos, días de juego, torneos, clases y reservas, usted declara conocer estos riesgos y estar apto para la práctica.',
+          'Los deportes de raqueta son actividades físicas que implican riesgos inherentes, como caídas, lesiones musculares y articulares, contacto e imprevistos. Al participar en partidos, días de juego, torneos, clases y reservas, usted declara conocer estos riesgos y estar apto para la práctica.',
         ],
         bullets: [
           'Se recomienda una evaluación médica antes de comenzar o intensificar la práctica deportiva.',
@@ -160,16 +160,16 @@ export default {
   },
 
   'politica-de-uso': {
-    fonte: 'f2464c4b',
+    fonte: 'cd41dfed',
     title: 'Política de Uso',
     eyebrow: 'Complementario',
     description: 'Condiciones generales de uso de la plataforma: naturaleza deportiva de la herramienta, conducta esperada y uso aceptable.',
     sections: [
       {
         title: 'Naturaleza de la plataforma',
-        description: 'Herramienta deportiva para la comunidad amateur de pickleball.',
+        description: 'Herramienta deportiva para la comunidad amateur de los deportes de raqueta.',
         paragraphs: [
-          'PickleRush es una herramienta tecnológica para la comunidad amateur de pickleball en Brasil: creación y gestión de torneos, reservas de canchas, clases, clubes, ranking, comunidad y mensajes. Los organizadores crean torneos, definen reglas, abren inscripciones, sortean cuadros, registran resultados y calculan rankings.',
+          'PickleRush es una herramienta tecnológica para la comunidad amateur de los deportes de raqueta en Brasil: creación y gestión de torneos, reservas de canchas, clases, clubes, ranking, comunidad y mensajes. Los organizadores crean torneos, definen reglas, abren inscripciones, sortean cuadros, registran resultados y calculan rankings.',
           'La plataforma no organiza eventos, no proporciona canchas, no administra premios ni intermedia pagos. Los valores mostrados (por ejemplo, una cuota de inscripción) sirven solo como referencia; el cobro y el control financiero son responsabilidad de quien los registra.',
         ],
       },
@@ -309,7 +309,7 @@ export default {
   },
 
   'termos-mercado': {
-    fonte: 'ffb54f38',
+    fonte: '291940ef',
     title: 'Términos Generales del Mercado',
     eyebrow: 'Mercado · Términos generales',
     description: 'Qué es el Mercado PickleRush, qué no es, y las reglas que valen para quien compra y para quien vende.',
@@ -318,7 +318,7 @@ export default {
         title: '1. Qué es el Mercado',
         description: 'Un espacio de anuncios que acerca a quien quiere vender con quien quiere comprar.',
         paragraphs: [
-          'El Mercado es el área de PickleRush en la que atletas, entrenadores, arenas y tiendas publican anuncios de productos relacionados con el pickleball. PickleRush actúa solo como proveedora de aplicaciones de internet conforme a la Ley n.º 12.965/2014, el Marco Civil da Internet (Marco Civil de Internet de Brasil): ofrece el espacio para el anuncio y herramientas para que las personas interesadas se encuentren y conversen.',
+          'El Mercado es el área de PickleRush en la que atletas, entrenadores, arenas y tiendas publican anuncios de productos relacionados con los deportes de raqueta. PickleRush actúa solo como proveedora de aplicaciones de internet conforme a la Ley n.º 12.965/2014, el Marco Civil da Internet (Marco Civil de Internet de Brasil): ofrece el espacio para el anuncio y herramientas para que las personas interesadas se encuentren y conversen.',
           'Estos Términos Generales valen para todas las personas que usan el Mercado. Se complementan con los Términos del Comprador, los Términos del Vendedor y la Política de Imágenes, Videos y Contenido Generado por IA, y se suman a los Términos de Uso, la Política de Privacidad y las Normas de la Comunidad de la plataforma. En caso de conflicto, las reglas específicas del Mercado prevalecen en lo que se refiere al Mercado.',
         ],
       },
@@ -603,7 +603,7 @@ export default {
   },
 
   'termos-professor': {
-    fonte: '713aef07',
+    fonte: 'ec766679',
     title: 'Términos del Entrenador',
     eyebrow: 'Por rol · Entrenador',
     description: 'Responsabilidades de quien ofrece clases, paquetes y clínicas en la plataforma.',
@@ -611,7 +611,7 @@ export default {
       {
         title: 'Impartición de las clases',
         paragraphs: [
-          'Al registrarse como entrenador, usted declara tener la calificación y la legitimidad para ofrecer clases de pickleball. La relación de enseñanza se establece directamente entre usted y el alumno; PickleRush solo facilita el encuentro y la agenda.',
+          'Al registrarse como entrenador, usted declara tener la calificación y la legitimidad para ofrecer clases de los deportes que usted enseña. La relación de enseñanza se establece directamente entre usted y el alumno; PickleRush solo facilita el encuentro y la agenda.',
         ],
       },
       {
