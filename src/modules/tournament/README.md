@@ -368,3 +368,12 @@ verdade, a cobertura e a situação das inscrições são do servidor
 `services/registrationService.js`) decide se a inscrição nova nasce
 `pending_payment`. Telas em `src/v2/components/tournament/bag/`; a aba Financeiro
 do console é o `EventFinancePanel` dos eventos com o alvo `tournament`.
+
+## Descrição formatada (docs/26 §20)
+
+A descrição do torneio e as observações da modalidade são Markdown, escritas
+por `CompetitionTextField` e lidas SÓ por `CompetitionText`
+(`v2/components/competition/CompetitionText.jsx`), sem flag; a capa mostra o
+resumo de `textSummary` e os cartões, `plainTextExcerpt`. Nunca desenhe a
+descrição como texto corrido nem com `dangerouslySetInnerHTML`. Texto antigo
+não é migrado: as quebras de linha dele valem (`preserveBreaks`).

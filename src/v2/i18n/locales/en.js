@@ -882,4 +882,7 @@ export default {
   "Quem procura produtos destes esportes encontra o anúncio.": "People looking for products for these sports will find the listing.",
   "Mais esportes ({n})": "More sports ({n})",
   "Seu nível no pickleball": "Your pickleball level",
+  "Use a barra para títulos, negrito, listas e tabelas. Enter quebra a linha; uma linha em branco começa outro parágrafo.": "Use the toolbar for headings, bold, lists and tables. Enter breaks the line; a blank line starts a new paragraph.",
+  "Ler a descrição completa": "Read the full description",
+  "Sobre o torneio": "About the tournament",
 };

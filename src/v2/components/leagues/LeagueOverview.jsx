@@ -24,9 +24,13 @@ import { hojeLocal } from '@/modules/home/domain/freshness';
 import { isLadderFormat, ladderTiebreakOrder } from '@/modules/leagues/domain/leagueLadder';
 import LeagueRegisterDialog, { LeaveLeagueButton, selfRegistrationOpen } from './LeagueRegister';
 import { divisionSummary, entryNoun, shortDate } from './leagueUi';
+import { CompetitionAbout } from '@/v2/components/competition/CompetitionText';
+import { useHashScroll } from '@/v2/ui/useHashScroll';
 
 export default function LeagueOverview({ league, divisions, entries, matches, onGo }) {
   const { user } = useAuth();
+  // "Ler a descrição completa" da capa chega com #liga-sobre.
+  useHashScroll();
   const [inscreverEm, setInscreverEm] = useState(null);
   const meta = formatMeta(league.format);
   const season = normalizeSeason(league.season);
@@ -102,11 +106,7 @@ export default function LeagueOverview({ league, divisions, entries, matches, on
             <InfoSurface icon={Trophy} title={t('Pontuação')} description={pontuacao} />
           </div>
 
-          {league.description && (
-            <div className="mt-4 whitespace-pre-line rounded-3xl border border-white/10 bg-white/5 p-5 text-sm leading-7 text-white/80 backdrop-blur-sm">
-              {league.description}
-            </div>
-          )}
+          <CompetitionAbout id="liga-sobre" title={t('Sobre a liga')} text={league.description} />
         </V2Surface>
 
         <CriteriaCard

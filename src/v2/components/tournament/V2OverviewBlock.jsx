@@ -56,6 +56,8 @@ import { formatInstant } from './RegistrationSchedule';
 import { describeTiebreakOrder } from '@/core/domain/tiebreak';
 import { tournamentTiebreakSummary } from '@/modules/tournament/domain/tournamentTiebreak';
 import { t, fmtData } from '@/core/i18n';
+import { CompetitionAbout } from '@/v2/components/competition/CompetitionText';
+import { useHashScroll } from '@/v2/ui/useHashScroll';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 import {
   CapacityBar, CriteriaCard, InfoSurface, RankingRule, SummaryTile, ruleOrder,
@@ -144,6 +146,8 @@ function TiebreakCard({ tournament, modalities, modalitiesFailed }) {
 
 export function V2TournamentOverview({ tournament, isAdmin }) {
   const { user } = useAuth();
+  // "Ler a descrição completa" da capa chega com #torneio-sobre.
+  useHashScroll();
   const { data: modalities = [], isError: modalitiesFailed } = useModalities(tournament.id);
   const { data: registrations = [] } = useRegistrationsByTournament(tournament.id);
   const [infoModalityId, setInfoModalityId] = useState(null);
@@ -202,11 +206,7 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
             />
           </div>
 
-          {tournament.description && (
-            <div className="mt-4 rounded-3xl border border-white/10 bg-white/5 p-5 text-sm leading-7 text-white/80 backdrop-blur-sm">
-              {tournament.description}
-            </div>
-          )}
+          <CompetitionAbout id="torneio-sobre" title={t('Sobre o torneio')} text={tournament.description} />
         </V2Surface>
 
         <TiebreakCard tournament={tournament} modalities={modalities} modalitiesFailed={modalitiesFailed} />

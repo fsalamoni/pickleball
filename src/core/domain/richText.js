@@ -38,16 +38,58 @@ export function preserveLineBreaks(text) {
  * @param {number} [max]
  */
 export function plainTextExcerpt(text, max = 200) {
-  const limpo = String(text ?? '')
+  const limpo = semMarcas(text).replace(/\s+/g, ' ').trim();
+  return cortar(limpo, max);
+}
+
+/**
+ * O texto inteiro sem a marcação, COM as quebras de linha (calendário .ics,
+ * texto para copiar).
+ */
+export function stripMarkdown(text) {
+  return semMarcas(text).split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim()).join('\n')
+    .replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Tira a marcação do Markdown, mantendo as quebras de linha. */
+function semMarcas(text) {
+  return String(text ?? '')
+    .replace(/\r\n?/g, '\n')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/^\s*(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '')
-    .replace(/^\s*([-*_]\s*){3,}$/gm, ' ')
-    .replace(/^\s*\|?[\s:-]+\|[\s|:-]*$/gm, ' ')
-    .replace(/[*_~`|]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (limpo.length <= max) return limpo;
-  return `${limpo.slice(0, max - 1).trimEnd()}…`;
+    .replace(/^[ \t]*(#{1,6}|>|[-*+]|\d+\.)[ \t]+/gm, '')
+    .replace(/^[ \t]*([-*_][ \t]*){3,}$/gm, ' ')
+    .replace(/^[ \t]*\|?[ \t:-]+\|[ \t|:-]*$/gm, ' ')
+    .replace(/[*_~`|]/g, '');
+}
+
+function cortar(texto, max) {
+  if (texto.length <= max) return texto;
+  return `${texto.slice(0, max - 1).trimEnd()}…`;
+}
+
+/**
+ * O resumo da CAPA (torneio, liga): o primeiro parágrafo de verdade, sem a
+ * marcação e COM as quebras de linha simples (uma linha por item continua uma
+ * linha por item), até `maxLines` linhas e `maxChars` caracteres. Um título
+ * sozinho ("## Sobre") não vira resumo: vale o bloco seguinte.
+ *
+ * `more` diz se há mais texto do que o resumo — a capa então leva ao texto
+ * inteiro.
+ * @param {string} text Markdown ou texto simples
+ * @returns {{ summary: string, more: boolean }}
+ */
+export function textSummary(text, { maxChars = 280, maxLines = 4 } = {}) {
+  const bruto = String(text ?? '').replace(/\r\n?/g, '\n').trim();
+  if (!bruto) return { summary: '', more: false };
+  const blocos = bruto.split(/\n[ \t]*\n/).filter((b) => b.trim());
+  const soTitulo = (b) => b.trim().split('\n').every((l) => /^\s*(#{1,6}\s|([-*_]\s*){3,}$)/.test(l));
+  const inicio = Math.max(0, blocos.findIndex((b) => !soTitulo(b)));
+  const linhas = semMarcas(blocos[inicio] || '').split('\n')
+    .map((l) => l.replace(/[ \t]+/g, ' ').trim())
+    .filter(Boolean);
+  const resumo = cortar(linhas.slice(0, maxLines).join('\n'), maxChars);
+  const more = inicio > 0 || blocos.length > inicio + 1 || linhas.length > maxLines || resumo.endsWith('…');
+  return { summary: resumo, more };
 }

@@ -72,7 +72,7 @@ isAuthed()`) e **nenhuma escrita** pelo cliente.
 
 | Documento | Campos principais |
 |---|---|
-| `leagues/{id}` | `name`, `description`, `city`, `state`, `location`, `format`, `entry_type`, `organizer {type,id,name}`, `status` (`draft`→`open`→`running`→`finished`, ou `cancelled`), `season`, `standings`, `visibility` (`public`/`unlisted`), `self_registration`, `admins[]`, `member_uids[]`, `ever_uids[]`, `entries_count` |
+| `leagues/{id}` | `name`, `description` (Markdown, até 5.000 — docs/26 §20), `city`, `state`, `location`, `format`, `entry_type`, `organizer {type,id,name}`, `status` (`draft`→`open`→`running`→`finished`, ou `cancelled`), `season`, `standings`, `visibility` (`public`/`unlisted`), `self_registration`, `admins[]`, `member_uids[]`, `ever_uids[]`, `entries_count` |
 | `…/divisions/{id}` | `name`, `order`, `gender`, `rule {kind, bracket, label, min, max, allow_unrated, cap, individual_cap, unrated_value}`, `max_entries` |
 | `…/entries/{id}` | `division_id`, `name`, `auto_name`, `players[{uid?, name, dupr?, gender?}]`, `player_uids[]`, `status` (`active`/`withdrawn`), `override`, `added_by` |
 | `…/matches/{id}` | `division_id`, `phase: 'season'`, `round`, `side_a`, `side_b` (ids de inscrição), `games[{a,b}]`, `wo_winner`, `played_date`, `recorded_by`; nas equipes `games` tem um item por jogo do confronto, na ordem de `lines`, e `dreambreaker {a,b}` (opcional) decide o empate |
@@ -491,6 +491,7 @@ módulos importa do outro):
 | `CompetitionCard` | o cartão da lista | `V2Tournaments` | `V2Leagues` |
 | `CompetitionCreateHero` + `CompetitionStepper` + `CompetitionWizardFooter` | a coluna com a prévia, os passos e Cancelar/Voltar/Avançar/Criar da criação | `V2CreateTournament` | `V2CreateLeague` |
 | `CompetitionOverview` (`SummaryTile`, `InfoSurface`, `RankingRule`, `CapacityBar`, `CriteriaCard`) | as peças da visão geral e o cartão escuro "Critério de classificação" | `V2OverviewBlock` | `LeagueOverview` |
+| `CompetitionText` (`CompetitionTextField`, `CompetitionAbout`, `ExpandableCompetitionText`) | a descrição: editor com barra e leitura formatada, com as quebras de linha (docs/26 §20) | criar, aba Geral, observações da modalidade, "Sobre o torneio", `/p/:id` | criar, Gerir → Geral, "Sobre a liga" |
 
 O que mudou na liga para ficar igual:
 

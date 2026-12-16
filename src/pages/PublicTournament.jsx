@@ -36,6 +36,8 @@ import { standingsWords } from '@/modules/tournament/domain/scoring';
 import { t, fmtData } from '@/core/i18n';
 import { TournamentSanctionBadge } from '@/v2/components/federations/FedTags';
 import ClubTournamentBadge from '@/v2/components/clubs/ClubTournamentBadge';
+import { ExpandableCompetitionText } from '@/v2/components/competition/CompetitionText';
+import { plainTextExcerpt } from '@/core/domain/richText';
 import TournamentIntegrityNotice from '@/v2/components/federations/integrity/TournamentIntegrityNotice';
 
 function formatPublicMatchTime(iso) {
@@ -90,7 +92,7 @@ export default function PublicTournament() {
 
   useDocumentMeta({
     title: tournament?.name,
-    description: tournament?.description
+    description: plainTextExcerpt(tournament?.description, 200)
       || (tournament ? t('Torneio de pickleball{v1}. Acompanhe modalidades, jogos e ranking.', { v1: tournament.city ? t(' em {city}', { city: tournament.city }) : '' }) : ''),
     url: publicUrl,
   }, !!tournament);
@@ -190,9 +192,7 @@ export default function PublicTournament() {
             <h1 className="font-display text-2xl font-bold text-ink flex items-center gap-2">
               <Trophy className="w-6 h-6 text-acid-dark" /> {tournament.name}
             </h1>
-            {tournament.description && (
-              <p className="text-sm text-gray-500 mt-1">{tournament.description}</p>
-            )}
+            <ExpandableCompetitionText text={tournament.description} className="mt-1" />
             <div className="mt-3 flex items-center gap-3 text-xs text-gray-500 flex-wrap">
               <TournamentSanctionBadge tournament={tournament} link={false} />
               <ClubTournamentBadge tournament={tournament} link={false} />

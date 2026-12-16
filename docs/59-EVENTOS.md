@@ -45,7 +45,9 @@ verdade fora de código e tabela (`preserveLineBreaks`,
 aparece como antes, sem formatação.
 
 O editor (`MarkdownEditor`) é o mesmo do fórum do clube; os botões novos
-(tachado, subtítulo, linha divisória) aparecem também lá.
+(tachado, subtítulo, linha divisória) aparecem também lá. Desde 2026-12-16 o
+mesmo editor e a mesma leitura valem, sem flag, na descrição do torneio e da
+liga e nas observações da modalidade (`CompetitionText`, docs/26 §20).
 
 ## 3. Mural (flag `event_wall`, default OFF)
 

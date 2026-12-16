@@ -163,7 +163,7 @@ Registro auditável de aceites legais (LGPD).
 ## Torneios
 
 ### `tournaments/{id}`
-- `name`, `description`, `owner_id`, `status`
+- `name`, `description` (Markdown, até 5.000 na tela; texto antigo sem marcação segue valendo — docs/26 §20), `owner_id`, `status`
   (`draft | published | registrations_open | registrations_closed | in_progress | finished | cancelled`;
   `draft` só a equipe do torneio lê, `published` = visível com as inscrições ainda por abrir — `docs/56`),
 - `visibility`: `'public' | 'private'`, `invite_code` (ingresso por código),
@@ -325,7 +325,7 @@ Leitura de quem tem conta, **escrita só pela função `leagues`**; zero índice
 Ver `docs/57-LIGAS.md` §4.
 
 ### `leagues/{id}`
-`name`, `description`, `city`, `state`, `location`, `format`, `entry_type`,
+`name`, `description` (Markdown, até 5.000 — o servidor corta), `city`, `state`, `location`, `format`, `entry_type`,
 `organizer {type, id, name}`, `status` (`draft`|`open`|`running`|`finished`|`cancelled`),
 `season {cadence, start_date, dates[], time, round_window_days, legs, skip_dates[]}`,
 `standings {mode, win, loss, wo_loss, tiebreak_order[]}`, `visibility` (`public`|`unlisted`),

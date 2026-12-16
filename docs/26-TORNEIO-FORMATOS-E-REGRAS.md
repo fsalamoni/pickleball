@@ -831,3 +831,43 @@ pickleball, e nada é gravado.
 
 Zero coleção, índice ou regra novos: `tournament_modalities.sport` e
 `tournament_matches.sport`, opcionais.
+
+## 20. Descrição com parágrafos e formatação (2026-12-16)
+
+**O pedido.** A descrição do torneio (e da liga) aparecia como um bloco só na
+capa, na página "Visão geral", na página pública `/p/:id` e nos cartões da
+lista: as quebras de linha que o organizador digitou sumiam.
+
+**O que mudou — sem flag, para todos (decisão do Flavio, 2026-12-16).**
+
+- **Escrever.** A "Descrição" do torneio (criar e aba Geral da gestão) e as
+  "Observações" da modalidade usam o MESMO editor da descrição de evento
+  (`MarkdownEditor`, docs/59 §2), embrulhado em `CompetitionTextField`
+  (`src/v2/components/competition/CompetitionText.jsx`): barra com título,
+  negrito, listas, citação, link, tabela e linha, "Prévia" e contador.
+  Limites: descrição 5.000 (`COMPETITION_TEXT_MAX`), observações da
+  modalidade 2.000 (`MODALITY_NOTES_MAX`; eram 500). Enter quebra a linha;
+  linha em branco começa parágrafo — a dica fica embaixo do rótulo.
+- **Ler.** Quem desenha é UM componente: `CompetitionText` (=
+  `MarkdownContent` com `preserveBreaks`, `skipHtml`, sem
+  `dangerouslySetInnerHTML`). Na Visão geral o texto vai no bloco "Sobre o
+  torneio" (`CompetitionAbout`, âncora `#torneio-sobre`, tom escuro por
+  `tone="dark"`); na página pública, `ExpandableCompetitionText` mostra o
+  primeiro parágrafo e "Ler a descrição completa".
+- **Capa.** O hero mostra só um resumo (`textSummary`, `core/domain/richText.js`):
+  o primeiro parágrafo que não é título, sem marcação, com as quebras simples
+  mantidas, até 4 linhas / 280 caracteres. Se ficou texto de fora, aparece
+  "Ler a descrição completa", que leva a `/torneios/:id/visao-geral#torneio-sobre`
+  (`moreTo` do `CompetitionHero`).
+- **Cartões e meta.** O cartão da lista e a descrição da página pública para
+  buscadores usam `plainTextExcerpt` (uma linha, sem marcação); o
+  calendário (.ics) leva o texto sem marcação, linhas mantidas (`stripMarkdown`).
+
+**Liga.** O mesmo, com "Sobre a liga" (`#liga-sobre`) e capa em
+`/ligas/:id#liga-sobre`; o servidor guarda até 5.000 (eram 2.000,
+`functions/leagues.js`).
+
+**Banco.** Zero coleção, regra, índice ou campo: o mesmo `description`
+(e `notes`) em texto. **Nada migrado**: texto antigo, sem marcação, aparece
+com as quebras de linha que já tinha (`preserveLineBreaks`). Avisos e
+comunicados seguem texto simples (vão para notificação e WhatsApp).
