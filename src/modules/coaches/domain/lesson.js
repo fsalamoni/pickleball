@@ -23,6 +23,7 @@ import {
   sortSlots,
 } from '../../arenas/domain/booking.js';
 import { normalizeLessonCoupon } from '../../promo/domain/lessonCoupon.js';
+import { sportField } from '@/core/domain/sports.js';
 import { t, tk } from '@/core/i18n';
 
 // Reexporta para consumidores do módulo de aulas (não precisam conhecer arenas).
@@ -141,6 +142,8 @@ export function normalizeLesson(input = {}) {
       status,
       package_sale_id: str(input.package_sale_id) || null,
       notes: str(input.notes).slice(0, 1000),
+      // O esporte da aula (docs/62 §5N): pickleball não grava nada.
+      ...sportField(input.sport),
       // Cupom do professor informado no pedido (Onda CG) — campo OPCIONAL,
       // só gravado quando existe, e sempre PENDENTE: quem aplica é o
       // professor, na confirmação.

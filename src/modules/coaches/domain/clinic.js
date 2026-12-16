@@ -9,6 +9,7 @@
  * Sem I/O — testável isoladamente.
  */
 import { t, tk } from '@/core/i18n';
+import { sportField } from '@/core/domain/sports';
 
 const str = (v) => String(v ?? '').trim();
 
@@ -77,6 +78,8 @@ export function normalizeClinic(input = {}) {
     description: str(input.description).slice(0, CLINIC_DESCRIPTION_MAX),
     location: str(input.location).slice(0, CLINIC_LOCATION_MAX),
     level: str(input.level).slice(0, CLINIC_LEVEL_MAX),
+    // Multi esportes (docs/62 §5N): sem esporte gravado é pickleball.
+    ...sportField(input.sport),
     date,
     start,
     end,

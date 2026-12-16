@@ -207,3 +207,10 @@ import { useCoachContent } from '@/modules/coaches/hooks/useContent';
 - `docs/09-UX-ANALYSIS/08-professor.md` — auditoria UX
 - `docs/09-UX-ANALYSIS/14-professor-implementacao.md` — plano completo
 - `docs/05-DATA-MODEL.md` § Professores
+
+## Esportes (multi esportes, etapa 8)
+
+O professor diz os esportes que ensina (`coaches.sports`, `sportsPatch`);
+a lista filtra por esporte (`coachTeaches`); aula, clínica e pacote guardam
+o esporte (`sport`, por `sportField`). Sem esporte é pickleball. Ver
+`docs/62-MULTI-ESPORTES.md` §5N.

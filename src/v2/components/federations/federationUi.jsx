@@ -22,6 +22,8 @@ import { isConfederation, nationalBodyOf } from '@/modules/federations/domain/na
 import { V2Badge, V2Page, V2Skeleton } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
 import { fmtData, t } from '@/core/i18n';
+import { sportOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 
 export const fedPath = (f) => `/federacoes/${f?.id || ''}`;
 export const fedManagePath = (f, aba) => `/federacoes/${f?.id || ''}/gerir${aba ? `?aba=${aba}` : ''}`;
@@ -71,6 +73,7 @@ export function FedBadges({ federation, className }) {
       {federation.verified && <V2Badge tone="blue"><BadgeCheck className="mr-1 h-3 w-3" aria-hidden="true" />{t('Verificada')}</V2Badge>}
       <V2Badge tone="neutral">{federation.state ? `${nivel} · ${federation.state}` : nivel}</V2Badge>
       {isConfederation(federation) && <V2Badge tone="ink"><Network className="mr-1 h-3 w-3" aria-hidden="true" />{t('Confederação')}</V2Badge>}
+      <SportBadges sports={[sportOf(federation)]} />
       {nationalBodyOf(federation) && <V2Badge tone="neutral"><Network className="mr-1 h-3 w-3" aria-hidden="true" />{t('Filiada à {sigla}', { sigla: nationalBodyOf(federation).acronym || nationalBodyOf(federation).name || '' })}</V2Badge>}
     </span>
   );

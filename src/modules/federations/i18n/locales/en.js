@@ -5839,4 +5839,6 @@ export default {
   "Aparece na página do clube para todo mundo que a vê. Publicado não sai: uma reformulação aprovada substitui.": "It appears on the club page for everyone who can see it. Once published it stays: an approved reformulation replaces it.",
   "Aparece na página do clube, com os totais e o parecer do conselho fiscal. Publicado não sai.": "It appears on the club page, with the totals and the audit board's opinion. Once published it stays.",
   "O ranking oficial da federação é de pickleball: esta categoria é de outro esporte.": "The federation's official ranking is for pickleball: this category belongs to another sport.",
+  "A federação e a confederação são de esportes diferentes.": "The federation and the confederation are of different sports.",
+  "O ranking oficial da federação é de {esporte}: esta categoria é de outro esporte.": "The federation's official ranking is for {esporte}: this category is of another sport.",
 };

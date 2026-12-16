@@ -13,6 +13,7 @@
 
 import { isAllowedImageUrl } from '@/core/domain/storageUrl.js';
 import { RICH_TEXT_MAX } from '@/core/domain/richText.js';
+import { sportsPatch } from '@/core/domain/sports.js';
 import {
   collection,
   doc,
@@ -259,6 +260,9 @@ export async function updateClub(id, updates, actor) {
   });
   // is_public é booleano (não passa por trimmed).
   if (updates.is_public !== undefined) sanitized.is_public = updates.is_public === true;
+  // Os esportes do clube (docs/62 §5N): só pickleball = o campo some.
+  const esportes = sportsPatch(updates.sports);
+  if ('sports' in esportes) sanitized.sports = esportes.sports === null ? deleteField() : esportes.sports;
   await updateDoc(doc(db, COL.clubs, id), { ...sanitized, updated_at: serverTimestamp() });
   await createAuditLog({ action: 'club_updated', actor, details: { club_id: id, fields: Object.keys(sanitized) } });
 }

@@ -11,6 +11,7 @@
  * - Residência é link coach ↔ arena (visível se arena opt-in)
  * - Sem dependência de framework
  */
+import { sportsOf, sportsPatch } from '@/core/domain/sports.js';
 import { t } from '@/core/i18n';
 
 export const COACH_BIO_MAX = 1000;
@@ -81,8 +82,15 @@ export function normalizeCoachProfile(input = {}) {
       contact_email: str(input.contact_email).slice(0, 160),
       accepting_students: input.accepting_students !== false, // default true
       active: input.active !== false, // default true
+      // Os esportes que ensina (docs/62 §5N).
+      ...sportsPatch(input.sports),
     },
   };
+}
+
+/** O professor ensina `sport`? Vazio = qualquer um (filtro "todos"). */
+export function coachTeaches(coach, sport) {
+  return !sport || sportsOf(coach).includes(sport);
 }
 
 /** Normaliza dados de residência (vínculo coach ↔ arena). */

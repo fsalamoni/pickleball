@@ -13,14 +13,14 @@ import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useAllModalityMatches, useRegistrations } from '@/modules/tournament/hooks/useTournament';
 import { isModalityComplete } from '@/modules/tournament/domain/tournamentCompletion';
 import { sendFederationResult } from '@/modules/federations/services/federationService';
-import { useFederationMutation, useTournamentFederationResults } from '@/modules/federations/hooks/useFederations';
+import { useFederation, useFederationMutation, useTournamentFederationResults } from '@/modules/federations/hooks/useFederations';
 import { sanctionState } from '@/modules/federations/domain/sanction';
 import { resultSeason, seasonClosed, seasonLastDay } from '@/modules/federations/domain/officialRanking';
 import { RESULT_STATUS, fedResultDocId } from '@/modules/federations/domain/constants';
 import { V2Button } from '@/v2/ui/primitives';
 import { quando } from './federationUi';
 import { t } from '@/core/i18n';
-import { isDefaultSport } from '@/core/domain/sports';
+import { isDefaultSport, sportOf } from '@/core/domain/sports';
 
 export default function FederationResultButton({ tournament, modality, className }) {
   const { user } = useAuth();
@@ -30,7 +30,10 @@ export default function FederationResultButton({ tournament, modality, className
   const registrations = useRegistrations(st.approved ? modality?.id : null);
   const enviados = useTournamentFederationResults(st.approved ? tournament?.id : null);
   const enviar = useFederationMutation(() => sendFederationResult({ tournament, modality, matches: matches.data || [], registrations: registrations.data || [], uid: user?.uid }));
-  if (!st.approved || !isDefaultSport(modality)) return null;
+  // O ranking oficial é do esporte da federação: categoria de outro esporte não vai (o servidor confere de novo).
+  const fed = useFederation(st.approved ? st.federationId : null);
+  const mesmoEsporte = fed.data ? sportOf(fed.data) === sportOf(modality) : isDefaultSport(modality);
+  if (!st.approved || !mesmoEsporte) return null;
   const completa = matches.isSuccess && isModalityComplete(modality, matches.data || []);
   const atual = (enviados.data || []).find((r) => r.id === fedResultDocId(st.federationId, tournament.id, modality.id)) || null;
   const pronto = matches.isSuccess && registrations.isSuccess;

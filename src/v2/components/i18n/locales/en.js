@@ -1275,4 +1275,5 @@ export default {
   "Voltar ao início": "Back to home",
   "Voltar ao padrão (minha cidade e até {km} km)": "Reset to default (my city and up to {km} km)",
   "WO (walk-over) só deve ser aplicado quando realmente houver ausência justificada.": "A walkover (W.O.) should only be applied when there's a real no-show.",
+  "Esportes do clube": "Club sports",
 };

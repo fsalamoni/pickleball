@@ -1,5 +1,7 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { sportsOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 import { toast } from 'sonner';
 import {
   Building2, CalendarDays, Hash, Mail, MapPin, MessageSquare,
@@ -179,6 +181,7 @@ export default function V2ClubDetail() {
                 {location && <span className="inline-flex items-center gap-1"><MapPin className="h-4 w-4" /> {location}</span>}
                 <span className="inline-flex items-center gap-1"><Users className="h-4 w-4" /> {tn(club.member_count || 0, '{n} membro', '{n} membros')}</span>
                 <OrgAffiliationBadges kind="club" orgId={club.id} />
+                <SportBadges sports={sportsOf(club)} tone="acid" />
               </div>
               {isMember && (
                 <span className={cn('mt-3 inline-flex rounded-full px-3 py-1 text-xs font-bold', isAdmin ? 'bg-acid text-ink' : 'bg-white/15 text-white')}>

@@ -33,6 +33,8 @@ import {
   V2ErrorState, V2BackLink, V2Page,
   PAGE_TITLE,
 } from '@/v2/ui/primitives';
+import { sportsOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 import { t } from '@/core/i18n';
 
 // Promoções do professor (Onda CG, flag `coach_marketing`) — sob demanda: com
@@ -164,6 +166,8 @@ export default function V2CoachProfile() {
             </div>
             {coach.bio && <p className="mt-2 whitespace-pre-line text-sm text-gray-600">{coach.bio}</p>}
             <div className="mt-3 flex flex-wrap gap-1.5">
+              {/* Os esportes que ensina (docs/62 §5N): somem com as flags desligadas. */}
+              <SportBadges sports={sportsOf(coach)} tone="acid" />
               {(coach.modalities || []).map((m) => (
                 <V2Badge key={m} tone="blue">{m}</V2Badge>
               ))}

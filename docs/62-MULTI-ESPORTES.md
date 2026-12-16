@@ -991,6 +991,40 @@ casa da arena e as curvas de rating seguem só de pickleball: o confronto
 direto por esporte e o ranking da casa por esporte ficam para quando houver
 pedido (os jogos já levam o esporte, então nada precisa ser regravado).
 
+## 5N. Professor, clube e federação com esporte (etapa 8)
+
+**Professor.** O professor diz os esportes que ensina no cadastro
+("Esportes que ensina", `coaches.sports`, gravado por `sportsPatch`: só
+pickleball não grava nada e apaga a lista antiga). A lista de professores
+ganha o filtro "Filtrar por esporte" (`useSportFilter` + `coachTeaches`), o
+cartão e o perfil mostram os esportes (`SportBadges`). O pedido de aula
+pergunta o esporte só quando o professor ensina mais de um
+(`useSportChoice(sportsOf(coach))`), e a aula guarda `coach_lessons.sport`
+(`sportField` em `normalizeLesson`); a agenda do professor e as aulas do
+aluno mostram o esporte da aula. Clínica e pacote também guardam o esporte
+(`coach_clinics.sport`, `coach_packages.sport`, escolha "Esporte da
+clínica"/"Esporte do pacote"). Nenhuma regra mudou: a regra do professor
+e a do pedido de aula já aceitavam campos novos.
+
+**Clube.** O clube diz os esportes que joga ("Esportes do clube" na Central
+→ Dados, `clubs.sports`, gravado por `sportsPatch` em `updateClub`). A lista
+de clubes filtra por esporte e o cartão e a página do clube mostram os
+esportes. O evento e o dia de jogo do clube já escolhem o esporte no próprio
+dia de jogo (§5C), então nada mudou neles.
+
+**Federação.** A federação é de UM esporte (`federations.sport`, opcional;
+sem ele é pickleball). Ele é escolhido no pedido de abertura ("Esporte da
+federação", só aparece com algum esporte liberado) e depois não muda: está
+em `fedLocked()` na regra, e só a plataforma o altera. O selo da federação
+mostra o esporte. O ranking oficial é do esporte DELA: o botão "Enviar ao
+ranking" só aparece na categoria do mesmo esporte (`FederationResultButton`),
+o envio recusa a de outro esporte (`sendFederationResult`) e o servidor
+confere de novo, lendo o esporte da modalidade (`mesmoEsporte` em
+`functions/federationRanking.js`: categoria de outro esporte não lança
+ponto). A rede nacional também é de um esporte: a federação só se filia à
+confederação do mesmo esporte (`canOpenLink`, cliente e servidor com
+paridade), então o ranking nacional nunca soma esportes diferentes.
+
 ## 6. As peças de tela (`src/v2/components/sports/`)
 
 | Peça | Uso |
@@ -1017,7 +1051,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 5 | Placar de cada esporte (games e sets) | **publicada** em duas partes: o placar do dia de jogo por esporte (§5F) e simples ou duplas como padrão de cada esporte (§5G) |
 | 6 | Torneio e liga | **publicada** em cinco partes: a modalidade do torneio com esporte (§5H), a categoria e o nível do jogador no esporte (§5I), o placar do esporte no torneio (§5J), a sugestão de modalidades por esporte (§5K) e a liga com esporte (§5L). Fica para depois: o formato de placar por esporte na liga |
 | 7 | Ranking e desempenho por esporte | publicada: o ranking de cada esporte com os jogos de torneio, de liga e de dia de jogo publicado, o bloco "Outros esportes" no perfil e em "Meu desempenho" e o esporte no troféu (§5M). Confronto direto e ranking da casa seguem só de pickleball |
-| 8 | Professor, clube e federação | a fazer |
+| 8 | Professor, clube e federação | publicada: o professor com os esportes que ensina e o filtro da lista, a aula, a clínica e o pacote com esporte, o clube com esportes e o filtro da lista, e a federação de um esporte, com o ranking oficial e a rede nacional só dele (§5N) |
 | 9 | Lojas, divulgação e busca | a fazer |
 | 10 | Textos, ajuda e documentos legais | a fazer |
 | 11 | Revisão geral | a fazer |
@@ -1026,8 +1060,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 o formato de equipes do torneio (a modalidade já diz o esporte, a categoria
 é a dele, o placar também e a sugestão de modalidades planeja nele, §5H a
 §5K), o formato de equipes da liga (§5L), o confronto direto e o ranking da
-casa da arena (§5M), o professor, o clube, a
-federação, o Mercado e os textos gerais da plataforma. Ligar uma flag hoje
+casa da arena (§5M), o Mercado e os textos gerais da plataforma. Ligar uma flag hoje
 serve para as arenas marcarem as quadras e receberem reservas do esporte,
 para cada pessoa dizer que joga o esporte e em que nível, e para criar dias
 de jogo, jogos abertos e convites do esporte, com o sorteio, os grupos do
@@ -1061,6 +1094,10 @@ o esporte conta (§5F). A lista de espera de horário
 | `leagues/{id}` | `entries[].players[].level` | id | opcional (etapa 6, §5L); o nível declarado no esporte da liga, no lugar de `dupr` |
 | `sport_rankings/{esporte}_{uid}` | coleção nova | documento | etapa 7, §5M; o ranking de cada esporte que não é pickleball; só o servidor grava, leitura pública; refeito a cada passada do ranking |
 | `club_event_games/{id}` | `sport` | id | opcional (etapa 7, §5M); cópia do esporte do dia de jogo no espelho publicado; pickleball nunca é gravado |
+| `coaches/{uid}` | `sports` | lista de ids | opcional (etapa 8, §5N); os esportes que o professor ensina; só pickleball não grava nada |
+| `coach_lessons/{id}`, `coach_clinics/{id}`, `coach_packages/{id}` | `sport` | id | opcional (etapa 8, §5N); o esporte da aula, da clínica e do pacote; pickleball nunca é gravado |
+| `clubs/{id}` | `sports` | lista de ids | opcional (etapa 8, §5N); os esportes do clube; só pickleball não grava nada |
+| `federations/{id}` | `sport` | id | opcional (etapa 8, §5N); o esporte da federação, escolhido no pedido; em `fedLocked()`; pickleball nunca é gravado |
 | `tournament_matches/{id}` | `games[].mtb` | booleano | opcional (etapa 6, §5J); marca a parcial que foi match tie-break (vale um set e um game nas somas) |
 | `arena_open_slots/{id}` | `sport` | id | opcional (etapa 4, §5E); cópia do esporte do dia de jogo do jogo aberto; pickleball nunca é gravado |
 | `arena_open_slots/{id}` | `min_level`, `max_level` | número | campos que já existiam. Em jogo aberto de outro esporte guardam os números dos níveis do esporte (§5E) |

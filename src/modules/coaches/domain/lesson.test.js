@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { DEFAULT_SPORT, SPORT_IDS } from '@/core/domain/sports.js';
 import {
   LESSON_STATUS,
   LESSON_KIND,
@@ -38,6 +39,13 @@ describe('normalizeLesson', () => {
     format: 'private',
     slots: [{ date: '2026-08-01', start: '08:00', end: '09:00' }],
   };
+
+  it('o esporte da aula: pickleball não grava nada (docs/62 §5N)', () => {
+    const [outro] = SPORT_IDS.filter((id) => id !== DEFAULT_SPORT);
+    expect('sport' in normalizeLesson(base).value).toBe(false);
+    expect('sport' in normalizeLesson({ ...base, sport: DEFAULT_SPORT }).value).toBe(false);
+    expect(normalizeLesson({ ...base, sport: outro }).value.sport).toBe(outro);
+  });
 
   it('normaliza aula avulsa válida', () => {
     const r = normalizeLesson(base);

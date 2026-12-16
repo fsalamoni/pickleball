@@ -1,4 +1,7 @@
 import React, { Suspense, lazy, useMemo, useState } from 'react';
+import { sportsOf } from '@/core/domain/sports';
+import { useSportChoice } from '@/core/lib/useSports';
+import { SportPicker } from '@/v2/components/sports/SportChips';
 import { CalendarOff } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -73,6 +76,8 @@ export default function RequestLessonDialog({ coach, open, onOpenChange, initial
   const [selected, setSelected] = useState(null); // { date, start, end }
   const [format, setFormat] = useState(LESSON_FORMAT.PRIVATE);
   const [notes, setNotes] = useState('');
+  // O esporte da aula (docs/62 §5N): só pergunta quando o professor ensina mais de um.
+  const [sport, setSport] = useSportChoice(sportsOf(coach));
   const [verEspera, setVerEspera] = useState(false);
   // Arenas parceiras: o aluno escolhe em qual arena quer a aula (item 3.1).
   // Se o professor não tem residência ativa, fica em branco (o professor confirma local).
@@ -111,6 +116,7 @@ export default function RequestLessonDialog({ coach, open, onOpenChange, initial
           slots: [slot],
           format,
           notes,
+          sport,
           arena_id: arenaId || null,
           ...(cuponsOn && cupom ? { coupon: cupom } : {}),
           student_name: user.displayName || user.email || '',
@@ -219,6 +225,7 @@ export default function RequestLessonDialog({ coach, open, onOpenChange, initial
                   ))}
                 </div>
               </div>
+              <SportPicker multiple={false} options={sportsOf(coach)} value={sport} onChange={setSport} label={t('Esporte da aula')} />
               <div>
                 <Label htmlFor="aula-mensagem" className="text-xs">{t('Mensagem ao professor (opcional)')}</Label>
                 <textarea

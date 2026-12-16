@@ -11,6 +11,7 @@
 
 import { formatPrice } from '../../arenas/domain/pricing.js';
 import { t } from '@/core/i18n';
+import { sportField } from '@/core/domain/sports';
 
 const str = (v) => String(v ?? '').trim();
 
@@ -55,6 +56,8 @@ export function normalizePackage(input = {}) {
       price: Math.round(price * 100) / 100,
       validity_days,
       description: str(input.description).slice(0, 300),
+      // Multi esportes (docs/62 §5N): sem esporte gravado é pickleball.
+      ...sportField(input.sport),
       active: input.active !== false,
     },
   };

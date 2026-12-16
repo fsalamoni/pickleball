@@ -1614,4 +1614,8 @@ export default {
   "Manhã": "Morning",
   "Tarde": "Afternoon",
   "Noite": "Evening",
+  "Esporte da aula": "Lesson sport",
+  "Esportes que ensina": "Sports you teach",
+  "Esporte da clínica": "Clinic sport",
+  "Esporte do pacote": "Package sport",
 };

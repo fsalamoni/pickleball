@@ -17,6 +17,9 @@ import {
   V2Skeleton,
   V2Surface, V2Page,
 } from '@/v2/ui/primitives';
+import { sportsOf } from '@/core/domain/sports';
+import { SportBadges, SportPicker } from '@/v2/components/sports/SportChips';
+import { useSportFilter } from '@/core/lib/useActiveSport';
 import { t, tn } from '@/core/i18n';
 
 function locationText(club) {
@@ -27,15 +30,18 @@ export default function V2Clubs() {
   const { data: clubs = [], isLoading, isError, refetch } = useClubs();
   const { data: myClubs = [] } = useMyClubs();
   const [search, setSearch] = useState('');
+  // Filtro por esporte (docs/62 §5N): só existe com mais de um esporte liberado; '' = todos.
+  const [sport, setSport] = useSportFilter();
 
   const myClubIds = useMemo(() => new Set(myClubs.map((c) => c.id)), [myClubs]);
 
   const porBusca = useMemo(() => {
     const term = search.trim().toLowerCase();
     return clubs
+      .filter((c) => (!sport ? true : sportsOf(c).includes(sport)))
       .filter((c) => (!term ? true : [c.name, c.city, c.state, c.description].filter(Boolean).join(' ').toLowerCase().includes(term)))
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR'));
-  }, [clubs, search]);
+  }, [clubs, search, sport]);
   // Minha região: os clubes da região, do mais perto ao mais longe. Buscar
   // pelo nome é procurar em todo lugar.
   const regional = useRegionalList(porBusca, (c) => ({ city: c.city, state: c.state }), { ignorar: Boolean(search.trim()) });
@@ -67,6 +73,14 @@ export default function V2Clubs() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t('Buscar clube por nome, cidade ou descrição')}
+        />
+        <SportPicker
+          multiple={false}
+          value={sport}
+          onChange={setSport}
+          allLabel={t('Todos os esportes')}
+          label={t('Filtrar por esporte')}
+          className="mt-4"
         />
         {/* A contagem só é afirmada com a lista na mão: carregando ou com a
             consulta falhando, "0" seria mentira. */}
@@ -137,6 +151,7 @@ function ClubCard({ club, mine, distancia = null }) {
           : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-ink text-white"><Building2 className="h-6 w-6" /></span>}
         <div className="min-w-0 space-y-1.5">
           <h3 className="line-clamp-2 break-words font-display text-lg font-bold leading-snug text-ink" title={club.name}>{club.name}</h3>
+          <SportBadges sports={sportsOf(club)} tone="acid" />
           {mine && <V2Badge tone={club.my_role === 'admin' ? 'amber' : 'green'}>{club.my_role === 'admin' ? t('Admin') : t('Membro')}</V2Badge>}
         </div>
       </div>

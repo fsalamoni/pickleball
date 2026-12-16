@@ -86,6 +86,8 @@ function canOpenLink(fed, conf) {
   if (fed.status !== 'approved' || conf.status !== 'approved') return { error: ('As duas federações precisam estar aprovadas pela plataforma.') };
   const nb = nationalBodyOf(fed);
   if (nb && nb.id !== conf.id) return { error: ('A federação já é filiada a outra confederação. Desfilie-se antes.') };
+  // Multi esportes (docs/62 §5N): a rede nacional é de UM esporte (sem esporte gravado = pickleball).
+  if ((fed.sport ? fed.sport : null) !== (conf.sport ? conf.sport : null)) return { error: ('A federação e a confederação são de esportes diferentes.') };
   return { ok: true };
 }
 

@@ -1418,6 +1418,21 @@ torna a chave estável independentemente de quem foi lado A ou B.
   `player_skill_ratings`. Ver `docs/18-RANKINGS.md`.
 - **Migração**: nenhuma — a coleção nasce no primeiro recálculo.
 
+### Campos de esporte do professor, do clube e da federação (etapa 8 dos esportes, 2026-12-16)
+
+Todos opcionais; sem eles é pickleball, e pickleball nunca é gravado
+(`docs/62-MULTI-ESPORTES.md` §5N). Nada antigo foi migrado.
+
+- `coaches/{uid}.sports` (lista de ids): os esportes que o professor ensina
+  (`sportsPatch`; só pickleball apaga o campo).
+- `coach_lessons/{id}.sport`, `coach_clinics/{id}.sport`,
+  `coach_packages/{id}.sport` (id): o esporte da aula, da clínica e do pacote.
+- `clubs/{id}.sports` (lista de ids): os esportes do clube (`sportsPatch` em
+  `updateClub`).
+- `federations/{id}.sport` (id): o esporte da federação, escolhido no pedido
+  e travado em `fedLocked()` (só a plataforma muda). O ranking oficial e a
+  rede nacional só aceitam categoria e federação do mesmo esporte.
+
 ### `sport_rankings/{esporte}_{uid}` (etapa 7 dos esportes, 2026-12-16)
 
 O ranking de cada esporte de raquete que **não** é pickleball

@@ -359,7 +359,7 @@ async function recomputeSeason(ctx, fedId, season) {
   const cfg = normalizeRankingConfig(fed.ranking_config || {});
   for (const d of resSnap.docs) {
     const res = d.data() || {};
-    if (res.status !== 'sent' || comLancamento.has(d.id)) continue;
+    if (res.status !== 'sent' || comLancamento.has(d.id) || !(await mesmoEsporte(db, fed, res))) continue;
     const members = cfg.members_only ? await filiacoesDe(db, fedId, res.rows) : [];
     const escritas = ledgerDiff({ resultId: d.id, antes: null, depois: res, awards: awardPoints({ result: res, members, config: cfg }), existing: [], nowMs: agora });
     if (!escritas.length) continue;
@@ -376,6 +376,18 @@ async function recomputeSeason(ctx, fedId, season) {
   // Filiada a uma confederação (ou a própria): o ranking NACIONAL do ano soma de novo. require tardio: o nacional usa este arquivo.
   await require('./federationNational.js').afterSeason(ctx, fed, fedId, Number(season));
   return calc;
+}
+
+/**
+ * O ranking oficial é do esporte da FEDERAÇÃO (multi esportes, docs/62 §5N):
+ * sem esporte gravado é pickleball, na federação e na categoria. Categoria de
+ * outro esporte não pontua — o navegador já recusa, aqui é a defesa do servidor.
+ */
+const esporteDe = (d) => (d && d.sport ? d.sport : null);
+async function mesmoEsporte(db, fed, res) {
+  if (!res || !res.modality_id) return true;
+  const mod = await db.collection('tournament_modalities').doc(res.modality_id).get();
+  return esporteDe(mod.exists ? mod.data() : null) === esporteDe(fed);
 }
 
 /** As filiações de quem aparece no resultado (`federation_members/{fed}_{uid}`). */
@@ -408,7 +420,7 @@ async function onResultWritten(ctx, antes, depois, resultId) {
   const existSnap = await db.collection('federation_points').where('result_id', '==', id).get();
   const existing = existSnap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
   let awards = [];
-  if (depois && depois.status === 'sent') {
+  if (depois && depois.status === 'sent' && await mesmoEsporte(db, fed, depois)) {
     const cfg = normalizeRankingConfig(config);
     const members = cfg.members_only ? await filiacoesDe(db, fedId, depois.rows) : [];
     awards = awardPoints({ result: depois, members, config: cfg });

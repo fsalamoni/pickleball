@@ -99,6 +99,17 @@ export function sportField(id) {
   return isSport(id) && id !== DEFAULT_SPORT ? { sport: id } : {};
 }
 
+/**
+ * A LISTA de esportes de uma coisa (professor, clube) numa edição: só
+ * pickleball (ou nada) = `null`, que o serviço apaga (pickleball não grava
+ * nada). Sem lista na entrada, nada é tocado.
+ */
+export function sportsPatch(list) {
+  if (!Array.isArray(list)) return {};
+  const lista = normalizeSports(list);
+  return { sports: lista.some((s) => s !== DEFAULT_SPORT) ? lista : null };
+}
+
 /** O mesmo campo numa EDIÇÃO: voltar ao pickleball apaga a marca (`null`). */
 export function sportPatch(id) {
   return { sport: sportField(id).sport || null };

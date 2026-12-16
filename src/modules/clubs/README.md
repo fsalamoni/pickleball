@@ -550,3 +550,9 @@ Toda coleção materializada com `where + orderBy` em campos
 diferentes PRECISA de índice composto. A Wave C.3 introduziu o
 materializado sem criar os índices — erro de design que passou
 despercebido por 3 sprints.
+
+## Esportes do clube (multi esportes, etapa 8)
+
+`clubs.sports` (opcional; só pickleball não grava nada), editado na Central
+→ Dados e gravado por `sportsPatch` em `updateClub`. A lista de clubes filtra
+por esporte. Ver `docs/62-MULTI-ESPORTES.md` §5N.

@@ -865,4 +865,6 @@ export default {
   "Cada esporte tem o próprio ranking, feito só com os jogos dele. Os números acima são os de pickleball.": "Each sport has its own ranking, built only from its games. The numbers above are pickleball.",
   "{p}º no ranking": "#{p} in the ranking",
   "Ver os rankings": "See the rankings",
+  "Esporte da federação": "Federation's sport",
+  "O ranking oficial e os torneios chancelados são deste esporte, e ele não muda depois do pedido.": "The official ranking and the sanctioned tournaments are of this sport, and it does not change after the request.",
 };

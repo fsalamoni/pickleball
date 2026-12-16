@@ -1275,4 +1275,5 @@ export default {
   "Voltar ao início": "Volver al inicio",
   "Voltar ao padrão (minha cidade e até {km} km)": "Volver al predeterminado (mi ciudad y hasta {km} km)",
   "WO (walk-over) só deve ser aplicado quando realmente houver ausência justificada.": "El W.O. (walkover) solo debe aplicarse cuando realmente haya una ausencia justificada.",
+  "Esportes do clube": "Deportes del club",
 };

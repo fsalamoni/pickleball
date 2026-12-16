@@ -3,6 +3,7 @@ import {
   LINK_STATUS, canOpenLink, duesAmount, duesDueDate, duesExpenses, duesIncome, duesState, duesToWarn, duesTransition, duesYearOk,
   homologationDeadline, linkTransition, nationalBodyOf, needsHomologation, normalizeNationalConfig, validateNationalConfig,
 } from './national';
+import { DEFAULT_SPORT, SPORT_IDS } from '@/core/domain/sports';
 
 const CONF = { id: 'cbp', status: 'approved', confederation: true, acronym: 'CBP' };
 const FGP = { id: 'fgp', status: 'approved', acronym: 'FGP', national_body: { id: 'cbp', acronym: 'CBP' } };
@@ -36,6 +37,10 @@ describe('vínculo da estadual com a confederação', () => {
     expect(canOpenLink({ id: 'x', status: 'approved', confederation: true }, CONF).error).toBeTruthy();
     expect(canOpenLink({ id: 'fgp', status: 'approved' }, { ...CONF, confederation: false }).error).toBeTruthy();
     expect(canOpenLink({ id: 'fgp', status: 'pending' }, CONF).error).toBeTruthy();
+    // Multi esportes: a rede nacional é de um esporte só.
+    const outro = SPORT_IDS.find((s) => s !== DEFAULT_SPORT);
+    expect(canOpenLink({ id: 'fgp', status: 'approved', sport: outro }, CONF).error).toMatch(/esportes diferentes/);
+    expect(canOpenLink({ id: 'fgp', status: 'approved', sport: outro }, { ...CONF, sport: outro }).ok).toBe(true);
     expect(nationalBodyOf({ national_body: null })).toBeNull();
   });
 });

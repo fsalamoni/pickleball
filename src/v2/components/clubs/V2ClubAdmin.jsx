@@ -11,6 +11,9 @@
 import React, { useMemo, useState } from 'react';
 import PersonPicker from '@/v2/components/people/PersonPicker';
 import { useNavigate } from 'react-router-dom';
+import { sportsOf } from '@/core/domain/sports';
+import { SportPicker } from '@/v2/components/sports/SportChips';
+import { useSports } from '@/core/lib/useSports';
 import { toast } from 'sonner';
 import { Check, Copy, RefreshCw, Save, Share2, Trash2, UserPlus, X } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/user-avatar';
@@ -144,7 +147,9 @@ function V2ClubEditCard({ club, updateClub }) {
     contact_phone: club.contact_phone || '',
     instagram: club.instagram || '',
     logo_url: club.logo_url || '',
+    sports: sportsOf(club),
   });
+  const { choicesFor } = useSports();
 
   const setField = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
 
@@ -196,6 +201,13 @@ function V2ClubEditCard({ club, updateClub }) {
               className="bg-paper px-4 py-3"
             />
           </div>
+          {/* Os esportes do clube (docs/62 §5N): o seletor some com um esporte só. */}
+          <SportPicker
+            options={choicesFor(sportsOf(club))}
+            value={form.sports}
+            onChange={(sports) => setForm((prev) => ({ ...prev, sports }))}
+            label={t('Esportes do clube')}
+          />
           <div className="space-y-2">
             <label htmlFor="admin_description" className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Descrição')}</label>
             <V2Textarea

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { DEFAULT_SPORT, SPORT_IDS } from '@/core/domain/sports';
 import {
   CLINIC_STATUS,
   clinicSignupDocId,
@@ -28,6 +29,12 @@ describe('clinic (domínio)', () => {
     expect(r.value.status).toBe(CLINIC_STATUS.OPEN);
     expect(r.value.capacity).toBe(10);
     expect(r.value.price).toBe(50);
+  });
+
+  it('guarda o esporte só quando não é pickleball (docs/62 §5N)', () => {
+    const outro = SPORT_IDS.find((s) => s !== DEFAULT_SPORT);
+    expect('sport' in normalizeClinic({ ...base, sport: DEFAULT_SPORT }).value).toBe(false);
+    expect(normalizeClinic({ ...base, sport: outro }).value.sport).toBe(outro);
   });
 
   it('rejeita sem título/data/horário', () => {
