@@ -68,7 +68,7 @@ const TAB_IDS = ['resumo', ...ADMIN_TABS.map((a) => a.value), TAB_FINANCEIRO.val
  * painel, com o texto do evento. `novaModalidade`: um número que muda a cada
  * "Novo jogo → Modalidade de torneio"; abre a aba e o formulário de criar.
  */
-export default function V2TournamentAdminPanel({ tournament, initialTab = 'geral', embedded = false, novaModalidade = 0 }) {
+export default function V2TournamentAdminPanel({ tournament, initialTab = 'resumo', embedded = false, novaModalidade = 0 }) {
   // Fora do evento a aba mora no endereço (`?secao=`, como na gestão da liga):
   // recarregar ou mandar o link não volta para a primeira aba. Dentro do
   // evento o `?aba=` já é da página do evento, então ela fica só na memória.
@@ -94,7 +94,7 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'geral
 
   const abas = [...ADMIN_TABS.filter((a) => !a.flag || listasOn), ...(bagOn ? [TAB_FINANCEIRO] : [])].map((a) => ({ ...a, label: t(a.label) }));
   const tabs = opsOn
-    ? [{ value: 'resumo', label: t('Resumo'), icon: LayoutDashboard }, ...abas]
+    ? [{ value: 'resumo', label: t('Painel'), icon: LayoutDashboard, dica: 'torneio-aba-painel' }, ...abas]
     : abas;
 
   return (
@@ -122,7 +122,7 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'geral
       />
 
       <div className="mt-6">
-        {activeTab === 'resumo' && opsOn && <V2TournamentOpsTab tournament={tournament} />}
+        {activeTab === 'resumo' && opsOn && <V2TournamentOpsTab tournament={tournament} onNavigate={setActiveTab} embedded={embedded} />}
         {activeTab === 'geral' && <TournamentAdminTab tournament={tournament} />}
         {activeTab === 'listas' && listasOn && (
           <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}><V2TournamentListsTab tournament={tournament} /></Suspense>

@@ -1,0 +1,82 @@
+import { describe, it, expect } from 'vitest';
+import { tournamentTimeline, tournamentDay, tournamentMoney, tournamentNeeds } from './painel.js';
+import { computeTournamentOps } from './ops.js';
+
+const H = 3600000;
+const AGORA = Date.UTC(2026, 11, 16, 15);
+const atual = (tl) => tl.steps.find((s) => s.state === 'current').id;
+
+describe('linha do tempo do torneio', () => {
+  it('segue o status que vale agora, com as datas gravadas', () => {
+    const tl = tournamentTimeline({ status: 'published', registration_opens_ms: AGORA - H, registration_closes_ms: AGORA + 48 * H }, { now: AGORA });
+    expect(atual(tl)).toBe('open'); // a abertura venceu entre uma passada do servidor e outra
+    expect(tl.steps.find((s) => s.id === 'closed').at).toBe(AGORA + 48 * H);
+    expect(tl.steps.slice(0, 2).every((s) => s.state === 'done')).toBe(true);
+  });
+
+  it('encerradas com jogos = sorteio feito; sem jogos, ainda encerradas', () => {
+    const t = { status: 'registrations_closed' };
+    expect(atual(tournamentTimeline(t, { matches: [], now: AGORA }))).toBe('closed');
+    expect(atual(tournamentTimeline(t, { matches: [{ status: 'scheduled' }], now: AGORA }))).toBe('drawn');
+    expect(atual(tournamentTimeline(t, { matches: [{ status: 'cancelled' }], now: AGORA }))).toBe('closed');
+  });
+
+  it('rascunho, cancelado e o prazo de pagamento', () => {
+    expect(atual(tournamentTimeline({ status: 'draft' }, { now: AGORA }))).toBe('draft');
+    const c = tournamentTimeline({ status: 'cancelled', payment_deadline_ms: AGORA }, { now: AGORA });
+    expect(c.cancelled).toBe(true);
+    expect(c.paymentDeadline).toBe(AGORA);
+  });
+});
+
+describe('no dia', () => {
+  it('em andamento, próxima hora e atrasados; sem horário não conta', () => {
+    const d = tournamentDay([
+      { status: 'in_progress' },
+      { status: 'scheduled', scheduled_at: new Date(AGORA + 30 * 60000).toISOString() },
+      { status: 'scheduled', scheduled_at: new Date(AGORA - 40 * 60000).toISOString() },
+      { status: 'scheduled', scheduled_at: new Date(AGORA - 5 * 60000).toISOString() },
+      { status: 'scheduled', scheduled_at: new Date(AGORA + 3 * H).toISOString() },
+      { status: 'scheduled' },
+      { status: 'finished', scheduled_at: new Date(AGORA - 2 * H).toISOString() },
+    ], { now: AGORA });
+    expect(d).toEqual({ inProgress: 1, soon: 2, late: 1, active: true });
+    expect(tournamentDay([{ status: 'scheduled' }], { now: AGORA }).active).toBe(false);
+  });
+});
+
+describe('dinheiro da sacola', () => {
+  it('sem dado é nulo; com dado, faltam inscrições para cobrir as despesas', () => {
+    expect(tournamentMoney(null)).toBeNull();
+    const m = tournamentMoney({
+      settings: { enabled: true },
+      summary: { expected_cents: 40000, received_cents: 10000, to_receive_cents: 30000, overdue: 1, by_status: { open: 2, declared: 1, paid: 1, cancelled: 3 } },
+      accounts: { expense_cents: 50000, planned_expense_cents: 10000, balance_cents: -40000, expected_balance_cents: -25000 },
+    });
+    expect(m).toMatchObject({ enabled: true, declared: 1, overdue: 1, expense: 60000, missingToCover: 3 });
+  });
+});
+
+describe('precisa de você', () => {
+  it('junta as pendências de cima com os alertas do resumo, cada uma com a sua aba', () => {
+    const ops = computeTournamentOps({
+      tournament: { status: 'registrations_closed' },
+      modalities: [{ id: 'm1', name: 'Duplas' }],
+      registrations: [{ modality_id: 'm1', status: 'confirmed' }, { modality_id: 'm1', status: 'pending_payment' }],
+      matches: [],
+    });
+    const itens = tournamentNeeds({
+      tournament: { status: 'draft', federation_sanction: { status: 'pending' } },
+      ops,
+      day: { late: 2 },
+      money: { declared: 1, overdue: 0 },
+    });
+    expect(itens.map((i) => i.id)).toEqual(['draft', 'sanction', 'late', 'declared', 'pending_payment', 'undrawn_m1']);
+    expect(itens.every((i) => i.secao)).toBe(true);
+    expect(itens.find((i) => i.id === 'undrawn_m1').severity).toBe('amber');
+  });
+
+  it('fonte que não chegou não vira item', () => {
+    expect(tournamentNeeds({ tournament: { status: 'published' } })).toEqual([]);
+  });
+});

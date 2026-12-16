@@ -1,9 +1,9 @@
 /**
- * Resumo operacional do torneio (flag tournament_ops_dashboard).
+ * Resumo operacional do torneio — os números do Painel (docs/65).
  *
  * Agrega inscrições e jogos em contadores acionáveis para o organizador
- * ("como está meu torneio?"), inclusive alertas de pendências. Puro — sem
- * Firebase, totalmente testável.
+ * ("como está meu torneio?"), inclusive alertas de pendências, cada um com a
+ * `secao` da aba que o resolve. Puro — sem Firebase, totalmente testável.
  */
 
 import { MATCH_STATUS, REGISTRATION_STATUS, TOURNAMENT_STATUS } from './constants.js';
@@ -78,7 +78,7 @@ function countMatches(matches) {
  *   registrations: object,
  *   matches: object,
  *   perModality: Array<{ id: string, name: string, registrations: object, matches: object }>,
- *   alerts: Array<{ severity: 'amber'|'red'|'blue', text: string }>,
+ *   alerts: Array<{ id: string, severity: 'amber'|'red'|'blue', text: string, secao: string }>,
  * }}
  */
 export function computeTournamentOps({ tournament = {}, modalities = [], registrations = [], matches = [] } = {}) {
@@ -98,21 +98,30 @@ export function computeTournamentOps({ tournament = {}, modalities = [], registr
   if (totals.registrations.pendingPayment > 0) {
     const declared = totals.registrations.paymentDeclared;
     alerts.push({
+      id: 'pending_payment',
       severity: 'amber',
+      secao: 'inscricoes',
       text: t('{pendingPayment} inscrição(ões) aguardando confirmação de pagamento', { pendingPayment: totals.registrations.pendingPayment })
         + (declared > 0 ? t(' — {declared} já declararam ter pago', { declared }) : ''),
     });
   }
   if (totals.registrations.waitlist > 0) {
-    alerts.push({ severity: 'blue', text: t('{waitlist} inscrição(ões) na lista de espera', { waitlist: totals.registrations.waitlist }) });
+    alerts.push({ id: 'waitlist', severity: 'blue', secao: 'inscricoes', text: t('{waitlist} inscrição(ões) na lista de espera', { waitlist: totals.registrations.waitlist }) });
   }
   if (totals.matches.unscheduled > 0) {
-    alerts.push({ severity: 'amber', text: t('{unscheduled} jogo(s) sem data/horário definido', { unscheduled: totals.matches.unscheduled }) });
+    alerts.push({ id: 'unscheduled', severity: 'amber', secao: 'sorteio', text: t('{unscheduled} jogo(s) sem data/horário definido', { unscheduled: totals.matches.unscheduled }) });
   }
+  // Começou sem sorteio é urgente; com as inscrições encerradas, é a hora de sortear.
   const started = tournament.status === TOURNAMENT_STATUS.IN_PROGRESS;
+  const closed = tournament.status === TOURNAMENT_STATUS.REGISTRATIONS_CLOSED;
   perModality.forEach((entry) => {
-    if (entry.matches.total === 0 && entry.registrations.confirmed > 0 && started) {
-      alerts.push({ severity: 'red', text: t('Modalidade "{name}" ainda sem sorteio', { name: entry.name }) });
+    if (entry.matches.total === 0 && entry.registrations.confirmed > 0 && (started || closed)) {
+      alerts.push({
+        id: `undrawn_${entry.id}`,
+        severity: started ? 'red' : 'amber',
+        secao: 'sorteio',
+        text: t('Modalidade "{name}" ainda sem sorteio', { name: entry.name }),
+      });
     }
   });
 

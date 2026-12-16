@@ -1,0 +1,133 @@
+/**
+ * PAINEL DO TORNEIO (docs/65): a primeira aba da gestão, no torneio básico e
+ * no "com ferramentas de evento". Puro: recebe o que as abas já leem
+ * (torneio, modalidades, inscrições, jogos e, com a sacola, o financeiro) e
+ * devolve a linha do tempo, o "Precisa de você", o "No dia" e o dinheiro.
+ * Zero banco novo.
+ *
+ * Cada pendência leva a `secao` da aba que a resolve (`?secao=` da gestão).
+ */
+import { tk } from '@/core/i18n';
+import { MATCH_STATUS, TOURNAMENT_STATUS } from './constants.js';
+import { effectiveTournamentStatus, instante } from './registrationWindow.js';
+import { toTime } from './tournamentBoard.js';
+
+/** As etapas do torneio, na ordem. Os ids são da tela (nada gravado). */
+export const TIMELINE_STEPS = Object.freeze([
+  { id: 'draft', label: tk('Rascunho') },
+  { id: 'published', label: tk('Publicado') },
+  { id: 'open', label: tk('Inscrições abertas') },
+  { id: 'closed', label: tk('Inscrições encerradas') },
+  { id: 'drawn', label: tk('Sorteio feito') },
+  { id: 'in_progress', label: tk('Em andamento') },
+  { id: 'finished', label: tk('Encerrado') },
+]);
+
+const ATIVOS = new Set([MATCH_STATUS.SCHEDULED, MATCH_STATUS.IN_PROGRESS, MATCH_STATUS.FINISHED, MATCH_STATUS.WALKOVER]);
+
+function etapaAtual(tournament, temJogos, agora) {
+  switch (effectiveTournamentStatus(tournament, agora)) {
+    case TOURNAMENT_STATUS.PUBLISHED: return 1;
+    case TOURNAMENT_STATUS.REGISTRATIONS_OPEN: return 2;
+    case TOURNAMENT_STATUS.REGISTRATIONS_CLOSED: return temJogos ? 4 : 3;
+    case TOURNAMENT_STATUS.IN_PROGRESS: return 5;
+    case TOURNAMENT_STATUS.FINISHED: return 6;
+    default: return 0;
+  }
+}
+
+/**
+ * A linha do tempo: cada etapa `done`, `current` ou `next`, com a data que o
+ * torneio já guarda (abertura, encerramento, início e fim). Cancelado fica de
+ * fora da sequência e é dito à parte.
+ */
+export function tournamentTimeline(tournament = {}, { matches = [], now = Date.now() } = {}) {
+  const temJogos = matches.some((m) => ATIVOS.has(m.status));
+  const atual = etapaAtual(tournament, temJogos, now);
+  const datas = {
+    open: instante(tournament.registration_opens_ms),
+    closed: instante(tournament.registration_closes_ms),
+    in_progress: Number.isFinite(toTime(tournament.starts_at)) ? toTime(tournament.starts_at) : null,
+    finished: Number.isFinite(toTime(tournament.ends_at)) ? toTime(tournament.ends_at) : null,
+  };
+  return {
+    cancelled: tournament.status === TOURNAMENT_STATUS.CANCELLED,
+    paymentDeadline: instante(tournament.payment_deadline_ms),
+    steps: TIMELINE_STEPS.map((s, i) => ({
+      ...s,
+      at: datas[s.id] ?? null,
+      state: i < atual ? 'done' : i === atual ? 'current' : 'next',
+    })),
+  };
+}
+
+/**
+ * O "No dia": quadras em uso (jogos em andamento), jogos da próxima hora e
+ * atrasados (marcados há mais de `lateMinutes` e não começados). Só conta
+ * jogo com horário; `active` diz se vale mostrar o bloco.
+ */
+export function tournamentDay(matches = [], { now = Date.now(), windowMinutes = 60, lateMinutes = 15 } = {}) {
+  const inProgress = matches.filter((m) => m.status === MATCH_STATUS.IN_PROGRESS).length;
+  const horarios = matches
+    .filter((m) => m.status === MATCH_STATUS.SCHEDULED)
+    .map((m) => toTime(m.scheduled_at))
+    .filter(Number.isFinite);
+  const corte = now - lateMinutes * 60000;
+  const late = horarios.filter((tm) => tm < corte).length;
+  const soon = horarios.filter((tm) => tm >= corte && tm <= now + windowMinutes * 60000).length;
+  return { inProgress, soon, late, active: inProgress + soon + late > 0 };
+}
+
+/**
+ * O dinheiro da sacola (docs/64) como a organização recebe do servidor
+ * (`summary` e `accounts` da ação `get` do financeiro). `null` sem dado.
+ * `missingToCover`: quantas inscrições, no valor médio, faltam para o saldo
+ * previsto não ficar negativo.
+ */
+export function tournamentMoney(finance) {
+  const s = finance?.summary;
+  const a = finance?.accounts;
+  if (!s || !a) return null;
+  const st = s.by_status || {};
+  const cobrancas = Object.entries(st).reduce((n, [k, v]) => (k === 'cancelled' || k === 'waived' ? n : n + (v || 0)), 0);
+  const media = cobrancas > 0 ? s.expected_cents / cobrancas : 0;
+  const falta = a.expected_balance_cents < 0 && media > 0 ? Math.ceil(-a.expected_balance_cents / media) : 0;
+  return {
+    enabled: finance.settings?.enabled === true,
+    expected: s.expected_cents || 0,
+    received: s.received_cents || 0,
+    toReceive: s.to_receive_cents || 0,
+    declared: st.declared || 0,
+    overdue: s.overdue || 0,
+    expense: (a.expense_cents || 0) + (a.planned_expense_cents || 0),
+    balance: a.balance_cents || 0,
+    expectedBalance: a.expected_balance_cents || 0,
+    missingToCover: falta,
+  };
+}
+
+/**
+ * "Precisa de você": as pendências de cima (rascunho, chancela, atrasados,
+ * pagamentos da sacola) mais os alertas do resumo operacional (`ops.alerts`,
+ * que já trazem a `secao`). Fonte que não chegou (`ops`/`day`/`money` nulos)
+ * não vira item.
+ */
+export function tournamentNeeds({ tournament = {}, ops = null, day = null, money = null } = {}) {
+  const out = [];
+  if (tournament.status === TOURNAMENT_STATUS.DRAFT) {
+    out.push({ id: 'draft', severity: 'blue', text: tk('O torneio está em rascunho: só a equipe vê. Publique quando estiver pronto.'), secao: 'geral' });
+  }
+  if (tournament.federation_sanction?.status === 'pending') {
+    out.push({ id: 'sanction', severity: 'blue', text: tk('A chancela da federação está aguardando a resposta.'), secao: 'geral' });
+  }
+  if (day?.late > 0) {
+    out.push({ id: 'late', severity: 'red', text: tk('{n} jogo(s) atrasado(s) sem começar'), vars: { n: day.late }, secao: 'resultados' });
+  }
+  if (money?.declared > 0) {
+    out.push({ id: 'declared', severity: 'amber', text: tk('{n} pessoa(s) disseram que pagaram: confira e confirme'), vars: { n: money.declared }, secao: 'financeiro' });
+  }
+  if (money?.overdue > 0) {
+    out.push({ id: 'overdue', severity: 'amber', text: tk('{n} pagamento(s) com o prazo vencido'), vars: { n: money.overdue }, secao: 'financeiro' });
+  }
+  return [...out, ...(ops?.alerts || [])];
+}
