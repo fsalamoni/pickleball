@@ -54,6 +54,14 @@ describe('resolveMatchClubId', () => {
 });
 
 describe('buildGameDayMatch', () => {
+  it('leva a cópia do esporte do dia; pickleball não grava nada (docs/62 §5M)', async () => {
+    const { SPORT } = await import('@/core/domain/sports');
+    const pb = buildGameDayMatch({ gameDay, gameId: 'g1', game: doublesGame('g1', 11, 7), participants, clubIdsByUid: {} });
+    expect('sport' in pb.payload).toBe(false);
+    const bt = buildGameDayMatch({ gameDay: { ...gameDay, sport: SPORT.BEACH_TENNIS }, gameId: 'g1', game: doublesGame('g1', 6, 4), participants, clubIdsByUid: {} });
+    expect(bt.payload.sport).toBe(SPORT.BEACH_TENNIS);
+  });
+
   it('pula jogo sem placar decidido', () => {
     expect(buildGameDayMatch({ gameDay, gameId: 'g1', game: doublesGame('g1', null, null), participants, clubIdsByUid: {} })).toBeNull();
     expect(buildGameDayMatch({ gameDay, gameId: 'g1', game: doublesGame('g1', 5, 5), participants, clubIdsByUid: {} })).toBeNull();

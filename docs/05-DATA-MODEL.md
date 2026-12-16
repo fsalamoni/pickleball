@@ -1031,6 +1031,10 @@ Mesmo schema de `tournament_matches` + campos extras:
   `set_scores?: [{a,b}]` com o placar de cada set (a exportação ao DUPR manda
   um jogo por set). Um set só: tudo como antes, sem `set_scores`.
 - `kind: 'singles'|'doubles'`, `result_recorded_at`.
+- `sport?` (2026-12-16): cópia do esporte do dia de jogo quando não é
+  pickleball (pickleball não grava nada). O jogo com `sport` entra só no
+  ranking do esporte dele (`sport_rankings`) e fica fora do ranking/rating de
+  pickleball, do ranking do clube e do DUPR (`docs/62-MULTI-ESPORTES.md` §5M).
 
 O **Dia de jogo do atleta** (`game_days`, sempre ligado) reaproveita
 esta MESMA coleção: `source='athlete_game_day'`, `event_id = game_day_id`,
@@ -1402,8 +1406,9 @@ torna a chave estável independentemente de quem foi lado A ou B.
 ```
 
 - **Classificação**: aproveitamento → vitórias → derrotas → saldo de pontos.
-- **Escrita**: SÓ a Cloud Function de recálculo (Admin SDK). Regra:
-  `allow read: if true; allow write: if false;` — desde 2026-09-24 nem o admin
+- **Escrita**: SÓ a Cloud Function de recálculo (Admin SDK). Regra: leitura
+  pública e nenhuma escrita (desde 2026-12-16 é a regra única das coleções de
+  ranking, que inclui `sport_rankings`) — desde 2026-09-24 nem o admin
   escreve pelo navegador (ver `docs/18-RANKINGS.md` §8.1). Mesma política de
   `player_ratings`, `rating_history`, `player_skill_ratings` e
   `skill_rating_history`.
@@ -1412,6 +1417,35 @@ torna a chave estável independentemente de quem foi lado A ou B.
 - **Atualização**: a cada resultado publicado, junto com `player_ratings` e
   `player_skill_ratings`. Ver `docs/18-RANKINGS.md`.
 - **Migração**: nenhuma — a coleção nasce no primeiro recálculo.
+
+### `sport_rankings/{esporte}_{uid}` (etapa 7 dos esportes, 2026-12-16)
+
+O ranking de cada esporte de raquete que **não** é pickleball
+(`docs/62-MULTI-ESPORTES.md` §5M). Uma linha por atleta e esporte, calculada
+pelo mesmo motor do ranking nacional (estilo Elo) só com os jogos com placar
+daquele esporte (torneio e liga).
+
+```js
+{
+  sport: 'tennis',                  // id do catálogo (core/domain/sports.js)
+  uid,
+  platform_name, photo_url, city, state, // do espelho público
+  rating, peak_rating,
+  games, wins, losses,
+  points_for, points_against, points_balance, // games nos esportes de games
+  tournaments,
+  position,                         // a classificação, calculada no servidor
+  sport_level,                      // o nível declarado no esporte (ou null)
+  updated_at
+}
+```
+
+- **Escrita**: SÓ a passada de ranking (`functions/sportRankings.js`), que
+  apaga as linhas que sobraram. Regra: leitura pública, nenhuma escrita (a
+  regra única das coleções de ranking).
+- **Leitura**: `listSportRanking(sport)` — `where('sport', '==', …)`, uma
+  igualdade, sem índice; ordem pela `position` no cliente.
+- **Migração**: nenhuma — nasce no primeiro recálculo com jogos do esporte.
 
 ### `player_skill_ratings/{userId_format}` (NOVO Onda G)
 Rating estilo DUPR (escala 2.000-8.000), **independente** do

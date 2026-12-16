@@ -96,7 +96,7 @@ professor · **Vend** vendedor do Mercado · **Plat** admin da plataforma.
 | Recurso | Vis | Atl | Onde | Observação |
 |---|---|---|---|---|
 | Flags e configurações (`platform_settings/*`) | ✔ ler | ✔ ler | rules | escrita só `Plat` (`isPlatformAdmin()`) |
-| Rankings (`player_ratings`, `player_skill_ratings`, `doubles_rankings`, `rating_history`, `skill_rating_history`, `club_internal_*`) | ✔ ler | ✔ ler | rules | **escrita `✖` para todos, inclusive `Plat`** (`allow write: if false`); só a Cloud Function escreve |
+| Rankings (`player_ratings`, `player_skill_ratings`, `doubles_rankings`, `rating_history`, `skill_rating_history`, `sport_rankings`, `club_internal_*`) | ✔ ler | ✔ ler | rules | **escrita `✖` para todos, inclusive `Plat`** (as seis primeiras são uma regra só, de leitura; nenhuma escrita é concedida); só a Cloud Function escreve |
 | Torneios não arquivados, modalidades, **inscrições**, jogos | ✔ ler | ✔ ler | rules | inscrição pública = nomes; o e-mail mora em `tournament_registrations/{rid}/private`. Torneio em **rascunho** (`status: 'draft'`) só o criador, `tournament_admins` e `Plat` leem; a LISTA precisa do filtro de status (`docs/56` §4) |
 | Arenas, gestores, quadras, janelas, módulos ligados, vagas abertas, bloqueios | ✔ ler | ✔ ler | rules | `arena_managers` e `arenas` são públicos para leitura |
 | Professores (`coaches`), validações de nível, clínicas, pacotes, disponibilidade | ✔ ler | ✔ ler | rules | — |

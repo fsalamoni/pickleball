@@ -48,7 +48,7 @@ import {
 } from '@/modules/games/hooks/useGameDays';
 import { previewGameDayPublication } from '@/modules/games/domain/gameDayRanking';
 import { t } from '@/core/i18n';
-import { isDefaultSport, sportOf } from '@/core/domain/sports';
+import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
 
 /**
  * Organiza UM dia de jogo do atleta: participantes, jogos (sorteio/manual +
@@ -836,16 +836,11 @@ export function DailyRankingSection({ gameDay, participants }) {
 /* -------------------------------- Ranking -------------------------------- */
 
 /**
- * Publicar no ranking da plataforma é só do pickleball por enquanto (docs/62):
- * os esportes não se misturam no ranking. Nos outros, a seção diz isso.
+ * Publicar no ranking da plataforma. Dia de outro esporte vai para o ranking
+ * DELE, separado do pickleball (docs/62 §5M); a seção diz isso.
  */
 export function RankingSection(props) {
-  if (isDefaultSport(props.gameDay)) return <PlatformRankingSection {...props} />;
-  return (
-    <p className="rounded-2xl border border-gray-200 bg-paper/60 p-3 text-xs text-gray-500">
-      {t('Por enquanto, só os dias de jogo de pickleball vão para o ranking da plataforma. O ranking do dia vale normalmente.')}
-    </p>
-  );
+  return <PlatformRankingSection {...props} />;
 }
 
 function PlatformRankingSection({ gameDay, participants }) {
@@ -898,9 +893,15 @@ function PlatformRankingSection({ gameDay, participants }) {
       actions={isPublished ? <V2Badge tone="green">{t('Publicado')}</V2Badge> : null}
     >
       <div className="space-y-3">
+        {!isDefaultSport(gameDay) ? (
+          <p className="text-sm text-gray-500">
+            {t('Publique os resultados decididos no ranking de {esporte} da plataforma, feito só com os jogos deste esporte e separado do pickleball. Os jogos não vão ao DUPR nem ao ranking do clube. Depois de publicado, cada resultado novo ou corrigido entra sozinho.', { esporte: sportLabel(sportOf(gameDay)) })}
+          </p>
+        ) : (
         <p className="text-sm text-gray-500">
           {t('Publique os resultados decididos no ranking geral da plataforma — tanto as rodadas sorteadas quanto as partidas avulsas contam igualmente. Cada jogo vai para o lugar certo: o')} <strong>{t('simples')}</strong> {t('entra no rating de simples; as')} <strong>{t('duplas')}</strong>{t(', no rating de duplas e no ranking de duplas. Partidas em que todos os atletas são do mesmo clube também entram no ranking desse clube. Depois de publicado, cada resultado novo ou corrigido entra sozinho.')}
         </p>
+        )}
         <p className="text-xs text-gray-500">
           {t('{n} jogo(s) decidido(s)', { n: decidedCount })}{publishedCount > 0 ? ` · ${t('{n} espelhado(s) no ranking', { n: publishedCount })}` : ''}.
         </p>

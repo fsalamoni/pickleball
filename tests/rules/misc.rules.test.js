@@ -326,7 +326,8 @@ describe('doubles_rankings — ranking de duplas materializado', () => {
  * do admin) que deixou três rankings discordando entre si em 2026-09-22.
  * ------------------------------------------------------------------------- */
 describe('rankings materializados — só o servidor escreve', () => {
-  const COLECOES = ['player_ratings', 'rating_history', 'player_skill_ratings', 'skill_rating_history'];
+  // `sport_rankings`: o ranking de cada esporte (docs/62 §5M), na mesma regra.
+  const COLECOES = ['player_ratings', 'rating_history', 'player_skill_ratings', 'skill_rating_history', 'sport_rankings'];
 
   COLECOES.forEach((col, k) => {
     it(`${42 + k * 3}. ${col}: qualquer um lê (inclusive sem login)`, async () => {

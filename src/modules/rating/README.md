@@ -13,6 +13,11 @@ Ranking nacional, ranking de duplas (Onda 3), head-to-head, matchmaking.
 ## Schema
 - `player_ratings/{userId_format}` — `user_id`, `format`, `rating`, `games_played`
 - `rating_history/{id}` — mudanças no rating ao longo do tempo
+- `sport_rankings/{esporte}_{uid}` — o ranking de cada esporte que não é
+  pickleball (só o servidor grava; `listSportRanking`/`useSportRanking`, tela
+  `SportRankingView`; as linhas de uma pessoa por `listSportRankingsOf`/
+  `useSportRankingsOf`, bloco `SportStatsCard` no perfil e em Meu desempenho;
+  `docs/62-MULTI-ESPORTES.md` §5M)
 
 ## Feature flags
 - `PLAYER_RATING` — rating individual

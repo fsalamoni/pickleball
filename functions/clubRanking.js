@@ -118,6 +118,8 @@ function normalizeClubGame(g, participantById) {
 function normalizeClubEventGame(g) {
   if (!g) return null;
   if (g.status !== 'finished') return null;
+  // Dia de jogo de OUTRO esporte: o ranking do clube é de pickleball (docs/62 §5M).
+  if (g.sport) return null;
   if (g.winner_side !== 'a' && g.winner_side !== 'b') return null;
   const a = sideToUids(g.side_a_ids);
   const b = sideToUids(g.side_b_ids);

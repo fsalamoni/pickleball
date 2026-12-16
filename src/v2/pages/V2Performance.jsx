@@ -16,6 +16,7 @@ import V2DuprEvolution from '@/v2/components/rating/V2DuprEvolution';
 import { useDuprMode } from '@/modules/rating/hooks/useDuprMode';
 import AchievementsCard from '@/modules/achievements/components/AchievementsCard';
 import MyGamesPanel from '@/v2/components/performance/MyGamesPanel';
+import SportStatsCard from '@/v2/components/rating/SportStatsCard';
 import { useMyPlayerRating } from '@/modules/rating/hooks/useRating';
 import { OUT_OF_RANKING_REASON } from '@/modules/games/domain/myGames';
 import {
@@ -73,7 +74,7 @@ export default function V2Performance() {
 }
 
 function StatsPanel() {
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const achievementsOn = true;
   // Com o DUPR oficial valendo, o rating próprio (ELO e 2.0–8.0) sai da tela.
   const { ownRatingOff } = useDuprMode();
@@ -117,6 +118,9 @@ function StatsPanel() {
           </div>
 
           {!isError && <RankingCoverageCard coverage={coverage} played={stats.played} />}
+
+          {/* Os números nos outros esportes (docs/62 §5M): some com as flags desligadas. */}
+          <SportStatsCard uid={user?.uid} sports={userProfile?.sports} />
 
           {carreiraOn && (
             <Suspense fallback={null}>

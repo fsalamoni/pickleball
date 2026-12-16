@@ -52,6 +52,9 @@ const { computeDoublesRanking } = require('./engines/doubles');
 const { impressaoDosResultados } = require('./rankingCatchUp');
 const { loadLeagueGames } = require('./leagueRanking');
 const { normalizeWalkoverPolicy, walkoverTreatment } = require('./walkoverPolicy');
+const {
+  SPORT_RANKINGS, esportesDosJogos, linhasDoEsporte, idDaLinha,
+} = require('./sportRankings');
 
 /* --------------------------------------------------------------- constantes */
 
@@ -162,8 +165,16 @@ function somar(mapa, chave) {
  */
 function normalizeMatches({
   tournamentMatches, clubEventMatches, regById, eligibleTournamentIds,
-  tournamentById = null, report = null, league = null,
+  tournamentById = null, report = null, league = null, sport = null,
 }) {
+  // `sport`: `null` = pickleball (o de sempre, que pula todo jogo com esporte);
+  // um id = só os jogos daquele esporte (docs/62 §5M).
+  const doEsporte = ({ sport: s } = {}) => (s || null) === sport;
+  // O match tie-break (`mtb`) vale UM game nas somas (docs/62 §5J).
+  const parcial = (g, lado) => {
+    if (sport && g && g.mtb) return (Number(g[lado]) || 0) > (Number(g[lado === 'a' ? 'b' : 'a']) || 0) ? 1 : 0;
+    return Number(g && g[lado]) || 0;
+  };
   const out = [];
   const porTorneio = new Map();
   const foraDoTorneio = (tid, motivo, extra = {}) => {
@@ -183,9 +194,9 @@ function normalizeMatches({
     // Confrontos de EQUIPES não pontuam aqui: cada etapa já é espelhada com os
     // uids reais em `club_event_games`, e contariam duas vezes.
     if (m.team_confrontation) return;
-    // Jogo de modalidade de OUTRO esporte (o jogo leva a cópia do esporte;
-    // pickleball não grava nada): fora do que é só de pickleball (docs/62 §5H).
-    if (m.sport) return;
+    // Cada jogo leva a cópia do esporte da modalidade (pickleball não grava
+    // nada): cada esporte só soma os seus (docs/62 §5H e §5M).
+    if (!doEsporte(m)) return;
     if (report) report.torneio.lidas += 1;
     if (m.winner_side !== 'a' && m.winner_side !== 'b') {
       if (report) somar(report.torneio.por_motivo, MOTIVO_FORA.SEM_VENCEDOR);
@@ -208,8 +219,8 @@ function normalizeMatches({
       return;
     }
     const games = Array.isArray(m.games) ? m.games : [];
-    const pontosA = games.reduce((s, g) => s + (Number(g.a) || 0), 0);
-    const pontosB = games.reduce((s, g) => s + (Number(g.b) || 0), 0);
+    const pontosA = games.reduce((s, g) => s + parcial(g, 'a'), 0);
+    const pontosB = games.reduce((s, g) => s + parcial(g, 'b'), 0);
     if (report) {
       report.torneio.usadas += 1;
       if (pontosA + pontosB <= 0) report.sem_placar += 1;
@@ -231,6 +242,7 @@ function normalizeMatches({
   // Dias de jogo (clube e atleta): os ids já são uids de verdade e NÃO
   // dependem de torneio público/encerrado — publicar já é a escolha do dono.
   clubEventMatches.forEach((m) => {
+    if (!doEsporte(m)) return;
     if (report) report.dia_de_jogo.lidas += 1;
     if (m.winner_side !== 'a' && m.winner_side !== 'b') {
       if (report) somar(report.dia_de_jogo.por_motivo, MOTIVO_FORA.SEM_VENCEDOR);
@@ -661,6 +673,33 @@ async function recomputeAllPlatformRankings(db) {
     duplasExistingSnap.docs.map((d) => d.id),
   );
 
+  /* ------------------------------------- ranking de cada esporte (§5M, docs/62) */
+  const tournamentMatchesData = tournamentMatchesSnap.docs.map((d) => d.data());
+  const clubEventGamesData = clubEventGamesSnap.docs.map((d) => d.data());
+  const esportes = esportesDosJogos({
+    tournamentMatches: tournamentMatchesData, clubEventMatches: clubEventGamesData, leagueBySport: ligas.bySport,
+  });
+  const jogosPorEsporte = new Map(esportes.map((sport) => [sport, aplicarRegraDoWo(normalizeMatches({
+    tournamentMatches: tournamentMatchesData,
+    clubEventMatches: clubEventGamesData,
+    regById,
+    eligibleTournamentIds,
+    league: { games: (ligas.bySport || {})[sport] || [] },
+    sport,
+  }), regraDoWo).elo]));
+  const uidsDosEsportes = [];
+  jogosPorEsporte.forEach((js) => js.forEach((m) => uidsDosEsportes.push(...m.side_a, ...m.side_b)));
+  const excluidasEsportes = await contasExcluidas(db, uidsDosEsportes, profileById);
+  const esporteRows = [];
+  jogosPorEsporte.forEach((js, sport) => esporteRows.push(...linhasDoEsporte(sport, js, {
+    profileById, excluidas: excluidasEsportes, resumo: perfilResumo,
+  })));
+  const esportesExistingSnap = await db.collection(SPORT_RANKINGS).get();
+  await gravarEmLotes(db, SPORT_RANKINGS, esporteRows, idDaLinha);
+  const esportesRemovidos = await apagarOrfaos(
+    db, SPORT_RANKINGS, esporteRows.map(idDaLinha), esportesExistingSnap.docs.map((d) => d.id),
+  );
+
   /* --------------------------------------------------------------- estado */
   await db.collection(SETTINGS_COLLECTION).doc('global').set({
     ratings_signature: ratingSignature,
@@ -688,7 +727,9 @@ async function recomputeAllPlatformRankings(db) {
     // individual). Só a contagem: o documento do worker é público.
     removedAccounts: excluidas.size,
     doublesPairs: duplasRows.length,
-    removed: { elo: eloRemovidos, dupr: duprRemovidos, doubles: duplasRemovidas },
+    // Ranking de cada esporte: quantos atletas em cada um (só contagens).
+    sports: Object.fromEntries(esportes.map((s) => [s, esporteRows.filter((r) => r.sport === s).length])),
+    removed: { elo: eloRemovidos, dupr: duprRemovidos, doubles: duplasRemovidas, sports: esportesRemovidos },
   };
 }
 

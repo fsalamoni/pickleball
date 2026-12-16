@@ -16,6 +16,7 @@ import { instanteEmMs, instanteDoDiaEmMs } from '@/core/domain/instant.js';
 import { TOURNAMENT_STATUS } from '@/modules/tournament/domain/constants.js';
 import { modalityPodium, PODIUM_PLACE } from '@/modules/tournament/domain/podium.js';
 import { leagueDivisionPodium } from '@/modules/leagues/domain/leaguePodium.js';
+import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports.js';
 import { t, tk } from '@/core/i18n';
 
 export const TROPHY_KIND = Object.freeze({ TOURNAMENT: 'torneio', LEAGUE: 'liga' });
@@ -29,6 +30,16 @@ const ms = (v) => {
   const n = instanteEmMs(v);
   return Number.isFinite(n) ? n : 0;
 };
+
+/**
+ * O nome da categoria com o esporte na frente quando não é pickleball
+ * ("Tênis · Simples masculina", docs/62 §5M): o troféu e o cartão dizem de
+ * que esporte é. Pickleball fica como sempre.
+ */
+export function withSportLabel(texto, doc) {
+  if (isDefaultSport(doc)) return texto;
+  return [sportLabel(sportOf(doc)), texto].filter(Boolean).join(' · ');
+}
 
 /** Data do torneio ("2026-10-12" é o dia LOCAL, não meia-noite UTC). */
 const dia = (v) => {
@@ -84,7 +95,7 @@ export function tournamentTrophies(uid, ctx) {
         position: place.position,
         placeLabel: t(entry.people.length > 1 ? PODIUM_PLACE[place.position].varios : PODIUM_PLACE[place.position].um),
         title: tournament.name || t('Torneio'),
-        subtitle: modality.name || t('Categoria'),
+        subtitle: withSportLabel(modality.name || t('Categoria'), modality),
         date: dia(tournament.ends_at) || dia(tournament.starts_at),
         city: tournament.city || '', state: tournament.state || '',
         link: `/torneios/${tournament.id}`,
@@ -123,7 +134,7 @@ export function leagueTrophies(uid, fontes) {
       position: place.position,
       placeLabel: t(place.players.length > 1 ? PODIUM_PLACE[place.position].varios : PODIUM_PLACE[place.position].um),
       title: league.name || t('Liga'),
-      subtitle: division.name || t('Liga'),
+      subtitle: withSportLabel(division.name || t('Liga'), league),
       date: fim || ms(league.updated_at),
       city: league.city || '', state: league.state || '',
       link: `/ligas/${league.id}`,

@@ -244,12 +244,17 @@ describe('⭐ ranking e rating não dependem de botão', () => {
   });
 
   it('⭐ a regra recusa escrita de ranking para todo mundo, inclusive o admin', () => {
-    const regras = ler('firestore.rules');
-    ['player_ratings', 'rating_history', 'player_skill_ratings', 'skill_rating_history', 'doubles_rankings']
+    // Desde 2026-12-16 as coleções de ranking são UMA regra só, de leitura
+    // (docs/62 §5M): nenhuma escrita é concedida, e nenhum bloco próprio
+    // pode reabrir uma delas.
+    const regras = semComentarios(ler('firestore.rules'));
+    const bloco = regras.match(/match \/\{c\}\/\{d\} \{([\s\S]*?)\n {4}\}/);
+    expect(bloco, 'regra única das coleções de ranking não encontrada').toBeTruthy();
+    expect(bloco[1]).not.toMatch(/allow (write|create|update|delete)/);
+    ['player_ratings', 'rating_history', 'player_skill_ratings', 'skill_rating_history', 'doubles_rankings', 'sport_rankings']
       .forEach((col) => {
-        const bloco = regras.match(new RegExp(`match /${col}/\\{[^}]+\\} \\{([\\s\\S]*?)\\n    \\}`));
-        expect(bloco, `bloco de ${col} não encontrado`).toBeTruthy();
-        expect(bloco[1], `${col} deve ter "allow write: if false"`).toMatch(/allow write: if false;/);
+        expect(bloco[1], `${col} fora da regra única`).toContain(`'${col}'`);
+        expect(regras, `${col} ganhou um bloco próprio`).not.toMatch(new RegExp(`match /${col}/`));
       });
   });
 

@@ -509,21 +509,14 @@ service cloud.firestore {
     //
     // Leitura pública (as páginas /ranking e /ranking/duplas são abertas).
     // Nenhum dado pessoal além do que o ranking já expõe: nome público e foto.
-    match /player_ratings/{uid} {
-      allow read: if true;
-      allow write: if false;
-    }
-    match /player_skill_ratings/{uid} {
-      allow read: if true;
-      allow write: if false;
-    }
-    match /skill_rating_history/{uid} {
-      allow read: if true;
-      allow write: if false;
-    }
-    match /doubles_rankings/{pairKey} {
-      allow read: if true;
-      allow write: if false;
+    //
+    // As cinco coleções numa regra só (2026-12-16, docs/62 §5M): eram quatro
+    // blocos iguais, e o ranking de cada esporte (`sport_rankings/{esporte}_{uid}`)
+    // seria o quinto — com as regras no teto de tamanho, uma regra só libera
+    // espaço sem mudar nada. NENHUMA escrita é concedida (só o servidor grava,
+    // pelo Admin SDK). O curinga só casa com documento de primeiro nível.
+    match /{c}/{d} {
+      allow read: if c in ['player_ratings', 'rating_history', 'player_skill_ratings', 'skill_rating_history', 'doubles_rankings', 'sport_rankings'];
     }
 
     // ---- Wave C.3 — Ranking interno do clube (materializado) ----
@@ -569,12 +562,8 @@ service cloud.firestore {
       );
     }
 
-    // Histórico de rating ELO. Leitura pública; escrita só do SERVIDOR (ver
-    // "Rankings da plataforma", acima).
-    match /rating_history/{uid} {
-      allow read: if true;
-      allow write: if false;
-    }
+    // Histórico de rating ELO (`rating_history`): leitura pública e escrita só
+    // do SERVIDOR, na regra única de "Rankings da plataforma", acima.
 
     // Metas pessoais do jogador (id uid_goalId). Apenas o próprio dono.
     match /player_goals/{id} {

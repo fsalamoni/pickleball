@@ -67,6 +67,28 @@ export async function listNationalRanking() {
 }
 
 /**
+ * Ranking de UM esporte que não é pickleball (`sport_rankings`, gravado pelo
+ * servidor, docs/62 §5M), em ordem de posição. Uma igualdade só: sem índice
+ * composto, a ordem é feita aqui.
+ */
+export async function listSportRanking(sport) {
+  if (!db || !sport) return [];
+  const snap = await getDocs(query(collection(db, 'sport_rankings'), where('sport', '==', sport)));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (a.position || 0) - (b.position || 0));
+}
+
+/**
+ * As linhas de UMA pessoa nos rankings dos outros esportes (docs/62 §5M), uma
+ * por esporte em que ela jogou. Uma igualdade, sem índice composto.
+ */
+export async function listSportRankingsOf(uid) {
+  if (!db || !uid) return [];
+  const snap = await getDocs(query(collection(db, 'sport_rankings'), where('uid', '==', uid)));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+/**
  * Estado do recálculo no servidor (`platform_settings/ranking_worker`), ou null
  * quando ele nunca registrou passada. Leitura pública, como o resto de
  * `platform_settings`. Uma consulta que FALHA lança — quem chama distingue
@@ -145,6 +167,7 @@ export async function listFinishedEngineMatches() {
 
   // Dias de jogo (clube e atleta): `side_a_ids`/`side_b_ids` já são uids.
   clubEventGames.forEach((g) => {
+    if (!isDefaultSport(g)) return; // dia de jogo de outro esporte (docs/62 §5M)
     if (g.winner_side !== 'a' && g.winner_side !== 'b') return;
     const a = Array.isArray(g.side_a_ids) ? g.side_a_ids.filter(Boolean) : [];
     const b = Array.isArray(g.side_b_ids) ? g.side_b_ids.filter(Boolean) : [];

@@ -78,6 +78,12 @@ ganhou.
   de fora na conta, o rodapé diz "Inclui resultado declarado"
   (`docs/54-CARREIRA-DO-ATLETA.md` §4.7). Zero banco, como os outros.
 
+**Outro esporte** (docs/62 §5M): o troféu, o pódio e o cartão de uma
+categoria (ou liga) de outro esporte levam o esporte na frente do nome
+("Tênis · Simples"), por `withSportLabel` (`trophies/domain/trophies.js`).
+Pickleball fica como sempre. Nada é gravado: o esporte vem da modalidade ou
+da liga.
+
 ## 3. Parabenizar = kudo
 
 `CongratulateButton` dá um kudo `positive` (escopo `tournament` ou

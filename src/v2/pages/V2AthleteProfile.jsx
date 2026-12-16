@@ -21,6 +21,7 @@ import V2DuprEvolution from '@/v2/components/rating/V2DuprEvolution';
 import { useDuprMode } from '@/modules/rating/hooks/useDuprMode';
 import TrophyShelf from '@/v2/components/trophies/TrophyShelf';
 import AthleteSports from '@/v2/components/sports/AthleteSports';
+import SportStatsCard from '@/v2/components/rating/SportStatsCard';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { t, tn, fmtData } from '@/core/i18n';
@@ -196,6 +197,9 @@ export default function V2AthleteProfile() {
         <MiniStat icon={Medal} label={t('Pódios')} value={historicoFalhou ? '—' : stats.podiums} />
         <MiniStat icon={Trophy} label={t('Inscrições')} value={historicoFalhou ? '—' : stats.registrations} />
       </div>
+
+      {/* Os números nos outros esportes (docs/62 §5M): some com as flags desligadas. */}
+      <SportStatsCard uid={uid} sports={athlete.sports} />
 
       {coachResidentOn && coachProfile?.active && (
         <V2Surface className="mt-8 border-acid/40 bg-acid/5">

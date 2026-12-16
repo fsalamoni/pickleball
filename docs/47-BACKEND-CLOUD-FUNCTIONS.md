@@ -77,19 +77,20 @@ três rankings juntos**:
 | ELO / nacional | `player_ratings`, `rating_history` |
 | Rating 2.0–8.0 | `player_skill_ratings`, `skill_rating_history` |
 | Duplas | `doubles_rankings` |
+| Ranking de cada outro esporte (`docs/62` §5M) | `sport_rankings` (`functions/sportRankings.js`) |
 | Estado da passada | `platform_settings/global` (campo do último recálculo) e `platform_settings/ranking_worker` (lease + `last_result`) |
 
-Todas essas coleções têm `allow write: if false` no `firestore.rules`: **o
-servidor é o único escritor** (nem o admin da plataforma escreve pelo cliente).
+Nenhuma dessas coleções tem escrita concedida no `firestore.rules` (as de
+ranking são uma regra só, de leitura): **o servidor é o único escritor** (nem o admin da plataforma escreve pelo cliente).
 
 | Função | Gatilho / agenda | Dispara quando | Arquivo |
 |---|---|---|---|
 | `recomputeRankingOnTournamentChange` | `tournaments/{tournamentId}` (written) | muda a elegibilidade (`isEligible` antes ou depois) | `index.js` + `ranking.js` |
-| `recomputeRankingOnTournamentMatch` | `tournament_matches/{matchId}` (written) | `mudouResultado(antes, depois, CAMPOS_PARTIDA_TORNEIO)`; jogo com `sport` (modalidade de outro esporte, `docs/62` §5H) não dispara e `normalizeMatches` o pula | `platformRankings.js` |
+| `recomputeRankingOnTournamentMatch` | `tournament_matches/{matchId}` (written) | `mudouResultado(antes, depois, CAMPOS_PARTIDA_TORNEIO)`; o jogo com `sport` (modalidade de outro esporte) também dispara: as somas de pickleball o pulam e ele entra só no ranking do esporte dele (`docs/62` §5M) | `platformRankings.js` |
 | `recomputeRankingOnTournamentRegistration` | `tournament_registrations/{registrationId}` (written) | `mudouResultado(..., CAMPOS_INSCRICAO)` — trocar o uid por trás da inscrição muda de quem é o jogo | `platformRankings.js` |
 | `recomputeRankingOnClubEventGame` | `club_event_games/{gameId}` (written) | `mudouResultado(..., CAMPOS_JOGO_EVENTO)` — é por aqui que a **publicação do dia de jogo** chega ao ranking | `platformRankings.js` |
 | `recomputeRankingOnLeagueMatch` | `leagues/{leagueId}/matches/{matchId}` (written) | `leagueMatchChanged` — um lado é `done` e mudou um campo de resultado (`CAMPOS_JOGO_LIGA`, inclusive a escalação) | `index.js` + `leagueRanking.js` |
-| `recomputeRankingOnLeagueChange` | `leagues/{leagueId}` (written) | muda a elegibilidade (`isLeagueRankingEligible` antes ou depois: rascunho/cancelada ⇄ valendo) | `index.js` + `leagueRanking.js` |
+| `recomputeRankingOnLeagueChange` | `leagues/{leagueId}` (written) | muda a elegibilidade (`isLeagueRankingEligible` antes ou depois: rascunho/cancelada ⇄ valendo; a liga de outro esporte conta pelos mesmos status, para o ranking do esporte, `docs/62` §5M) | `index.js` + `leagueRanking.js` |
 | `recomputeRankingOnPolicyChange` | `platform_settings/ranking_policy` (written) | `regraDoWoMudou` — o admin trocou a regra do W.O. (docs/18 §12) | `index.js` + `platformRankings.js` |
 | `catchUpPlatformRankings` | agendada, `every 30 minutes` | compara a **impressão** da última passada com o banco; só recalcula se faltou | `rankingCatchUp.js` |
 

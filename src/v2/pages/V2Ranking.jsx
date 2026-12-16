@@ -19,6 +19,11 @@ import V2DuprOfficialRankingView from '@/v2/components/rating/V2DuprOfficialRank
 import { useDuprMode } from '@/modules/rating/hooks/useDuprMode';
 import { t } from '@/core/i18n';
 import WalkoverPolicyNote from '@/v2/components/rating/WalkoverPolicyNote';
+import SportRankingView from '@/v2/components/rating/SportRankingView';
+import { SportPicker } from '@/v2/components/sports/SportChips';
+import { useSports } from '@/core/lib/useSports';
+import { useSportFilter } from '@/core/lib/useActiveSport';
+import { DEFAULT_SPORT, isDefaultSport } from '@/core/domain/sports';
 
 function medalEmoji(position) {
   if (position === 1) return '🥇';
@@ -299,8 +304,17 @@ export default function V2Ranking() {
   // Com o DUPR oficial valendo para a pessoa, o rating próprio (Nacional e
   // 2.0–8.0) sai da tela: o ranking é o do DUPR (contrato de exclusividade).
   const { ownRatingOff } = useDuprMode();
+  // Cada esporte tem o seu ranking (docs/62 §5M); a tela abre no esporte ativo.
+  // Com um esporte só liberado, nada muda: nem o seletor aparece.
+  const { enabled } = useSports();
+  const [filtro, setFiltro] = useSportFilter();
+  const sport = enabled.includes(filtro) ? filtro : DEFAULT_SPORT;
+  const picker = enabled.length > 1 ? (
+    <SportPicker multiple={false} options={enabled} value={sport} onChange={setFiltro} label={t('Esporte do ranking')} className="mb-6" />
+  ) : null;
 
-  if (ownRatingOff) return <V2Page><V2DuprOfficialRankingView /></V2Page>;
+  if (!isDefaultSport({ sport })) return <V2Page>{picker}<SportRankingView sport={sport} /></V2Page>;
+  if (ownRatingOff) return <V2Page>{picker}<V2DuprOfficialRankingView /></V2Page>;
 
   // Aba controlada pela URL (?tab=dupr) — permite links diretos de outros locais.
   const tab = params.get('tab') === 'dupr' ? 'dupr' : 'national';
@@ -313,6 +327,7 @@ export default function V2Ranking() {
 
   return (
     <V2Page>
+      {picker}
       <div className="mb-6 overflow-x-auto">
         <div data-dica="ranking-abas" className="inline-flex gap-1.5 rounded-full border border-gray-100 bg-paper-pure p-1.5 shadow-sm">
           {TABS.map((t) => (

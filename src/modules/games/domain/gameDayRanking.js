@@ -19,6 +19,7 @@
  */
 
 import { gamePoints, gameSetList, hasSets } from './gameSets.js';
+import { sportField, sportOf } from '@/core/domain/sports.js';
 import {
   isGameDecided, winnerSideOf, inferKind,
   buildParticipantResolver, resolveSideUidsFromParticipants, resolveSlotUid,
@@ -139,6 +140,9 @@ export function buildGameDayMatch({ gameDay, gameId, game, participants, clubIds
       sets_a: setsA,
       sets_b: setsB,
       ...(porSets ? { set_scores: gameSetList(game) } : {}),
+      // Cópia do esporte do dia (pickleball não grava nada): é por ela que as
+      // somas de pickleball pulam o jogo e o ranking do esporte o pega (docs/62 §5M).
+      ...sportField(sportOf(gameDay)),
       winner_side: winner,
       status: 'finished',
       result_recorded_at: game.updated_at || game.created_at || new Date().toISOString(),

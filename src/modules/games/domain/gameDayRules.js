@@ -23,7 +23,6 @@
  * organiza" só interessa a quem pode organizar.
  */
 
-import { isDefaultSport } from '@/core/domain/sports';
 import { scoringOf, scoringSummary, unitWord } from '@/core/domain/sportScoring';
 import {
   GAME_DAY_FORMAT,
@@ -126,16 +125,9 @@ export function describeGameDayRules(gameDay, ctx = {}) {
   }
 
   // ------------------------------------------------------ ranking da casa
-  // Os esportes não se misturam no ranking (docs/62): enquanto o ranking de
-  // cada esporte não existe, só o dia de pickleball vai ao da plataforma.
-  if (temPlacar && !isDefaultSport(gameDay)) {
-    add(
-      'ranking',
-      tk('Ranking da plataforma'),
-      t('Só o ranking do dia'),
-      t('Por enquanto, só os dias de jogo de pickleball vão para o ranking da plataforma. O ranking do dia vale normalmente.'),
-    );
-  } else if (temPlacar) {
+  // Dia de outro esporte vai para o ranking DELE, separado do pickleball
+  // (docs/62 §5M): a regra de publicar é a mesma.
+  if (temPlacar) {
     const publicado = Boolean(gameDay.publish_to_ranking);
     add(
       'ranking',

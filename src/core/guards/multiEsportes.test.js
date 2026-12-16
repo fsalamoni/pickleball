@@ -98,15 +98,21 @@ describe('esportes e nível por esporte da PESSOA (etapa 3, docs/62 §5B)', () =
 });
 
 describe('dia de jogo com esporte (etapa 4, docs/62 §5C)', () => {
-  // Os esportes não se misturam no ranking: enquanto o ranking de cada esporte
-  // não existe, tudo o que SOMA jogos de dia de jogo é só do pickleball. Quem
-  // tirar um destes filtros põe jogo de beach tennis no rating de pickleball.
+  // Os esportes não se misturam no ranking. Desde a etapa 7 (docs/62 §5M) o dia
+  // de outro esporte é publicado no ranking DELE: o espelho leva a cópia do
+  // esporte, e tudo o que SOMA jogos de dia de jogo para o pickleball a pula.
+  // Quem tirar um destes filtros põe jogo de beach tennis no rating de pickleball.
   const SO_PICKLEBALL = [
-    ['src/modules/games/services/gameDayService.js', /async function publishGameDayToRanking[\s\S]{0,400}?isDefaultSport\(gameDay\)/],
+    ['src/modules/games/domain/gameDayRanking.js', /\.\.\.sportField\(sportOf\(gameDay\)\)/],
+    ['src/modules/games/services/gameDayService.js', /async function listPublishedGameDayGamesFor[\s\S]*?isDefaultSport\(m\)/],
     ['src/modules/games/services/gameDayService.js', /async function getMyGameDayGames[\s\S]*?isDefaultSport\(/],
+    ['src/modules/rating/services/ratingService.js', /clubEventGames\.forEach\(\(g\) => \{\s*if \(!isDefaultSport\(g\)\) return;/],
+    ['src/modules/rating/domain/duprMatchExport.js', /clubEventMatches\.forEach\(\(m, idx\) => \{\s*if \(!isDefaultSport\(m\)\) return;/],
+    ['src/modules/rating/domain/gameLog.js', /clubEventMatches\.forEach\(\(m\) => \{\s*if \(m\.sport\) return;/],
+    ['functions/duprSubmissions.js', /clubEventMatches\.forEach\(\(m\) => \{\s*if \(m\.sport\) return;/],
+    ['functions/clubRanking.js', /function normalizeClubEventGame[\s\S]{0,200}?if \(g\.sport\) return null;/],
     ['src/modules/arenas/hooks/useHouseRanking.js', /isDefaultSport/],
     ['src/modules/training/services/recentPlayService.js', /isDefaultSport/],
-    ['src/v2/components/games/AthleteGameDayOrganizer.jsx', /isDefaultSport\(props\.gameDay\)/],
     ['src/v2/components/games/GameDayLineControlCard.jsx', /isDefaultSport\(gameDay\)/],
     ['src/v2/components/games/GameDaySettingsCard.jsx', /isDefaultSport\(gameDay\) && \(\s*<DuprSubmitChoice/],
   ];
@@ -233,8 +239,12 @@ describe('modalidade de torneio com esporte (etapa 6, docs/62 §5H)', () => {
   });
 
   it('⭐ as somas de pickleball do servidor pulam o jogo de outro esporte', () => {
-    ['platformRankings', 'ranking', 'clubRanking', 'duprSubmissions', 'index']
+    ['ranking', 'clubRanking', 'duprSubmissions', 'index']
       .forEach((n) => expect(semComentarios(ler(`functions/${n}.js`)), n).toMatch(/\.sport\) return;/));
+    // O recálculo da plataforma separa por esporte (§5M): cada passada só soma
+    // os jogos do esporte dela, nas duas fontes (torneio e dia de jogo).
+    const pr = semComentarios(ler('functions/platformRankings.js'));
+    expect(pr.match(/if \(!doEsporte\(m\)\) return;/g) || []).toHaveLength(2);
   });
 
   it('as somas de pickleball do aplicativo também', () => {
