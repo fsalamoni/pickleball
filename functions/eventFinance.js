@@ -13,7 +13,9 @@
 const P = require('./eventFinancePolicy.js');
 const A = require('./federationAccountsPolicy.js');
 const ac = require('./federationAcervo.js');
-const { resolveTarget, organizerUids } = require('./eventTargets.js');
+const { resolveTarget, organizerUids, FINANCE_KINDS } = require('./eventTargets.js');
+const B = require('./tournamentBagPolicy.js');
+const bag = require('./tournamentBag.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 
@@ -28,9 +30,12 @@ const MOTIVO_MIN = 3;
 const falha = (code, msg) => { throw new FederationError(code, msg); };
 const texto = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
 
-async function flagLigada(ctx) {
+/** O torneio (a sacola, docs/64) tem a flag própria; evento e dia de jogo, a do financeiro do evento. */
+const flagDo = (kind) => (kind === 'tournament' ? 'tournament_bag' : 'event_finance');
+
+async function flagLigada(ctx, kind) {
   const s = await ctx.db.collection('platform_settings').doc('global').get();
-  return Boolean(s.exists && (s.data().feature_flags || {}).event_finance === true);
+  return Boolean(s.exists && (s.data().feature_flags || {})[flagDo(kind)] === true);
 }
 
 async function nomeDe(ctx, uid) {
@@ -56,22 +61,42 @@ function auditoria(ctx, batch, actor, action, details) {
   });
 }
 
-const linkDoFinanceiro = (alvo) => (alvo.kind === 'club_event' ? `${alvo.link}?aba=financeiro` : alvo.link);
+const linkDoFinanceiro = (alvo) => {
+  if (alvo.kind === 'club_event') return `${alvo.link}?aba=financeiro`;
+  // A sacola do atleta mora na página do torneio (`?sacola=1` rola até ela).
+  if (alvo.kind === 'tournament') return `${alvo.link}?sacola=1`;
+  return alvo.link;
+};
+/** Para quem organiza: no torneio, a aba Financeiro da gestão. */
+const linkDaOrganizacao = (alvo) => (alvo.kind === 'tournament' ? `${alvo.link}/gerenciar?secao=financeiro` : linkDoFinanceiro(alvo));
 
 async function lerAjustes(ctx, alvo) {
   const s = await ctx.db.collection(SETTINGS).doc(alvo.key).get();
-  if (!s.exists) {
-    return {
+  const cfg = !s.exists
+    ? {
       enabled: false, categories: [], extras: [], treasurers: [], transparency: 'staff', pay_by_ms: null, pix_key: '', receiver_name: '', city: '', instructions: '',
-      closing: null, closing_history: [], split: null,
-    };
-  }
-  const raw = s.data();
-  const r = P.normalizeFinance({ ...raw, enabled: false });
-  // O fechamento e o rateio moram no mesmo documento, fora dos ajustes que quem organiza edita.
+      pay_link_url: '', pay_link_label: '', closing: null, closing_history: [], split: null,
+    }
+    : (() => {
+      const raw = s.data();
+      const r = P.normalizeFinance({ ...raw, enabled: false });
+      // O fechamento e o rateio moram no mesmo documento, fora dos ajustes que quem organiza edita.
+      return {
+        ...r.settings, enabled: raw.enabled === true, pricing: raw.pricing || null,
+        closing: raw.closing || null, closing_history: Array.isArray(raw.closing_history) ? raw.closing_history : [], split: raw.split || null,
+      };
+    })();
+  if (alvo.kind !== 'tournament') return cfg;
+  // O torneio: o Pix, as instruções e o prazo de sempre (aba Geral) valem enquanto o financeiro não disser outro.
+  const t = alvo.doc || {};
   return {
-    ...r.settings, enabled: raw.enabled === true,
-    closing: raw.closing || null, closing_history: Array.isArray(raw.closing_history) ? raw.closing_history : [], split: raw.split || null,
+    ...cfg,
+    pricing: B.normalizePricing(cfg.pricing || {}).pricing || B.normalizePricing({}).pricing,
+    pix_key: cfg.pix_key || texto(t.payment_pix_key, 77),
+    receiver_name: cfg.receiver_name || texto(t.payment_pix_name, 25),
+    city: cfg.city || texto(t.payment_pix_city, 15),
+    instructions: cfg.instructions || String(t.payment_instructions || '').trim().slice(0, 500),
+    pay_by_ms: cfg.pay_by_ms || (Number(t.payment_deadline_ms) > 0 ? Number(t.payment_deadline_ms) : null),
   };
 }
 
@@ -82,8 +107,8 @@ function exigeAberto(cfg) {
 
 async function contexto(ctx, actor, data) {
   if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
-  if (!(await flagLigada(ctx))) falha('failed-precondition', 'O financeiro de eventos não está disponível.');
-  const alvo = await resolveTarget(ctx, actor, { kind: data.kind, id: data.id });
+  if (!(await flagLigada(ctx, data.kind))) falha('failed-precondition', 'O financeiro não está disponível.');
+  const alvo = await resolveTarget(ctx, actor, { kind: data.kind, id: data.id }, FINANCE_KINDS);
   const cfg = await lerAjustes(ctx, alvo);
   const staff = alvo.canModerate || cfg.treasurers.includes(actor.uid);
   if (!alvo.canSee && !staff) falha('permission-denied', 'Você não tem acesso a este evento.');
@@ -113,7 +138,7 @@ function paraTela(d, cfg, now) {
     adjust_reason: d.adjust_reason || '',
     split_cents: d.split_cents || 0,
     payments: (d.payments || []).map((p) => ({
-      id: p.id, amount_cents: p.amount_cents, method: p.method, note: p.note || '', at_ms: p.at_ms, by_name: p.by_name || '',
+      id: p.id, kind: p.kind === 'refund' ? 'refund' : 'payment', amount_cents: p.amount_cents, method: p.method, note: p.note || '', at_ms: p.at_ms, by_name: p.by_name || '',
       reverted_ms: p.reverted_ms || null, reverted_reason: p.reverted_reason || '',
       edits: (Array.isArray(p.edits) ? p.edits : []).map((x) => ({ at_ms: x.at_ms || 0, by_name: x.by_name || '', reason: x.reason || '', before: x.before || {} })),
     })),
@@ -126,6 +151,7 @@ function paraTela(d, cfg, now) {
     amount_cents: P.dueAmount(d),
     paid_cents: P.paidCents(d),
     balance_cents: P.dueBalance(d),
+    credit_cents: P.dueCredit(d),
     overdue: P.dueOverdue(d, cfg, now),
     created_ms: d.created_ms || 0,
   };
@@ -219,6 +245,8 @@ async function get(ctx, actor, data, { alvo, cfg, staff }) {
   const publico = {
     enabled: cfg.enabled, pix_key: cfg.pix_key, receiver_name: cfg.receiver_name || texto(alvo.title, 25), city: cfg.city,
     instructions: cfg.instructions, categories: cfg.categories, extras: cfg.extras, pay_by_ms: cfg.pay_by_ms, transparency: cfg.transparency,
+    pay_link_url: cfg.pay_link_url || '', pay_link_label: cfg.pay_link_label || '',
+    ...(alvo.kind === 'tournament' ? { pricing: cfg.pricing } : {}),
   };
   if (!staff) {
     if (cfg.transparency !== 'participants') return { ...base, settings: publico };
@@ -267,27 +295,51 @@ function fechamentoPublico(c) {
   return Object.fromEntries(campos.map((k) => [k, c[k] == null ? null : c[k]]));
 }
 
-async function save(ctx, actor, data, { alvo }) {
+async function save(ctx, actor, data, { alvo, cfg }) {
   if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento configura o financeiro.');
-  const r = P.normalizeFinance(data.settings || {});
+  const torneio = alvo.kind === 'tournament';
+  const r = P.normalizeFinance(data.settings || {}, { noCategories: torneio });
   if (r.error) falha('invalid-argument', r.error);
+  let pricing = null;
+  if (torneio) {
+    const pr = B.normalizePricing((data.settings || {}).pricing || {});
+    if (pr.error) falha('invalid-argument', pr.error);
+    pricing = pr.pricing;
+    // A tabela só BAIXA depois que há inscrições (decisão do dono, docs/64 §4): ninguém passa a dever mais.
+    if (r.settings.enabled) {
+      const prev = await bag.sincronizar(ctx, alvo.id, { dryRun: true, raw: { ...r.settings, pricing } });
+      const sobem = (prev.changes || []).filter((c) => c.after_cents > c.before_cents);
+      if (sobem.length && cfg.enabled) {
+        falha('failed-precondition', `Com essa mudança ${sobem.length} atleta(s) passariam a pagar mais. Depois das inscrições, a tabela só pode baixar.`);
+      }
+    }
+  }
   const batch = ctx.db.batch();
   // `merge`: o fechamento e o rateio, no mesmo documento, não são apagados por salvar os ajustes.
   batch.set(ctx.db.collection(SETTINGS).doc(alvo.key), {
-    ...r.settings, target_kind: alvo.kind, target_id: alvo.id, updated_ms: ctx.now, updated_by: actor.uid,
+    ...r.settings, ...(torneio ? { pricing } : {}), target_kind: alvo.kind, target_id: alvo.id, updated_ms: ctx.now, updated_by: actor.uid,
   }, { merge: true });
   // O sinal público no documento do evento: a tela mostra a aba sem chamar o servidor.
-  const col = alvo.kind === 'club_event' ? 'club_events' : 'game_days';
-  batch.set(ctx.db.collection(col).doc(alvo.id), { finance_on: r.settings.enabled }, { merge: true });
+  if (torneio) {
+    // No torneio, a régua inteira: a tela de inscrição mostra a prévia ("esta será a sua 2ª") sem chamar o servidor.
+    batch.set(ctx.db.collection('tournaments').doc(alvo.id), {
+      bag: { on: r.settings.enabled, mode: pricing.mode, tiers: pricing.tiers, max_per_athlete: pricing.max_per_athlete, refund: pricing.refund, no_refund_after_ms: pricing.no_refund_after_ms, modality_kinds: pricing.modality_kinds },
+    }, { merge: true });
+  } else {
+    const col = alvo.kind === 'club_event' ? 'club_events' : 'game_days';
+    batch.set(ctx.db.collection(col).doc(alvo.id), { finance_on: r.settings.enabled }, { merge: true });
+  }
   auditoria(ctx, batch, actor, 'event_finance_saved', {
     target: alvo.key, enabled: r.settings.enabled, categories: r.settings.categories.length, extras: r.settings.extras.length, treasurers: r.settings.treasurers.length,
   });
   await batch.commit();
-  return { ok: true, settings: r.settings };
+  if (torneio && r.settings.enabled) await bag.sincronizar(ctx, alvo.id);
+  return { ok: true, settings: { ...r.settings, ...(torneio ? { pricing } : {}) } };
 }
 
 /** Quem participa escolhe a PRÓPRIA participação (categorias e extras). */
 async function choose(ctx, actor, data, { alvo, cfg }) {
+  if (alvo.kind === 'tournament') falha('failed-precondition', 'No torneio, a sacola sai das suas inscrições.');
   if (!cfg.enabled) falha('failed-precondition', 'Este evento não usa o financeiro.');
   exigeAberto(cfg);
   if (!alvo.participates) falha('permission-denied', 'Só quem participa do evento escolhe a participação.');
@@ -332,7 +384,7 @@ async function declare(ctx, actor, data, { alvo, cfg }) {
     (await staffUids(ctx, alvo, cfg)).filter((u) => u !== actor.uid).forEach((u) => aviso(ctx, batch, u, {
       title: tx('Pagamento informado no evento "{evento}"', { evento: alvo.title }),
       message: tx('{nome} informou que pagou. Confira e confirme no financeiro do evento.', { nome: due.payer_name || 'Alguém' }),
-      link: linkDoFinanceiro(alvo),
+      link: linkDaOrganizacao(alvo),
     }));
   }
   await batch.commit();
@@ -375,6 +427,7 @@ const motivo = (v) => {
 async function staffSet(ctx, actor, data, { alvo, cfg, staff }) {
   exigeStaff(staff);
   exigeAberto(cfg);
+  if (alvo.kind === 'tournament') return ajusteDoTorneio(ctx, actor, data, { alvo, cfg });
   const sel = P.normalizeSelection(cfg, data);
   if (sel.error) falha('invalid-argument', sel.error);
   const ajuste = Math.trunc(Number(data.adjust_cents) || 0);
@@ -416,6 +469,24 @@ async function staffSet(ctx, actor, data, { alvo, cfg, staff }) {
   return { ok: true, due: paraTela({ id: ref.id, ...d }, cfg, ctx.now) };
 }
 
+/**
+ * No torneio as linhas saem das inscrições (`tournamentBag.js`): a organização
+ * só AJUSTA o valor (desconto negativo, acréscimo positivo), com motivo.
+ */
+async function ajusteDoTorneio(ctx, actor, data, { alvo, cfg }) {
+  const { ref, due } = await lerDue(ctx, alvo, data.dueId);
+  const ajuste = Math.trunc(Number(data.adjust_cents) || 0);
+  if (Math.abs(ajuste) > P.PRICE_MAX_CENTS) falha('invalid-argument', 'Ajuste inválido.');
+  const razao = ajuste ? motivo(data.adjust_reason) : '';
+  const { id: _id, ...resto } = due;
+  const d = comDerivados({ ...resto, adjust_cents: ajuste, adjust_reason: razao, updated_ms: ctx.now });
+  const batch = ctx.db.batch();
+  batch.set(ref, d);
+  auditoria(ctx, batch, actor, 'event_finance_due_set', { target: alvo.key, due_id: ref.id, amount_cents: d.amount_cents, adjust_cents: ajuste });
+  await batch.commit();
+  return { ok: true, due: paraTela({ id: ref.id, ...d }, cfg, ctx.now) };
+}
+
 /** Registra um pagamento recebido (Pix, dinheiro, cartão, transferência; parcial vale). */
 async function pay(ctx, actor, data, { alvo, cfg, staff }) {
   exigeStaff(staff);
@@ -435,7 +506,7 @@ async function pay(ctx, actor, data, { alvo, cfg, staff }) {
   batch.set(ref, d);
   auditoria(ctx, batch, actor, 'event_finance_payment', { target: alvo.key, due_id: due.id, amount_cents: valor, method: data.method });
   if (due.payer_uid && due.payer_uid !== actor.uid) {
-    aviso(ctx, batch, due.payer_uid, d.status === P.DUE_STATUS.PAID
+    aviso(ctx, batch, due.payer_uid, [P.DUE_STATUS.PAID, P.DUE_STATUS.CREDIT].includes(d.status)
       ? { title: tx('Pagamento confirmado: {evento}', { evento: alvo.title }), message: tx('A organização confirmou o seu pagamento. Obrigado!'), link: linkDoFinanceiro(alvo) }
       : { title: tx('Pagamento recebido em parte: {evento}', { evento: alvo.title }), message: tx('A organização registrou parte do pagamento. Veja quanto falta no financeiro do evento.'), link: linkDoFinanceiro(alvo) });
   }
@@ -511,6 +582,7 @@ async function payEdit(ctx, actor, data, { alvo, cfg, staff }) {
 async function marcar(ctx, actor, data, { alvo, cfg, staff }, acao) {
   exigeStaff(staff);
   exigeAberto(cfg);
+  if (acao === 'cancel' && alvo.kind === 'tournament') falha('failed-precondition', 'No torneio, cancele a inscrição na aba Inscrições: a sacola acompanha.');
   const { ref, due } = await lerDue(ctx, alvo, data.dueId);
   const { id: _id, ...resto } = due;
   let patch;
@@ -533,6 +605,39 @@ async function marcar(ctx, actor, data, { alvo, cfg, staff }, acao) {
   const batch = ctx.db.batch();
   batch.set(ref, d);
   auditoria(ctx, batch, actor, `event_finance_due_${acao}`, { target: alvo.key, due_id: due.id, reason: patch.waived_reason || patch.cancelled_reason || '' });
+  await batch.commit();
+  return { ok: true, due: paraTela({ id: ref.id, ...d }, cfg, ctx.now) };
+}
+
+/**
+ * DEVOLVER o que foi pago a mais (valor baixou, inscrição cancelada): um
+ * pagamento com `kind: 'refund'`, que DESCONTA do recebido. Nunca mais que o
+ * crédito; estorna como qualquer pagamento (por engano).
+ */
+async function refund(ctx, actor, data, { alvo, cfg, staff }) {
+  exigeStaff(staff);
+  exigeAberto(cfg);
+  const { ref, due } = await lerDue(ctx, alvo, data.dueId);
+  const credito = P.dueCredit(due);
+  const valor = Math.trunc(Number(data.amount_cents));
+  if (!(valor > 0 && valor <= credito)) falha('invalid-argument', credito ? `Devolva até ${reais(credito)}.` : 'Não há valor a devolver nesta participação.');
+  if (!P.PAY_METHODS.includes(data.method)) falha('invalid-argument', 'Forma de devolução inválida.');
+  const devolucao = {
+    id: `r${ctx.now.toString(36)}${Math.random().toString(36).slice(2, 6)}`, kind: 'refund', amount_cents: valor, method: data.method,
+    note: texto(data.note, 200), at_ms: ctx.now, by: actor.uid, by_name: await nomeDe(ctx, actor.uid),
+  };
+  const { id: _id, ...resto } = due;
+  const d = comDerivados({ ...resto, payments: [...(due.payments || []), devolucao], updated_ms: ctx.now });
+  const batch = ctx.db.batch();
+  batch.set(ref, d);
+  auditoria(ctx, batch, actor, 'event_finance_refund', { target: alvo.key, due_id: due.id, amount_cents: valor, method: data.method });
+  if (due.payer_uid && due.payer_uid !== actor.uid) {
+    aviso(ctx, batch, due.payer_uid, {
+      title: tx('Devolução registrada: {evento}', { evento: alvo.title }),
+      message: tx('A organização registrou a devolução de {valor} para você.', { valor: reais(valor) }),
+      link: linkDoFinanceiro(alvo),
+    });
+  }
   await batch.commit();
   return { ok: true, due: paraTela({ id: ref.id, ...d }, cfg, ctx.now) };
 }
@@ -826,13 +931,16 @@ async function mine(ctx, actor) {
  */
 async function pending(ctx, actor) {
   if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
-  if (!(await flagLigada(ctx))) return { ok: true, items: [] };
+  const g = await ctx.db.collection('platform_settings').doc('global').get();
+  const flags = g.exists ? (g.data().feature_flags || {}) : {};
+  const ligado = (kind) => flags[flagDo(kind)] === true;
+  if (!ligado('club_event') && !ligado('tournament')) return { ok: true, items: [] };
   const s = await ctx.db.collection(DUES).where('payer_uid', '==', actor.uid).get();
   const porAlvo = new Map();
   for (const x of s.docs) {
     const d = x.data();
     const falta = P.dueBalance(d);
-    if (!falta || d.declared_ms || !d.target_key || !d.target_id) continue;
+    if (!falta || d.declared_ms || !d.target_key || !d.target_id || !ligado(d.target_kind)) continue;
     const atual = porAlvo.get(d.target_key) || { key: d.target_key, kind: d.target_kind, id: d.target_id, balance_cents: 0 };
     atual.balance_cents += falta;
     porAlvo.set(d.target_key, atual);
@@ -840,24 +948,25 @@ async function pending(ctx, actor) {
   const alvos = [...porAlvo.values()].slice(0, 20);
   const items = await Promise.all(alvos.map(async (a) => {
     const evento = a.kind === 'club_event';
+    const torneio = a.kind === 'tournament';
     const [cfg, doc] = await Promise.all([
       ctx.db.collection(SETTINGS).doc(a.key).get(),
-      ctx.db.collection(evento ? 'club_events' : 'game_days').doc(a.id).get(),
+      ctx.db.collection(evento ? 'club_events' : torneio ? 'tournaments' : 'game_days').doc(a.id).get(),
     ]);
     if (!cfg.exists || cfg.data().enabled !== true || !doc.exists) return null;
     const e = doc.data();
     if (evento && !e.club_id) return null;
     return {
       key: a.key, kind: a.kind, id: a.id, title: texto(e.title || e.name || '', 120), balance_cents: a.balance_cents,
-      pay_by_ms: cfg.data().pay_by_ms || null,
-      link: evento ? `/clubes/${e.club_id}/eventos/${a.id}?aba=financeiro` : `/dia-de-jogo/${a.id}`,
+      pay_by_ms: cfg.data().pay_by_ms || (torneio && Number(e.payment_deadline_ms) > 0 ? Number(e.payment_deadline_ms) : null),
+      link: evento ? `/clubes/${e.club_id}/eventos/${a.id}?aba=financeiro` : torneio ? `/torneios/${a.id}?sacola=1` : `/dia-de-jogo/${a.id}`,
     };
   }));
   return { ok: true, items: items.filter(Boolean).sort((x, y) => (x.pay_by_ms || Infinity) - (y.pay_by_ms || Infinity)) };
 }
 
 const ACOES = {
-  get, save, choose, declare, proof, pay, revert,
+  get, save, choose, declare, proof, pay, revert, refund,
   staff_set: staffSet,
   waive: (ctx, actor, data, c) => marcar(ctx, actor, data, c, 'waive'),
   cancel: (ctx, actor, data, c) => marcar(ctx, actor, data, c, 'cancel'),
@@ -881,8 +990,13 @@ async function finance(ctx, actor, data = {}) {
   const fn = Object.hasOwn(ACOES, data.action) ? ACOES[data.action] : undefined;
   if (!fn) falha('invalid-argument', 'Ação desconhecida.');
   const c = await contexto(ctx, actor, data);
-  return fn(ctx, actor, data, c);
+  const out = await fn(ctx, actor, data, c);
+  // No torneio, o que muda o pago muda a situação das inscrições (paga ⇒ confirmada).
+  if (c.alvo.kind === 'tournament' && ACERTA_INSCRICOES.has(data.action)) await bag.sincronizar(ctx, c.alvo.id);
+  return out;
 }
+
+const ACERTA_INSCRICOES = new Set(['pay', 'revert', 'refund', 'pay_edit', 'staff_set', 'waive', 'reopen', 'split_apply', 'split_clear']);
 
 /** O evento ou o dia foi APAGADO: os ajustes, as participações, os lançamentos e os anexos vão junto. */
 async function cleanupFinance(ctx, key) {

@@ -43,6 +43,10 @@ const GENDER_OPTIONS = [
 ];
 import { evaluateRegistrationEligibility, athleteAllowedByGender, genderRegistrationErrors } from '@/modules/tournament/domain/eligibility';
 import { t, tk } from '@/core/i18n';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { bagOf } from '@/modules/tournament/domain/bag';
+import BagRegistrationPreview from '@/v2/components/tournament/bag/BagRegistrationPreview';
 
 /**
  * Dialog reutilizável de inscrição em uma modalidade.
@@ -64,6 +68,8 @@ export default function ModalityRegistrationDialog({
   const paymentOn = true;
   const partnerInvitesOn = true;
   const createMutation = useCreateRegistration();
+  // Sacola ligada (docs/64): o valor sai da sacola e o pagamento é um só, lá.
+  const sacola = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) ? bagOf(tournament) : null;
   // Etapa de pagamento (flag payment_instructions): guarda o id da inscrição
   // recém-criada para exibir as instruções PIX sem fechar o dialog.
   const [paymentRegId, setPaymentRegId] = useState(null);
@@ -238,6 +244,7 @@ export default function ModalityRegistrationDialog({
   const blocked = (!isAdmin && eligibility.errors.length > 0) || (filiacao.required && filiacao.ok !== true);
   const pixReady = paymentOn
     && !isAdmin
+    && !sacola
     && (modality.entry_fee_cents || 0) > 0
     && tournamentHasPixConfig(tournament);
 
@@ -541,7 +548,10 @@ export default function ModalityRegistrationDialog({
               )}
             </>
           )}
-          {modality.entry_fee_cents > 0 && (
+          {sacola && !isAdmin && !asWaitlist && (
+            <BagRegistrationPreview tournament={tournament} modality={modality} pricing={sacola} isDoubles={modality.format === MODALITY_FORMAT.DOUBLES} />
+          )}
+          {!sacola && modality.entry_fee_cents > 0 && (
             <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
               {pixReady
                 ? t('Taxa: {entry_fee_cents} — as instruções de pagamento (PIX) aparecem após confirmar a inscrição.', { entry_fee_cents: formatBrlCents(modality.entry_fee_cents) })

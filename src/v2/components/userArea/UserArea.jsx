@@ -101,7 +101,8 @@ export default function UserArea() {
   // Clubes-associação (flag `club_association`): só consulta quem é membro de algum clube (uma chamada ao servidor para todos).
   const clubAssocOn = Boolean(flags?.[FEATURE_FLAG.CLUB_ASSOCIATION]);
   // Financeiro do evento: o que falta pagar (o servidor responde; sem a flag, nada consulta).
-  const eventFinanceOn = Boolean(flags?.[FEATURE_FLAG.EVENT_FINANCE]);
+  // O mesmo "pending" traz a sacola do torneio (docs/64).
+  const eventFinanceOn = Boolean(flags?.[FEATURE_FLAG.EVENT_FINANCE] || flags?.[FEATURE_FLAG.TOURNAMENT_BAG]);
   const eventDuesQ = useMyEventDues({ enabled: eventFinanceOn });
   const clubAssocQ = useMyClubAssociations({ enabled: clubAssocOn && clubsQ.isSuccess && (clubsQ.data || []).length > 0 });
   const fedMembersQ = useMyMemberships({ enabled: federacoesOn });
