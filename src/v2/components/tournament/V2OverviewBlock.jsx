@@ -47,6 +47,9 @@ import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat'
 import { finderStatsFrom } from '@/modules/tournament/domain/modalityFinder';
 import { useRespondPartnerInvite, useSelfCheckIn } from '@/modules/tournament/hooks/useTournament';
 import { toast } from 'sonner';
+import { bagOf, modalityKind, tiersText } from '@/modules/tournament/domain/bag';
+import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
+import { rolarAte } from '@/v2/ui/rolarAte';
 import { V2Badge, V2Button, V2ErrorState, V2Surface } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
 import { isPaymentOpen, registrationBlockReason } from '@/modules/tournament/domain/registrationWindow';
@@ -318,6 +321,9 @@ function ModalityCard({ modality, confirmed, tournament, currentUserId, allRegis
   const paymentOn = true;
   const respondMutation = useRespondPartnerInvite();
   const [payOpen, setPayOpen] = useState(false);
+  // Com a sacola ligada (docs/64) o pagamento é um só, na sacola do torneio.
+  const sacola = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) ? bagOf(tournament) : null;
+  const tipoNaSacola = sacola?.mode === 'count' && !modality.team_config ? modalityKind(sacola, modality.id) : null;
   // Convite de dupla endereçado a mim, ainda pendente (flag partner_invites).
   const inviteForMe = partnerInvitesOn
     ? modalityRegs.find((r) => canRespondToPartnerInvite(r, currentUserId)) || null
@@ -331,6 +337,7 @@ function ModalityCard({ modality, confirmed, tournament, currentUserId, allRegis
     paymentOn
     && tournamentHasPixConfig(tournament)
     && myRegistration
+    && !sacola
     && myRegistration.status === REGISTRATION_STATUS.PENDING_PAYMENT
     // O pagamento fica à vista da abertura até o prazo para pagamento.
     && isPaymentOpen(tournament)
@@ -450,7 +457,9 @@ function ModalityCard({ modality, confirmed, tournament, currentUserId, allRegis
           <div className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Inscrição')}</div>
           <div className="mt-2 flex items-center gap-2 text-sm font-medium text-ink">
             <Wallet className="h-4 w-4 text-ink" />
-            {fee > 0 ? formatBRL(fee) : t('Gratuita')}
+            {tipoNaSacola === 'count'
+              ? t('Pela tabela: {tabela}', { tabela: tiersText(sacola.tiers, formatBrlCents) })
+              : tipoNaSacola === 'free' || !(fee > 0) ? t('Gratuita') : formatBRL(fee)}
           </div>
           <p className="mt-3 text-xs leading-5 text-gray-500">
             {pendingRegistrations > 0
@@ -485,6 +494,12 @@ function ModalityCard({ modality, confirmed, tournament, currentUserId, allRegis
           )}
 
           <div className="flex flex-wrap items-center gap-2">
+            {alreadyRegistered && sacola && (
+              <V2Button size="sm" variant="secondary" onClick={() => rolarAte(document.getElementById('torneio-sacola'))}>
+                <Wallet className="h-4 w-4" />
+                {t('Ver sacola')}
+              </V2Button>
+            )}
             {alreadyRegistered && canPayOwn && (
               <V2Button size="sm" variant="secondary" onClick={() => setPayOpen(true)}>
                 <Wallet className="h-4 w-4" />

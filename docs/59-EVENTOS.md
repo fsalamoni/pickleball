@@ -437,6 +437,11 @@ O que a categoria decide:
 
 ## 6. Financeiro (flag `event_finance`, default OFF)
 
+> O mesmo financeiro é a **sacola de inscrições do torneio** (alvo
+> `tournament`, flag `tournament_bag`): ver docs/64. Lá não há categorias nem
+> extras (as linhas saem das inscrições) e o link de pagamento
+> (`pay_link_url`) vale para todo alvo.
+
 Vale no **evento de clube** (aba **Financeiro**, `?aba=financeiro`) e no **dia
 de jogo do atleta** (cartão **Financeiro** do `GameDayModule`, recolhido). O
 dia de um evento de clube usa o financeiro do evento; dia de arena e jogo

@@ -376,6 +376,18 @@ Ver `docs/61-SUGESTAO-E-EXCECOES.md`.
   resultados recentes). Colunas da tabela por `standingsWords`, a linha da
   fase por `phaseScoringLine`.
 
+## Sacola de inscrições (flag `tournament_bag`, docs/64)
+
+`domain/bag.js` é a cópia da régua do servidor (`functions/tournamentBagPolicy.js`,
+paridade em `functions/tournamentBag.test.js`): `bagOf(tournament)` lê o espelho
+`tournaments.bag`, `tierLabel`/`tiersText` escrevem a tabela, e
+`previewNewRegistration`/`previewCancel` são só PRÉVIAS para a tela. O preço de
+verdade, a cobertura e a situação das inscrições são do servidor
+(`tournamentBagSync`). Com a sacola ligada, `registrationCosts` (em
+`services/registrationService.js`) decide se a inscrição nova nasce
+`pending_payment`. Telas em `src/v2/components/tournament/bag/`; a aba Financeiro
+do console é o `EventFinancePanel` dos eventos com o alvo `tournament`.
+
 ## Descrição formatada (docs/26 §20)
 
 A descrição do torneio e as observações da modalidade são Markdown, escritas

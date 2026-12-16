@@ -21,6 +21,7 @@ import {
 } from '@/modules/tournament/domain/constants';
 import V2TournamentAdminPanel from '@/v2/components/tournament/V2TournamentAdminPanel';
 import { V2TournamentOverview } from '@/v2/components/tournament/V2OverviewBlock';
+import TournamentBagCard from '@/v2/components/tournament/bag/TournamentBagCard';
 import { V2TournamentMatches } from '@/v2/components/tournament/V2MatchesBlock';
 import { V2TournamentRanking } from '@/v2/components/tournament/V2RankingBlock';
 import { V2TournamentGallery } from '@/v2/components/tournament/V2Gallery';
@@ -312,6 +313,7 @@ export default function V2Tournament() {
       <CompetitionTabs tabs={tabs} active={activeTab} onSelect={goTab} ariaLabel={t('Abas do torneio')} dica="torneio-abas" className="mt-6" />
 
       <div className="mt-6">
+        {activeTab === 'visao-geral' && <TournamentBagCard tournament={tournament} />}
         {activeTab === 'visao-geral' && <V2TournamentOverview tournament={tournament} isAdmin={isAdmin} />}
         {activeTab === 'jogos' && <V2TournamentMatches tournament={tournament} />}
         {activeTab === 'ranking' && <V2TournamentRanking tournament={tournament} />}
