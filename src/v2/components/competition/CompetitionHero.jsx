@@ -141,26 +141,30 @@ export function CompetitionAdminHeader({ kicker, title, status, children }) {
   );
 }
 
-/** A faixa escura do topo da gestão ("Hub administrativo · Somente admins"). */
+/**
+ * A faixa escura do topo da gestão ("Hub administrativo · Somente admins").
+ * No celular ela encolhe para título e frase: o cabeçalho da página já diz o
+ * que é, e a faixa inteira empurrava as abas para a segunda tela.
+ */
 export function CompetitionAdminHub({ title, description }) {
   return (
-    <div className="relative overflow-hidden rounded-4xl bg-ink p-6 shadow-organic sm:p-8">
+    <div className="relative overflow-hidden rounded-4xl bg-ink px-5 py-4 shadow-organic sm:p-8">
       <div className="absolute -right-10 -top-10 h-56 w-56 rounded-full bg-acid opacity-20 blur-[80px]" />
       <div className="relative z-10 max-w-3xl">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="hidden flex-wrap items-center gap-2 sm:flex">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1 font-display text-xs font-bold uppercase tracking-widest text-acid">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> {t('Hub administrativo')}
           </span>
           <V2Badge tone="amber">{t('Somente admins')}</V2Badge>
         </div>
 
-        <div className="mt-5 flex items-start gap-4">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-white backdrop-blur-sm">
+        <div className="flex items-start gap-4 sm:mt-5">
+          <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-white backdrop-blur-sm sm:flex">
             <ShieldAlert className="h-6 w-6" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="font-display text-2xl font-bold leading-tight text-white sm:text-3xl">{title}</h2>
-            <p className="mt-3 text-sm leading-7 text-white/60 sm:text-base">{description}</p>
+            <h2 className="font-display text-lg font-bold leading-tight text-white sm:text-3xl">{title}</h2>
+            <p className="mt-1 text-sm leading-6 text-white/60 sm:mt-3 sm:text-base sm:leading-7">{description}</p>
           </div>
         </div>
       </div>

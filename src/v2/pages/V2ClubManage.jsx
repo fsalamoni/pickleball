@@ -115,7 +115,7 @@ function Central({ clubId, assocOn }) {
     <V2Page className="space-y-6">
       <V2BackLink to={`/clubes/${clubId}`}>{t('Página do clube')}</V2BackLink>
       <header className="flex flex-wrap items-center gap-4">
-        <V2Avatar name={club.name} photoUrl={club.logo_url} size="xl" className="h-16 w-16 rounded-2xl" />
+        <V2Avatar name={club.name} photoUrl={club.logo_url} size="xl" className="h-12 w-12 rounded-2xl sm:h-16 sm:w-16" />
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gray-500"><ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />{t('Central do clube · área da gestão')}</p>
           <h1 className={PAGE_TITLE}>{club.name}</h1>
@@ -126,7 +126,9 @@ function Central({ clubId, assocOn }) {
               : <V2Badge tone="neutral">{t('Associação desligada')}</V2Badge>)}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        {/* No celular os botões descem para a própria linha: ao lado do
+            título eles espremiam o nome do clube em três linhas. */}
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           <V2Button asChild variant="ghost" size="sm"><Link to={`/clubes/${clubId}`}>{t('Ver como membro')}</Link></V2Button>
           {((assocOn && isAssociationOpen(club)) || club.is_public === true) && <V2Button asChild variant="ghost" size="sm"><a href={`/c/${clubId}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />{t('Página pública')}</a></V2Button>}
         </div>

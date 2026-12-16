@@ -27,7 +27,7 @@ Medido no código, antes da mudança:
 |---|---|---|
 | Largura | **uma**: 1200 px, centralizada | `PAGE_FRAME` / `<V2Page>` (`src/v2/ui/pageFrame.js`) |
 | Recuo lateral e de cima | só o do `<main>` do `V2Layout` (16 / 24 / 40 px; 24 px em cima) | `V2Layout.jsx` |
-| Barra de abas | mesma moldura e mesmo recuo do conteúdo | `SubnavBar` em `V2Layout.jsx` |
+| Barra de abas | mesma moldura e mesmo recuo do conteúdo; no celular é UMA linha que rola para o lado (a aba atual aparece sozinha, a borda direita esmaece); de `sm` para cima quebra em linhas | `SubnavBar` em `V2Layout.jsx` |
 | Calha de rolagem | estável (`scrollbar-gutter: stable`) no conteúdo e na barra de abas | `V2Layout.jsx` |
 | Título da página | um tamanho: 30 px, 36 px a partir de `sm` | `PAGE_TITLE` (fundo claro), `HERO_TITLE` (herói escuro), `TITLE_TYPE` (a cor vem de fora) |
 | Texto corrido | no máximo 80 caracteres por linha | `V2ContentSection` (`max-w-[80ch]`) |
