@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FIT, activeFilterCount, applyFinder, buildFacets, facetValues, finderStateFromParams, finderStateToParams,
-  groupModalities, matchesSearch, modalityFit, normalizeSearch, sortModalities, finderStatsFrom,
+  groupModalities, matchesSearch, modalityFit, normalizeSearch, sortModalities, finderStatsFrom, pairFit, profileFromPublic,
 } from './modalityFinder.js';
 
 describe('finderStatsFrom', () => {
@@ -117,5 +117,32 @@ describe('endereço', () => {
     expect(finderStateFromParams(p)).toEqual(state);
     const limpo = finderStateToParams({ q: '', filters: {}, forPerson: false }, p);
     expect(limpo.toString()).toBe('aba=x');
+  });
+});
+
+describe('para outra pessoa e com a minha dupla', () => {
+  const homem = { birth_date: '1990-05-01', competition_gender: 'male', dupr_rating: 3.7 };
+  const ela = profileFromPublic({ age: 55, competition_gender: 'female', dupr_rating: 3.6, email: 'x@y' });
+  it('o perfil público leva só o que a régua usa, e a idade calculada vale', () => {
+    expect(ela).not.toHaveProperty('email');
+    expect(modalityFit(M[1], ela).status).toBe(FIT.FITS);
+    expect(modalityFit(M[1], profileFromPublic({ age: 40, competition_gender: 'female' })).status).toBe(FIT.BLOCKED);
+    expect(modalityFit(M[1], profileFromPublic({ competition_gender: 'female' })).status).toBe(FIT.UNKNOWN);
+    expect(profileFromPublic(null)).toBe(null);
+  });
+  it('a dupla: misto pede um homem e uma mulher, simples não é juntos, vale o pior', () => {
+    expect(pairFit({ ...M[2], skill_level: 'open' }, homem, ela).status).toBe(FIT.FITS);
+    expect(pairFit(M[2], homem, { ...homem }).status).toBe(FIT.BLOCKED);
+    expect(pairFit(M[2], homem, { age: 30 }).status).toBe(FIT.UNKNOWN);
+    expect(pairFit(M[3], homem, ela).status).toBe(FIT.BLOCKED);
+    expect(pairFit(M[0], homem, ela).status).toBe(FIT.BLOCKED);
+  });
+  it('o endereço guarda a pessoa e a dupla', () => {
+    for (const para of ['eu', 'abc123', 'dupla-abc123']) {
+      const st = finderStateFromParams(new URLSearchParams(`para=${para}`));
+      expect(finderStateToParams(st, new URLSearchParams()).get('para')).toBe(para);
+    }
+    expect(finderStateFromParams(new URLSearchParams('para=abc123')).person).toEqual({ kind: 'other', uid: 'abc123' });
+    expect(finderStateFromParams(new URLSearchParams('para=a/b')).forPerson).toBe(false);
   });
 });
