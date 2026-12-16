@@ -92,7 +92,7 @@ export default {
   "Complementares": "Complementarios",
   "Complete {n}": "Completa {n}",
   "Comprar": "Comprar",
-  "Comprar e vender produtos de pickleball.": "Comprar y vender productos de pickleball.",
+  "Comprar e vender produtos de quem joga.": "Comprar y vender productos de quienes juegan.",
   "Comunidade": "Comunidad",
   "Concordância registrada.": "Aceptación registrada.",
   "Conduta & Fair Play": "Conducta y juego limpio",

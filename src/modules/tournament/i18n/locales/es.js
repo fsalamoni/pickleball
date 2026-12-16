@@ -1681,7 +1681,6 @@ export default {
   "Torneio criado a partir do modelo.": "Torneo creado a partir de la plantilla.",
   "Torneio criado!": "¡Torneo creado!",
   "Torneio de origem inválido.": "Torneo de origen inválido.",
-  "Torneio de pickleball": "Torneo de pickleball",
   "Torneio de pickleball{v1}. Acompanhe modalidades, jogos e ranking.": "Torneo de pickleball{v1}. Sigue categorías, partidos y ranking.",
   "Torneio desarquivado. Ele voltou a aparecer publicamente.": "Torneo desarchivado. Volvió a aparecer públicamente.",
   "Torneio duplicado: {modalityCount} modalidade(s)": "Torneo duplicado: {modalityCount} categoría(s)",

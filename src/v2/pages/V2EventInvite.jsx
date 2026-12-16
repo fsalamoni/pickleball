@@ -129,7 +129,7 @@ function SemConta({ token }) {
           <V2Button asChild className="w-full sm:w-auto"><Link to={`${login}&modo=criar`}>{t('Criar conta')}</Link></V2Button>
           <V2Button asChild variant="secondary" className="w-full sm:w-auto"><Link to={login}>{t('Já tenho conta, entrar')}</Link></V2Button>
         </div>
-        <p className="text-xs text-gray-500">{t('O PickleRush é a plataforma de pickleball onde o evento é organizado. Criar a conta é grátis.')}</p>
+        <p className="text-xs text-gray-500">{t('O PickleRush é a plataforma onde o evento é organizado. Criar a conta é grátis.')}</p>
       </div>
     );
   }

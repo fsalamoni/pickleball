@@ -122,6 +122,21 @@ Regras de operação:
    com o texto integral congelado e o hash. O `legal_consents` passa a
    guardar o `content_hash` aceito. Aí sim há prova do que a pessoa aceitou.
 
+### 4.1 Os esportes de raquete (2026-12-16)
+
+Com os outros esportes de raquete (`docs/62-MULTI-ESPORTES.md`), o texto dos
+Termos de Uso, da Política de Privacidade, de Riscos e responsabilidade, da
+Política de uso, dos Termos do Mercado e dos Termos do professor deixou de
+dizer só "pickleball": a plataforma é da comunidade dos esportes de raquete
+(pickleball, beach tennis, tênis, padel, badminton, tênis de mesa, squash e
+outros), e a Política de Privacidade cita "esportes que joga e nível
+declarado em cada um" no uso esportivo. A data de vigência dos seis passou a
+2026-12-16; a `version` **não** foi bumpada (pela regra 1, a mudança só amplia
+o esporte coberto, sem dever novo; a escolha de pedir novo aceite ficou com o
+dono). As traduções de cortesia (en, es) foram refeitas junto, com a
+impressão `fonte` nova. Os ditos "Pickleball adaptado", DUPR e Centro de
+Treino seguem nomeados como são: são do pickleball.
+
 ## 5. Onde os documentos aparecem
 
 - `/legal` — central (`V2Legal`)

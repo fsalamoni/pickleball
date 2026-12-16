@@ -35,7 +35,7 @@ export function buildPublicTournamentUrl(origin, tournamentId) {
 export function buildTournamentShareText(tournament, url) {
   const tor = tournament || {};
   const lines = [];
-  lines.push(`🏓 ${String(tor.name || t('Torneio de Pickleball')).trim()}`);
+  lines.push(`🏓 ${String(tor.name || t('Torneio')).trim()}`);
 
   const place = [tor.city, tor.state].map((v) => String(v || '').trim()).filter(Boolean).join(' / ');
   if (place) lines.push(`📍 ${place}`);

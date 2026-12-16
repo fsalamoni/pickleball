@@ -7,16 +7,16 @@ import { LEGAL_CONTACT_EMAIL } from '../../domain/legalDocuments.js';
 
 export default {
   'termos-de-uso': {
-    fonte: '39661c5e',
+    fonte: 'dffd599f',
     title: 'Terms of Use',
     eyebrow: 'Essential document',
     description: 'General conditions governing the use of the PickleRush platform by all users.',
     sections: [
       {
         title: 'Nature of the platform',
-        description: 'A technology tool for the pickleball community.',
+        description: 'A technology tool for the racket sports community.',
         paragraphs: [
-          'PickleRush is a technology platform (web app/PWA) that connects the amateur pickleball community in Brazil: athletes, tournament organizers, clubs, arenas and coaches. The platform provides tools for creating and managing tournaments, court bookings, lessons, clubs, rankings, community and messaging.',
+          'PickleRush is a technology platform (web app/PWA) that connects the amateur racket sports community in Brazil (pickleball, beach tennis, tennis, padel, badminton, table tennis, squash and others): athletes, tournament organizers, clubs, arenas and coaches. The platform provides tools for creating and managing tournaments, court bookings, lessons, clubs, rankings, community and messaging.',
           'PickleRush is a technology facilitator. It does not organize events, provide courts, give lessons or process payments, and it is not a party to the relationships between users (for example, between an athlete and an arena, or between a student and a coach). The amounts displayed are the responsibility of whoever enters them and serve only as a reference.',
         ],
       },
@@ -66,7 +66,7 @@ export default {
   },
 
   privacidade: {
-    fonte: '264a47b3',
+    fonte: 'ecb98fe1',
     title: 'Privacy Policy',
     eyebrow: 'Essential document · LGPD',
     description: 'How we process, protect and share your personal data, in accordance with the LGPD (Brazil\'s General Data Protection Law, Law 13,709/2018).',
@@ -75,7 +75,7 @@ export default {
         title: 'Data we collect',
         bullets: [
           'Registration: name, email and, when provided, display name, phone number, city/state and date of birth.',
-          'Sports activity: registrations, results, rankings, skill levels, bookings, lessons, clubs and messages.',
+          'Sports activity: the sports you play and the level you declared in each, registrations, results, rankings, skill levels, bookings, lessons, clubs and messages.',
           'Technical: device/session identifiers and audit logs of administrative actions.',
           'Photos and media you choose to upload (profile photo, arena/club images).',
         ],
@@ -122,7 +122,7 @@ export default {
   },
 
   'riscos-e-responsabilidade': {
-    fonte: '20f947f5',
+    fonte: 'f0e9b6e2',
     title: 'Risk Acknowledgment and Liability Waiver',
     eyebrow: 'Essential document',
     description: 'Acknowledgment of the risks inherent in playing sports and in taking part in events, bookings and lessons organized by third parties.',
@@ -130,7 +130,7 @@ export default {
       {
         title: 'Risks of physical activity',
         paragraphs: [
-          'Pickleball is a physical activity that involves inherent risks, including falls, muscle and joint injuries, contact and unforeseen events. By taking part in games, game days, tournaments, lessons and bookings, you declare that you are aware of these risks and fit to play.',
+          'Racket sports are physical activities that involve inherent risks, including falls, muscle and joint injuries, contact and unforeseen events. By taking part in games, game days, tournaments, lessons and bookings, you declare that you are aware of these risks and fit to play.',
         ],
         bullets: [
           'A medical evaluation is recommended before starting or intensifying sports practice.',
@@ -159,16 +159,16 @@ export default {
   },
 
   'politica-de-uso': {
-    fonte: 'f2464c4b',
+    fonte: 'cd41dfed',
     title: 'Use Policy',
     eyebrow: 'Supplementary',
     description: 'General conditions for using the platform: the sporting nature of the tool, expected conduct and acceptable use.',
     sections: [
       {
         title: 'Nature of the platform',
-        description: 'A sports tool for the amateur pickleball community.',
+        description: 'A sports tool for the amateur racket sports community.',
         paragraphs: [
-          'PickleRush is a technology tool for the amateur pickleball community in Brazil: creating and managing tournaments, court bookings, lessons, clubs, rankings, community and messaging. Organizers create tournaments, set rules, open registrations, draw brackets, enter results and calculate rankings.',
+          'PickleRush is a technology tool for the amateur racket sports community in Brazil: creating and managing tournaments, court bookings, lessons, clubs, rankings, community and messaging. Organizers create tournaments, set rules, open registrations, draw brackets, enter results and calculate rankings.',
           'The platform does not organize events, provide courts, manage prizes or process payments. The amounts displayed (for example, a registration fee) serve only as a reference; collection and financial control are the responsibility of whoever enters them.',
         ],
       },
@@ -308,7 +308,7 @@ export default {
   },
 
   'termos-mercado': {
-    fonte: 'ffb54f38',
+    fonte: '291940ef',
     title: 'Marketplace General Terms',
     eyebrow: 'Marketplace · General terms',
     description: 'What the PickleRush Marketplace is, what it is not, and the rules that apply to buyers and sellers.',
@@ -317,7 +317,7 @@ export default {
         title: '1. What the Marketplace is',
         description: 'A listings space that connects people who want to sell with people who want to buy.',
         paragraphs: [
-          'The Marketplace is the area of PickleRush where athletes, coaches, arenas and shops publish listings for pickleball-related products. PickleRush acts solely as an internet application provider under Law No. 12,965/2014, the Marco Civil da Internet (Brazil\'s Internet Civil Rights Framework): it offers the space for listings and tools so that interested people can find each other and talk.',
+          'The Marketplace is the area of PickleRush where athletes, coaches, arenas and shops publish listings for products related to racket sports. PickleRush acts solely as an internet application provider under Law No. 12,965/2014, the Marco Civil da Internet (Brazil\'s Internet Civil Rights Framework): it offers the space for listings and tools so that interested people can find each other and talk.',
           'These General Terms apply to everyone who uses the Marketplace. They are supplemented by the Buyer Terms, the Seller Terms and the Policy on Images, Videos and AI-Generated Content, and are in addition to the platform\'s Terms of Use, Privacy Policy and Community Guidelines. In case of conflict, the Marketplace-specific rules prevail with respect to the Marketplace.',
         ],
       },
@@ -602,7 +602,7 @@ export default {
   },
 
   'termos-professor': {
-    fonte: '713aef07',
+    fonte: 'ec766679',
     title: 'Coach Terms',
     eyebrow: 'By role · Coach',
     description: 'Responsibilities of those who offer lessons, packages and clinics on the platform.',
@@ -610,7 +610,7 @@ export default {
       {
         title: 'Providing lessons',
         paragraphs: [
-          'By registering as a coach, you declare that you are qualified and entitled to offer pickleball lessons. The teaching relationship is established directly between you and the student; PickleRush only facilitates the connection and scheduling.',
+          'By registering as a coach, you declare that you are qualified and entitled to offer lessons in the sports you teach. The teaching relationship is established directly between you and the student; PickleRush only facilitates the connection and scheduling.',
         ],
       },
       {

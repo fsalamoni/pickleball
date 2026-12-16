@@ -100,7 +100,7 @@ export default {
   "Você foi convidado para": "Te invitaron a",
   "Não deu para abrir o convite": "No se pudo abrir la invitación",
   "Crie a sua conta (ou entre, se já tem) para responder se vai. Você volta direto para este convite.": "Crea tu cuenta (o entra, si ya tienes) para responder si vas. Vuelves directo a esta invitación.",
-  "O PickleRush é a plataforma de pickleball onde o evento é organizado. Criar a conta é grátis.": "PickleRush es la plataforma de pickleball donde se organiza el evento. Crear la cuenta es gratis.",
+  "O PickleRush é a plataforma onde o evento é organizado. Criar a conta é grátis.": "PickleRush es la plataforma donde se organiza el evento. Crear la cuenta es gratis.",
   "Você está no dia de jogo.": "Estás en el día de juego.",
   "Presença confirmada.": "Asistencia confirmada.",
   "Resposta registrada.": "Respuesta registrada.",

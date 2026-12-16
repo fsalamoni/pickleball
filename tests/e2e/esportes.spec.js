@@ -182,6 +182,29 @@ test('@emuladores esportes: o atleta muda o nível do seu esporte no perfil e o 
 });
 
 /**
+ * ⭐ Etapa 7 (docs/62 §5M): o ranking de um esporte que não é pickleball
+ * aparece na tela de Ranking pelo "Esporte do ranking", lido por uma conta que
+ * não é admin, com as regras valendo (a linha é gravada só pelo servidor; aqui
+ * ela é semeada como o servidor a gravaria).
+ */
+test('@emuladores esportes: o ranking do esporte mostra quem jogou nele', async ({ page, isMobile }) => {
+  const esp = esporteDoTeste(isMobile);
+  const atleta = await criarConta('atleta');
+  const nome = `Atleta do Ranking ${Date.now().toString().slice(-6)}`;
+  await perfil(atleta, nome, { sports: ['pickleball', esp.id], sport_levels: { [esp.id]: 'c3' } });
+  await semear(`sport_rankings/${esp.id}_${atleta.uid}`, {
+    sport: esp.id, uid: atleta.uid, platform_name: nome, rating: 1532, peak_rating: 1532,
+    games: 4, wins: 3, losses: 1, points_for: 40, points_against: 30, points_balance: 10, position: 1,
+  });
+  await flagDoEsporte(esp.id, true);
+
+  await entrar(page, atleta);
+  await page.goto('/ranking');
+  await page.getByRole('group', { name: 'Esporte do ranking' }).getByRole('button', { name: esp.nome }).click();
+  await expect(page.locator('main').getByText(nome).first()).toBeVisible();
+});
+
+/**
  * ⭐ Etapa 4 (docs/62 §5C): o dia de jogo diz o esporte e quem o criou troca
  * nas configurações, pela conta dele e com as regras valendo. Voltar ao
  * pickleball APAGA o campo (pickleball nunca é gravado). O teste não mexe em

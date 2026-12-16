@@ -164,6 +164,9 @@ const DELETE_BY_QUERY = Object.freeze([
   { col: 'follows', field: 'follower_uid', label: 'Quem segue' },
   { col: 'follows', field: 'target_uid', label: 'Quem o segue' },
   { col: 'player_goals', field: 'uid', label: 'Metas pessoais' },
+  // Ranking de cada esporte (docs/62 §5M): a linha tem nome e foto (pública).
+  // A próxima passada do ranking não a recria (conta excluída fica de fora).
+  { col: 'sport_rankings', field: 'uid', label: 'Ranking dos outros esportes' },
   { col: 'career_events', field: 'uid', label: 'Torneios de fora (Carreira)' },
   { col: 'career_rank', field: 'uid', label: 'Posições anotadas no ranking (Carreira)' },
   { col: 'career_partner', field: 'owner_uid', label: 'Confirmações da dupla (Carreira)' },

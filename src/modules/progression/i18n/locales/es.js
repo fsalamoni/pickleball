@@ -1833,7 +1833,7 @@ export default {
   "Tradição do clube": "Tradición del club",
   "Transforme os golpes que você já sabe fazer \"às vezes\" em ferramentas que você faz \"frequentemente\". Foque especialmente no reset defensivo sob pressão máxima.": "Convierte los golpes que ya haces \"a veces\" en herramientas que haces \"con frecuencia\". Enfócate sobre todo en el reset defensivo bajo máxima presión.",
   "Treinar com jogadores mais avançados é uma das formas mais eficazes de evolução. Eles expõem suas fraquezas, forçam adaptações táticas e demonstram padrões de jogo que não aparecem em partidas de mesmo nível. Jogadores que só jogam com pares de mesmo nível evoluem mais lentamente.": "Entrenar con jugadores más avanzados es una de las formas más eficaces de mejorar. Exponen tus debilidades, obligan a adaptaciones tácticas y muestran patrones de juego que no aparecen en partidos del mismo nivel. Quienes solo juegan con pares de su nivel mejoran más lento.",
-  "Três degraus, um dia inteiro de pickleball.": "Tres escalones, un día entero de pickleball.",
+  "Três degraus, um dia inteiro de jogo.": "Tres escalones, un día entero de juego.",
   "Tri-campeão": "Tricampeón",
   "Trilhas": "Rutas",
   "Trilhas paralelas": "Rutas paralelas",

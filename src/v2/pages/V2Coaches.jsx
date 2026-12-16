@@ -232,7 +232,7 @@ export default function V2Coaches() {
           <h1 className={`flex items-center gap-2 ${PAGE_TITLE}`}>
             <GraduationCap className="h-6 w-6 text-green-700" /> {t('Professores')}
           </h1>
-          <p className="mt-1 text-sm text-gray-500">{t('Encontre coaches de pickleball ou cadastre-se como professor')}</p>
+          <p className="mt-1 text-sm text-gray-500">{t('Encontre professores ou cadastre-se como professor')}</p>
         </div>
         {!meuPerfilFalhou && (
           <V2Button size="sm" variant={myProfile ? 'ghost' : 'default'} onClick={() => setEditing(true)} data-dica="professor-sou">

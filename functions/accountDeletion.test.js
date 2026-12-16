@@ -187,6 +187,10 @@ describe('as especificações', () => {
       .forEach((c) => expect(cols).not.toContain(c));
   });
 
+  it('a linha pública do ranking de cada esporte (nome e foto) sai pela conta', () => {
+    expect(DELETE_BY_QUERY).toContainEqual(expect.objectContaining({ col: 'sport_rankings', field: 'uid' }));
+  });
+
   it('`users` não está nas listas: ele é apagado POR ÚLTIMO, à parte', () => {
     const cols = [...DELETE_BY_ID, ...DELETE_BY_QUERY].map((s) => s.col);
     expect(cols).not.toContain('users');

@@ -48,7 +48,7 @@ export const SIDEBAR_ITEM_META = Object.freeze({
   [I.AULAS]: { label: tk('Aulas'), description: tk('Professores e as aulas que você faz.') },
   [I.PERFIL]: { label: tk('Minha área'), description: tk('Tudo o que é seu, inclusive o que você gere.'), fixo: true },
   [I.PARCEIROS]: { label: tk('Parceiros'), description: tk('Os parceiros da plataforma.') },
-  [I.MERCADO]: { label: tk('Mercado'), description: tk('Comprar e vender produtos de pickleball.'), requer: 'mercado' },
+  [I.MERCADO]: { label: tk('Mercado'), description: tk('Comprar e vender produtos de quem joga.'), requer: 'mercado' },
   [I.FEDERACOES]: { label: tk('Federações'), description: tk('As federações, a sua filiação e a Central da que você gere.'), requer: 'federacoes' },
   [I.MINHA_ARENA]: { label: tk('Minha arena'), description: tk('A Central da arena que você gere, com as pendências.'), requer: 'arenas' },
   [I.PROFESSOR]: { label: tk('Painel do professor'), description: tk('Agenda, alunos, clínicas e horários.'), requer: 'professor' },

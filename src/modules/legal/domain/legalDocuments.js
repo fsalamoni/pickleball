@@ -53,7 +53,7 @@ export const LEGAL_DOCUMENTS = [
     eyebrow: 'Documento essencial',
     description: 'Condições gerais que regem o uso da plataforma PickleRush por todos os usuários.',
     version: 1,
-    effectiveDate: '2026-07-29',
+    effectiveDate: '2026-12-16',
     category: LEGAL_CATEGORY.ESSENTIAL,
     audience: LEGAL_ROLE.ALL,
     gate: true,
@@ -62,9 +62,9 @@ export const LEGAL_DOCUMENTS = [
       {
         icon: 'FileText',
         title: 'Natureza da plataforma',
-        description: 'Uma ferramenta tecnológica para a comunidade do pickleball.',
+        description: 'Uma ferramenta tecnológica para a comunidade dos esportes de raquete.',
         paragraphs: [
-          'A PickleRush é uma plataforma tecnológica (aplicativo web/PWA) que conecta a comunidade amadora de pickleball no Brasil: atletas, organizadores de torneios, clubes, arenas e professores. A plataforma disponibiliza ferramentas para criação e gestão de torneios, reservas de quadra, aulas, clubes, ranking, comunidade e mensagens.',
+          'A PickleRush é uma plataforma tecnológica (aplicativo web/PWA) que conecta a comunidade amadora dos esportes de raquete no Brasil (pickleball, beach tennis, tênis, padel, badminton, tênis de mesa, squash e outros): atletas, organizadores de torneios, clubes, arenas e professores. A plataforma disponibiliza ferramentas para criação e gestão de torneios, reservas de quadra, aulas, clubes, ranking, comunidade e mensagens.',
           'A PickleRush é uma facilitadora tecnológica. Não organiza eventos, não fornece quadras, não presta aulas, não intermedia pagamentos e não é parte nas relações entre usuários (por exemplo, entre atleta e arena, ou entre aluno e professor). Os valores exibidos são de responsabilidade de quem os cadastra e servem apenas como referência.',
         ],
       },
@@ -124,7 +124,7 @@ export const LEGAL_DOCUMENTS = [
     eyebrow: 'Documento essencial · LGPD',
     description: 'Como tratamos, protegemos e compartilhamos seus dados pessoais, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).',
     version: 1,
-    effectiveDate: '2026-07-29',
+    effectiveDate: '2026-12-16',
     category: LEGAL_CATEGORY.ESSENTIAL,
     audience: LEGAL_ROLE.ALL,
     gate: true,
@@ -135,7 +135,7 @@ export const LEGAL_DOCUMENTS = [
         title: 'Dados que coletamos',
         bullets: [
           'Cadastro: nome, e-mail e, quando informados, nome de exibição, telefone, cidade/estado e data de nascimento.',
-          'Uso esportivo: inscrições, resultados, ranking, nivelamento, reservas, aulas, clubes e mensagens.',
+          'Uso esportivo: esportes que joga e nível declarado em cada um, inscrições, resultados, ranking, nivelamento, reservas, aulas, clubes e mensagens.',
           'Técnicos: identificadores de dispositivo/sessão e registros de auditoria de ações administrativas.',
           'Fotos e mídia que você opte por enviar (foto de perfil, imagens de arena/clube).',
         ],
@@ -192,7 +192,7 @@ export const LEGAL_DOCUMENTS = [
     eyebrow: 'Documento essencial',
     description: 'Ciência dos riscos inerentes à prática esportiva e à participação em eventos, reservas e aulas organizados por terceiros.',
     version: 1,
-    effectiveDate: '2026-07-29',
+    effectiveDate: '2026-12-16',
     category: LEGAL_CATEGORY.ESSENTIAL,
     audience: LEGAL_ROLE.ALL,
     gate: true,
@@ -202,7 +202,7 @@ export const LEGAL_DOCUMENTS = [
         icon: 'AlertTriangle',
         title: 'Riscos da atividade física',
         paragraphs: [
-          'O pickleball é uma atividade física que envolve riscos inerentes, incluindo quedas, lesões musculares e articulares, contato e imprevistos. Ao participar de jogos, dias de jogo, torneios, aulas e reservas, você declara estar ciente desses riscos e apto à prática.',
+          'Os esportes de raquete são atividades físicas que envolvem riscos inerentes, incluindo quedas, lesões musculares e articulares, contato e imprevistos. Ao participar de jogos, dias de jogo, torneios, aulas e reservas, você declara estar ciente desses riscos e apto à prática.',
         ],
         bullets: [
           'Recomenda-se avaliação médica antes de iniciar ou intensificar a prática esportiva.',
@@ -241,7 +241,7 @@ export const LEGAL_DOCUMENTS = [
     eyebrow: 'Complementar',
     description: 'Condições gerais de uso da plataforma: natureza esportiva da ferramenta, conduta esperada e uso aceitável.',
     version: 1,
-    effectiveDate: '2026-07-30',
+    effectiveDate: '2026-12-16',
     category: LEGAL_CATEGORY.COMPLEMENTARY,
     audience: LEGAL_ROLE.ALL,
     gate: false,
@@ -250,9 +250,9 @@ export const LEGAL_DOCUMENTS = [
       {
         icon: 'FileText',
         title: 'Natureza da plataforma',
-        description: 'Ferramenta esportiva para a comunidade amadora de pickleball.',
+        description: 'Ferramenta esportiva para a comunidade amadora dos esportes de raquete.',
         paragraphs: [
-          'A PickleRush é uma ferramenta tecnológica para a comunidade amadora de pickleball no Brasil: criação e gestão de torneios, reservas de quadra, aulas, clubes, ranking, comunidade e mensagens. Organizadores criam torneios, definem regras, abrem inscrições, sorteiam chaves, lançam resultados e calculam rankings.',
+          'A PickleRush é uma ferramenta tecnológica para a comunidade amadora dos esportes de raquete no Brasil: criação e gestão de torneios, reservas de quadra, aulas, clubes, ranking, comunidade e mensagens. Organizadores criam torneios, definem regras, abrem inscrições, sorteiam chaves, lançam resultados e calculam rankings.',
           'A plataforma não organiza eventos, não fornece quadras, não administra premiações nem intermedia pagamentos. Os valores exibidos (por exemplo, uma taxa de inscrição) servem apenas como referência; a cobrança e o controle financeiro são responsabilidade de quem os cadastra.',
         ],
       },
@@ -437,7 +437,7 @@ export const LEGAL_DOCUMENTS = [
     eyebrow: 'Mercado · Termos gerais',
     description: 'O que o Mercado PickleRush é, o que ele não é, e as regras que valem para quem compra e para quem vende.',
     version: 2,
-    effectiveDate: '2026-10-14',
+    effectiveDate: '2026-12-16',
     category: LEGAL_CATEGORY.COMPLEMENTARY,
     audience: LEGAL_ROLE.ALL,
     gate: false,
@@ -450,7 +450,7 @@ export const LEGAL_DOCUMENTS = [
         title: '1. O que é o Mercado',
         description: 'Um espaço de anúncios que aproxima quem quer vender de quem quer comprar.',
         paragraphs: [
-          'O Mercado é a área da PickleRush em que atletas, professores, arenas e lojas publicam anúncios de produtos ligados ao pickleball. A PickleRush atua apenas como provedora de aplicação de internet (Lei nº 12.965/2014, Marco Civil da Internet): oferece o espaço para o anúncio e ferramentas para que as pessoas interessadas se encontrem e conversem.',
+          'O Mercado é a área da PickleRush em que atletas, professores, arenas e lojas publicam anúncios de produtos ligados aos esportes de raquete. A PickleRush atua apenas como provedora de aplicação de internet (Lei nº 12.965/2014, Marco Civil da Internet): oferece o espaço para o anúncio e ferramentas para que as pessoas interessadas se encontrem e conversem.',
           'Estes Termos Gerais valem para todas as pessoas que usam o Mercado. Eles são completados pelos Termos do Comprador, pelos Termos do Vendedor e pela Política de Imagens, Vídeos e Conteúdo Gerado por IA, e se somam aos Termos de Uso, à Política de Privacidade e às Diretrizes da Comunidade da plataforma. Em caso de conflito, as regras específicas do Mercado prevalecem no que tratam do Mercado.',
         ],
       },
@@ -805,7 +805,7 @@ export const LEGAL_DOCUMENTS = [
     eyebrow: 'Por papel · Professor',
     description: 'Responsabilidades de quem oferece aulas, pacotes e clínicas na plataforma.',
     version: 1,
-    effectiveDate: '2026-07-29',
+    effectiveDate: '2026-12-16',
     category: LEGAL_CATEGORY.ROLE,
     audience: LEGAL_ROLE.COACH,
     gate: false,
@@ -815,7 +815,7 @@ export const LEGAL_DOCUMENTS = [
         icon: 'GraduationCap',
         title: 'Prestação das aulas',
         paragraphs: [
-          'Ao se cadastrar como professor, você declara ter qualificação e legitimidade para oferecer aulas de pickleball. A relação de ensino é firmada diretamente entre você e o aluno; a PickleRush apenas facilita o encontro e a agenda.',
+          'Ao se cadastrar como professor, você declara ter qualificação e legitimidade para oferecer aulas dos esportes que você ensina. A relação de ensino é firmada diretamente entre você e o aluno; a PickleRush apenas facilita o encontro e a agenda.',
         ],
       },
       {

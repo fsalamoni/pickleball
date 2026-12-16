@@ -20,6 +20,7 @@ import FederationProfile, { FedShareButton } from '@/v2/components/federations/p
 import PublicFedTopBar from '@/v2/components/federations/profile/PublicFedTopBar';
 import { V2Button, V2ErrorState, V2Skeleton } from '@/v2/ui/primitives';
 import { t } from '@/core/i18n';
+import { sportLabel, sportOf } from '@/core/domain/sports';
 
 export default function PublicFederation() {
   const { slug } = useParams();
@@ -30,7 +31,7 @@ export default function PublicFederation() {
   const fq = useFederationBySlug(ligada ? slug : null);
   const f = fq.data;
   const pq = useFederationPlans(f?.id);
-  useDocumentMeta({ title: f?.name, description: f?.about || (f ? t('Federação de pickleball: filie-se e receba a carteirinha digital.') : '') }, Boolean(f));
+  useDocumentMeta({ title: f?.name, description: f?.about || (f ? t('Federação de {esporte}: filie-se e receba a carteirinha digital.', { esporte: sportLabel(sportOf(f)) }) : '') }, Boolean(f));
 
   if (!flagsLoading && !ligada) return <Navigate to="/" replace />;
   // A aba aberta (`?aba=`) vai junto: depois de entrar, a pessoa volta ao mesmo lugar, no app.

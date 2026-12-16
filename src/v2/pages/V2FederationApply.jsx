@@ -163,7 +163,7 @@ function ApplyPage() {
   return (
     <V2Page className="space-y-6">
       <V2BackLink to="/federacoes">{t('Federações')}</V2BackLink>
-      <V2PageIntro title={t('Abrir uma federação')} subtitle={t('Para quem representa uma federação de pickleball com CNPJ. A equipe analisa antes de abrir.')} />
+      <V2PageIntro title={t('Abrir uma federação')} subtitle={t('Para quem representa uma federação esportiva com CNPJ. A equipe analisa antes de abrir.')} />
       {corpo}
     </V2Page>
   );
