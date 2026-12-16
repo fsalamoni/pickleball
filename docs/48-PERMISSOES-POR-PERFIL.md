@@ -292,6 +292,9 @@ regras do evento (`isEventInvitee`).
 | Dividir as despesas entre as participações (rateio) | ✖ | ✔ só o tesoureiro nomeado | ✔ | ✔ | **Cloud Function** (`split_apply`, `split_clear`) |
 | Fechar e reabrir as contas do evento | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`close`, `reopen_accounts` com motivo) |
 | Ver a prestação de contas fechada (só totais e categorias) | ✖ | ✔ quem participa, só se a organização escolheu | ✔ | ✔ | **Cloud Function** (`get`) |
+| TORNEIO (flag `tournament_bag`, docs/64) — ligar a sacola, escolher como cobrar (por modalidade ou pela tabela), Pix, link, tesoureiros | ✖ | ✖ | ✔ criador do torneio, `tournament_admins` | ✔ | **Cloud Function** (`eventFinance` `save`; subir a tabela de quem já pagou é recusado) |
+| TORNEIO — ver a própria sacola e informar "Já paguei" | ✖ | ✔ quem tem inscrição que cobra (torneio publicado) | ✔ | ✔ | **Cloud Function** (`get`, `declare`); o preço sai das inscrições pelo servidor (`tournamentBagSync`) |
+| TORNEIO — registrar pagamento, devolução, ajuste de valor, dispensar | ✖ | ✔ só o tesoureiro nomeado | ✔ | ✔ | **Cloud Function** (`pay`, `refund`, `staff_set` só ajuste com motivo, `waive`); a situação da inscrição muda pelo servidor |
 
 As regras do `event_invites` ainda deixam o navegador gravar a resposta. Com
 limite de vagas, o gatilho `eventInviteSeats` refaz a conta depois de cada

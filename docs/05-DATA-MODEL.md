@@ -487,6 +487,20 @@ comprovante. O sinal público `finance_on` (opcional) mora em
 `wall_on` (2026-12-01, flag `event_wall`): o espelho de `walls/{chave}.enabled`,
 gravado pela ação `settings` da `eventWall`; ausente = mural desligado.
 
+**Torneio (2026-12-16, flag `tournament_bag`, docs/64):** o mesmo par serve à
+sacola de inscrições, com a chave `tournament_{id}`. `event_finance` ganha
+`pricing` (`mode` modality|count, `tiers[]` em centavos, `modality_kinds`
+{modalidade: count|own|free}, `max_per_athlete`, `refund` refund|credit,
+`no_refund_after_ms`) e, em todo alvo, `pay_link_url`/`pay_link_label` (link de
+pagamento, só `https://`). A sacola é `event_dues/tournament_{id}__{uid|e…|r…}`:
+uma linha por inscrição (`cat` = id da inscrição, `tier`, `modality_id`,
+`with`, `outside`), `slot_refs` (`inscrição:lado`), `merged_into`, e
+`payments[].kind` payment|refund (a devolução desconta do recebido; o status
+`credit` = pago a mais). Espelho público `tournaments/{id}.bag` (`on`, `mode`,
+`tiers`, `max_per_athlete`, `refund`, `no_refund_after_ms`, `modality_kinds`),
+só o servidor grava e só a tela lê. Em `tournament_registrations`, opcionais do
+servidor: `bag_paid_ms`, `bag_kept`, `bag_over_max`. Nada migrado.
+
 ### `event_ledger/{id}` (2026-11-30, flag `event_finance`)
 **Sem regra**: só a função `eventFinance` lê e grava (docs/59 §7). As receitas e
 despesas do evento além das participações: `target_key`, `target_kind`,

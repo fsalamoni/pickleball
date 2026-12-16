@@ -205,6 +205,17 @@ export const FEATURE_FLAG = Object.freeze({
    * Zero coleção, zero índice, zero regra. Desligada, o botão some.
    */
   FORMAT_PLANNER: 'format_planner',
+  /**
+   * Sacola e financeiro do torneio (docs/64): o torneio cobra por
+   * modalidade (como sempre) ou pelo NÚMERO de inscrições da pessoa
+   * (1ª, 2ª, 3ª… com valor próprio, a ordem não importa). O atleta vê a
+   * sacola com as inscrições e o total e paga por Pix ou link; a aba
+   * Financeiro do torneio é a do evento (pagamentos, comprovante, devolução,
+   * tesoureiros, contas). Tudo pela função `eventFinance` (alvo
+   * `tournament`) e pelo gatilho `tournamentBagSync`. Desligada, a sacola
+   * some e o servidor recusa — nada é apagado.
+   */
+  TOURNAMENT_BAG: 'tournament_bag',
 
   /**
    * LISTAS DO TORNEIO (docs/26 §21): a organização escolhe as listas do
@@ -758,6 +769,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.TOURNAMENT_LISTS]: {
     label: tk('Torneio — listas do torneio'),
     description: tk('Na aba Geral do torneio, a organização escolhe como a idade é contada nas faixas etárias: na inscrição ou no ano (a idade que a pessoa completa até 31/12 do ano do torneio, regra da USA Pickleball). A escolha vale para todas as modalidades que têm faixa etária, e o torneio novo já nasce com a idade no ano. Desligada, a escolha some e o que foi gravado continua valendo.'),
+  },
+  [FEATURE_FLAG.TOURNAMENT_BAG]: {
+    label: tk('Torneio — sacola e valor por número de inscrições'),
+    description: tk('Cada torneio pode cobrar por modalidade (como sempre) ou pelo número de inscrições da pessoa: 1ª, 2ª, 3ª e as seguintes com valor próprio, sem importar a ordem. O atleta vê a "sacola" com as inscrições, o total e o que falta pagar, e paga por Pix ou por um link de pagamento da organização. A aba Financeiro do torneio tem os pagamentos, o comprovante, a devolução, os tesoureiros e as contas, como no evento. Desligada, a sacola some; nada é apagado e o pagamento por inscrição volta a valer.'),
   },
   [FEATURE_FLAG.FORMAT_EXCEPTIONS]: {
     label: tk('Torneio — exceções de formato'),
