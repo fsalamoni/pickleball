@@ -31,6 +31,14 @@
 > (`tournaments.age_ref`: inscrição ou 31/12, aba Geral) via
 > `ageReferenceDate`; `evaluatePlayerEligibility(m, p, { tournament })`.
 > Faixa própria não vai ao ranking oficial da federação. docs/26 §22.
+>
+> **Aba Listas** (mesma flag): `tournaments.lists` (faixa etária, nível por
+> esporte, gênero, formato) e o padrão do admin em
+> `platform_settings/tournament_lists` (`services/tournamentListsService.js`).
+> Quem vale é `resolveTournamentLists` (hook `useTournamentLists`); o seletor
+> da modalidade monta as opções por `ageCategoryChoices`/`modalityLevelChoices`/
+> `genderChoices`/`formatChoices` e mantém sempre o valor já gravado. Nível
+> próprio = `skill_level: 'other'` + `level_label`. docs/26 §22.4.
 
 
 > **Pilar principal da plataforma.** Torneios de ponta a ponta: criação,

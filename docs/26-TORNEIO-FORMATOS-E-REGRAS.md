@@ -919,7 +919,7 @@ As partes seguintes (editores, escolha na modalidade, regra do mínimo,
 página pública) entram atrás da flag `tournament_format_patterns` e serão
 descritas aqui quando existirem.
 
-## 22. As listas do torneio: faixa etária e como a idade é contada (2026-12-16)
+## 22. As listas do torneio: faixa etária, idade, nível, gênero e formato (2026-12-16)
 
 Pedido do Flavio: a lista de faixas etárias da plataforma é o padrão, e cada
 torneio pode montar a sua (e as outras listas). O plano aprovado está em
@@ -986,3 +986,54 @@ inscrever fora da faixa), não uma regra do banco.
 Zero coleção, índice ou regra novos: `tournaments.age_ref` e
 `tournament_modalities.age_label`/`age_min`/`age_max`, opcionais. Nada antigo
 foi migrado.
+
+### 22.4 A aba Listas e o padrão da plataforma
+
+Com a flag `tournament_lists`, Gerenciar torneio ganha a aba **Listas**
+(`?secao=listas`, `V2TournamentListsTab`, carregada sob demanda; flag
+desligada, o endereço cai em Geral). Para cada lista que o seletor da
+modalidade usa — **faixa etária**, **nível** (uma por esporte do torneio),
+**gênero** e **formato** — a organização escolhe "Usar o padrão" ou "Lista
+própria do torneio":
+
+- **Faixa etária**: itens do catálogo (Sub-10 a Sub-19, Open, 35+ a 90+), os
+  pacotes prontos (`AGE_PRESETS`: padrão, juniores Sub-10 a Sub-18, seniores
+  de 5 em 5 anos) e linhas próprias com nome e idade mínima e/ou máxima. A
+  ordem da lista é a ordem do seletor (↑ ↓, até `LIST_MAX_ITEMS` = 30).
+- **Nível**: as categorias do esporte (`modalityLevelOptions`), em qualquer
+  ordem, e categorias próprias só com o nome. A modalidade grava
+  `skill_level: 'other'` + `level_label` (≤ 40), o mesmo `other` que já
+  existia; a plataforma não confere o nível de quem se inscreve nela.
+- **Gênero** e **formato**: quais aparecem (ao menos um fica marcado). O
+  formato "equipes" segue de fora quando o esporte não tem equipes.
+
+Gravado em `tournaments.lists = { v: 1, age: { items }, level: { <esporte>:
+{ items } }, gender: { items }, format: { items } }`, tudo opcional e
+normalizado por `normalizeTournamentLists` (lista ausente = o padrão; o
+conjunto inteiro de gênero/formato é gravado como padrão). Quem vale é
+`resolveTournamentLists(torneio, padrão, { on })`: flag desligada ⇒ as listas
+de sempre; senão a do torneio, depois a do admin, depois a de sempre.
+
+**O seletor da modalidade** (`V2TournamentModalitiesTab`) lê as listas por
+`useTournamentLists` e monta as opções por `ageCategoryChoices`,
+`modalityLevelChoices`, `genderChoices` e `formatChoices`. Uma regra não pode
+regredir: **o valor que a modalidade já tem aparece sempre**, mesmo fora da
+lista — tirar um item da lista nunca apaga nem troca o que foi gravado. A
+modalidade nova nasce com o primeiro item de cada lista. A linha própria
+vira na modalidade a fotografia `age_category: 'custom'` + `age_label`/
+`age_min`/`age_max` (§22.1); mudar a lista depois não muda a modalidade. A
+aba mostra quantas modalidades usam cada item (`listUsage`).
+
+**O padrão da plataforma**: Painel admin → Torneios → **Listas padrão**
+(`AdminTournamentListsTab`, não depende da flag) grava
+`platform_settings/tournament_lists = { v, age?, level?, updated_at,
+updated_by }` (só faixa etária e nível; regra de `platform_settings` que já
+existia: lê todo mundo, escreve o admin) e registra
+`tournament_lists_default_changed` na auditoria. Sem o documento vale o de
+sempre; com ele falhando a aba Listas avisa e usa o de sempre.
+
+**Duplicar torneio** copia `lists`; a modalidade copia `level_label`.
+
+Zero coleção, índice ou regra novos: `tournaments.lists`,
+`tournament_modalities.level_label` e o documento
+`platform_settings/tournament_lists`, todos opcionais. Nada migrado.

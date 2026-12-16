@@ -9,6 +9,7 @@ import { SKILL_LEVEL } from './constants.js';
 import {
   defaultModalityLevel, modalityLevelLabel, modalityLevelOptions, modalityLevelTerm,
   playerLevelLabel, playerLevelOptions, playerLevelRank, playerLevelValue, registrationLevelMeta,
+  modalityLevelChoices, levelChoiceValue, levelChoiceFields, levelCategoryFields,
 } from './modalityLevel.js';
 import { evaluatePlayerEligibility } from './eligibility.js';
 import { registrationToEntrant } from './registrationEntrant.js';
@@ -93,5 +94,34 @@ describe('vizinhos', () => {
   it('a inscrição duplicada leva a cópia do esporte; a de pickleball segue sem o campo', () => {
     expect(duplicatedRegistrationFields({ format: 'doubles', sport: SPORT.TENNIS }).sport).toBe(SPORT.TENNIS);
     expect('sport' in duplicatedRegistrationFields({ format: 'doubles' })).toBe(false);
+  });
+});
+
+describe('a lista de nível do torneio (aba Listas)', () => {
+  const list = ['open', 'intermediate', { key: 'a', label: 'Série A' }];
+  it('oferece a lista, com a categoria própria', () => {
+    const o = modalityLevelChoices({}, { list });
+    expect(o.map((x) => x.value)).toEqual(['open', 'intermediate', 'other:a']);
+    expect(o[2].label).toBe('Série A');
+  });
+  it('sem lista, as opções de sempre', () => {
+    expect(modalityLevelChoices({}).map((x) => x.value)).toEqual(modalityLevelOptions({}).map((x) => x.value));
+  });
+  it('fotografa o nome e o reencontra', () => {
+    const f = levelChoiceFields('other:a', list);
+    expect(f).toEqual({ skill_level: 'other', level_label: 'Série A' });
+    expect(levelChoiceValue(f, list)).toBe('other:a');
+    expect(modalityLevelLabel(f)).toBe('Série A');
+    expect(levelChoiceFields('open', list)).toEqual({ skill_level: 'open', level_label: null });
+  });
+  it('a categoria que a modalidade já tem nunca some', () => {
+    const atual = { skill_level: 'other', level_label: 'Série B' };
+    expect(modalityLevelChoices({}, { list, current: atual }).at(-1)).toEqual({ value: 'other', label: 'Série B' });
+    expect(modalityLevelChoices({}, { list, current: { skill_level: 'advanced' } }).at(-1).value).toBe('advanced');
+    expect(levelChoiceFields('other', list, atual).level_label).toBe('Série B');
+  });
+  it('grava o nome só com a categoria própria', () => {
+    expect(levelCategoryFields({ skill_level: 'open', level_label: 'x' })).toEqual({ level_label: null });
+    expect(levelCategoryFields({ skill_level: 'other', level_label: '  Série A ' })).toEqual({ level_label: 'Série A' });
   });
 });

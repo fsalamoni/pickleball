@@ -63,6 +63,7 @@ export function duplicatedTournamentFields(source = {}, options = {}) {
     // antigo com ordens diferentes por fase — a cópia herda as fases como estão.
     // Como a idade é contada (docs/26 §22): ausente = na inscrição.
     age_ref: source.age_ref || null,
+    lists: source.lists || null,
     tiebreak_order: options.tiebreakOrder === undefined
       ? (Array.isArray(source.tiebreak_order) && source.tiebreak_order.length ? [...source.tiebreak_order] : null)
       : options.tiebreakOrder,
@@ -82,6 +83,7 @@ export function duplicatedModalityFields(modality = {}) {
     name: modality.name || 'Modalidade',
     format: modality.format,
     skill_level: modality.skill_level,
+    level_label: modality.level_label,
     gender_category: modality.gender_category,
     age_category: modality.age_category,
     // A linha própria da faixa etária leva a fotografia junto (docs/26 §22).

@@ -124,7 +124,8 @@ export function facetValues(facet, m, ctx = {}) {
       const esporte = sportOf(m);
       const nome = modalityLevelLabel(m);
       return [{
-        key: `${esporte}:${m.skill_level}`,
+        // Categorias próprias diferentes (aba Listas) não se juntam: a chave leva o nome.
+        key: `${esporte}:${m.skill_level}${m.skill_level === 'other' && m.level_label ? `:${m.level_label}` : ''}`,
         label: ctx.multiSport && !isDefaultSport(m) ? `${nome} (${sportLabel(esporte)})` : nome,
         order: nivelOrdem(m),
       }];

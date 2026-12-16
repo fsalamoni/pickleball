@@ -3,6 +3,8 @@ import {
   AGE_BRACKETS, AGE_RULE, AGE_REF, CUSTOM_AGE, DEFAULT_AGE_LIST,
   ageCategoryOf, ageCategoryText, ageCategoryKey, ageCategoryLabel, ageCategoryFields, ageCategoryChoices,
   ageCountsForFederation, ageRefOf, ageReferenceDate, ageReferenceText, ageRuleText, isOpenAge, normalizeAgeRef,
+  normalizeTournamentLists, resolveTournamentLists, ageChoiceValue, ageChoiceFields, genderChoices,
+  formatChoices, listUsage, ageItemUsageKey, AGE_PRESETS, normalizeAgeItems, normalizeLevelItems,
 } from './tournamentLists.js';
 import { AGE_CATEGORY, AGE_CATEGORY_LABELS } from './constants.js';
 
@@ -95,5 +97,59 @@ describe('como a idade é contada (tournaments.age_ref)', () => {
     expect(normalizeAgeRef('dec31')).toBe('dec31');
     expect(normalizeAgeRef('event')).toBe('today');
     expect(normalizeAgeRef(undefined)).toBe('today');
+  });
+});
+
+describe('a lista do torneio (tournaments.lists)', () => {
+  const linha = { key: 'sub21', label: 'Sub-21', min: null, max: 20 };
+  it('normaliza: ids do catálogo, linhas válidas, sem repetir', () => {
+    expect(normalizeAgeItems(['u12', 'u12', 'xx', linha, { label: '', max: 3 }, { label: 'Ruim', min: 9, max: 3 }]))
+      .toEqual(['u12', linha]);
+    expect(normalizeLevelItems(['intermediate', 'other', { label: 'Série A' }], ['intermediate']))
+      .toEqual(['intermediate', { key: 'l3', label: 'Série A' }]);
+    const g = normalizeTournamentLists({ age: { items: ['u10'] }, gender: { items: ['male', 'x'] }, format: { items: [] }, level: { pickleball: { items: ['open'] }, 'BAD!': { items: ['open'] } } });
+    expect(g).toEqual({ v: 1, age: { items: ['u10'] }, gender: { items: ['male'] }, level: { pickleball: { items: ['open'] } } });
+  });
+  it('flag desligada: tudo como sempre, mesmo com lista gravada', () => {
+    const r = resolveTournamentLists({ lists: { age: { items: ['u10'] } } }, null, { on: false });
+    expect(r.age).toEqual(DEFAULT_AGE_LIST);
+    expect(r.level).toEqual({});
+  });
+  it('a própria vence o padrão da plataforma, que vence o de sempre', () => {
+    const plat = { age: { items: ['open', '40plus'] }, level: { pickleball: { items: ['open'] } } };
+    expect(resolveTournamentLists({}, plat, { on: true }).age).toEqual(['open', '40plus']);
+    expect(resolveTournamentLists({ lists: { age: { items: ['u12'] } } }, plat, { on: true }).age).toEqual(['u12']);
+    expect(resolveTournamentLists({}, null, { on: true }).age).toEqual(DEFAULT_AGE_LIST);
+    expect(resolveTournamentLists({}, plat, { on: true }).level.pickleball).toEqual(['open']);
+  });
+  it('o seletor oferece a lista e casa a linha própria pela fotografia', () => {
+    const list = ['open', linha];
+    expect(ageCategoryChoices({ list }).map((o) => o.value)).toEqual(['open', 'custom:sub21']);
+    const campos = ageChoiceFields('custom:sub21', list);
+    expect(campos).toEqual({ age_category: 'custom', age_label: 'Sub-21', age_min: null, age_max: 20 });
+    expect(ageChoiceValue(campos, list)).toBe('custom:sub21');
+    expect(ageChoiceFields('u12', list)).toMatchObject({ age_category: 'u12', age_label: null });
+  });
+  it('a faixa que a modalidade já tem nunca some', () => {
+    const atual = { age_category: 'custom', age_label: 'Master', age_min: 55, age_max: 64 };
+    expect(ageCategoryChoices({ list: ['open'], current: atual }).at(-1)).toMatchObject({ value: 'custom', label: 'Master' });
+    expect(ageChoiceValue(atual, ['open'])).toBe('custom');
+    expect(ageChoiceFields('custom', ['open'], atual)).toMatchObject({ age_label: 'Master', age_min: 55 });
+    expect(genderChoices(['male'], 'mixed')).toEqual(['male', 'mixed']);
+    expect(formatChoices(['doubles'], 'team')).toEqual(['doubles', 'team']);
+  });
+  it('conta o uso de cada item', () => {
+    const u = listUsage([
+      { age_category: 'u12', gender_category: 'male', format: 'singles', skill_level: 'open' },
+      { age_category: 'custom', age_label: 'Sub-21', age_max: 20, team_config: {}, skill_level: 'other', level_label: 'Série A' },
+    ]);
+    expect(u.age.get('u12')).toBe(1);
+    expect(u.age.get(ageItemUsageKey(linha))).toBe(1);
+    expect(u.level.get('other:série a')).toBe(1);
+    expect(u.format.get('team')).toBe(1);
+    expect(u.gender.get('open')).toBe(1);
+  });
+  it('os atalhos só têm faixas do catálogo', () => {
+    Object.values(AGE_PRESETS).forEach((p) => p.forEach((id) => expect(AGE_BRACKETS).toContain(id)));
   });
 });

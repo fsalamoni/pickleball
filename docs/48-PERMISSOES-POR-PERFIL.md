@@ -637,6 +637,7 @@ validada por formato/autoria/revisão; só o admin modera. Detalhe em
 | Ação | Plat | Dono | Onde |
 |---|---|---|---|
 | Ligar/desligar flags e configurar a plataforma | ✔ | ✔ | rules (`platform_settings`) |
+| Definir as listas padrão do torneio (`platform_settings/tournament_lists`, docs/26 §22.4) | ✔ | ✔ | rules (`platform_settings`) + auditoria `tournament_lists_default_changed`; leitura pública |
 | Painel `/admin/painel` | ✔ | ✔ | **só UI** (`AdminRoute`/`isPlatformAdmin`), e as regras de cada coleção |
 | Escrever ranking/rating pelo cliente | ✖ | ✖ | rules (`allow write: if false`) |
 | Cadastrar raquetes de marca do avatar (`platform_settings/avatar_catalog`) | ✔ | ✔ | rules (`platform_settings`) + auditoria `avatar_catalog_changed`; leitura pública |

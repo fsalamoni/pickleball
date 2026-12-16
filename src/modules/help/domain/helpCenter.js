@@ -2125,6 +2125,23 @@ const ATLETA = {
       ],
     },
     {
+      id: 'listas-do-torneio',
+      flags: ['tournament_lists'],
+      title: tk('Listas do torneio: faixas etárias, níveis, gêneros e formatos'),
+      summary: tk('Cada torneio escolhe o que aparece ao criar uma modalidade: o padrão da plataforma ou uma lista própria, com faixas como Sub-10, Sub-12, 40+ ou 75+.'),
+      keywords: ['listas', 'faixa etária', 'sub-10', 'sub-12', 'sub-14', '40+', '45+', '65+', '75+', '90+', 'nível', 'categoria', 'gênero', 'formato', 'lista própria', 'padrão'],
+      blocks: [
+        p(tk('Em Gerenciar torneio → Listas, a organização decide o que aparece nos seletores da modalidade. Para cada lista há duas escolhas: "Usar o padrão" (o que a plataforma oferece a todos) ou "Lista própria do torneio".')),
+        list(
+          tk('FAIXA ETÁRIA — escolha do catálogo (Sub-10 a Sub-19, 35+ a 90+), use um pacote pronto (juniores, seniores de 5 em 5 anos) ou crie uma faixa própria com nome e idade mínima e/ou máxima. A ordem da lista é a ordem do seletor.'),
+          tk('NÍVEL — escolha e ordene as categorias de cada esporte, ou crie uma categoria própria só com o nome (por exemplo, "Série A"). A plataforma não confere o nível de quem se inscreve numa categoria própria.'),
+          tk('GÊNERO E FORMATO — marque só os que o torneio vai usar.'),
+        ),
+        tip(tk('Tirar um item da lista não muda as modalidades que já o usam: cada modalidade guarda a sua escolha, e a tela mostra quantas modalidades usam cada item.')),
+        tip(tk('Num torneio com chancela de federação, a faixa etária própria aparece como "Exceção à regra": a modalidade acontece normalmente, mas não pontua no ranking oficial da federação.')),
+      ],
+    },
+    {
       id: 'sugerir-modalidades',
       flags: ['format_planner'],
       title: tk('Sugerir modalidades: a plataforma monta o evento ou o torneio'),
@@ -3388,6 +3405,7 @@ export const HELP_ROUTE_HINTS = Object.freeze([
       [HELP_SECTION.ATHLETE, 'sugerir-modalidades'],
       [HELP_SECTION.ATHLETE, 'excecoes-de-formato'],
       [HELP_SECTION.ATHLETE, 'idade-nas-faixas'],
+      [HELP_SECTION.ATHLETE, 'listas-do-torneio'],
       [HELP_SECTION.ATHLETE, 'inscritos-numero-incomum'],
       [HELP_SECTION.ATHLETE, 'durante-torneio'],
     ] },

@@ -25,7 +25,7 @@ import {
   serverTimestamp,
   writeBatch,
 } from 'firebase/firestore';
-import { normalizeAgeRef } from '../domain/tournamentLists.js';
+import { normalizeAgeRef, normalizeTournamentLists } from '../domain/tournamentLists.js';
 import { db } from '@/core/config/firebase';
 import { logger } from '@/core/lib/logger';
 import { publicDisplayName } from '@/core/lib/displayName';
@@ -108,6 +108,7 @@ export async function createTournament(creator, data) {
     visibility: data.visibility || TOURNAMENT_VISIBILITY.PRIVATE,
     // Como a idade é contada nas faixas etárias (docs/26 §22); ausente = na inscrição.
     ...(data.age_ref ? { age_ref: normalizeAgeRef(data.age_ref) } : {}),
+    ...(data.lists ? { lists: normalizeTournamentLists(data.lists) } : {}),
     invite_code: data.invite_code || inviteCode(),
     cover_image_url: data.cover_image_url || '',
     starts_at: data.starts_at || null,

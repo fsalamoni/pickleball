@@ -34,6 +34,7 @@ import { normalizeTeamConfig } from '../domain/teamFormat.js';
 import { sportField, sportOf, sportPatch } from '@/core/domain/sports';
 import { t } from '@/core/i18n';
 import { ageCategoryFields, CUSTOM_AGE } from '../domain/tournamentLists.js';
+import { levelCategoryFields } from '../domain/modalityLevel.js';
 
 /** Campos de agendamento mantidos na modalidade. */
 const SCHEDULING_FIELDS = [
@@ -75,6 +76,8 @@ export async function createModality(tournamentId, data, actor) {
     format: data.format || MODALITY_FORMAT.DOUBLES,
     // Outro esporte nasce OPEN: os níveis dele não são os do pickleball (§5I).
     skill_level: data.skill_level || (sportField(data.sport).sport ? SKILL_LEVEL.OPEN : SKILL_LEVEL.INTERMEDIATE),
+    // Categoria PRÓPRIA do torneio (`other`): grava o nome (docs/26 §22.4).
+    ...(data.skill_level === 'other' ? levelCategoryFields(data) : {}),
     gender_category: data.gender_category || GENDER_CATEGORY.OPEN,
     // A faixa etária (docs/26 §22): do catálogo grava só o id; a linha própria
     // do torneio grava a fotografia (nome + idade mínima/máxima).
@@ -154,6 +157,11 @@ export async function updateModality(id, updates, actor) {
     if (faixa.age_category !== CUSTOM_AGE) {
       Object.assign(normalizedUpdates, { age_label: deleteField(), age_min: deleteField(), age_max: deleteField() });
     }
+  }
+  // A categoria própria (`other`) guarda o nome; sair dela apaga o nome.
+  if (Object.hasOwn(normalizedUpdates, 'skill_level')) {
+    const { level_label: nome } = levelCategoryFields(normalizedUpdates);
+    normalizedUpdates.level_label = nome ?? deleteField();
   }
   // O esporte (docs/62 §5H): sem mudança, nada é gravado (pickleball segue sem
   // o campo); com inscritos ou jogos ele não muda mais — nível, placar e

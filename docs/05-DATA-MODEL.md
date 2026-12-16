@@ -193,6 +193,12 @@ Registro auditável de aceites legais (LGPD).
   (idade na inscrição; ausente vale isto) ou `dec31` (idade em 31/12 do ano
   do torneio). Vale para todas as modalidades com faixa etária; lido por
   `ageReferenceDate` (`domain/tournamentLists.js`). Ver `docs/26` §22.
+- **Listas do torneio** (2026-12-16, opcional, flag `tournament_lists`):
+  `lists = { v: 1, age: { items }, level: { <esporte>: { items } },
+  gender: { items }, format: { items } }`. Item de faixa etária: id do
+  catálogo ou linha própria `{ key, label, min, max }`. Ausente = o padrão
+  (`platform_settings/tournament_lists`, depois o de sempre). Ler só por
+  `resolveTournamentLists`. Ver `docs/26` §22.4.
 
 ### `tournament_modalities/{id}`
 Modalidade dentro de um torneio: `tournament_id`, formato
@@ -213,7 +219,9 @@ depois de inscritos ou jogos, e a modalidade de outro esporte não tem
 `age_category`: id do catálogo de faixas etárias (`AGE_BRACKETS`, ausente =
 `open`) ou `custom` — a linha própria do torneio, com a fotografia opcional
 `age_label` (≤ 40), `age_min`/`age_max` (inteiros 0–120, `null` = sem limite);
-ler só por `ageCategoryOf` (`docs/26` §22).
+ler só por `ageCategoryOf` (`docs/26` §22). `skill_level: 'other'` com
+`level_label` (≤ 40, opcional): a categoria de nível PRÓPRIA do torneio
+(aba Listas); ler o nome por `modalityLevelLabel` (`docs/26` §22.4).
 
 #### `stages[]` — a configuração de cada fase
 
@@ -2142,6 +2150,13 @@ Abrir exige vínculo ATIVO. Mensagens só se acrescentam.
 `reporter_uid`, `item_id`, `item_title`, `item_author_uid`, `reason`, `text`,
 `status` (`aberta|resolvida|descartada`), `resolved_by`, `resolved_at`,
 `resolution`. Qualquer conta cria; só o admin resolve.
+
+### `platform_settings/tournament_lists` (documento novo, regra que já existia)
+As listas PADRÃO do torneio (Painel admin → Torneios → Listas padrão):
+`v`, `age?: { items }`, `level?: { <esporte>: { items } }`, `updated_at`,
+`updated_by`. Mesmo formato de `tournaments.lists`, só faixa etária e nível.
+Ausente = as listas de sempre. Gravado por `savePlatformTournamentLists`
+(auditoria `tournament_lists_default_changed`). Ver `docs/26` §22.4.
 
 ### `platform_settings/training` (documento novo, regra que já existia)
 `public_review_atleta`, `public_review_professor` (padrão ligada), `verified_professors[]` (professores que o admin verificou: publicam sem fila), `allow_public_athlete`,

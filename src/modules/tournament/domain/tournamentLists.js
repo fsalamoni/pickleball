@@ -8,7 +8,7 @@
  *     cada faixa com a sua regra (`AGE_RULE`);
  *  2. a lista PADRÃO (`AGE_CATEGORY`, a de sempre: Open, Sub-19, 35+, 50+,
  *     60+, 70+);
- *  3. a lista do TORNEIO (a aba Listas, próxima etapa do plano), que pode ter
+ *  3. a lista do TORNEIO (aba Listas, `tournaments.lists`), que pode ter
  *     faixas do catálogo e linhas PRÓPRIAS. A linha própria é FOTOGRAFADA na modalidade
  *     (`age_category: 'custom'` + `age_label`/`age_min`/`age_max`): a
  *     modalidade explica a si mesma, e mudar a lista depois não muda
@@ -178,20 +178,226 @@ export function ageCategoryFields(data = {}) {
   return { age_category: CUSTOM_AGE, age_label: label, age_min: min, age_max: max };
 }
 
+/* ------------------------- a lista do torneio (aba Listas) ------------------------- */
+
+/**
+ * O que fica gravado em `tournaments.lists` (opcional, docs/26 §22.4):
+ * `{ v: 1, age: { items }, level: { <esporte>: { items } }, gender: { items }, format: { items } }`.
+ * Lista ausente (ou vazia) = o padrão: o do admin da plataforma
+ * (`platform_settings/tournament_lists`, mesmo formato só com `age` e `level`)
+ * e, sem ele, o de sempre.
+ *
+ * Itens de faixa etária: o id do catálogo (`'u12'`) ou a linha própria
+ * `{ key, label, min, max }`. A `key` só liga a linha à opção do seletor; a
+ * modalidade grava a FOTOGRAFIA (nome e regra), nunca a key.
+ */
+export const LISTS_VERSION = 1;
+export const LIST_MAX_ITEMS = 30;
+export const FORMAT_TEAM = 'team';
+export const GENDER_ITEMS = Object.freeze(['male', 'female', 'mixed', 'open']);
+export const FORMAT_ITEMS = Object.freeze(['singles', 'doubles', FORMAT_TEAM]);
+
+/** Atalhos da faixa etária. */
+export const AGE_PRESETS = Object.freeze({
+  padrao: Object.freeze([...DEFAULT_AGE_LIST]),
+  juniores: Object.freeze(['u10', 'u12', 'u14', 'u16', 'u18']),
+  seniores5: Object.freeze(['35plus', '40plus', '45plus', '50plus', '55plus', '60plus', '65plus', '70plus', '75plus', '80plus', '85plus', '90plus']),
+});
+export const AGE_PRESET_LABELS = Object.freeze({
+  padrao: tk('Restaurar o padrão'),
+  juniores: tk('Juniores (Sub-10 a Sub-18)'),
+  seniores5: tk('Seniores de 5 em 5 anos (35+ a 90+)'),
+});
+
+const textoCurto = (v) => String(v || '').trim().slice(0, AGE_LIMITS.label);
+const chaveDe = (v, i) => {
+  const k = String(v || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 20);
+  return k || `l${i + 1}`;
+};
+
+/** Uma linha própria de faixa etária válida, ou `null` (sem nome, sem regra ou mínima > máxima). */
+export function normalizeAgeRow(row, i = 0) {
+  const label = textoCurto(row?.label);
+  const min = inteiro(row?.min);
+  const max = inteiro(row?.max);
+  if (!label || (min == null && max == null) || (min != null && max != null && min > max)) return null;
+  return { key: chaveDe(row?.key, i), label, min, max };
+}
+
+/** Os itens de uma lista de faixa etária: ids do catálogo e linhas próprias, sem repetir. */
+export function normalizeAgeItems(items) {
+  if (!Array.isArray(items)) return [];
+  const out = [];
+  const vistos = new Set();
+  items.forEach((it, i) => {
+    if (out.length >= LIST_MAX_ITEMS) return;
+    if (typeof it === 'string') {
+      if (isCatalogAge(it) && !vistos.has(it)) { vistos.add(it); out.push(it); }
+      return;
+    }
+    const row = normalizeAgeRow(it, i);
+    if (!row) return;
+    let { key } = row;
+    while (vistos.has(`custom:${key}`)) key = `${key}x`;
+    vistos.add(`custom:${key}`);
+    out.push({ ...row, key });
+  });
+  return out;
+}
+
+/** Subconjunto, na ordem dada, de uma lista fechada. */
+export function normalizeSubset(items, allowed) {
+  if (!Array.isArray(items)) return [];
+  return [...new Set(items.filter((x) => allowed.includes(x)))];
+}
+
+/** Itens da lista de NÍVEL de um esporte: valores da categoria e linhas `{ key, label }`. */
+export function normalizeLevelItems(items, allowed = null) {
+  if (!Array.isArray(items)) return [];
+  const out = [];
+  const vistos = new Set();
+  items.forEach((it, i) => {
+    if (out.length >= LIST_MAX_ITEMS) return;
+    if (typeof it === 'string') {
+      if (it !== 'other' && (!allowed || allowed.includes(it)) && !vistos.has(it)) { vistos.add(it); out.push(it); }
+      return;
+    }
+    const label = textoCurto(it?.label);
+    if (!label) return;
+    let key = chaveDe(it?.key, i);
+    while (vistos.has(`other:${key}`)) key = `${key}x`;
+    vistos.add(`other:${key}`);
+    out.push({ key, label });
+  });
+  return out;
+}
+
+/**
+ * O que se grava em `tournaments.lists` (ou no padrão da plataforma): só as
+ * listas com algum item. Nível por esporte (id do esporte livre, até 20).
+ */
+export function normalizeTournamentLists(lists) {
+  const out = { v: LISTS_VERSION };
+  const age = normalizeAgeItems(lists?.age?.items);
+  if (age.length) out.age = { items: age };
+  const level = {};
+  Object.entries(lists?.level || {}).slice(0, 20).forEach(([sport, v]) => {
+    const items = normalizeLevelItems(v?.items);
+    if (/^[a-z_]{2,30}$/.test(sport) && items.length) level[sport] = { items };
+  });
+  if (Object.keys(level).length) out.level = level;
+  const gender = normalizeSubset(lists?.gender?.items, GENDER_ITEMS);
+  if (gender.length) out.gender = { items: gender };
+  const format = normalizeSubset(lists?.format?.items, FORMAT_ITEMS);
+  if (format.length) out.format = { items: format };
+  return out;
+}
+
+/**
+ * As listas que VALEM no torneio. `on` é a flag `tournament_lists`: desligada,
+ * tudo é o de sempre (nada muda na tela). Sem lista própria vale o padrão do
+ * admin da plataforma; sem ele, o de sempre. `level[esporte]` só existe quando
+ * alguém o definiu (senão o seletor usa as opções do esporte, como sempre).
+ */
+export function resolveTournamentLists(tournament, platform = null, { on = false } = {}) {
+  if (!on) return { age: [...DEFAULT_AGE_LIST], level: {}, gender: [...GENDER_ITEMS], format: [...FORMAT_ITEMS] };
+  const proprio = normalizeTournamentLists(tournament?.lists);
+  const padrao = normalizeTournamentLists(platform);
+  return {
+    age: proprio.age?.items || padrao.age?.items || [...DEFAULT_AGE_LIST],
+    level: Object.fromEntries(Object.entries({ ...(padrao.level || {}), ...(proprio.level || {}) }).map(([k, v]) => [k, v.items])),
+    gender: proprio.gender?.items || [...GENDER_ITEMS],
+    format: proprio.format?.items || [...FORMAT_ITEMS],
+  };
+}
+
+const opcaoDaLinha = (row) => ({ value: `${CUSTOM_AGE}:${row.key}`, label: row.label, hint: ageRuleText(row) });
+const mesmaLinha = (row, f) => row.label.toLowerCase() === String(f.label || '').toLowerCase()
+  && (row.min ?? null) === (f.min ?? null) && (row.max ?? null) === (f.max ?? null);
+
 /**
  * As opções do seletor de faixa da modalidade: `[{ value, label, hint }]`.
- * Hoje é a lista padrão; a faixa que a modalidade JÁ TEM entra sempre (editar
- * uma modalidade antiga nunca apaga a escolha dela).
+ * `list`: a lista do torneio (`resolveTournamentLists(...).age`; sem ela, a
+ * padrão). A faixa que a modalidade JÁ TEM entra sempre (editar uma
+ * modalidade antiga nunca apaga a escolha dela).
  */
-export function ageCategoryChoices({ current = null } = {}) {
-  const ids = [...DEFAULT_AGE_LIST];
-  const opts = ids.map((id) => ({ value: id, label: ageCategoryLabel(id), hint: ageRuleText(AGE_RULE[id]) }));
-  if (current && current.age_category && !ids.includes(current.age_category)) {
+export function ageCategoryChoices({ current = null, list = null } = {}) {
+  const itens = normalizeAgeItems(list || DEFAULT_AGE_LIST);
+  const opts = itens.map((it) => (typeof it === 'string'
+    ? { value: it, label: ageCategoryLabel(it), hint: ageRuleText(AGE_RULE[it]) }
+    : opcaoDaLinha(it)));
+  if (current && current.age_category) {
     const f = ageCategoryOf(current);
-    opts.push({ value: f.id, label: f.label, hint: ageRuleText(f) });
+    const presente = f.custom
+      ? itens.some((it) => typeof it !== 'string' && mesmaLinha(it, f))
+      : opts.some((o) => o.value === f.id);
+    if (!presente) opts.push({ value: f.id, label: f.label, hint: ageRuleText(f) });
   }
   return opts;
 }
+
+/** O valor do seletor para o que o formulário tem (a linha própria acha a sua opção pela fotografia). */
+export function ageChoiceValue(form, list = null) {
+  const f = ageCategoryOf(form);
+  if (!f.custom) return f.id;
+  const row = normalizeAgeItems(list || []).find((it) => typeof it !== 'string' && mesmaLinha(it, f));
+  return row ? `${CUSTOM_AGE}:${row.key}` : CUSTOM_AGE;
+}
+
+/**
+ * Os campos do formulário para a opção escolhida. `custom:<key>` fotografa a
+ * linha da lista; `custom` sozinho é a faixa própria que a modalidade já
+ * tinha (`current`).
+ */
+export function ageChoiceFields(value, list = null, current = null) {
+  if (value === CUSTOM_AGE) {
+    const f = ageCategoryOf(current);
+    return { age_category: CUSTOM_AGE, age_label: f.label, age_min: f.min, age_max: f.max };
+  }
+  if (String(value).startsWith(`${CUSTOM_AGE}:`)) {
+    const key = String(value).slice(CUSTOM_AGE.length + 1);
+    const row = normalizeAgeItems(list || []).find((it) => typeof it !== 'string' && it.key === key);
+    if (row) return { age_category: CUSTOM_AGE, age_label: row.label, age_min: row.min, age_max: row.max };
+  }
+  return { age_category: isCatalogAge(value) ? value : AGE_CATEGORY.OPEN, age_label: null, age_min: null, age_max: null };
+}
+
+/** As opções de gênero do torneio (a que a modalidade já tem nunca some). */
+export function genderChoices(list = null, current = null) {
+  const ids = normalizeSubset(list || GENDER_ITEMS, GENDER_ITEMS);
+  if (current && !ids.includes(current)) ids.push(current);
+  return ids;
+}
+
+/** Os formatos do torneio: `singles`, `doubles`, `team` (a que a modalidade já tem nunca some). */
+export function formatChoices(list = null, current = null) {
+  const ids = normalizeSubset(list || FORMAT_ITEMS, FORMAT_ITEMS);
+  if (current && !ids.includes(current)) ids.push(current);
+  return ids;
+}
+
+/**
+ * Quantas modalidades do torneio usam cada item (o aviso "usada em 3
+ * modalidades" da aba Listas). Faixa própria conta pelo nome.
+ */
+export function listUsage(modalities = []) {
+  const conta = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+  const age = new Map();
+  const level = new Map();
+  const gender = new Map();
+  const format = new Map();
+  (modalities || []).forEach((m) => {
+    const f = ageCategoryOf(m);
+    conta(age, f.custom ? `${CUSTOM_AGE}:${f.label.toLowerCase()}` : f.id);
+    if (m.skill_level) conta(level, m.skill_level === 'other' ? `other:${String(m.level_label || '').toLowerCase()}` : m.skill_level);
+    conta(gender, m.gender_category || 'open');
+    conta(format, m.team_config ? FORMAT_TEAM : (m.format || 'doubles'));
+  });
+  return { age, level, gender, format };
+}
+
+/** A chave de uso de um item de faixa etária (casa com `listUsage`). */
+export const ageItemUsageKey = (it) => (typeof it === 'string' ? it : `${CUSTOM_AGE}:${it.label.toLowerCase()}`);
 
 /**
  * A faixa vai ao ranking oficial da federação? Só as do catálogo: a linha

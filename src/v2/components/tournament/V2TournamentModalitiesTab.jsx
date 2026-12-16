@@ -26,7 +26,8 @@ import {
   MAX_REGISTRATIONS_PER_MODALITY,
   TARGET_SCORE,
 } from '@/modules/tournament/domain/constants';
-import { ageCategoryChoices } from '@/modules/tournament/domain/tournamentLists';
+import { ageCategoryChoices, ageChoiceFields, ageChoiceValue, formatChoices, FORMAT_TEAM, genderChoices } from '@/modules/tournament/domain/tournamentLists';
+import { useTournamentLists } from '@/modules/tournament/hooks/useTournamentLists';
 import { DEFAULT_MAX_ENTRIES, hasUnlimitedEntries } from '@/modules/tournament/domain/capacity';
 import {
   DEFAULT_COURT_COUNT,
@@ -47,7 +48,7 @@ import { V2Badge, V2Button, V2EmptyState, V2Surface, V2ErrorState } from '@/v2/u
 import { V2NumberInput } from '@/v2/ui/V2NumberInput';
 import { AdaptedClassField, AdaptedModalityBadge, useAdaptedOptions } from '@/v2/components/federations/adapted/AdaptedModality';
 import { t, tn, fmtLista } from '@/core/i18n';
-import { defaultModalityLevel, modalityLevelLabel, modalityLevelOptions, modalityLevelTerm } from '@/modules/tournament/domain/modalityLevel';
+import { defaultModalityLevel, levelChoiceFields, levelChoiceValue, modalityLevelChoices, modalityLevelLabel, modalityLevelOptions, modalityLevelTerm } from '@/modules/tournament/domain/modalityLevel';
 import { NumberInput } from '@/components/ui/input';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -69,6 +70,7 @@ const emptyForm = {
   name: '',  format: MODALITY_FORMAT.DOUBLES,
   sport: '', // '' = o esporte de uma coisa nova (useNewSportChoice)
   skill_level: SKILL_LEVEL.INTERMEDIATE,
+  level_label: null,
   gender_category: GENDER_CATEGORY.OPEN,
   age_category: AGE_CATEGORY.OPEN,
   age_label: '',
@@ -109,6 +111,7 @@ function buildFormState(modality) {
     age_category: modality.age_category || AGE_CATEGORY.OPEN,
     // A fotografia da linha própria da faixa (docs/26 §22) segue junto: salvar não a perde.
     age_label: modality.age_label || '',
+    level_label: modality.level_label || null,
     age_min: modality.age_min ?? null,
     age_max: modality.age_max ?? null,
     max_entries: hasUnlimitedEntries(modality.max_entries) ? DEFAULT_MAX_ENTRIES : modality.max_entries,
@@ -156,6 +159,24 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   const [open, setOpen] = useState(false);
   const [editingModality, setEditingModality] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  // As listas do torneio (aba Listas, docs/26 §22.4): o que os seletores oferecem.
+  const { lists } = useTournamentLists(tournament);
+  const formNovo = () => {
+    const f = { ...emptyForm };
+    const idade = lists.age[0];
+    if (idade && !lists.age.includes(f.age_category)) {
+      Object.assign(f, ageChoiceFields(typeof idade === 'string' ? idade : `custom:${idade.key}`, lists.age));
+    }
+    if (!lists.gender.includes(f.gender_category)) f.gender_category = lists.gender[0];
+    const formato = lists.format.find((x) => x !== FORMAT_TEAM);
+    if (formato && !lists.format.includes(f.format)) f.format = formato;
+    const niveis = lists.level.pickleball;
+    if (niveis?.length && !niveis.includes(f.skill_level)) {
+      const n = niveis[0];
+      Object.assign(f, levelChoiceFields(typeof n === 'string' ? n : `other:${n.key}`, niveis));
+    }
+    return f;
+  };
   const [deleteTarget, setDeleteTarget] = useState(null);
   // "Sugerir modalidades" no torneio avulso (docs/61 §12.6); o torneio de um
   // evento usa o planejador do evento, em Gerir evento → Jogos.
@@ -167,8 +188,9 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   useEffect(() => {
     if (!abrirNova || !isAdmin) return;
     setEditingModality(null);
-    setForm(emptyForm);
+    setForm(formNovo());
     setOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abrirNova, isAdmin]);
   // Auto-correção de grupo único: reaproveita a rotina idempotente que remove
   // marcadores `m.group` e docs de grupo órfãos de fases grupo único. Vinculada
@@ -189,7 +211,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   // A categoria é do ESPORTE da modalidade (docs/62 §5I): a que sobrou de
   // outro esporte vale a padrão do atual.
   const doEsporte = { sport: esporte };
-  const categoria = outroEsporte && !modalityLevelOptions(doEsporte).some((o) => o.value === form.skill_level)
+  const categoria = outroEsporte && form.skill_level !== 'other' && !modalityLevelOptions(doEsporte).some((o) => o.value === form.skill_level)
     ? defaultModalityLevel(doEsporte)
     : form.skill_level;
 
@@ -260,7 +282,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
 
   function openCreate() {
     setEditingModality(null);
-    setForm(emptyForm);
+    setForm(formNovo());
     setOpen(true);
   }
 
@@ -316,6 +338,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       sport: esporte,
       format: form.format,
       skill_level: categoria,
+      level_label: categoria === 'other' ? form.level_label : null,
       gender_category: form.gender_category,
       age_category: form.age_category,
       age_label: form.age_label,
@@ -432,8 +455,9 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
                 onChange={(e) => handleFormatSelect(e.target.value)}
                 className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30"
               >
-                {Object.entries(MODALITY_FORMAT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                {teamsEnabled && !outroEsporte && <option value="team">{t('Equipes')}</option>}
+                {formatChoices(lists.format, form.team_enabled && !outroEsporte ? FORMAT_TEAM : form.format)
+                  .filter((k) => k !== FORMAT_TEAM || (teamsEnabled && !outroEsporte))
+                  .map((k) => <option key={k} value={k}>{k === FORMAT_TEAM ? t('Equipes') : MODALITY_FORMAT_LABELS[k]}</option>)}
               </select>
             </div>
           </div>
@@ -449,20 +473,20 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-2">
               <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{outroEsporte ? modalityLevelTerm(doEsporte) : t('Faixa de nível')}</label>
-              <select value={categoria} onChange={(e) => set('skill_level', e.target.value)} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30">
-                {modalityLevelOptions(doEsporte, categoria).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              <select value={levelChoiceValue({ ...form, skill_level: categoria }, lists.level[esporte])} onChange={(e) => setForm((f) => ({ ...f, ...levelChoiceFields(e.target.value, lists.level[esporte], f) }))} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30">
+                {modalityLevelChoices(doEsporte, { list: lists.level[esporte], current: { ...form, skill_level: categoria } }).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
             <div className="space-y-2">
               <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Gênero')}</label>
               <select value={form.gender_category} onChange={(e) => set('gender_category', e.target.value)} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30">
-                {Object.entries(GENDER_CATEGORY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                {genderChoices(lists.gender, form.gender_category).map((k) => <option key={k} value={k}>{GENDER_CATEGORY_LABELS[k] || k}</option>)}
               </select>
             </div>
             <div className="space-y-2">
               <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Faixa Etária')}</label>
-              <select value={form.age_category} onChange={(e) => set('age_category', e.target.value)} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30">
-                {ageCategoryChoices({ current: editingModality }).map((o) => <option key={o.value} value={o.value}>{o.label} · {o.hint}</option>)}
+              <select value={ageChoiceValue(form, lists.age)} onChange={(e) => setForm((f) => ({ ...f, ...ageChoiceFields(e.target.value, lists.age, f) }))} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30">
+                {ageCategoryChoices({ current: form, list: lists.age }).map((o) => <option key={o.value} value={o.value}>{o.label} · {o.hint}</option>)}
               </select>
             </div>
           </div>
