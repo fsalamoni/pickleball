@@ -191,7 +191,7 @@ test('@emuladores esportes: o ranking do esporte mostra quem jogou nele', async 
   const esp = esporteDoTeste(isMobile);
   const atleta = await criarConta('atleta');
   const nome = `Atleta do Ranking ${Date.now().toString().slice(-6)}`;
-  await perfil(atleta, nome, { sports: ['pickleball', esp.id] });
+  await perfil(atleta, nome, { sports: ['pickleball', esp.id], sport_levels: { [esp.id]: 'c3' } });
   await semear(`sport_rankings/${esp.id}_${atleta.uid}`, {
     sport: esp.id, uid: atleta.uid, platform_name: nome, rating: 1532, peak_rating: 1532,
     games: 4, wins: 3, losses: 1, points_for: 40, points_against: 30, points_balance: 10, position: 1,
