@@ -38,6 +38,8 @@ import DuprConnectCard from '@/v2/components/rating/DuprConnectCard';
 import { DuprIdInput, DuprRatingInput, duprRatingBlocksSave } from '@/v2/components/rating/DuprFields';
 import { duprRatingToInput } from '@/core/domain/duprRating';
 import ProfileSportsCard from '@/v2/components/profile/ProfileSportsCard';
+import { DEFAULT_SPORT, sportsOf } from '@/core/domain/sports';
+import { useSports } from '@/core/lib/useSports';
 
 export default function V2ProfileEdit() {
   const { user, userProfile, updateUserProfile } = useAuth();
@@ -83,6 +85,12 @@ export default function V2ProfileEdit() {
   const [communityBusy, setCommunityBusy] = useState(false);
   const [communityErrors, setCommunityErrors] = useState({});
   const essencial = true;
+  // Quem não joga pickleball (docs/62) não vê o que é só dele — DUPR e o
+  // nivelamento —, a não ser que já tenha algo gravado ali.
+  const { multi } = useSports();
+  const jogaPickleball = sportsOf(userProfile).includes(DEFAULT_SPORT);
+  const mostraDupr = jogaPickleball || Boolean(userProfile?.dupr_id || userProfile?.dupr_rating);
+  const mostraNivel = jogaPickleball || Boolean(userProfile?.leveling_level);
   const regiaoOn = true;
   const treinoOn = true;
   const [coachBusy, setCoachBusy] = useState(false);
@@ -364,7 +372,7 @@ export default function V2ProfileEdit() {
                 <V2Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(11) 99999-9999" />
               </V2Field>
             </div>
-            <V2Field label={t('Tempo de experiência em pickleball')} required error={errors.pickleballExperience}>
+            <V2Field label={jogaPickleball ? t('Tempo de experiência em pickleball') : t('Tempo de experiência no seu esporte')} required error={errors.pickleballExperience}>
               <V2Select value={pickleballExperience} onChange={(e) => setPickleballExperience(e.target.value)}>
                 <option value="">{t('Selecione uma opção')}</option>
                 {Object.entries(PICKLEBALL_EXPERIENCE_LABELS).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
@@ -383,13 +391,13 @@ export default function V2ProfileEdit() {
                 {Object.entries(COMPETITION_GENDER_LABELS).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
               </V2Select>
             </V2Field>
-            {duprOficial && <DuprConnectCard />}
-            {!duprOficial && (
+            {mostraDupr && duprOficial && <DuprConnectCard />}
+            {mostraDupr && !duprOficial && (
               <V2Field label={t('ID DUPR (opcional)')} htmlFor="perfil_dupr_id" hint={t('Seu identificador no DUPR (Dynamic Universal Pickleball Rating). Não é obrigatório, mas ajuda: fica visível no seu perfil e nos torneios.')}>
                 <DuprIdInput id="perfil_dupr_id" value={duprId} onChange={setDuprId} />
               </V2Field>
             )}
-            {skillRatingOn && !duprOficial && (
+            {mostraDupr && skillRatingOn && !duprOficial && (
               <V2Field label={t('Meu rating DUPR atual (opcional)')} htmlFor="perfil_dupr_rating">
                 <DuprRatingInput
                   id="perfil_dupr_rating"
@@ -412,6 +420,10 @@ export default function V2ProfileEdit() {
             </div>
           </form>
         </V2Surface>
+
+        {/* Esportes que a pessoa joga (docs/62), logo depois da identidade: é o
+            que decide o resto da página. Some com as flags de esporte desligadas. */}
+        <ProfileSportsCard />
 
         {/* Community & privacy */}
         <V2Surface collapsible collapseId="perfil-comunidade" data-dica="perfil-comunidade" eyebrow={t('Comunidade')} title={t('Comunidade e privacidade')}
@@ -543,11 +555,9 @@ export default function V2ProfileEdit() {
 
         <V2ParticipationHistoryCard />
 
-        {/* Esportes que a pessoa joga (docs/62): some com as flags de esporte desligadas. */}
-        <ProfileSportsCard />
-
-        {/* Leveling */}
-        <V2Surface collapsible collapseId="perfil-nivelamento" data-dica="perfil-nivel" eyebrow={t('Nivelamento')} title={t('Seu nível competitivo')}
+        {/* Leveling — o nivelamento é do pickleball (docs/62). */}
+        {mostraNivel && (
+        <V2Surface collapsible collapseId="perfil-nivelamento" data-dica="perfil-nivel" eyebrow={t('Nivelamento')} title={multi ? t('Seu nível no pickleball') : t('Seu nível competitivo')}
           description={t('Informe pela tabela detalhada ou preencha o formulário para obter a recomendação.')}>
           <div className="mt-5 grid gap-3 sm:grid-cols-[1fr,auto] sm:items-end">
             <V2Field
@@ -584,6 +594,7 @@ export default function V2ProfileEdit() {
             </div>
           )}
         </V2Surface>
+        )}
       </div>
     </V2Page>
   );

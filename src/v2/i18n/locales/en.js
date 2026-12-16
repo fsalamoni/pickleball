@@ -880,4 +880,6 @@ export default {
   "Ver de todos os esportes": "See all sports",
   "Para quais esportes": "For which sports",
   "Quem procura produtos destes esportes encontra o anúncio.": "People looking for products for these sports will find the listing.",
+  "Mais esportes ({n})": "More sports ({n})",
+  "Seu nível no pickleball": "Your pickleball level",
 };

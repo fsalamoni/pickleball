@@ -47,10 +47,10 @@ function compatTone(score) {
  */
 export default function V2FindPlayers() {
   const rotulos = useNavRotulos();
-  const [filtro, setSport] = useSportFilter();
+  const [filtro, setSport, meusEsportes] = useSportFilter();
   const sport = filtro || DEFAULT_SPORT;
   const seletor = (
-    <SportPicker multiple={false} value={sport} onChange={setSport} label={t('Esporte')} className="mb-6" />
+    <SportPicker multiple={false} mine={meusEsportes} value={sport} onChange={setSport} label={t('Esporte')} className="mb-6" />
   );
   if (sport === DEFAULT_SPORT) return <PickleballPlayers seletor={seletor} />;
   return (

@@ -307,10 +307,10 @@ export default function V2Ranking() {
   // Cada esporte tem o seu ranking (docs/62 §5M); a tela abre no esporte ativo.
   // Com um esporte só liberado, nada muda: nem o seletor aparece.
   const { enabled } = useSports();
-  const [filtro, setFiltro] = useSportFilter();
+  const [filtro, setFiltro, meusEsportes] = useSportFilter();
   const sport = enabled.includes(filtro) ? filtro : DEFAULT_SPORT;
   const picker = enabled.length > 1 ? (
-    <SportPicker multiple={false} options={enabled} value={sport} onChange={setFiltro} label={t('Esporte do ranking')} className="mb-6" />
+    <SportPicker multiple={false} mine={meusEsportes} options={enabled} value={sport} onChange={setFiltro} label={t('Esporte do ranking')} className="mb-6" />
   ) : null;
 
   if (!isDefaultSport({ sport })) return <V2Page>{picker}<SportRankingView sport={sport} /></V2Page>;

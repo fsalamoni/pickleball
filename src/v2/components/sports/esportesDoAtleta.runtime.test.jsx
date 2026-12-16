@@ -23,6 +23,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const { default: ProfileSportsCard } = await import('@/v2/components/profile/ProfileSportsCard.jsx');
 const { default: ActiveSportSwitcher } = await import('./ActiveSportSwitcher.jsx');
 const { useSportFilter } = await import('@/core/lib/useActiveSport');
+const { SportPicker, compactSportChoices } = await import('./SportChips.jsx');
 
 let host;
 let root;
@@ -125,6 +126,31 @@ describe('esporte ativo', () => {
     await clicar(botao('ver tênis'));
     expect(filtro()).toBe('tennis');
     expect(host.querySelector('select').value).toBe('tennis');
+  });
+
+  it('com muitos esportes, o filtro da lista mostra os da pessoa e "Mais esportes" abre o resto', async () => {
+    estado.flags = { sport_padel: true, sport_tennis: true, sport_beach_tennis: true, sport_squash: true, sport_badminton: true };
+    estado.perfil = { uid: 'u1', sports: ['pickleball', 'padel'] };
+    function Filtro() {
+      const [sport, setSport, mine] = useSportFilter();
+      return <SportPicker multiple={false} value={sport} onChange={setSport} allLabel="Todos" label="Esporte" mine={mine} />;
+    }
+    await render(<Filtro />);
+    const rotulos = () => [...host.querySelectorAll('button')].map((b) => b.textContent);
+    expect(rotulos()).toEqual(['Todos', 'Pickleball', 'Padel', 'Mais esportes (4)']);
+    await clicar(botao('Mais esportes'));
+    expect(rotulos()).toHaveLength(7);
+    await clicar(botao('Squash'));
+    expect(host.querySelector('[aria-pressed="true"]').textContent).toBe('Squash');
+  });
+
+  it('o seletor encurtado sempre mostra o escolhido, e não esconde um só', () => {
+    const todos = ['pickleball', 'beach_tennis', 'tennis', 'padel', 'squash'];
+    expect(compactSportChoices(todos, ['padel'], 'squash')).toEqual(['padel', 'squash']);
+    expect(compactSportChoices(todos, [], '')).toEqual(['pickleball']);
+    expect(compactSportChoices(todos, ['pickleball', 'tennis', 'padel'], 'squash')).toEqual(todos);
+    expect(compactSportChoices(todos, undefined, '')).toEqual(todos);
+    expect(compactSportChoices(todos.slice(0, 4), [], '')).toEqual(todos.slice(0, 4));
   });
 
   it('esporte ativo que a plataforma já não oferece não vira filtro invisível', async () => {
