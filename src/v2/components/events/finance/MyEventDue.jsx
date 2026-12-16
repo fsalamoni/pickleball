@@ -23,6 +23,7 @@ import DueSelection, { selectionPayload, selectionState, selectionTotal } from '
 import { abrirComprovanteDoEvento } from './dueProof';
 import DuePeople, { peopleLine } from './DuePeople';
 import BagLines from '@/v2/components/tournament/bag/BagLines';
+import { safeHttpUrl } from '@/core/domain/externalUrl';
 
 const dataHora = (ms) => (ms ? fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
@@ -56,6 +57,8 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
   const outros = (my?.people || []).filter((x) => x.uid !== user?.uid);
 
   const payload = my ? duePixPayload(my, settings, title) : null;
+  // O servidor já recusa o que não é https://; a tela confere de novo antes do href.
+  const linkPagamento = safeHttpUrl(settings.pay_link_url);
   const qr = useQrDataUrl(payload, { width: 280 });
   const total = selectionTotal(settings, escolha);
   const temEscolha = selectionPayload(escolha).lines.length > 0;
@@ -162,15 +165,15 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
           </div>
         </div>
       )}
-      {my && !editando && my.balance_cents > 0 && settings.pay_link_url && !fechada && (
+      {my && !editando && my.balance_cents > 0 && linkPagamento && !fechada && (
         <div className="space-y-1">
-          <a href={settings.pay_link_url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:opacity-90">
+          <a href={linkPagamento} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:opacity-90">
             <ExternalLink className="h-4 w-4" aria-hidden="true" />{settings.pay_link_label || t('Pagar pelo link')}
           </a>
           <p className="text-xs text-gray-500">{t('Pague {valor} no link da organização e depois toque em "Já paguei".', { valor: formatBrlCents(my.balance_cents) })}</p>
         </div>
       )}
-      {my && !editando && my.balance_cents > 0 && !settings.pix_key && !settings.pay_link_url && !fechada && (
+      {my && !editando && my.balance_cents > 0 && !settings.pix_key && !linkPagamento && !fechada && (
         <p className="text-sm text-amber-700">{t('A organização ainda não cadastrou a chave Pix. Combine o pagamento com quem organiza.')}</p>
       )}
       {settings.instructions && my?.balance_cents > 0 && (
