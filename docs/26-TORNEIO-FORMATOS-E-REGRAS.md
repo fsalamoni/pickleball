@@ -821,8 +821,13 @@ pickleball, e nada é gravado.
   dela (mais OPEN, que é como ela nasce), o nível de cada inscrito também, e
   os cabeças e o equilíbrio do sorteio saem do nível declarado naquele
   esporte, nunca do DUPR, do rating ou do nível de pickleball (`docs/62` §5I).
-- **Ainda igual ao pickleball**: o placar. Entra na próxima parte da etapa 6
-  (`docs/62` §7).
+- **Placar**: cada fase tem o formato do esporte (melhor de 3 sets no tênis
+  e no padel, com o 3º em match tie-break no beach tennis, pontos nos
+  demais), escolhido em "Pontuação da fase". Ganha a parcial quem fez mais, e
+  o que foge do formato é avisado no lançamento, nunca barrado. O match
+  tie-break vale um set e um game, e a classificação conta games ("GF" e
+  "GC") onde o esporte conta games. Os critérios de desempate são os mesmos
+  (`docs/62` §5J).
 
 Zero coleção, índice ou regra novos: `tournament_modalities.sport` e
 `tournament_matches.sport`, opcionais.

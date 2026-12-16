@@ -2134,4 +2134,10 @@ export default {
   "Com inscritos ou jogos, o esporte da modalidade não muda mais.": "Once there are entries or matches, the sport of the category can no longer change.",
   "Cada modalidade é de um esporte: o mesmo torneio pode ter categorias de esportes diferentes.": "Each category belongs to one sport: the same tournament can have categories of different sports.",
   "Por enquanto, só as modalidades de pickleball vão para o ranking da plataforma e o DUPR, e têm o formato de equipes.": "For now, only pickleball categories go to the platform ranking and DUPR, and have the team format.",
+  "Formato do placar": "Score format",
+  "Cada fase pode ter o seu formato de placar. O que for lançado fora dele é avisado, nunca barrado.": "Each phase can have its own score format. Anything entered outside it gets a warning, never a block.",
+  "A parcial precisa de um vencedor.": "Each set or game needs a winner.",
+  "GF": "GW",
+  "GC": "GL",
+  "GF e GC são os games ganhos e perdidos. O match tie-break vale um set e um game.": "GW and GL are games won and lost. The match tie-break counts as one set and one game.",
 };

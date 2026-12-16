@@ -66,6 +66,21 @@ describe('catálogo', () => {
     expect(scoringPatch(SPORT.SQUASH, { format: '7x11' })).toBeNull();
     expect(scoringPatch(SPORT.SQUASH, null)).toBeNull();
   });
+
+  it('⭐ o torneio tem o próprio padrão (base "tour"), e o do dia de jogo não muda', () => {
+    SPORT_IDS.filter((s) => s !== SPORT.PICKLEBALL).forEach((sport) => {
+      const ids = scoringFormats(sport).map((f) => f.id);
+      expect(ids, sport).toContain(scoringOf(dia(sport), 'tour').format);
+    });
+    expect(scoringOf(dia(SPORT.TENNIS)).format).toBe('set1');
+    expect(scoringOf(dia(SPORT.TENNIS), 'tour')).toMatchObject({ format: 'sets3', bestOf: 3 });
+    expect(scoringOf(dia(SPORT.BEACH_TENNIS), 'tour')).toMatchObject({ format: 'sets3_mtb', mtb: 10 });
+    expect(scoringOf(dia(SPORT.BADMINTON), 'tour').format).toBe('3x21');
+    // O formato escolhido vence o padrão; o 40 a 40 é o do formato do torneio.
+    expect(scoringOf(dia(SPORT.TENNIS, { format: 'pro8' }), 'tour').format).toBe('pro8');
+    expect(deuceChoices(SPORT.PADEL, undefined, 'tour').map((d) => d.id)).toContain('golden');
+    expect(scoringOf(dia(SPORT.PICKLEBALL), 'tour').custom).toBe(false);
+  });
 });
 
 describe('as palavras de cada esporte', () => {

@@ -10,6 +10,7 @@ import { listRegistrations } from './registrationService.js';
 import { getModality } from './modalityService.js';
 import { getTournament } from './tournamentService.js';
 import { phaseStandings } from '../domain/phaseStandings.js';
+import { resolveStageScoringConfig } from '../domain/scoring.js';
 import { normalizePhase, normalizePhases, supportsGroups } from '../domain/phases.js';
 import { TOURNAMENT_STAGE_TYPE, TOURNAMENT_STAGE_TYPE_LABELS, PHASE_DIVISION_MODE } from '../domain/constants.js';
 import { withdrawalOf } from '../domain/phaseExceptions.js';
@@ -162,6 +163,11 @@ export async function computeModalityRankingStructured(modalityId, preloaded = n
       played: true,
       // A ordem que valeu nesta fase — `TiebreakNotes` não explica o 1º critério.
       tiebreakOrder: modality.team_config ? null : effectiveTiebreakOrder(tournament, phase),
+      // Outro esporte (docs/62 §5J): o que as colunas contam — games ou
+      // pontos, sets ou games. O texto sai na tela (`standingsWords`).
+      scoring: (({ unit, piece } = {}) => (unit ? { unit, piece } : null))(
+        resolveStageScoringConfig(modality, tournament, i).sport_scoring,
+      ),
       // Exceção à regra da fase (docs/61): as telas mostram o aviso inteiro.
       // O texto sai na tela (`PhaseExceptionNotes` → `describePhaseExceptions`),
       // no idioma de quem lê; aqui vai só o que ele precisa.

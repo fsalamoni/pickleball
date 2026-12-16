@@ -346,3 +346,13 @@ Ver `docs/61-SUGESTAO-E-EXCECOES.md`.
   força do inscrito sai de `registrationLevelMeta` (sorteio, fases, prévia) e
   o cadastro vira inscrição com `declaredLevelIn` (o nível daquele esporte,
   nunca o de pickleball).
+- **Placar do esporte** (docs/62 §5J): o formato é da FASE
+  (`stages[].scoring_override.format`/`deuce`, padrão de torneio do esporte)
+  e chega a toda tela e serviço por `resolveStageScoringConfig` (campo
+  `sport_scoring`); nunca leia `scoring_override.format` direto. No outro
+  esporte ganha a parcial quem fez mais e o fora do formato é aviso
+  (`gameIssue`), nunca erro. O match tie-break é gravado com `mtb: true`
+  (`stampGames`) e vale um set e um game: toda soma de parciais passa por
+  `gamesTotal` (classificação, confronto direto, Mexicano, complemento,
+  resultados recentes). Colunas da tabela por `standingsWords`, a linha da
+  fase por `phaseScoringLine`.

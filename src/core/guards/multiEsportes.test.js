@@ -277,3 +277,32 @@ describe('categoria e nível do jogador no esporte da modalidade (etapa 6, docs/
     expect(semComentarios(ler('functions/registrationLink.js'))).toMatch(/nivelDoCadastro\(reg, user\)/);
   });
 });
+
+describe('o placar do esporte no torneio (etapa 6, docs/62 §5J)', () => {
+  const torneio = [
+    'src/modules/tournament', 'src/v2/components/tournament', 'src/v2/components/events/games', 'src/pages',
+  ].flatMap((d) => varrer(d, (c) => /\.jsx?$/.test(c) && !c.includes('.test.')));
+
+  // O match tie-break vale UM game. Soma escrita à mão conta dez — e a
+  // classificação de uma tela passa a divergir da outra sem erro nenhum.
+  it('⭐ ninguém soma as parciais de um jogo por conta própria: é gamesTotal', () => {
+    const fora = torneio
+      .filter((c) => !/domain\/(scoring|teamFormat)\.js$/.test(c))
+      .filter((c) => /games(\s*\|\|\s*\[\])?\)?\.reduce\(\(\w+, \w+\) => \w+ \+/.test(semComentarios(ler(c))));
+    expect(fora, 'use gamesTotal(jogo.games, lado) (tournament/domain/scoring.js)').toEqual([]);
+  });
+
+  it('⭐ o formato da fase é lido só por phaseSportScoring/resolveStageScoringConfig', () => {
+    const fora = torneio
+      .filter((c) => !/domain\/scoring\.js$/.test(c))
+      .filter((c) => /scoring_override\??\.(format|deuce)/.test(semComentarios(ler(c))));
+    expect(fora, 'formato que sobrou de outro esporte vale o padrão: pergunte a phaseSportScoring').toEqual([]);
+  });
+
+  it('o resultado é gravado com a marca do match tie-break, e as tabelas dizem games onde o esporte conta games', () => {
+    expect(semComentarios(ler('src/modules/tournament/services/matchService.js')))
+      .toMatch(/games: stampGames\(payload\.games \|\| \[\], scoringConfig\)/);
+    ['src/v2/components/tournament/V2RankingBlock.jsx', 'src/pages/PublicTournament.jsx', 'src/pages/PrintTournament.jsx']
+      .forEach((c) => expect(semComentarios(ler(c)), c).toMatch(/standingsWords\(/));
+  });
+});

@@ -10,6 +10,7 @@ import { listAllMatchesForModality } from './matchService.js';
 import { getTournament } from './tournamentService.js';
 import { MATCH_STATUS } from '../domain/constants.js';
 import { partnerNameFor } from '../domain/participation.js';
+import { gamesTotal } from '../domain/scoring.js';
 import { t } from '@/core/i18n';
 
 function toTime(value) {
@@ -140,9 +141,8 @@ export async function getMyFinishedMatches(uid, options = {}) {
       const mySide = inA ? 'a' : 'b';
       const myIds = inA ? aIds : bIds;
       const oppIds = inA ? bIds : aIds;
-      const games = Array.isArray(m.games) ? m.games : [];
-      const pointsA = games.reduce((s, g) => s + (Number(g.a) || 0), 0);
-      const pointsB = games.reduce((s, g) => s + (Number(g.b) || 0), 0);
+      const pointsA = gamesTotal(m.games, 'a');
+      const pointsB = gamesTotal(m.games, 'b');
       const when = toTime(m.result_recorded_at) || toTime(m.updated_at) || toTime(m.scheduled_at) || 0;
       out.push({
         matchId: m.id,

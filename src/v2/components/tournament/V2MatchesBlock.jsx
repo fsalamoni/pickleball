@@ -29,7 +29,8 @@ import {
   MATCH_STATUS_LABELS,
   TOURNAMENT_STAGE_TYPE_LABELS,
 } from '@/modules/tournament/domain/constants';
-import { formatScoringSummary, resolveStageScoringConfig } from '@/modules/tournament/domain/scoring';
+import { formatScoringSummary, gameIssue, resolveStageScoringConfig } from '@/modules/tournament/domain/scoring';
+import { pieceLabel } from '@/core/domain/sportScoring';
 import { normalizePhases } from '@/modules/tournament/domain/phases';
 import ExceptionBadge from '@/modules/tournament/components/ExceptionBadge';
 import { V2Badge, V2Button, V2Surface, V2ErrorState, V2Select } from '@/v2/ui/primitives';
@@ -561,6 +562,9 @@ function TeamMatchActions({ match, team, onLineup, onResult }) {
  * `useRecordMatchResult` (que define status/vencedor conforme a configuração de
  * pontuação da fase).
  */
+/** O nome da parcial `i` no placar da fase: "Set 2", "Game 1", "Match tie-break". */
+const nomeDaParcial = (scoringConfig, i) => pieceLabel(scoringConfig?.sport_scoring, i);
+
 /**
  * Campo de placar com digitação direta + botões −/+ (um a um). Aceita número
  * escrito à mão ou ajuste fino pelos botões. Nunca fica negativo.
@@ -674,17 +678,21 @@ function V2ScoreEntryDialog({ match, modalityId, scoringConfig, labelById, onClo
                 return (
                   <div key={i} className="rounded-2xl border border-gray-100 p-3">
                     {setsCount > 1 && (
-                      <div className="mb-2 text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Set')} {i + 1}</div>
+                      <div className="mb-2 text-2xs font-bold uppercase tracking-widest text-gray-500">{nomeDaParcial(scoringConfig, i)}</div>
                     )}
                     <div className="flex items-center justify-between gap-2">
                       <div className={cn('rounded-lg px-1', aWins && 'bg-green-50')}>
-                        <ScoreStepper value={g.a} onChange={(v) => updateSet(i, 'a', v)} label={t('{sideA} — Set {v2}', { sideA, v2: i + 1 })} />
+                        <ScoreStepper value={g.a} onChange={(v) => updateSet(i, 'a', v)} label={`${sideA} — ${nomeDaParcial(scoringConfig, i)}`} />
                       </div>
                       <span className="shrink-0 text-sm font-medium text-gray-400">×</span>
                       <div className={cn('rounded-lg px-1', bWins && 'bg-green-50')}>
-                        <ScoreStepper value={g.b} onChange={(v) => updateSet(i, 'b', v)} label={t('{sideB} — Set {v2}', { sideB, v2: i + 1 })} />
+                        <ScoreStepper value={g.b} onChange={(v) => updateSet(i, 'b', v)} label={`${sideB} — ${nomeDaParcial(scoringConfig, i)}`} />
                       </div>
                     </div>
+                    {/* Outro esporte: o que foge do formato é avisado, nunca barrado. */}
+                    {gameIssue(scoringConfig, g, i) && (
+                      <p role="status" className="mt-2 text-xs text-amber-700">{gameIssue(scoringConfig, g, i)}</p>
+                    )}
                   </div>
                 );
               })}
@@ -758,7 +766,7 @@ function CourtsideScoreDialog({ match, modalityId, scoringConfig, labelById, onC
       <div className="text-center text-lg font-bold text-white sm:text-2xl">{name}</div>
       {games.map((g, i) => (
         <div key={i} className="flex flex-col items-center gap-2">
-          {setsCount > 1 && <span className="text-xs uppercase tracking-widest text-white/50">{t('Set')} {i + 1}</span>}
+          {setsCount > 1 && <span className="text-xs uppercase tracking-widest text-white/50">{nomeDaParcial(scoringConfig, i)}</span>}
           <div className="font-display text-6xl font-bold text-acid tabular-nums sm:text-7xl">{g[side]}</div>
           <div className="flex gap-2">
             <button type="button" onClick={() => bump(i, side, -1)}

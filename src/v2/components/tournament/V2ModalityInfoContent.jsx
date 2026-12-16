@@ -8,10 +8,9 @@ import {
   GENDER_CATEGORY_LABELS,
   AGE_CATEGORY_LABELS,
   TOURNAMENT_STAGE_TYPE_LABELS,
-  RULESET_LABELS,
 } from '@/modules/tournament/domain/constants';
 import { hasUnlimitedEntries } from '@/modules/tournament/domain/capacity';
-import { formatScoringSummary, resolveStageScoringConfig } from '@/modules/tournament/domain/scoring';
+import { phaseScoringLine, resolveStageScoringConfig } from '@/modules/tournament/domain/scoring';
 import { describeFormat, describeStage } from '@/modules/tournament/domain/formatExplain';
 import TiebreakCriteriaList from './TiebreakCriteriaList';
 import StageExplanation from '@/modules/tournament/components/StageExplanation';
@@ -88,9 +87,7 @@ export default function V2ModalityInfoContent({ modality, tournament, registrati
                 <div className="font-bold text-ink">{t('Fase')} {i + 1}: {TOURNAMENT_STAGE_TYPE_LABELS[s.type] || s.type}</div>
                 <p className="mt-0.5 text-xs text-gray-500">{describeStage(s.type)}</p>
                 <p className="mt-1 text-xs font-bold text-ink">
-                  {RULESET_LABELS[resolveStageScoringConfig(modality, tournament, i).ruleset] || resolveStageScoringConfig(modality, tournament, i).ruleset}
-                  {' · '}
-                  {formatScoringSummary(resolveStageScoringConfig(modality, tournament, i))}
+                  {phaseScoringLine(resolveStageScoringConfig(modality, tournament, i))}
                 </p>
               </li>
             ))}
@@ -154,7 +151,7 @@ export default function V2ModalityInfoContent({ modality, tournament, registrati
               const scoring = resolveStageScoringConfig(modality, tournament, index);
               return (
                 <li key={`${stage.type}-${index}`}>
-                  <strong className="text-ink">{t('Fase')} {index + 1}:</strong> {RULESET_LABELS[scoring.ruleset] || scoring.ruleset} · {formatScoringSummary(scoring)}
+                  <strong className="text-ink">{t('Fase')} {index + 1}:</strong> {phaseScoringLine(scoring)}
                 </li>
               );
             })}

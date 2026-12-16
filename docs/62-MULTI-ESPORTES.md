@@ -19,9 +19,10 @@
 > "Procura-se jogo" que dizem o esporte, e o sorteio do dia e os grupos do Play
 > que usam o nível de cada pessoa NAQUELE esporte, o jogo aberto da arena e
 > "Encontrar jogadores" por esporte, o placar do dia de jogo contado como o
-> esporte conta, a modalidade do torneio que diz o seu esporte (§5H) e a
-> categoria e o nível do jogador do torneio com os nomes do esporte (§5I). Ligas e
-> ranking por esporte **ainda não existem**: seguem só de pickleball.
+> esporte conta, a modalidade do torneio que diz o seu esporte (§5H), a
+> categoria e o nível do jogador do torneio com os nomes do esporte (§5I) e o
+> placar do torneio contado como o esporte conta, com o formato por fase (§5J).
+> Ligas e ranking por esporte **ainda não existem**: seguem só de pickleball.
 
 ## 1. As regras de ouro
 
@@ -646,8 +647,7 @@ impressão e nas listas em texto o nome do esporte entra antes do formato
 quando não é pickleball.
 
 **O que ainda NÃO existe (próximas partes da etapa 6).** A categoria e os
-cabeças do sorteio já são os do esporte (§5I). O placar do torneio ainda é o
-do pickleball. O
+cabeças do sorteio já são os do esporte (§5I) e o placar também (§5J). O
 "Sugerir modalidades" cria só modalidades de pickleball. A liga não tem
 esporte. A impressão `rankingCatchUp` conta todo jogo de torneio encerrado,
 então um resultado de outro esporte pode custar uma conferência a mais (sem
@@ -720,9 +720,90 @@ errada. Por isso tudo passa por `tournament/domain/modalityLevel.js`.
 **O que não muda.** Modalidade de pickleball: bit a bit como antes. Nada
 antigo é migrado: inscrição sem `sport` é de pickleball.
 
-**O que ainda NÃO existe.** O placar do torneio por esporte, a sugestão de
-modalidades por esporte e a liga com esporte (próximas partes da etapa 6). A
-planilha de inscrições leva o código do nível como foi gravado.
+**O que ainda NÃO existe.** A sugestão de modalidades por esporte e a liga
+com esporte (próximas partes da etapa 6). A planilha de inscrições leva o
+código do nível como foi gravado.
+
+## 5J. O placar do esporte no torneio (etapa 6, terceira parte)
+
+Até aqui a modalidade de outro esporte era lançada com a regra do pickleball
+(11, 15 ou 21 pontos, 2 de diferença): um 6-4 de tênis era recusado. Agora o
+placar de cada fase segue o esporte da modalidade, pelo MESMO catálogo do dia
+de jogo (`src/core/domain/sportScoring.js`, §5F).
+
+**O formato é da FASE.** Cada fase de uma modalidade de outro esporte tem o
+seu formato em `stages[].scoring_override = { format, deuce }` (os mesmos ids
+do catálogo; os campos `target_score` e `sets_per_match` do pickleball seguem
+no mesmo objeto e não valem para o outro esporte). Sem formato na fase vale o
+padrão de TORNEIO do esporte, que é diferente do padrão do dia de jogo:
+
+| Esporte | Padrão do torneio (`tour`) | Padrão do dia de jogo (`day`) |
+|---|---|---|
+| Tênis | melhor de 3 sets (`sets3`) | 1 set |
+| Padel | melhor de 3 sets (`sets3`) | 1 set |
+| Beach tennis | melhor de 3 sets, com o 3º em match tie-break de 10 (`sets3_mtb`) | 1 set |
+| Badminton | melhor de 3 games de 21 (`3x21`) | 1 game de 21 |
+| Tênis de mesa | melhor de 5 sets de 11 (`5x11`) | melhor de 3 |
+| Squash | melhor de 5 games de 11 (`5x11`) | melhor de 3 |
+
+Quem organiza troca o formato em cada fase, ao editar a modalidade
+(`PhasesEditor`, "Pontuação da fase": seletor "Formato do placar" e, nos
+esportes de games com mais de uma regra, "No 40 a 40"). É comum a fase de
+grupos ser mais curta que as finais, e por isso a escolha é por fase.
+
+**A fonte é UMA.** `phaseSportScoring(esporte, fase)`
+(`tournament/domain/scoring.js`) devolve o placar do esporte na fase (`null`
+no pickleball), e `resolveStageScoringConfig(modalidade, torneio, i)`, que já
+era o ponto único de onde toda tela e todo serviço tiram a pontuação da fase,
+passa a devolver também `sport_scoring` (o objeto do catálogo), com
+`sets_per_match` igual ao número de parciais do formato. Três coisas que não
+podem regredir:
+
+1. **O formato é lido só da própria fase.** `modality.scoring_override` é uma
+   cópia antiga da fase 1 e não vale para as outras; e formato que sobrou de
+   outro esporte vale o padrão. Ninguém lê `scoring_override.format` fora de
+   `scoring.js` (há guarda).
+2. **A regra oficial é AVISADA, nunca imposta**, como no dia de jogo. No
+   outro esporte ganha a parcial quem fez mais (`getGameWinner`); só o empate
+   é recusado. O que não fecha com o formato (um set de tênis 5-3, um match
+   tie-break 7-5) aparece como aviso no lançamento (`gameIssue`), e o
+   resultado é gravado. Torneio amador encurta set por chuva e por horário, e
+   barrar o lançamento deixaria o jogo sem resultado.
+3. **O match tie-break vale UM set e UM game.** A parcial que foi match
+   tie-break é gravada com `mtb: true` (`stampGames`, em `recordMatchResult`)
+   e conta 1 a 0 em toda soma: saldo do jogo (`getMatchResult`), games a favor
+   e contra da classificação, confronto direto, Mexicano e jogo de
+   complemento. A soma é UMA, `gamesTotal(jogo.games, lado)`; ninguém soma as
+   parciais por conta própria (há guarda). É o procedimento de desempate de
+   grupos da USTA e da LTA (§11). A marca fica no jogo: se a fase mudar de
+   formato depois, o jogo já lançado segue contando igual.
+
+**A classificação fala a língua do esporte.** Nos esportes de games e sets
+(tênis, padel, beach tennis) as colunas são "Sets", "GF" e "GC" (games a
+favor e contra), com uma nota embaixo da tabela; no badminton e no squash a
+coluna das parciais é "Games" e os pontos seguem "PF" e "PC"; o tênis de mesa
+fica com "Sets", "PF" e "PC". Os nomes saem de `standingsWords` e valem na
+tabela do aplicativo, na página pública e na impressão; cada fase da
+classificação estruturada leva o fato `scoring: { unit, piece }` (ou `null`
+no pickleball). Os critérios de desempate são os mesmos de sempre (`docs/26`): no
+esporte de games, "saldo" e "pontos a favor" são contados em games.
+
+**No lançamento.** As linhas do diálogo de resultado chamam "Set 1",
+"Game 1" ou "Match tie-break" (`pieceLabel`), e o número de linhas é o do
+formato. Na linha da fase (página da modalidade, lista de modalidades e
+resumo do editor) sai só o formato do esporte: as regras brasileiras e
+americanas são do pickleball (`phaseScoringLine`).
+
+**O que não muda.** Modalidade de pickleball: bit a bit como antes
+(`sport_scoring` ausente, mesma validação, mesmas colunas). O formato de
+equipes continua só do pickleball. Nada antigo é migrado: jogo de outro
+esporte lançado antes desta parte (com a regra do pickleball) segue como foi
+gravado. O servidor não mudou: os jogos de outro esporte já ficavam fora das
+somas do pickleball (§5H).
+
+**O que ainda NÃO existe.** O telão do torneio mostra só o saldo. A sugestão
+de modalidades por esporte e a liga com esporte são as próximas partes da
+etapa 6.
 
 ## 6. As peças de tela (`src/v2/components/sports/`)
 
@@ -748,15 +829,16 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 3 | Atleta: esportes que joga, nível por esporte e esporte ativo | **publicada** (§5B) |
 | 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | **publicada** em três partes: dia de jogo e convite com esporte (§5C), o nível do esporte no sorteio e nos grupos do Play (§5D) e o jogo aberto da arena e "Encontrar jogadores" por esporte (§5E) |
 | 5 | Placar de cada esporte (games e sets) | **publicada** em duas partes: o placar do dia de jogo por esporte (§5F) e simples ou duplas como padrão de cada esporte (§5G) |
-| 6 | Torneio e liga | **em partes**: publicadas a modalidade do torneio com esporte (§5H) e a categoria e o nível do jogador no esporte (§5I). A fazer: placar do torneio por esporte, sugestão de modalidades e liga |
+| 6 | Torneio e liga | **em partes**: publicadas a modalidade do torneio com esporte (§5H), a categoria e o nível do jogador no esporte (§5I) e o placar do esporte no torneio (§5J). A fazer: sugestão de modalidades e liga |
 | 7 | Ranking e desempenho por esporte | a fazer |
 | 8 | Professor, clube e federação | a fazer |
 | 9 | Lojas, divulgação e busca | a fazer |
 | 10 | Textos, ajuda e documentos legais | a fazer |
 | 11 | Revisão geral | a fazer |
 
-**O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** as
-o placar do torneio (a modalidade já diz o esporte e a categoria é a dele, §5H e §5I), a
+**O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** a
+sugestão de modalidades e o formato de equipes do torneio (a modalidade já
+diz o esporte, a categoria é a dele e o placar também, §5H a §5J), a
 liga, os rankings (o dia de jogo e o torneio de outro esporte
 ficam fora deles), o professor, o clube, a
 federação, o Mercado e os textos gerais da plataforma. Ligar uma flag hoje
@@ -786,6 +868,8 @@ o esporte conta (§5F). A lista de espera de horário
 | `tournament_modalities/{id}` | `sport` | id | opcional (etapa 6, §5H); ausente ou `null` = pickleball; pickleball nunca é gravado; não muda com inscritos ou jogos |
 | `tournament_matches/{id}` | `sport` | id | opcional (etapa 6, §5H); cópia do esporte da modalidade, posta quando o jogo nasce; pickleball nunca é gravado |
 | `tournament_registrations/{id}` | `sport` | id | opcional (etapa 6, §5I); cópia do esporte da modalidade, posta quando a inscrição nasce; diz de que esporte é `player_*_level`; pickleball nunca é gravado |
+| `tournament_modalities/{id}` | `stages[].scoring_override.format`, `.deuce` | ids | opcional (etapa 6, §5J); o formato do placar do esporte na fase; ausente = padrão de torneio do esporte; leia por `phaseSportScoring`/`resolveStageScoringConfig` |
+| `tournament_matches/{id}` | `games[].mtb` | booleano | opcional (etapa 6, §5J); marca a parcial que foi match tie-break (vale um set e um game nas somas) |
 | `arena_open_slots/{id}` | `sport` | id | opcional (etapa 4, §5E); cópia do esporte do dia de jogo do jogo aberto; pickleball nunca é gravado |
 | `arena_open_slots/{id}` | `min_level`, `max_level` | número | campos que já existiam. Em jogo aberto de outro esporte guardam os números dos níveis do esporte (§5E) |
 | `game_days/{id}/participants/{id}` | `play_level` | texto ou número | campo que já existia. Em dia de outro esporte (§5D): `null` para quem tem conta; para o convidado avulso, o número do nível do esporte |
@@ -899,6 +983,14 @@ existia foi migrado.
   guarda `multiEsportes.test.js` (nenhuma tela de torneio usa a lista de
   pickleball; a força sai de `registrationLevelMeta`; a inscrição leva a
   cópia).
+- Etapa 6, terceira parte: `scoring.sport.test.js` (o pickleball não muda; o
+  padrão de torneio de cada esporte; o formato é da fase e a cópia antiga na
+  modalidade não vale; ganha a parcial quem fez mais e o fora do formato é
+  aviso; o match tie-break vale um set e um game no jogo e na classificação;
+  as colunas de cada esporte), `sportScoring.test.js` (a base `tour`) e o
+  guarda `multiEsportes.test.js` (ninguém soma parciais fora de `gamesTotal`;
+  o formato da fase só por `phaseSportScoring`; o resultado é gravado com a
+  marca; as três tabelas usam `standingsWords`).
 - `tests/e2e/esportes.spec.js` (navegador de verdade, `@emuladores`): o gestor
   marca o esporte da quadra, a arena entra no filtro da lista e, com a flag
   desligada de novo, o esporte sai do filtro e o gravado continua na página
@@ -921,7 +1013,9 @@ sorteio e nos grupos do Play, e desde a terceira o jogo aberto da arena e
 de cada esporte e onde se escolhe o formato, e que tênis de mesa e squash
 começam em simples. Etapa 6: artigo "Torneio com modalidades de outros
 esportes" (parte Atleta, depois de "Organizar um torneio", mesmas flags), que
-diz também o que ainda usa os nomes e as regras do pickleball.
+diz também o que ainda usa os nomes e as regras do pickleball; desde a
+terceira parte ele explica o placar de cada fase, onde trocar o formato e as
+colunas GF e GC da classificação.
 
 ## 11. Fontes da pesquisa
 
@@ -952,6 +1046,18 @@ Reconferidas ao programar o placar (etapa 5, 2026-12-15):
   (teto de 30) segue como alternativa:
   <https://bwfbadminton.com/news-single/2026/04/25/bwf-members-approve-3x15-scoring-system>
   e <https://bwfbadminton.com/news-single/2026/04/26/key-changes-under-the-3x15-scoring-system>.
+
+Para o placar do torneio (etapa 6, terceira parte, 2026-12-15):
+
+- Match tie-break na classificação de grupos (vale um set e um game no
+  saldo), procedimento de desempate de grupos da USTA:
+  <https://ustageorgia.com/wp-content/uploads/2023/12/Adult_Tournament_Officials_breaking_round_robin_ties.pdf>
+  e o guia de eventos em grupos da LTA:
+  <https://www.lta.org.uk/4ac71c/siteassets/about-lta/file/round-robin-events.pdf>.
+- Beach tennis, melhor de 3 sets sem vantagem com o 3º em match tie-break de
+  10 pontos: guia da ITF <https://www.itftennis.com/en/news-and-media/articles/a-guide-to-beach-tennis/>
+  e o regulamento do ITF Beach Tennis World Tour 2026
+  <https://www.itftennis.com/media/15517/2026-beach-tennis-world-tour-regulations.pdf>.
 
 Os nomes de nível da etapa 3 (§5B) saíram dessas mesmas fontes: categorias
 PRO, A, B e C da CBT no beach tennis (D e Iniciante são dos circuitos

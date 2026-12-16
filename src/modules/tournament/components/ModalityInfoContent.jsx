@@ -6,10 +6,9 @@ import {
   GENDER_CATEGORY_LABELS,
   AGE_CATEGORY_LABELS,
   TOURNAMENT_STAGE_TYPE_LABELS,
-  RULESET_LABELS,
 } from '@/modules/tournament/domain/constants';
 import { hasUnlimitedEntries } from '@/modules/tournament/domain/capacity';
-import { formatScoringSummary, resolveStageScoringConfig } from '@/modules/tournament/domain/scoring';
+import { phaseScoringLine, resolveStageScoringConfig } from '@/modules/tournament/domain/scoring';
 import { describeFormat, describeStage } from '@/modules/tournament/domain/formatExplain';
 import TiebreakCriteriaList from '@/v2/components/tournament/TiebreakCriteriaList';
 import StageExplanation from './StageExplanation';
@@ -91,9 +90,7 @@ export default function ModalityInfoContent({ modality, tournament, registration
                 </div>
                 <p className="text-xs text-gray-500 mt-0.5">{describeStage(s.type)}</p>
                 <p className="mt-1 text-xs font-medium text-green-700">
-                  {RULESET_LABELS[resolveStageScoringConfig(modality, tournament, i).ruleset] || resolveStageScoringConfig(modality, tournament, i).ruleset}
-                  {' · '}
-                  {formatScoringSummary(resolveStageScoringConfig(modality, tournament, i))}
+                  {phaseScoringLine(resolveStageScoringConfig(modality, tournament, i))}
                 </p>
               </li>
             ))}
@@ -169,7 +166,7 @@ export default function ModalityInfoContent({ modality, tournament, registration
               const scoring = resolveStageScoringConfig(modality, tournament, index);
               return (
                 <li key={`${stage.type}-${index}`}>
-                  <strong>{t('Fase')} {index + 1}:</strong> {RULESET_LABELS[scoring.ruleset] || scoring.ruleset} · {formatScoringSummary(scoring)}
+                  <strong>{t('Fase')} {index + 1}:</strong> {phaseScoringLine(scoring)}
                 </li>
               );
             })}

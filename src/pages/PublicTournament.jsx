@@ -32,6 +32,7 @@ import TiebreakCaption from '@/v2/components/tournament/TiebreakCaption';
 import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
 import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
 import { normalizePhases } from '@/modules/tournament/domain/phases';
+import { standingsWords } from '@/modules/tournament/domain/scoring';
 import { t, fmtData } from '@/core/i18n';
 import { TournamentSanctionBadge } from '@/v2/components/federations/FedTags';
 import ClubTournamentBadge from '@/v2/components/clubs/ClubTournamentBadge';
@@ -257,7 +258,8 @@ export default function PublicTournament() {
  * Tabela de classificação (uma por grupo) para a visão pública. Recebe as linhas
  * já ranqueadas de um grupo/fase (formato do ranking estruturado).
  */
-function PublicRankingTable({ rows }) {
+function PublicRankingTable({ rows, scoring = null }) {
+  const palavras = standingsWords(scoring);
   return (
     <>
       <div className="hidden sm:block overflow-x-auto rounded-3xl border border-gray-100">
@@ -280,9 +282,9 @@ function PublicRankingTable({ rows }) {
               <th className="px-3 py-2 text-center" title={t('Partidas jogadas')}>{t('PJ')}</th>
               <th className="px-3 py-2 text-center" title={t('Vitórias')}>V</th>
               <th className="px-3 py-2 text-center" title={t('Derrotas')}>D</th>
-              <th className="px-3 py-2 text-center">{t('Sets')}</th>
-              <th className="px-3 py-2 text-center" title={t('Pontos a favor')}>{t('PF')}</th>
-              <th className="px-3 py-2 text-center" title={t('Pontos contra')}>{t('PC')}</th>
+              <th className="px-3 py-2 text-center">{palavras.pieces}</th>
+              <th className="px-3 py-2 text-center" title={palavras.note ? undefined : t('Pontos a favor')}>{palavras.pf}</th>
+              <th className="px-3 py-2 text-center" title={palavras.note ? undefined : t('Pontos contra')}>{palavras.pc}</th>
               <th className="px-3 py-2 text-right" title={t('Saldo de pontos (PF − PC)')}>{t('Saldo')}</th>
             </tr>
           </thead>
@@ -327,9 +329,9 @@ function PublicRankingTable({ rows }) {
                 <span>{t('PJ')} <strong className="tabular-nums text-ink">{r.played}</strong></span>
                 <span>V <strong className="tabular-nums text-ink">{r.wins}</strong></span>
                 <span>D <strong className="tabular-nums text-ink">{r.losses}</strong></span>
-                <span>{t('Sets')} <strong className="tabular-nums text-ink">{r.sets_won}–{r.sets_lost}</strong></span>
-                <span>{t('PF')} <strong className="tabular-nums text-ink">{r.points_for}</strong></span>
-                <span>{t('PC')} <strong className="tabular-nums text-ink">{r.points_against}</strong></span>
+                <span>{palavras.pieces} <strong className="tabular-nums text-ink">{r.sets_won}–{r.sets_lost}</strong></span>
+                <span>{palavras.pf} <strong className="tabular-nums text-ink">{r.points_for}</strong></span>
+                <span>{palavras.pc} <strong className="tabular-nums text-ink">{r.points_against}</strong></span>
                 <span className={`font-semibold tabular-nums ${balance > 0 ? 'text-green-700' : balance < 0 ? 'text-red-600' : 'text-gray-500'}`}>
                   {t('Saldo')} {balance > 0 ? `+${balance}` : balance}
                 </span>
@@ -478,7 +480,10 @@ function PublicModalityBlock({ tournament, modality }) {
                     {group.name && (
                       <div className="text-xs font-semibold text-ink">{group.name}</div>
                     )}
-                    <PublicRankingTable rows={group.rows} />
+                    <PublicRankingTable rows={group.rows} scoring={phase.scoring} />
+                    {standingsWords(phase.scoring).note && (
+                      <p className="text-xs text-gray-500">{standingsWords(phase.scoring).note}</p>
+                    )}
                     {!modality.team_config && <TiebreakNotes rows={group.rows} order={phase.tiebreakOrder} />}
                   </div>
                 ))}
