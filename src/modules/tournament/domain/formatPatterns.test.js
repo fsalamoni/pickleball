@@ -4,6 +4,7 @@ import {
   normalizePattern, normalizePatterns, validatePattern, bandFor, patternOutcome,
   simulatePattern, patternApplies, patternsFor, platformPatterns, buildFormatRule,
   formatRuleOutcome, modalityKind, bandLabel, describeStages, withNextVersion,
+  followPatch, followedBand,
 } from './formatPatterns.js';
 import { TOURNAMENT_STAGE_TYPE as T, PHASE_DIVISION_MODE } from './constants.js';
 
@@ -153,5 +154,34 @@ describe('textos e versão', () => {
     const p = base();
     expect(withNextVersion(p, { ...p }).version).toBe(1);
     expect(withNextVersion(p, { ...p, name: 'Outro' }).version).toBe(2);
+  });
+});
+
+describe('a modalidade que segue o padrão', () => {
+  const p = base();
+  const regra = buildFormatRule({ origin: 'tournament', pattern: p });
+
+  it('troca as fases quando o número de inscritos muda de faixa', () => {
+    const m = { format_rule: regra, stages: p.bands[0].stages };
+    expect(followPatch(m, 5)).toBeNull();
+    expect(followPatch(m, 7).stages).toEqual(p.bands[1].stages);
+  });
+
+  it('abaixo do mínimo, fora das faixas ou sem padrão: não mexe', () => {
+    const m = { format_rule: regra, stages: [] };
+    expect(followPatch(m, 2)).toBeNull();
+    expect(followPatch(m, 30)).toBeNull();
+    expect(followPatch({ stages: [] }, 5)).toBeNull();
+  });
+
+  it('a ordem das chaves gravadas não conta como mudança', () => {
+    const invertida = p.bands[0].stages.map((s) => Object.fromEntries(Object.entries(s).reverse()));
+    expect(followPatch({ format_rule: regra, stages: invertida }, 4)).toBeNull();
+  });
+
+  it('a faixa de partida: a do número atual, a primeira abaixo do mínimo, nenhuma fora', () => {
+    expect(followedBand(p, 6).from).toBe(6);
+    expect(followedBand(p, 0).from).toBe(4);
+    expect(followedBand(p, 40)).toBeNull();
   });
 });

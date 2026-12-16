@@ -407,6 +407,14 @@ passa do teto de 400 deixa a exclusão **parcial**.
 
 A decisão (`dueScheduleChange`) é cópia de `src/modules/tournament/domain/registrationWindow.js`, com teste de paridade em `functions/tournamentSchedule.test.js`. Ver `docs/56-TORNEIO-RASCUNHO-E-PRAZOS.md`.
 
+### 7.0a A modalidade segue o padrão de formato (`functions/tournamentFormats.js`)
+
+| Função | Gatilho | O que faz | Escreve |
+|---|---|---|---|
+| `tournamentFormatFollow` | `onDocumentWritten tournament_registrations/{id}` (só quando muda a situação ou a modalidade) | para a modalidade de antes e a de depois: se ela tem `format_rule.snapshot` e **nenhum** `tournament_matches`, conta as inscrições ativas (confirmada ou com check-in) e grava as fases e a duração da faixa daquele número; nada muda ⇒ nada é gravado | `tournament_modalities` (`stages`, `match_duration_minutes`, `format_rule.applied_count`, `updated_at`) |
+
+A conta (`ajusteDoPadrao` em `functions/tournamentFormatsPolicy.js`) é cópia de `followPatch` (`src/modules/tournament/domain/formatPatterns.js`), com paridade número a número em `functions/tournamentFormats.test.js`. Ver `docs/26-TORNEIO-FORMATOS-E-REGRAS.md` §21.
+
 ### 7.1 Erros do navegador → Error Reporting (`clientErrorReport`)
 
 A única função **HTTP** (`onRequest`, `invoker: 'public'`, `maxInstances: 2`,

@@ -941,5 +941,41 @@ desligada).**
   impedem usar o padrão; avisos só informam. Editar um padrão sobe a
   `version` (`withNextVersion`) só quando algo mudou.
 
-As partes seguintes (escolha na modalidade, regra do mínimo e junção,
-página pública) serão descritas aqui quando existirem.
+**Parte 3: a modalidade escolhe o padrão e o segue até o sorteio** (mesma
+flag).
+
+- **No formulário da modalidade**, acima das fases, "De onde vem o formato"
+  (`FormatRuleField`, carregado sob demanda): configurar à mão (como sempre),
+  um padrão do torneio ou um da plataforma — só os que servem para o tipo e o
+  esporte da modalidade (`patternsFor`). Escolhido, a modalidade grava a
+  FOTOGRAFIA em `tournament_modalities.format_rule` (`buildFormatRule`) e as
+  fases/duração da faixa do número de inscrições confirmadas agora
+  (`followedBand`; abaixo do mínimo, a 1ª faixa). Numa modalidade nova, os
+  `defaults` do padrão preenchem vagas, valor, quadras, DUPR e observações —
+  e a pessoa pode mudar tudo. Se o padrão mudou depois da escolha, aparece
+  "Usar a versão nova"; a modalidade segue a cópia que guardou até alguém
+  tocar.
+- **Seguindo o padrão, o editor de fases some**: o formato é o da faixa.
+  "Editar as fases à mão a partir daqui" larga o padrão (`format_rule`
+  vira `null`) e abre o editor com as fases que estavam valendo. Com a flag
+  desligada, salvar uma modalidade que tinha padrão o mantém, a menos que
+  as fases tenham sido mudadas à mão (aí o vínculo cai — senão o servidor
+  desfaria a mudança).
+- **O servidor acompanha os inscritos** (`tournamentFormatFollow`, gatilho
+  em `tournament_registrations`, `functions/tournamentFormats.js`): quando
+  uma inscrição entra, sai ou muda de modalidade, a modalidade com
+  `format_rule` e **sem nenhum jogo** recebe as fases e a duração da faixa
+  do número de inscrições ativas (confirmada ou com check-in) e
+  `format_rule.applied_count`. Não grava se nada mudou. Com jogo criado,
+  nunca mais mexe: depois do sorteio vale o que foi sorteado. A conta é
+  `ajusteDoPadrao` (`functions/tournamentFormatsPolicy.js`), cópia de
+  `followPatch` com teste de paridade número a número. Fora de qualquer
+  faixa (buraco) ou sem padrão, nada é gravado.
+- **Na aba Sorteio**, se o gatilho ainda não tiver alcançado (ou a lista de
+  inscrições mudou agora), um aviso diz o formato que o padrão pede para o
+  número atual e oferece **Aplicar antes de sortear** (`FormatRuleDrawNotice`,
+  nos DOIS ramos — uma e várias fases —, acima do bloco). Só aparece com as
+  inscrições e os jogos carregados e sem jogo nenhum.
+
+As partes seguintes (regra do mínimo e junção de modalidades, página
+pública) serão descritas aqui quando existirem.

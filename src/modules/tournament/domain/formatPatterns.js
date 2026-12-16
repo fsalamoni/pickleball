@@ -357,6 +357,47 @@ export function formatRuleOutcome(rule, n) {
   return patternOutcome(normalizePattern(rule.snapshot), n);
 }
 
+// Comparação que não depende da ordem das chaves (o Firestore devolve os mapas
+// na ordem dele, não na em que foram gravados).
+const emOrdem = (v) => {
+  if (Array.isArray(v)) return v.map(emOrdem);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).sort().map((k) => [k, emOrdem(v[k])]));
+  return v;
+};
+const mesmo = (a, b) => JSON.stringify(emOrdem(a)) === JSON.stringify(emOrdem(b));
+
+/**
+ * O que a modalidade que SEGUE um padrão tem de mudar com `n` inscritos
+ * ativos: as fases e a duração da faixa (docs/26 §21). `null` = nada a mudar
+ * (sem padrão, abaixo do mínimo, nenhuma faixa cobre `n`, ou já está igual).
+ * Só vale ANTES do sorteio: depois, o formato é o que foi sorteado — quem
+ * chama confere. A cópia do servidor é `ajusteDoPadrao`
+ * (functions/tournamentFormatsPolicy.js), com teste de paridade.
+ */
+export function followPatch(modality, n) {
+  const out = formatRuleOutcome(modality?.format_rule, n);
+  if (out.kind !== 'band') return null;
+  const patch = {};
+  if (!mesmo(modality.stages || [], out.band.stages)) patch.stages = out.band.stages;
+  const dur = out.band.match_duration_minutes;
+  if (dur && dur !== modality.match_duration_minutes) patch.match_duration_minutes = dur;
+  return Object.keys(patch).length > 0 ? patch : null;
+}
+
+/**
+ * As fases com que a modalidade passa a seguir o padrão: as da faixa de `n`
+ * inscritos ou, abaixo do mínimo (modalidade nova), as da primeira faixa — o
+ * formato provisório até chegarem os inscritos. `null` quando nenhuma faixa
+ * cobre `n`: fica o formato que a modalidade já tem.
+ */
+export function followedBand(pattern, n) {
+  const p = normalizePattern(pattern);
+  const out = patternOutcome(p, n);
+  if (out.kind === 'band') return out.band;
+  if (out.kind === 'below') return p.bands[0] || null;
+  return null;
+}
+
 // ── Padrões de fábrica ──────────────────────────────────────────────────────
 // O ponto de partida da plataforma (docs/26 §21.4). O admin os troca em
 // Painel admin → Torneios → Formatos padrão; aqui nada é lido do banco.

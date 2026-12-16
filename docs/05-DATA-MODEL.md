@@ -214,6 +214,14 @@ gravam `court: "Quadra 3"`/`court_index: 3`. Ausente = Quadra 1, 2…
 modalidade; ausente ou `null` = pickleball, que nunca é gravado; não muda
 depois de inscritos ou jogos, e a modalidade de outro esporte não tem
 `team_config`, `dupr_submit` nem `adapted_class` (`docs/62` §5H).
+`format_rule` (opcional, flag `tournament_format_patterns`): o padrão de
+formato que a modalidade segue — `{ origin: 'tournament'|'platform',
+pattern_id, version, name, snapshot, applied_count? }`, com `snapshot` a
+cópia do padrão no momento da escolha (`buildFormatRule`). Enquanto a
+modalidade não tem jogo, o gatilho `tournamentFormatFollow` regrava
+`stages[]`/`match_duration_minutes` pela faixa do número de inscrições ativas
+e `applied_count`; com jogo, ninguém mexe. `null`/ausente = formato
+configurado à mão, como sempre (`docs/26` §21).
 
 #### `stages[]` — a configuração de cada fase
 

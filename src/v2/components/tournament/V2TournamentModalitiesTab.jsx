@@ -9,7 +9,10 @@ import {
   useUpdateModality,
   useClearStaleSingleGroupMarkers,
   useRemapModalityCourts,
+  useRegistrations,
 } from '@/modules/tournament/hooks/useTournament';
+import { isActiveRegistration } from '@/modules/tournament/domain/checkin';
+import { followedBand } from '@/modules/tournament/domain/formatPatterns';
 import { courtNumbersText, normalizeCourtNumbers } from '@/core/domain/courtNumbers';
 import { ModalityCourtsField, ModalityCourtConflicts, ModalityCourtsBadge } from '@/v2/components/tournament/ModalityCourts';
 import {
@@ -58,6 +61,7 @@ import { SportBadges, SportPicker } from '@/v2/components/sports/SportChips';
 import { CompetitionTextField, MODALITY_NOTES_MAX } from '@/v2/components/competition/CompetitionText';
 
 const TournamentPlannerDialog = lazy(() => import('@/v2/components/planner/TournamentPlannerDialog'));
+const FormatRuleField = lazy(() => import('@/v2/components/tournament/formatPatterns/FormatRuleField'));
 
 const PREVIEW_PLAYER_COUNT = 8;
 
@@ -90,6 +94,8 @@ const emptyForm = {
   adapted_class: '',
   adapted_class_label: '',
   dupr_submit: null,
+  // O padrão de formato que a modalidade segue (docs/26 §21); null = à mão.
+  format_rule: null,
 };
 
 function buildFormState(modality) {
@@ -121,6 +127,7 @@ function buildFormState(modality) {
     adapted_class: modality.adapted_class || '',
     adapted_class_label: modality.adapted_class_label || '',
     dupr_submit: typeof modality.dupr_submit === 'boolean' ? modality.dupr_submit : null,
+    format_rule: modality.format_rule || null,
   };
 }
 
@@ -186,8 +193,45 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
     ? defaultModalityLevel(doEsporte)
     : form.skill_level;
 
+  // Padrões de formato (docs/26 §21): a modalidade pode seguir um padrão do
+  // torneio ou da plataforma; as fases saem da faixa do número de inscritos.
+  const padroesOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_FORMAT_PATTERNS);
+  const consultaInscricoes = useRegistrations(padroesOn ? editingModality?.id : null);
+  // Modalidade nova não tem inscritos; a existente só tem número com a lista
+  // carregada (falha não vira "0 inscrições" — o servidor ajusta depois).
+  const inscritosAtivos = !editingModality
+    ? 0
+    : consultaInscricoes.isSuccess
+      ? (consultaInscricoes.data || []).filter(isActiveRegistration).length
+      : null;
+  const seguindoPadrao = padroesOn && Boolean(form.format_rule);
+
   function set(field, value) {
     setForm((f) => ({ ...f, [field]: value }));
+  }
+
+  /**
+   * Escolher um padrão traz as fases da faixa e, numa modalidade NOVA, os
+   * valores sugeridos dele (vagas, valor, quadras, DUPR, instruções). Editar
+   * uma modalidade não troca o que já foi decidido nela.
+   */
+  function chooseFormatRule(rule) {
+    setForm((f) => {
+      if (!rule) return { ...f, format_rule: null };
+      const band = followedBand(rule.snapshot, inscritosAtivos ?? 0);
+      const d = isEditing ? {} : (rule.snapshot.defaults || {});
+      return {
+        ...f,
+        format_rule: rule,
+        phases: band ? normalizePhases(band.stages) : f.phases,
+        match_duration_minutes: band?.match_duration_minutes || f.match_duration_minutes,
+        ...(d.max_entries ? { max_entries: d.max_entries, has_unlimited_entries: false } : {}),
+        ...(d.entry_fee_cents != null ? { entry_fee_brl: (d.entry_fee_cents / 100).toFixed(2) } : {}),
+        ...(d.court_count && !f.court_numbers_text ? { court_count: d.court_count } : {}),
+        ...(typeof d.dupr_submit === 'boolean' ? { dupr_submit: d.dupr_submit } : {}),
+        ...(d.notes && !f.notes.trim() ? { notes: d.notes } : {}),
+      };
+    });
   }
 
   // Troca do modelo de chave. "Fase de grupos" divide os atletas em N grupos
@@ -236,12 +280,14 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   // Seletor de formato unificado: Simples/Duplas/Equipes. "Equipes" (flag) usa
   // internamente a estrutura de duplas (fases 1×1 = confrontos), com team_config.
   function handleFormatSelect(value) {
+    // O padrão é de um tipo (simples, duplas, equipes): trocar o tipo pede
+    // escolher de novo.
     if (value === 'team') {
       setFormat(MODALITY_FORMAT.DOUBLES);
-      setForm((f) => ({ ...f, team_enabled: true }));
+      setForm((f) => ({ ...f, team_enabled: true, format_rule: null }));
       return;
     }
-    setForm((f) => ({ ...f, team_enabled: false }));
+    setForm((f) => ({ ...f, team_enabled: false, format_rule: null }));
     setFormat(value);
   }
 
@@ -289,10 +335,14 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
     }
 
     let stages;
+    // Seguindo um padrão, as fases são as da faixa do número de inscritos de
+    // AGORA (o servidor acompanha daqui em diante, até o sorteio).
+    const faixa = seguindoPadrao ? followedBand(form.format_rule.snapshot, inscritosAtivos ?? 0) : null;
+    const fasesDoForm = faixa ? normalizePhases(faixa.stages) : form.phases;
     if (multiPhaseEnabled) {
-      const { valid, errors } = validatePhases(form.phases, form.format);
+      const { valid, errors } = validatePhases(fasesDoForm, form.format);
       if (!valid) return toast.error(errors[0] || t('Configuração de fases inválida.'));
-      stages = form.phases;
+      stages = fasesDoForm;
     } else {
       stages = [
         {
@@ -303,6 +353,11 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
         },
       ];
     }
+
+    const mexeuNasFases = JSON.stringify(normalizePhases(editingModality?.stages)) !== JSON.stringify(normalizePhases(stages));
+    let campoDoPadrao = {};
+    if (seguindoPadrao) campoDoPadrao = { format_rule: form.format_rule };
+    else if (editingModality?.format_rule && (padroesOn || mexeuNasFases)) campoDoPadrao = { format_rule: null };
 
     const payload = {
       name: form.name.trim(),
@@ -317,7 +372,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       // Com os números do local, a contagem é o tamanho da lista (docs/26 §17).
       court_count: normalizeCourtNumbers(form.court_numbers_text)?.length || Number(form.court_count) || DEFAULT_COURT_COUNT,
       court_numbers: normalizeCourtNumbers(form.court_numbers_text),
-      match_duration_minutes: Number(form.match_duration_minutes) || DEFAULT_MATCH_DURATION_MINUTES,
+      match_duration_minutes: faixa?.match_duration_minutes || Number(form.match_duration_minutes) || DEFAULT_MATCH_DURATION_MINUTES,
       play_date: form.play_date || null,
       play_start_time: form.play_start_time || null,
       play_end_time: form.play_end_time || null,
@@ -329,6 +384,9 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       adapted_class_label: !outroEsporte && form.adapted_class ? form.adapted_class_label || null : null,
       // Enviar ao DUPR (escolha de quem cria; null = vale o padrão da plataforma).
       dupr_submit: !outroEsporte && typeof form.dupr_submit === 'boolean' ? form.dupr_submit : null,
+      // O padrão seguido (docs/26 §21). Com a flag desligada, a modalidade
+      // que tinha um padrão só o perde quando alguém muda as fases à mão.
+      ...campoDoPadrao,
     };
 
     try {
@@ -487,7 +545,18 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-bold text-ink flex items-center gap-2"><Layers className="h-4 w-4" /> {t('Formato da Competição')}</h3>
           </div>
-          {multiPhaseEnabled ? (
+          {padroesOn && (
+            <Suspense fallback={null}>
+              <FormatRuleField
+                tournament={tournament}
+                modality={{ format: form.format, team_config: form.team_enabled && !outroEsporte ? form.team_config : null, sport: esporte }}
+                value={form.format_rule}
+                activeCount={inscritosAtivos}
+                onChoose={chooseFormatRule}
+              />
+            </Suspense>
+          )}
+          {seguindoPadrao ? null : multiPhaseEnabled ? (
             <PhasesEditor
               tournament={tournament}
               sport={esporte}
@@ -643,6 +712,12 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
                     <AdaptedModalityBadge tournament={tournament} modality={m} canCheck={isAdmin} />
                   </div>
                   <h4 className="font-display text-lg font-bold text-ink">{m.name}</h4>
+                  {padroesOn && m.format_rule && (
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-500">
+                      <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t('Segue o padrão “{nome}”', { nome: m.format_rule.name || t('Padrão') })}
+                    </p>
+                  )}
                   <div className="mt-2 space-y-1">
                     <div className="text-sm text-gray-600">
                       <span className="font-semibold text-ink">

@@ -423,3 +423,11 @@ Painel admin → Torneios → **Formatos padrão**
 hooks `useFormatPatterns.js`). A tela é uma só:
 `v2/components/tournament/formatPatterns/` (`FormatPatternsManager` +
 `FormatPatternEditor`, que usa o mesmo `PhasesEditor` da modalidade).
+
+A modalidade escolhe um padrão em "De onde vem o formato" (`FormatRuleField`)
+e guarda a fotografia em `tournament_modalities.format_rule`; seguindo o
+padrão, o editor de fases some. Até o primeiro jogo, o gatilho
+`tournamentFormatFollow` (`functions/tournamentFormats.js`, conta copiada de
+`followPatch` com paridade) regrava as fases pela faixa do número de
+inscrições ativas; a aba Sorteio avisa se o formato ainda não acompanhou
+(`FormatRuleDrawNotice`, "Aplicar antes de sortear"). Ver `docs/26` §21.

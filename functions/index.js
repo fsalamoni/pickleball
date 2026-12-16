@@ -2381,6 +2381,20 @@ exports.tournamentBagSync = onDocumentWritten(
     }
   },
 );
+// PADRÕES DE FORMATO (docs/26 §21): a modalidade que segue um padrão troca de
+// fases quando o número de inscrições ativas muda de faixa, até o sorteio.
+// Sem `format_rule` na modalidade, sai com uma leitura.
+const tournamentFormatsLib = require('./tournamentFormats');
+exports.tournamentFormatFollow = onDocumentWritten(
+  { document: 'tournament_registrations/{registrationId}', database: DATABASE_ID, region: REGION },
+  async (event) => {
+    try {
+      await tournamentFormatsLib.onRegistrationWritten(fedCtx(), antes(event), depois(event));
+    } catch (err) {
+      logger.error('tournamentFormatFollow falhou', { registrationId: event.params.registrationId, err });
+    }
+  },
+);
 exports.tournamentBagCleanup = onDocumentDeleted(
   { document: 'tournaments/{tournamentId}', database: DATABASE_ID, region: REGION },
   async (event) => {

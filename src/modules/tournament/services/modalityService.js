@@ -103,6 +103,8 @@ export async function createModality(tournamentId, data, actor) {
     adapted_class_label: data.adapted_class ? data.adapted_class_label || null : null,
     /** Enviar os resultados ao DUPR (escolha de quem cria; null = padrão da plataforma). `docs/51` §8. */
     dupr_submit: typeof data.dupr_submit === 'boolean' ? data.dupr_submit : null,
+    /** O padrão de formato que a modalidade segue (docs/26 §21): ausente = formato configurado à mão. */
+    ...(data.format_rule ? { format_rule: data.format_rule } : {}),
     /** O esporte (docs/62 §5H): pickleball não grava nada; outro esporte tira o que é só do pickleball. */
     ...sportField(data.sport),
     ...soDoPickleball(data.sport),
