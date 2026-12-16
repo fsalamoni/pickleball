@@ -88,12 +88,28 @@ const COMPONENTS = {
  * texto escrito antes da formatação (uma linha por item) não virar um
  * parágrafo corrido.
  */
-export function MarkdownContent({ children, className, preserveBreaks = false }) {
+/**
+ * `tone="dark"`: para fundo escuro (a capa e o panorama do torneio e da liga).
+ * As cores de cada elemento são trocadas por seletor descendente, que vence a
+ * classe própria do elemento — o desenho (tamanhos, espaços) é o mesmo.
+ */
+const TOM_ESCURO = [
+  'text-white/80',
+  '[&_h1]:text-white [&_h2]:text-white [&_h3]:text-white [&_h4]:text-white [&_h5]:text-white [&_h6]:text-white/60',
+  '[&_strong]:text-white [&_a]:text-acid [&_a:hover]:text-acid [&_del]:text-white/50',
+  '[&_ul]:marker:text-acid [&_ol]:marker:text-acid',
+  '[&_blockquote]:border-acid/50 [&_blockquote]:bg-white/5 [&_blockquote]:text-white/70',
+  '[&_code]:bg-white/10 [&_code]:text-white [&_pre]:bg-black/30 [&_hr]:border-white/15',
+  '[&_table]:text-white/80 [&_thead]:bg-white/5 [&_th]:text-white [&_td]:text-white/80',
+  '[&_th]:border-white/15 [&_td]:border-white/15 [&_div]:border-white/15',
+].join(' ');
+
+export function MarkdownContent({ children, className, preserveBreaks = false, tone = 'light' }) {
   const bruto = String(children ?? '');
   if (!bruto.trim()) return null;
   const content = preserveBreaks ? preserveLineBreaks(bruto) : bruto;
   return (
-    <div className={cn('text-sm text-gray-600 break-words', className)}>
+    <div className={cn('text-sm text-gray-600 break-words', tone === 'dark' && TOM_ESCURO, className)}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS} skipHtml>
         {content}
       </ReactMarkdown>
