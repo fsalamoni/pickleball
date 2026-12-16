@@ -155,10 +155,15 @@ async function loadLeagueGames(db) {
   const ligas = await db.collection('leagues').where('status', 'in', LEAGUE_RANKING_STATUSES).get();
   const games = [];
   const fora = [];
+  // Ligas de outro esporte (docs/62 §5M): jogos à parte, por esporte, para o
+  // ranking daquele esporte — nunca nas somas do pickleball nem no DUPR.
+  const bySport = {};
   let lidos = 0;
   await Promise.all(ligas.docs.map(async (d) => {
     const lg = { id: d.id, ...d.data() };
-    if (!isLeagueRankingEligible(lg)) return;
+    const { sport } = lg;
+    const doEsporte = Boolean(sport) && LEAGUE_RANKING_STATUSES.includes(lg.status);
+    if (!doEsporte && !isLeagueRankingEligible(lg)) return;
     const [entries, matches, divisions] = await Promise.all([
       d.ref.collection('entries').get(),
       d.ref.collection('matches').where('status', '==', 'done').get(),
@@ -168,18 +173,22 @@ async function loadLeagueGames(db) {
     const divisionName = new Map(divisions.docs.map((x) => [x.id, String(x.data().name || '')]));
     matches.docs.forEach((md) => {
       const m = { id: md.id, ...md.data() };
-      lidos += 1;
       const r = leagueMatchGames(lg, m, entryById);
-      fora.push(...r.fora);
+      const destino = doEsporte ? (bySport[sport] = bySport[sport] || []) : games;
+      // Conta TODOS os jogos lidos: a recuperação (`rankingCatchUp.js`) conta
+      // os `done` de toda liga que vale, de qualquer esporte, e as duas contas
+      // têm de bater — senão ela recalcularia a cada conferência.
+      lidos += 1;
+      if (!doEsporte) fora.push(...r.fora);
       const at = toMillis(m.recorded_at) || toMillis(m.updated_at) || toMillis(m.created_at);
-      r.jogos.forEach((j) => games.push({
+      r.jogos.forEach((j) => destino.push({
         ...j, league: lg, match_id: m.id, division_name: divisionName.get(m.division_id) || '',
         at, played_date: P.isIsoDate(m.scheduled_date) ? m.scheduled_date : '',
       }));
     });
   }));
   const signature = leagueSignature(ligas.docs.map((d) => ({ id: d.id, status: d.data().status })));
-  return { leagues: ligas.size, games, fora, lidos, signature };
+  return { leagues: ligas.size, games, fora, lidos, signature, bySport };
 }
 
 module.exports = {

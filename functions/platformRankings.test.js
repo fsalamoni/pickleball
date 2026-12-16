@@ -125,6 +125,27 @@ describe('normalizeMatches — as duas fontes de resultado', () => {
     expect(report.torneio.lidas).toBe(1);
   });
 
+  it('com `sport`, só os jogos daquele esporte entram, nas duas fontes; o match tie-break vale um game (docs/62 §5M)', () => {
+    const out = normalizeMatches({
+      tournamentMatches: [
+        partidaTorneio({ sport: 'outro', games: [{ a: 6, b: 4 }, { a: 4, b: 6 }, { a: 10, b: 7, mtb: true }] }),
+        partidaTorneio({ sport: 'mais_um' }),
+        partidaTorneio(),
+      ],
+      clubEventMatches: [jogoEvento({ sport: 'outro' }), jogoEvento()],
+      regById,
+      eligibleTournamentIds: elegiveis,
+      sport: 'outro',
+    });
+    expect(out).toHaveLength(2);
+    expect(out[0]).toMatchObject({ points_a: 11, points_b: 10 });
+    // E o pickleball (sem `sport`) não vê o jogo de dia de jogo de outro esporte.
+    const pick = normalizeMatches({
+      tournamentMatches: [], clubEventMatches: [jogoEvento({ sport: 'outro' }), jogoEvento()], regById, eligibleTournamentIds: elegiveis,
+    });
+    expect(pick).toHaveLength(1);
+  });
+
   it('confronto de EQUIPES é ignorado (já vem espelhado como jogo de evento)', () => {
     const out = normalizeMatches({
       tournamentMatches: [partidaTorneio({ team_confrontation: true })],

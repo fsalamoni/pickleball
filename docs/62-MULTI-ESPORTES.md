@@ -913,6 +913,58 @@ liga.
 `V2Leagues`) e o chip no topo da liga (`V2League`), que aparece mesmo com a
 flag desligada (o que está gravado nunca some).
 
+## 5M. O ranking de cada esporte (etapa 7, primeira e segunda partes)
+
+Cada esporte tem um ranking próprio, e os esportes nunca se misturam: o
+ranking de pickleball segue o de sempre (nacional, 2.0–8.0, duplas, DUPR), e
+o de cada outro esporte é calculado só com os jogos dele.
+
+**O servidor** (`functions/sportRankings.js`, chamado na mesma passada de
+`recomputeAllPlatformRankings`). Descobre os esportes que têm jogos
+(`esportesDosJogos`: `tournament_matches.sport`, `club_event_games.sport` e
+`leagues.sport`) e, para cada um, normaliza só os jogos daquele esporte
+(`normalizeMatches(..., sport)`: o filtro é `doEsporte`, e sem `sport` ele é o
+de sempre — só os jogos sem esporte), aplica a regra do W.O. do admin e roda o
+MESMO motor do ranking nacional (`computeRatings`, estilo Elo) — sem semente
+de nível: todo mundo começa igual. O match tie-break conta como UM game no
+saldo (`parcial`). Grava `sport_rankings/{esporte}_{uid}` (`idDaLinha`):
+`sport`, `uid`, `rating`, `peak_rating`, `games`, `wins`, `losses`,
+`points_for/against/balance`, `tournaments`, `position`, o nome e a foto
+públicos e `sport_level` (o nível declarado no esporte, do espelho público).
+Linha que sobrou de uma passada anterior é apagada (`apagarOrfaos`). Conta
+excluída fica fora, como no ranking de pickleball. A liga de outro esporte
+entra pelo mesmo `loadLeagueGames` (`bySport`), só nos status que contam; a
+contagem de jogos lidos (`lidos`) inclui as ligas de todo esporte, igual à
+conferência de atraso (`rankingCatchUp.js`), senão a conferência acharia
+diferença a cada vez.
+
+**Os gatilhos.** O jogo de torneio com esporte agora também pede a passada
+(`recomputeRankingOnTournamentMatch`), e a liga de outro esporte também conta
+em `recomputeRankingOnLeagueChange`. O ranking do clube, o envio ao DUPR e o
+ranking oficial de federação seguem pulando o jogo com esporte.
+
+**A regra.** As seis coleções públicas de ranking (`player_ratings`,
+`rating_history`, `player_skill_ratings`, `skill_rating_history`,
+`doubles_rankings` e `sport_rankings`) são UMA regra só, de leitura
+(`match /{c}/{d}` com `c in [...]`): nenhuma escrita é concedida, só o
+servidor grava. Eram quatro blocos iguais; juntá-los liberou espaço no teto de
+tamanho das regras.
+
+**A tela** (`/ranking`, `V2Ranking`). Com mais de um esporte liberado, o
+`SportPicker` "Esporte do ranking" aparece no topo (abre no esporte ativo,
+`useSportFilter`). Pickleball mostra a tela de sempre; outro esporte mostra
+`SportRankingView` (`useSportRanking(sport)` → `listSportRanking`, consulta de
+uma igualdade, `where('sport', '==', …)`, zero índice): posição, nome, cidade,
+o nível declarado com o nome do esporte (`sportLevelTerm`), jogos, V–D, saldo
+e rating, busca por nome, cidade ou estado, "Como funciona este ranking?",
+carregando, vazio e erro com "Tentar de novo" (falha nunca vira "ainda não há
+jogos"). Com as flags desligadas nada muda: sem seletor, a tela é a de sempre.
+
+**O que ainda não entra.** O dia de jogo de outro esporte ainda não é
+publicado no ranking dele (etapa 7, terceira parte), e perfil, "Meu
+desempenho", confronto direto, Carreira e troféus ainda mostram os números de
+pickleball (quarta parte).
+
 ## 6. As peças de tela (`src/v2/components/sports/`)
 
 | Peça | Uso |
@@ -938,7 +990,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | **publicada** em três partes: dia de jogo e convite com esporte (§5C), o nível do esporte no sorteio e nos grupos do Play (§5D) e o jogo aberto da arena e "Encontrar jogadores" por esporte (§5E) |
 | 5 | Placar de cada esporte (games e sets) | **publicada** em duas partes: o placar do dia de jogo por esporte (§5F) e simples ou duplas como padrão de cada esporte (§5G) |
 | 6 | Torneio e liga | **publicada** em cinco partes: a modalidade do torneio com esporte (§5H), a categoria e o nível do jogador no esporte (§5I), o placar do esporte no torneio (§5J), a sugestão de modalidades por esporte (§5K) e a liga com esporte (§5L). Fica para depois: o formato de placar por esporte na liga |
-| 7 | Ranking e desempenho por esporte | a fazer |
+| 7 | Ranking e desempenho por esporte | em andamento: o ranking de cada esporte com os jogos de torneio e de liga (§5M). Faltam o dia de jogo de outro esporte no ranking dele e os números por esporte no perfil, em "Meu desempenho", no confronto direto, na Carreira e nos troféus |
 | 8 | Professor, clube e federação | a fazer |
 | 9 | Lojas, divulgação e busca | a fazer |
 | 10 | Textos, ajuda e documentos legais | a fazer |
@@ -947,8 +999,9 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 **O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** a
 o formato de equipes do torneio (a modalidade já diz o esporte, a categoria
 é a dele, o placar também e a sugestão de modalidades planeja nele, §5H a
-§5K), o formato de equipes da liga (§5L), os rankings (o dia de jogo e o torneio de outro esporte
-ficam fora deles), o professor, o clube, a
+§5K), o formato de equipes da liga (§5L), o ranking do dia de jogo de outro
+esporte (o torneio e a liga já formam o ranking do esporte, §5M), os números
+do perfil e de "Meu desempenho", o professor, o clube, a
 federação, o Mercado e os textos gerais da plataforma. Ligar uma flag hoje
 serve para as arenas marcarem as quadras e receberem reservas do esporte,
 para cada pessoa dizer que joga o esporte e em que nível, e para criar dias
@@ -981,17 +1034,20 @@ o esporte conta (§5F). A lista de espera de horário
 | `leagues/{id}` | `sport` | id | opcional (etapa 6, §5L); o esporte da liga inteira; só o servidor grava, conferindo a flag; não muda depois de criada; pickleball nunca é gravado |
 | `leagues/{id}` | `divisions[].rule` `{ kind: 'sport_level', levels, allow_unrated }` | ids, booleano | opcional (etapa 6, §5L); só em liga de outro esporte; os níveis do esporte que a divisão aceita |
 | `leagues/{id}` | `entries[].players[].level` | id | opcional (etapa 6, §5L); o nível declarado no esporte da liga, no lugar de `dupr` |
+| `sport_rankings/{esporte}_{uid}` | coleção nova | documento | etapa 7, §5M; o ranking de cada esporte que não é pickleball; só o servidor grava, leitura pública; refeito a cada passada do ranking |
 | `tournament_matches/{id}` | `games[].mtb` | booleano | opcional (etapa 6, §5J); marca a parcial que foi match tie-break (vale um set e um game nas somas) |
 | `arena_open_slots/{id}` | `sport` | id | opcional (etapa 4, §5E); cópia do esporte do dia de jogo do jogo aberto; pickleball nunca é gravado |
 | `arena_open_slots/{id}` | `min_level`, `max_level` | número | campos que já existiam. Em jogo aberto de outro esporte guardam os números dos níveis do esporte (§5E) |
 | `game_days/{id}/participants/{id}` | `play_level` | texto ou número | campo que já existia. Em dia de outro esporte (§5D): `null` para quem tem conta; para o convidado avulso, o número do nível do esporte |
 | `game_days/{id}` | `play_groups[].level_min`, `level_max`, `max_level_gap` | número | campos que já existiam. Em dia de outro esporte guardam os números dos níveis do esporte (§5D) |
 
-Nenhuma coleção nova, nenhum índice, nenhuma regra, nenhuma Cloud Function
-nova (a `eventInvite` só deixou de gravar o nível de pickleball em dia de
-outro esporte; na etapa 6 as funções de ranking, do ranking do clube e do
-envio ao DUPR passaram a pular o jogo de torneio com `sport`). Nada do que
-existia foi migrado.
+Uma coleção nova (`sport_rankings`, etapa 7) e nenhum índice nem Cloud
+Function nova (a `eventInvite` só deixou de gravar o nível de pickleball em dia
+de outro esporte; na etapa 6 as funções de ranking, do ranking do clube e do
+envio ao DUPR passaram a pular o jogo de torneio com `sport`; na etapa 7 a
+passada do ranking ganhou o ranking de cada esporte). A regra das coleções de
+ranking virou uma só, de leitura, que inclui a nova (§5M). Nada do que existia
+foi migrado.
 
 ## 9. Guardas e testes
 
@@ -1117,6 +1173,15 @@ existia foi migrado.
   `leaguePolicy.parity.test.js` (a regra `sport_level` nos dois lados),
   `leagueRanking.test.js` e `leagueRankingGames.test.js` (a liga de outro
   esporte fora do ranking e dos números do atleta).
+- Etapa 7, primeira e segunda partes: `functions/sportRankings.test.js`
+  (esportes achados nos jogos, ordem e nível das linhas, conta excluída fora),
+  `platformRankings.test.js` (com `sport`, só os jogos daquele esporte; o match
+  tie-break vale um game; a passada de pickleball ignora o jogo com esporte),
+  `tests/rules/misc.rules.test.js` (`sport_rankings` legível por todos e
+  recusada para escrita, até do admin), o guarda de `diaDeJogoUniforme.test.js`
+  (a regra única das coleções de ranking não concede escrita e nenhuma ganha
+  bloco próprio) e `SportRankingView.runtime.test.jsx` (ordem do servidor,
+  nível do esporte, "(você)" e falha que não vira vazio).
 - `tests/e2e/esportes.spec.js` (navegador de verdade, `@emuladores`): o gestor
   marca o esporte da quadra, a arena entra no filtro da lista e, com a flag
   desligada de novo, o esporte sai do filtro e o gravado continua na página
@@ -1144,7 +1209,10 @@ terceira parte ele explica o placar de cada fase, onde trocar o formato e as
 colunas GF e GC da classificação, e desde a quarta parte o "Sugerir
 modalidades" no esporte escolhido. Quinta parte: artigo "Liga de outro
 esporte" (logo depois, mesmas flags): divisões pelo nível do esporte,
-inscrição, placar e o que fica só no pickleball.
+inscrição, placar e o que fica só no pickleball. Etapa 7: os avisos dos
+artigos de esportes, de torneio e de liga dizem que os jogos com placar de
+torneio e de liga formam o ranking do esporte, na tela de Ranking, e que o
+perfil e "Meu desempenho" ainda mostram os números de pickleball.
 
 ## 11. Fontes da pesquisa
 

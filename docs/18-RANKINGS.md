@@ -13,12 +13,19 @@
 | **ELO / nacional** | `player_ratings` + `rating_history` | `/ranking` (aba Nacional) |
 | **Rating estilo DUPR** (2.0–8.0) | `player_skill_ratings` + `skill_rating_history` | `/ranking?tab=dupr` |
 | **Duplas** | `doubles_rankings` | `/ranking/duplas` |
+| **Cada outro esporte** (tênis, padel…) | `sport_rankings` | `/ranking`, escolhendo o esporte (`docs/62-MULTI-ESPORTES.md` §5M) |
 
 Os três saem **dos mesmos jogos**: `tournament_matches` (torneios públicos e
 encerrados) + `club_event_games` (dias de jogo e eventos de clube publicados) +
 os jogos decididos das **ligas** (desde 2026-11-13, com as regras do torneio:
 `functions/leagueRanking.js`, `docs/57-LIGAS.md` §14 — nas equipes, só a linha
 com escalação).
+
+Os três são **só de pickleball**: jogo com `sport` (modalidade de torneio ou
+liga de outro esporte) fica fora deles e entra apenas no ranking do esporte
+dele, `sport_rankings`, calculado na mesma passada pelo mesmo motor do
+nacional (`functions/sportRankings.js`, `docs/62-MULTI-ESPORTES.md` §5M). Os
+esportes nunca se misturam.
 
 **Simples × duplas (Onda CF).** O que decide para onde vai um jogo é o número
 de atletas de cada lado, nos três motores, sem campo nenhum a conferir:

@@ -233,8 +233,12 @@ describe('modalidade de torneio com esporte (etapa 6, docs/62 §5H)', () => {
   });
 
   it('⭐ as somas de pickleball do servidor pulam o jogo de outro esporte', () => {
-    ['platformRankings', 'ranking', 'clubRanking', 'duprSubmissions', 'index']
+    ['ranking', 'clubRanking', 'duprSubmissions', 'index']
       .forEach((n) => expect(semComentarios(ler(`functions/${n}.js`)), n).toMatch(/\.sport\) return;/));
+    // O recálculo da plataforma separa por esporte (§5M): cada passada só soma
+    // os jogos do esporte dela, nas duas fontes (torneio e dia de jogo).
+    const pr = semComentarios(ler('functions/platformRankings.js'));
+    expect(pr.match(/if \(!doEsporte\(m\)\) return;/g) || []).toHaveLength(2);
   });
 
   it('as somas de pickleball do aplicativo também', () => {

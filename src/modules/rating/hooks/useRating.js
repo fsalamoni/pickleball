@@ -5,6 +5,7 @@ import {
   listFinishedEngineMatches,
   getRankingWorkerStatus,
   getPlayerRating,
+  listSportRanking,
 } from '../services/ratingService.js';
 import { computeDoublesRanking } from '../domain/doublesRanking.js';
 import { listDoublesRanking, listMyDoublesRankings } from '../services/doublesRankingService.js';
@@ -16,6 +17,16 @@ export function useNationalRanking() {
   return useQuery({
     queryKey: ['national-ranking'],
     queryFn: listNationalRanking,
+    staleTime: 60_000,
+  });
+}
+
+/** Ranking de UM esporte que não é pickleball (docs/62 §5M). */
+export function useSportRanking(sport) {
+  return useQuery({
+    queryKey: ['sport-ranking', sport],
+    queryFn: () => listSportRanking(sport),
+    enabled: Boolean(sport),
     staleTime: 60_000,
   });
 }

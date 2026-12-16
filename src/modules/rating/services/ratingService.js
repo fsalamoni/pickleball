@@ -67,6 +67,18 @@ export async function listNationalRanking() {
 }
 
 /**
+ * Ranking de UM esporte que não é pickleball (`sport_rankings`, gravado pelo
+ * servidor, docs/62 §5M), em ordem de posição. Uma igualdade só: sem índice
+ * composto, a ordem é feita aqui.
+ */
+export async function listSportRanking(sport) {
+  if (!db || !sport) return [];
+  const snap = await getDocs(query(collection(db, 'sport_rankings'), where('sport', '==', sport)));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (a.position || 0) - (b.position || 0));
+}
+
+/**
  * Estado do recálculo no servidor (`platform_settings/ranking_worker`), ou null
  * quando ele nunca registrou passada. Leitura pública, como o resto de
  * `platform_settings`. Uma consulta que FALHA lança — quem chama distingue

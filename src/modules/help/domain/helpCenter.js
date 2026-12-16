@@ -270,7 +270,7 @@ const COMECAR = {
         p(tk('Quem joga mais de um esporte ganha o seletor ESPORTE ATIVO no topo da tela (no celular, dentro do menu). As listas que têm filtro de esporte, como a de arenas e a de atletas, abrem no esporte escolhido. Dá para ver todos a qualquer momento pelo filtro da lista.')),
         link('/perfil/editar', tk('Abrir e completar meu perfil')),
         tip(tk('O nível dos outros esportes é declarado por você: use a classificação do seu clube, do seu professor ou da federação. Ele não muda sozinho com os resultados.')),
-        warn(tk('O dia de jogo e o convite do Procura-se jogo já dizem o esporte. Torneios, ligas e ranking dos outros esportes ainda estão chegando: por enquanto essas partes da plataforma seguem sendo de pickleball.')),
+        warn(tk('O dia de jogo, o convite do Procura-se jogo, o torneio e a liga já dizem o esporte, e a tela de Ranking tem o ranking de cada esporte, com os jogos de torneio e de liga. Os números do perfil e de "Meu desempenho" ainda são os de pickleball.')),
       ],
     },
     {
@@ -1903,7 +1903,7 @@ const ATLETA = {
           tk('NA TELA — a modalidade mostra o selo do esporte na lista, na página dela, na página pública e na impressão.'),
         ),
         p(tk('Inscrições, sorteio, fases, chaves, horários, quadras e telão funcionam igual em todo esporte.')),
-        warn(tk('Por enquanto, só as modalidades de pickleball vão para o ranking da plataforma, o DUPR e o ranking oficial de federação, e só elas têm o formato de equipes. Os números de "Meu desempenho" e do perfil também são os de pickleball. Troféus e histórico de torneios valem em todo esporte.')),
+        warn(tk('Por enquanto, só as modalidades de pickleball vão para o DUPR e o ranking oficial de federação, e só elas têm o formato de equipes. Os jogos com placar das modalidades de outro esporte formam o ranking daquele esporte, na tela de Ranking. Os números de "Meu desempenho" e do perfil ainda são os de pickleball. Troféus e histórico de torneios valem em todo esporte.')),
         p(tk('A categoria da modalidade e o nível de cada inscrito usam os nomes do esporte dela (classe no tênis, categoria no beach tennis e no padel). A modalidade de outro esporte nasce aberta a todos os níveis (OPEN). Quem se inscreve já vem com o nível que declarou naquele esporte no perfil, e é esse nível que ordena os cabeças e equilibra o sorteio. O nível de pickleball nunca entra no lugar.')),
         tip(tk('O placar de cada fase segue o esporte da modalidade: melhor de 3 sets no tênis e no padel, com o 3º set em match tie-break no beach tennis, e pontos no badminton, no tênis de mesa e no squash. Quem organiza troca o formato em cada fase, ao editar a modalidade ("Pontuação da fase"). O que for lançado fora do formato é avisado, nunca barrado. Na classificação, os esportes de games mostram GF e GC (games ganhos e perdidos), e o match tie-break vale um set e um game.')),
         p(tk('Onde houver "Sugerir modalidades", escolha o esporte no topo do planejamento: o ritmo de jogo, as faixas de nível e o tipo de jogo (duplas ou simples) passam a ser os dele, e o que for criado já nasce com o esporte e o placar dele. Tênis de mesa e squash começam em simples.')),
@@ -1922,7 +1922,7 @@ const ATLETA = {
           tk('INSCRIÇÃO — quem se inscreve leva o nível que declarou no esporte. Quem ainda não declarou só entra se a divisão aceitar; a organização pode inscrever fora da faixa, e a inscrição fica marcada como exceção.'),
           tk('PLACAR — cada jogo tem até 5 parciais (sets ou games): ganha a parcial quem fez mais, e ganha o jogo quem ganhou mais parciais.'),
         ),
-        warn(tk('Por enquanto, só as ligas de pickleball vão para o ranking da plataforma, o DUPR e os números de "Meus jogos", e só elas têm o formato de equipes. A agenda, a Carreira e os troféus valem em todo esporte.')),
+        warn(tk('Por enquanto, só as ligas de pickleball vão para o DUPR e os números de "Meus jogos", e só elas têm o formato de equipes. Os jogos com placar da liga de outro esporte formam o ranking daquele esporte, na tela de Ranking. A agenda, a Carreira e os troféus valem em todo esporte.')),
       ],
     },
     {

@@ -46,7 +46,7 @@ const {
   CAMPOS_PARTIDA_TORNEIO, CAMPOS_INSCRICAO, CAMPOS_JOGO_EVENTO,
 } = require('./platformRankings');
 const { recuperarSeFaltou } = require('./rankingCatchUp');
-const { isLeagueRankingEligible, leagueMatchChanged } = require('./leagueRanking');
+const { isLeagueRankingEligible, leagueMatchChanged, LEAGUE_RANKING_STATUSES } = require('./leagueRanking');
 const {
   recomputeClubInternalRankings, requestClubRankingRecompute,
   jogoMudouRanking, membroMudouRanking, clubesDoPerfilAfetados,
@@ -121,9 +121,8 @@ exports.recomputeRankingOnTournamentChange = onDocumentWritten(
 exports.recomputeRankingOnTournamentMatch = onDocumentWritten(
   { ...GATILHO_RANKING, document: 'tournament_matches/{matchId}' },
   async (event) => {
-    // Jogo de modalidade de outro esporte não entra em ranking de pickleball
-    // (docs/62 §5H): não vale um recálculo.
-    if ((depois(event) || antes(event) || {}).sport) return;
+    // Jogo de outro esporte também pede a passada: ela refaz o ranking daquele
+    // esporte (docs/62 §5M), e o pickleball segue pulando o jogo.
     if (!mudouResultado(antes(event), depois(event), CAMPOS_PARTIDA_TORNEIO)) return;
     await pedirRecalculo('tournament-match', { matchId: event.params.matchId });
   },
@@ -173,7 +172,9 @@ exports.recomputeRankingOnLeagueMatch = onDocumentWritten(
 exports.recomputeRankingOnLeagueChange = onDocumentWritten(
   { ...GATILHO_RANKING, document: 'leagues/{leagueId}' },
   async (event) => {
-    if (isLeagueRankingEligible(antes(event)) === isLeagueRankingEligible(depois(event))) return;
+    // Vale também a liga de outro esporte (o ranking dela é o do esporte, §5M).
+    const conta = (lg) => isLeagueRankingEligible(lg) || Boolean(lg && lg.sport && LEAGUE_RANKING_STATUSES.includes(lg.status));
+    if (conta(antes(event)) === conta(depois(event))) return;
     await pedirRecalculo('league-change', { leagueId: event.params.leagueId });
   },
 );
