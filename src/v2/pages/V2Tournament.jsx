@@ -1,6 +1,6 @@
 import React from 'react';
 import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   Archive, Calendar, CalendarClock, CalendarPlus, Check, Copy, Eye, EyeOff, Hash, Images, MapPin, MonitorPlay, Share2, ShieldCheck, Trophy, Users,
 } from 'lucide-react';
@@ -36,6 +36,7 @@ import { effectiveTournamentStatus } from '@/modules/tournament/domain/registrat
 import TournamentIntegrityNotice from '@/v2/components/federations/integrity/TournamentIntegrityNotice';
 import { TournamentRefereeCrew } from '@/v2/components/federations/referees/RefereesPublic';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
+import { FINDER_MIN_MODALITIES } from '@/modules/tournament/domain/modalityFinder';
 
 function parseDate(value) {
   if (!value) return null;
@@ -64,6 +65,7 @@ function formatDateRange(start, end) {
 export default function V2Tournament() {
   const { tournamentId, tab = 'visao-geral' } = useParams();
   const navigate = useNavigate();
+  const { search: buscaAtual } = useLocation();
   const { data: tournament, isLoading, isError, error, refetch } = useTournament(tournamentId);
   const { data: isAdmin } = useIsTournamentAdmin(tournamentId);
   // "Minha participação" e "Acompanhar" (docs/55): com a flag desligada,
@@ -71,6 +73,10 @@ export default function V2Tournament() {
   const personalOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_PERSONAL_VIEW);
   const { eu } = useMeInTournament(personalOn ? tournamentId : null);
   const { data: modalities = [] } = useModalities(tournamentId);
+  // Muitas modalidades (docs/63 §4): a fileira de etiquetas do topo vira um
+  // resumo que leva ao explorador da Visão geral.
+  const finderOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_MODALITY_FINDER);
+  const muitasModalidades = finderOn && modalities.length >= FINDER_MIN_MODALITIES;
   const modalityPagesOn = true;
   const galleryOn = true;
   const calendarExportOn = true;
@@ -179,7 +185,9 @@ export default function V2Tournament() {
 
   const abasPessoais = personalOn ? ['minha-participacao', 'acompanhar'] : [];
   const activeTab = ['visao-geral', 'jogos', 'ranking', 'fotos', 'admin', ...abasPessoais].includes(tab) ? tab : 'visao-geral';
-  const goTab = (v) => navigate(`/torneios/${tournamentId}/${v}`);
+  // O endereço leva junto a busca, os filtros e a modalidade escolhida no
+  // explorador: escolhida em Jogos, ela continua escolhida em Ranking.
+  const goTab = (v) => navigate(`/torneios/${tournamentId}/${v}${buscaAtual}`);
 
   const tabs = [
     // Quem está inscrito vê a própria linha do tempo primeiro na barra.
@@ -276,7 +284,14 @@ export default function V2Tournament() {
       <TournamentIntegrityNotice tournament={tournament} className="mt-6" />
 
       {/* Modalities */}
-      {modalities.length > 0 && (
+      {muitasModalidades && (
+        <div className="mt-6">
+          <button type="button" onClick={() => goTab('visao-geral')} className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-ink hover:border-ink coarse:min-h-11">
+            {t('{n} modalidades', { n: modalities.length })} · <span className="underline">{t('Ver e filtrar')}</span>
+          </button>
+        </div>
+      )}
+      {!muitasModalidades && modalities.length > 0 && (
         <div className="mt-6 flex flex-wrap gap-2">
           {modalities.map((m) => (
             <Link key={m.id} to={`/torneios/${tournamentId}/modalidades/${m.id}`}>

@@ -230,6 +230,11 @@ Ver `docs/55-TORNEIO-MINHA-PARTICIPACAO.md`.
   que as listas próprias do torneio vão estender.
 - O detalhe é o MESMO `ModalityCard` da Visão geral (`renderDetail`): uma porta
   de inscrição só. Zero banco.
+- Jogos, Ranking, Resultados da gestão e `/p/:id`: `ModalitiesBrowse.jsx`. Com
+  6+ modalidades (`FINDER_MIN_MODALITIES`) o explorador escolhe UMA
+  (`ModalityPicker`, `?modalidade=`) e só ela consulta jogos/ranking/inscritos;
+  vagas e "Suas modalidades" por `finderStatsFrom` (inscrições do torneio numa
+  consulta).
 
 Ver `docs/63-TORNEIO-ACHAR-MODALIDADES.md`.
 

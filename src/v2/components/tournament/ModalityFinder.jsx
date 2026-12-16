@@ -24,11 +24,11 @@ import { sportOf } from '@/core/domain/sports';
 import {
   FIT, FINDER_GROUPS, FINDER_GROUP_LABEL, FINDER_SORTS, FINDER_SORT_LABEL,
   activeFilterCount, applyFinder, buildFacets, facetValues, finderStateFromParams, finderStateToParams,
-  groupModalities, modalityCategory, modalityFit, sortModalities,
+  groupModalities, modalityCategory, modalityFit, sortModalities, FINDER_MIN_MODALITIES,
 } from '@/modules/tournament/domain/modalityFinder';
 
 /** Com poucas modalidades, filtro e agrupamento atrapalham mais que ajudam. */
-const POUCAS = 6;
+const POUCAS = FINDER_MIN_MODALITIES;
 const PREF = 'torneio:modalidades';
 
 /** Uma cor e um ícone por categoria: dá para achar "as femininas" de relance. */
@@ -177,9 +177,12 @@ function FiltersDialog({ open, onClose, facets, state, setFilters, total }) {
 
 /**
  * @param {{ modalities: object[], stats: object, profile?: object|null, uid?: string|null,
- *   tournament?: object, renderDetail: (m: object, close: () => void) => React.ReactNode }} props
+ *   tournament?: object, renderDetail?: (m: object, close: () => void) => React.ReactNode,
+ *   onSelect?: (m: object) => void }} props
+ *   Com `onSelect` (abas Jogos e Ranking, página pública), tocar na modalidade
+ *   a ESCOLHE em vez de abrir o detalhe.
  */
-export default function ModalityFinder({ modalities, stats, profile, uid, tournament, renderDetail }) {
+export default function ModalityFinder({ modalities, stats = {}, profile, uid, tournament, renderDetail, onSelect }) {
   const [params, setParams] = useSearchParams();
   const state = useMemo(() => finderStateFromParams(params), [params]);
   const [prefs, setPrefs] = useState(() => lerPreferencias(uid));
@@ -203,6 +206,7 @@ export default function ModalityFinder({ modalities, stats, profile, uid, tourna
   const minhas = modalities.filter((m) => stats[m.id]?.mine);
   const nFiltros = activeFilterCount(state.filters);
   const aberta = modalities.find((m) => m.id === abertaId) || null;
+  const abrir = (m) => (onSelect ? onSelect(m) : setAbertaId(m.id));
 
   const mudar = (next) => setParams(finderStateToParams({ ...state, ...next }, params), { replace: true });
   const setFilters = (filters) => mudar({ filters });
@@ -224,7 +228,7 @@ export default function ModalityFinder({ modalities, stats, profile, uid, tourna
           <div className="text-xs font-bold uppercase tracking-widest text-gray-500">{t('Suas modalidades')}</div>
           <div className="mt-2 flex flex-wrap gap-2">
             {minhas.map((m) => (
-              <V2FilterChip key={m.id} className="px-4 py-1.5" onClick={() => setAbertaId(m.id)}>{m.name}</V2FilterChip>
+              <V2FilterChip key={m.id} className="px-4 py-1.5" onClick={() => abrir(m)}>{m.name}</V2FilterChip>
             ))}
           </div>
         </div>
@@ -341,7 +345,7 @@ export default function ModalityFinder({ modalities, stats, profile, uid, tourna
               )}
               <ul className="grid gap-2 lg:grid-cols-2">
                 {g.items.map((m) => (
-                  <ModalityRow key={m.id} modality={m} stat={stats[m.id]} fit={fits[m.id] || null} ctx={ctx} onOpen={() => setAbertaId(m.id)} />
+                  <ModalityRow key={m.id} modality={m} stat={stats[m.id]} fit={fits[m.id] || null} ctx={ctx} onOpen={() => abrir(m)} />
                 ))}
               </ul>
             </section>
