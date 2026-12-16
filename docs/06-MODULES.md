@@ -42,7 +42,7 @@ pública, impressão e telão.
   `docs/37-TORNEIO-ETAPAS-TURNOS-E-CHECKIN.md`, `docs/55-TORNEIO-MINHA-PARTICIPACAO.md`.
 - **Telas**: `/torneios`, `/torneios/criar`, `/torneios/ingressar`,
   `/torneios/guia`, `/torneios/:id` (`V2Tournament`, abas por `/:tab` — com a flag `tournament_personal_view`, também `minha-participacao` e `acompanhar`), `/torneios/:id/gerenciar`
-  (`V2TournamentAdmin`), `/torneios/:id/modalidades/:modalityId`
+  (`V2TournamentAdmin`; a aba mora em `?secao=` — `resumo`, `geral`, `modalidades`, `inscricoes`, `sorteio`, `resultados`, contrato de link; dentro do evento de clube ela fica só na memória, porque o `?aba=` é da página do evento), `/torneios/:id/modalidades/:modalityId`
   (`V2ModalityPage`), `/perfil/torneios`; públicas em `src/App.jsx`:
   `/p/:id`, `/torneios/:id/imprimir`, `/torneios/:id/telao`. Componentes em
   `src/v2/components/tournament/`.
@@ -110,7 +110,10 @@ no ranking e telão.
   `src/v2/components/games/GameDayModule.jsx`. Docs `14` a `17`, `22`, `25`, `35`, `39`.
 - **Telas**: `/dia-de-jogo`, `/dia-de-jogo/:gameDayId` (`V2GameDays`),
   `/procura-jogo` (`V2OpenGames`), `/meus-jogos` (`V2MyGames`); telão
-  `/dia-de-jogo/:id/telao` em `src/App.jsx`.
+  `/dia-de-jogo/:id/telao` em `src/App.jsx`. No celular, o botão fixo
+  "Criar dia de jogo" da lista só aparece quando o "Novo dia de jogo" do topo
+  saiu da tela, e a lista termina com um espaço para ele não cobrir o último
+  cartão.
 - **Coleções**: `game_days` (+ `participants`, `games`), `open_games`,
   `club_event_games`, `arena_open_slots`.
 
