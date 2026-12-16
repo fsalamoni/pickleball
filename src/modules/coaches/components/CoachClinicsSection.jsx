@@ -21,9 +21,11 @@ import {
   V2ErrorState,
 } from '@/v2/ui/primitives';
 import { t, tn } from '@/core/i18n';
+import { DEFAULT_SPORT, sportOf } from '@/core/domain/sports';
+import { SportBadges, SportPicker } from '@/v2/components/sports/SportChips';
 
 function emptyForm() {
-  return { title: '', description: '', date: '', start: '08:00', end: '10:00', location: '', capacity: '8', price: '', level: '' };
+  return { title: '', description: '', date: '', start: '08:00', end: '10:00', location: '', capacity: '8', price: '', level: '', sport: DEFAULT_SPORT };
 }
 
 function ClinicForm({ coachId, coachName, onDone }) {
@@ -62,6 +64,7 @@ function ClinicForm({ coachId, coachName, onDone }) {
         <V2Field label={t('Local')}><V2Input value={form.location} onChange={set('location')} maxLength={160} placeholder={t('Arena / endereço')} /></V2Field>
         <V2Field label={t('Nível (opcional)')}><V2Input value={form.level} onChange={set('level')} maxLength={40} placeholder={t('Ex.: iniciante, 3.0+')} /></V2Field>
       </div>
+      <SportPicker multiple={false} value={form.sport} onChange={(sport) => setForm((prev) => ({ ...prev, sport }))} label={t('Esporte da clínica')} />
       <div className="grid gap-3 sm:grid-cols-2">
         <V2Field label={t('Vagas *')}><V2Input type="number" min="1" value={form.capacity} onChange={set('capacity')} /></V2Field>
         <V2Field label={t('Preço (R$)')}><V2Input type="number" min="0" step="0.01" value={form.price} onChange={set('price')} placeholder={t('0 = gratuita')} /></V2Field>
@@ -100,6 +103,7 @@ function ClinicRow({ clinic }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="font-bold text-ink">{clinic.title}</p>
+            <SportBadges sports={[sportOf(clinic)]} />
             {cancelled && <V2Badge tone="red">{t(CLINIC_STATUS_LABELS[CLINIC_STATUS.CANCELLED])}</V2Badge>}
             {!cancelled && past && <V2Badge tone="neutral">{t('Realizada')}</V2Badge>}
             {!cancelled && !past && <V2Badge tone="green">{tn(left, '{n} vaga', '{n} vagas')}</V2Badge>}

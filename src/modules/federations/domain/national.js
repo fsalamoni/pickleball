@@ -24,6 +24,7 @@
  * nunca renomeie.
  */
 import { t, tk } from '@/core/i18n';
+import { sportOf } from '@/core/domain/sports';
 
 const str = (v, max = 500) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const isIso = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
@@ -104,6 +105,8 @@ export function canOpenLink(fed, conf) {
   if (fed.status !== 'approved' || conf.status !== 'approved') return { error: tk('As duas federações precisam estar aprovadas pela plataforma.') };
   const nb = nationalBodyOf(fed);
   if (nb && nb.id !== conf.id) return { error: tk('A federação já é filiada a outra confederação. Desfilie-se antes.') };
+  // Multi esportes (docs/62 §5N): a rede nacional é de UM esporte — o ranking nacional soma os pontos das filiadas.
+  if (sportOf(fed) !== sportOf(conf)) return { error: tk('A federação e a confederação são de esportes diferentes.') };
   return { ok: true };
 }
 

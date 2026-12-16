@@ -8,6 +8,8 @@
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { MyTaughtArenaClasses } from '@/v2/components/arenas/classes/MyArenaClasses';
+import { sportOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 import { toast } from 'sonner';
 import {
   GraduationCap, Plus, Trash2, Clock, CalendarDays, CalendarOff, Check, X,
@@ -272,6 +274,7 @@ function LessonCard({ lesson, onAction, isPending }) {
             <p className="font-bold text-ink">{lesson.student_name || t('Aluno')}</p>
             <V2Badge tone={lessonStatusTone(lesson.status)}>{lessonStatusLabel(lesson.status)}</V2Badge>
             <V2Badge tone="neutral">{t(lessonFormatLabel(lesson.format))}</V2Badge>
+            <SportBadges sports={[sportOf(lesson)]} />
           </div>
           <div className="mt-1 flex items-center gap-1 text-xs text-gray-500">
             <CalendarDays className="h-3.5 w-3.5" />

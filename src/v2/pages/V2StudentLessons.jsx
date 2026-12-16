@@ -9,6 +9,8 @@
 
 import React, { useMemo } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import { sportOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 import { toast } from 'sonner';
 import { CalendarDays, GraduationCap, Tag } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
@@ -50,6 +52,7 @@ function StudentLessonCard({ lesson, onCancel, isPending }) {
       <div className="flex flex-wrap items-center gap-2">
         <V2Badge tone={lessonStatusTone(lesson.status)}>{lessonStatusLabel(lesson.status)}</V2Badge>
         <V2Badge tone="neutral">{lessonFormatLabel(lesson.format)}</V2Badge>
+        <SportBadges sports={[sportOf(lesson)]} />
       </div>
       <div className="mt-1.5 flex items-center gap-1 text-xs text-gray-500">
         <CalendarDays className="h-3.5 w-3.5" />

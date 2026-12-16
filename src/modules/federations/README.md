@@ -415,3 +415,8 @@ em coleção existente são os opcionais `tournaments.federation_id`/`federation
   servidor); plano de clube/arena não oferece o botão de pessoa; o espelho de
   entidade leva `tier` (selo "Cadastrado"/"Filiado"); `personTypeLabel` aceita o
   catálogo; a pasta lista os documentos exigidos. Ver `docs/50-FEDERACAO.md` §29.6.
+
+- **Esporte da federação** (multi esportes, etapa 8): `federations.sport`,
+  escolhido no pedido e travado em `fedLocked()`; ranking oficial e rede
+  nacional só do mesmo esporte. Ver `docs/50-FEDERACAO.md` §47 e
+  `docs/62-MULTI-ESPORTES.md` §5N.

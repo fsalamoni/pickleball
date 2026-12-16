@@ -4,6 +4,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { DEFAULT_SPORT, SPORT_IDS, sportsPatch } from '@/core/domain/sports.js';
+import { coachTeaches } from './coach.js';
 import {
   normalizeCoachProfile, normalizeCoachResidency,
   filterCoaches, canAcceptStudents, coachTenureDays,
@@ -153,5 +155,25 @@ describe('coachTenureDays', () => {
   });
   it('aceita timestamp number', () => {
     expect(coachTenureDays({ created_at: Date.now() - 86400000 })).toBe(1);
+  });
+});
+
+describe('esportes que o professor ensina (docs/62 §5N)', () => {
+  const [outro] = SPORT_IDS.filter((id) => id !== DEFAULT_SPORT);
+
+  it('sem `sports` na entrada o campo não é tocado; só pickleball vira null (o serviço apaga)', () => {
+    expect(sportsPatch(undefined)).toEqual({});
+    expect(sportsPatch([DEFAULT_SPORT])).toEqual({ sports: null });
+    expect(sportsPatch([])).toEqual({ sports: null });
+    expect(sportsPatch([outro, DEFAULT_SPORT, 'inventado'])).toEqual({ sports: [DEFAULT_SPORT, outro] });
+    expect(normalizeCoachProfile({ ...validProfile, sports: [outro] }).value.sports).toEqual([outro]);
+    expect('sports' in normalizeCoachProfile(validProfile).value).toBe(false);
+  });
+
+  it('sem esporte gravado o professor ensina pickleball; filtro vazio aceita todos', () => {
+    expect(coachTeaches({}, DEFAULT_SPORT)).toBe(true);
+    expect(coachTeaches({}, outro)).toBe(false);
+    expect(coachTeaches({ sports: [outro] }, outro)).toBe(true);
+    expect(coachTeaches({ sports: [outro] }, '')).toBe(true);
   });
 });

@@ -42,6 +42,18 @@ const enviar = async (db, id, depois, { antes = null, now = NOW } = {}) => {
   return fr.onResultWritten(ctx(db, now), antes, depois, id);
 };
 
+describe('ranking oficial é do esporte da federação (docs/62 §5N)', () => {
+  it('categoria de outro esporte não pontua numa federação de pickleball, e pontua na federação do mesmo esporte', async () => {
+    const db = cenario();
+    db.store.docs.set('tournament_modalities/m1', { name: 'Duplas masc.', sport: 'outro_esporte' });
+    await fr.onResultWritten(ctx(db), null, doc(db, `federation_results/${RID}`), RID);
+    expect(doc(db, `federation_points/${RID}_ana`)).toBeUndefined();
+    db.store.docs.set('federations/fpp', { ...doc(db, 'federations/fpp'), sport: 'outro_esporte' });
+    await fr.onResultWritten(ctx(db), null, doc(db, `federation_results/${RID}`), RID);
+    expect(doc(db, `federation_points/${RID}_ana`).points).toBe(150);
+  });
+});
+
 describe('ranking oficial no servidor: lançamento por torneio', () => {
   it('o resultado enviado lança os pontos no histórico de quem pontua e soma o ano', async () => {
     const db = cenario();

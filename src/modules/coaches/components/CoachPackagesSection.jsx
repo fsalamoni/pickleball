@@ -26,6 +26,8 @@ import {
   V2ErrorState,
 } from '@/v2/ui/primitives';
 import { t, tn } from '@/core/i18n';
+import { DEFAULT_SPORT, sportOf } from '@/core/domain/sports';
+import { SportBadges, SportPicker } from '@/v2/components/sports/SportChips';
 
 function downloadCSV(filename, content) {
   // BOM (U+FEFF) ajuda o Excel a reconhecer UTF-8.
@@ -42,7 +44,7 @@ function downloadCSV(filename, content) {
 
 function CreatePackageForm({ coachId, onClose }) {
   const create = useCreatePackage();
-  const [form, setForm] = useState({ name: '', lessons_count: 10, price: 500, validity_days: 90, description: '' });
+  const [form, setForm] = useState({ name: '', lessons_count: 10, price: 500, validity_days: 90, description: '', sport: DEFAULT_SPORT });
 
   const submit = async (e) => {
     e.preventDefault();
@@ -83,6 +85,7 @@ function CreatePackageForm({ coachId, onClose }) {
       <V2Field label={t('Descrição (opcional)')}>
         <V2Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} maxLength={300} />
       </V2Field>
+      <SportPicker multiple={false} value={form.sport} onChange={(sport) => setForm({ ...form, sport })} label={t('Esporte do pacote')} />
       <div className="flex justify-end gap-2 pt-1">
         <V2Button type="button" variant="ghost" onClick={onClose}>{t('Cancelar')}</V2Button>
         <V2Button type="submit" disabled={create.isPending}>{create.isPending ? t('Criando…') : t('Criar pacote')}</V2Button>
@@ -260,7 +263,7 @@ export default function CoachPackagesSection({ coachId }) {
             {packages.map((pkg) => (
               <div key={pkg.id} className="flex items-center justify-between rounded-2xl border border-gray-100 bg-paper p-3">
                 <div>
-                  <p className="font-bold text-ink">{pkg.name}</p>
+                  <p className="font-bold text-ink">{pkg.name} <SportBadges sports={[sportOf(pkg)]} /></p>
                   <p className="text-xs text-gray-500">{pkg.lessons_count} aulas · {formatPrice(pkg.price)} · {pkg.validity_days} dias</p>
                 </div>
                 <div className="flex items-center gap-2">

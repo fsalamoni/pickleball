@@ -254,8 +254,13 @@ describe('modalidade de torneio com esporte (etapa 6, docs/62 §5H)', () => {
       'rating/services/ratingService.js',
       'rating/domain/duprMatchExport.js',
       'arenas/domain/houseRanking.js',
-      'federations/services/federationService.js',
     ].forEach((c) => expect(semComentarios(ler(`src/modules/${c}`)), c).toMatch(/isDefaultSport\(/));
+  });
+
+  it('o ranking oficial da federação é do esporte DELA, no envio e no servidor (etapa 8, docs/62 §5N)', () => {
+    expect(semComentarios(ler('src/modules/federations/services/federationService.js'))).toMatch(/sportOf\(federacao \|\| \{\}\) !== sportOf\(modality\)/);
+    const srv = semComentarios(ler('functions/federationRanking.js'));
+    expect(srv.match(/await mesmoEsporte\(db, fed,/g) || []).toHaveLength(2);
   });
 });
 

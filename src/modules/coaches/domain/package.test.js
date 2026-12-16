@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { DEFAULT_SPORT, SPORT_IDS } from '@/core/domain/sports';
 import {
   normalizePackage,
   computeExpiresAt,
@@ -19,6 +20,11 @@ describe('normalizePackage', () => {
     expect(r.valid).toBe(true);
     expect(r.value.active).toBe(true);
     expect(r.value.price).toBe(500);
+  });
+  it('guarda o esporte só quando não é pickleball (docs/62 §5N)', () => {
+    const outro = SPORT_IDS.find((s) => s !== DEFAULT_SPORT);
+    expect('sport' in normalizePackage(base).value).toBe(false);
+    expect(normalizePackage({ ...base, sport: outro }).value.sport).toBe(outro);
   });
   it('exige coach_id e nome', () => {
     expect(normalizePackage({ ...base, coach_id: '' }).valid).toBe(false);

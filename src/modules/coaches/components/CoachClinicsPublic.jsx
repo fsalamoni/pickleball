@@ -17,6 +17,8 @@ import {
 } from '../hooks/useClinics.js';
 import { V2Badge, V2Button, V2Surface } from '@/v2/ui/primitives';
 import { t, tn } from '@/core/i18n';
+import { sportOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 
 function ClinicCard({ clinic, mySignups, onEnroll, onCancel, isPending, isAuthenticated }) {
   const { data: signups = [] } = useClinicSignups(clinic.id);
@@ -30,6 +32,7 @@ function ClinicCard({ clinic, mySignups, onEnroll, onCancel, isPending, isAuthen
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="font-bold text-ink">{clinic.title}</p>
+            <SportBadges sports={[sportOf(clinic)]} />
             {clinic.level && <V2Badge tone="blue">{clinic.level}</V2Badge>}
             <V2Badge tone={left > 0 ? 'green' : 'neutral'}>{tn(left, '{n} vaga', '{n} vagas')}</V2Badge>
           </div>

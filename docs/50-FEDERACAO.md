@@ -4126,3 +4126,14 @@ entre os dois planos com os descontos de sempre (`valorDoPlano` dos dois,
      sobe, pagando a diferença.
 
 - **Artigo:** `federacao-cobranca-dividida`.
+
+## 47. Federação de um esporte (multi esportes, etapa 8, 2026-12-16)
+
+A federação é de UM esporte de raquete (`federations.sport`, opcional; sem ele
+é pickleball). O pedido de abertura pergunta o esporte quando há algum esporte
+liberado na plataforma, e depois ele não muda (`fedLocked()`). O ranking oficial
+só recebe categoria do mesmo esporte: o botão "Enviar ao ranking" some na
+categoria de outro esporte, o envio a recusa e o servidor
+(`functions/federationRanking.js`, `mesmoEsporte`) não lança ponto dela. A
+estadual só se filia à confederação do mesmo esporte (`canOpenLink`, nos dois
+lados com paridade). Ver `docs/62-MULTI-ESPORTES.md` §5N.

@@ -13,7 +13,7 @@
  */
 
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, getDocs,
+  addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs,
   query, serverTimestamp, setDoc, updateDoc, where,
 } from 'firebase/firestore';
 import { db } from '@/core/config/firebase';
@@ -81,6 +81,8 @@ export async function upsertCoachProfile(coachId, input, actor) {
   if (!valid) throw new Error(error);
   await setDoc(doc(db, COACH_COLLECTIONS.coaches, coachId), {
     ...value,
+    // Só pickleball = o campo some (docs/62 §5N).
+    ...(value.sports === null ? { sports: deleteField() } : {}),
     user_id: coachId,
     updated_at: serverTimestamp(),
     created_at: serverTimestamp(),
@@ -147,6 +149,8 @@ export async function syncCoachDocFromEssentials(coachId, essentials = {}, actor
   if (!valid) throw new Error(error);
   await setDoc(doc(db, COACH_COLLECTIONS.coaches, coachId), {
     ...value,
+    // Só pickleball = o campo some (docs/62 §5N).
+    ...(value.sports === null ? { sports: deleteField() } : {}),
     user_id: coachId,
     updated_at: serverTimestamp(),
     created_at: existing?.created_at || serverTimestamp(),

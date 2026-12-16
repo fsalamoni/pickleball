@@ -21,6 +21,11 @@ import { distanceLabel } from '@/core/domain/region';
 import { parsePlaceText } from '@/core/domain/locality';
 import RegionBar, { RegionEmptyHint } from '@/v2/components/region/RegionBar';
 import { V2Badge, V2Button, V2EmptyState, V2Field, V2Input, V2Surface, V2Textarea, V2Skeleton, V2ErrorState, V2Page, PAGE_TITLE } from '@/v2/ui/primitives';
+import { sportsOf } from '@/core/domain/sports';
+import { coachTeaches } from '@/modules/coaches/domain/coach';
+import { useSports } from '@/core/lib/useSports';
+import { useSportFilter } from '@/core/lib/useActiveSport';
+import { SportBadges, SportPicker } from '@/v2/components/sports/SportChips';
 import { t } from '@/core/i18n';
 
 function CoachForm({ existing, onClose }) {
@@ -34,7 +39,9 @@ function CoachForm({ existing, onClose }) {
     certifications: (existing?.certifications || []).join(', '),
     accepting_students: existing?.accepting_students !== false,
     active: existing?.active !== false,
+    sports: sportsOf(existing),
   });
+  const { choicesFor } = useSports();
   const upsert = useUpsertCoachProfile();
   const setField = (k) => (e) => setForm((p) => ({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
@@ -82,6 +89,13 @@ function CoachForm({ existing, onClose }) {
             <V2Input value={form.regions} onChange={setField('regions')} placeholder={t('São Paulo, Rio')} />
           </V2Field>
         </div>
+        {/* Os esportes que ensina (docs/62 §5N): o seletor some com um esporte só. */}
+        <SportPicker
+          options={choicesFor(sportsOf(existing))}
+          value={form.sports}
+          onChange={(sports) => setForm((p) => ({ ...p, sports }))}
+          label={t('Esportes que ensina')}
+        />
         <V2Field label={t('Modalidades (separadas por vírgula)')} required>
           <V2Input value={form.modalities} onChange={setField('modalities')} required placeholder={t('Iniciantes, Avançado, DUPR 4.0+')} />
         </V2Field>
@@ -124,6 +138,7 @@ function CoachCard({ coach, distancia = null }) {
             </div>
             {coach.bio && <p className="mt-1 line-clamp-2 text-sm text-gray-600">{coach.bio}</p>}
             <div className="mt-2 flex flex-wrap gap-1.5">
+              <SportBadges sports={sportsOf(coach)} tone="acid" />
               {(coach.modalities || []).map((m) => (
                 <V2Badge key={m} tone="blue">{m}</V2Badge>
               ))}
@@ -149,6 +164,9 @@ export default function V2Coaches() {
   const { isAuthenticated, user, userProfile } = useAuth();
   const [region, setRegion] = useState('');
   const [modality, setModality] = useState('');
+  // Filtro por esporte (docs/62 §5N): só existe com mais de um esporte
+  // liberado; '' = todos.
+  const [sport, setSport] = useSportFilter();
   // Regra: o filtro de cidade/estado começa com a cidade do usuário logado.
   // Latcheado uma vez — se o usuário limpar o campo, mostra todos.
   const cityDefaulted = useRef(false);
@@ -182,6 +200,7 @@ export default function V2Coaches() {
     if (!discoveryOn) return coaches;
     const cap = maxPrice === '' ? null : Number(maxPrice);
     let list = coaches.filter((c) => {
+      if (!coachTeaches(c, sport)) return false;
       if (acceptingOnly && !c.accepting_students) return false;
       if (cap != null && Number.isFinite(cap) && c.hourly_rate != null && Number(c.hourly_rate) > cap) return false;
       return true;
@@ -190,7 +209,7 @@ export default function V2Coaches() {
     if (sortBy === 'preco_asc') list = [...list].sort((a, b) => price(a) - price(b));
     else if (sortBy === 'preco_desc') list = [...list].sort((a, b) => price(b) - price(a));
     return list;
-  }, [discoveryOn, coaches, maxPrice, acceptingOnly, sortBy]);
+  }, [discoveryOn, coaches, maxPrice, acceptingOnly, sortBy, sport]);
   // O professor diz onde atende em texto ("Porto Alegre/RS", "Canoas"): cada
   // um vira um lugar, e basta um dentro da região. Digitar um lugar no campo
   // é procurar em todo lugar.
@@ -243,6 +262,14 @@ export default function V2Coaches() {
             <V2Input value={modality} onChange={(e) => setModality(e.target.value)} placeholder={t('Iniciantes, DUPR 4.0+')} />
           </V2Field>
         </div>
+        <SportPicker
+          multiple={false}
+          value={sport}
+          onChange={setSport}
+          allLabel={t('Todos os esportes')}
+          label={t('Filtrar por esporte')}
+          className="mt-2"
+        />
         {discoveryOn && (
           <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
             <V2Field label={t('Preço até (R$/h)')}>
@@ -286,11 +313,11 @@ export default function V2Coaches() {
         <V2EmptyState
           icon={GraduationCap}
           title={t('Nenhum professor encontrado')}
-          description={(region || modality || maxPrice || acceptingOnly)
+          description={(region || modality || maxPrice || acceptingOnly || sport)
             ? t('Nenhum professor com esses filtros. Limpe os filtros para ver todos os professores da plataforma.')
             : t('Ainda não há professores cadastrados. Cadastre-se como professor para ser o primeiro.')}
-          action={(region || modality || maxPrice || acceptingOnly)
-            ? <V2Button size="sm" variant="ghost" onClick={() => { setRegion(''); setModality(''); setMaxPrice(''); setAcceptingOnly(false); }}>{t('Limpar filtros')}</V2Button>
+          action={(region || modality || maxPrice || acceptingOnly || sport)
+            ? <V2Button size="sm" variant="ghost" onClick={() => { setRegion(''); setModality(''); setMaxPrice(''); setAcceptingOnly(false); setSport(''); }}>{t('Limpar filtros')}</V2Button>
             : undefined}
         />
       ) : (

@@ -23,6 +23,9 @@ import { rolarAte } from '@/v2/ui/rolarAte';
 import { FederationGate, fedManagePath } from '@/v2/components/federations/federationUi';
 import FederationPublicFields from '@/v2/components/federations/FederationPublicFields';
 import { t, tk } from '@/core/i18n';
+import { sportOf } from '@/core/domain/sports';
+import { useSports } from '@/core/lib/useSports';
+import { SportPicker } from '@/v2/components/sports/SportChips';
 
 const VANTAGENS = [
   { icon: IdCard, title: tk('Carteirinha digital'), text: tk('Cada filiado recebe número, validade e QR de verificação pública.') },
@@ -35,6 +38,7 @@ function FederationForm({ uid, userName, inicial }) {
   const [erros, setErros] = useState({});
   const [slugManual, setSlugManual] = useState(false);
   const m = useFederationMutation(({ input }) => applyFederation(uid, input, { userName }));
+  const { multi } = useSports();
   const set = (patch) => { setF((x) => ({ ...x, ...patch })); setErros({}); };
   const setNome = (name) => set({ name, ...(slugManual ? {} : { slug: slugifyName(name) }) });
   const enviar = (e) => {
@@ -53,6 +57,14 @@ function FederationForm({ uid, userName, inicial }) {
   return (
     <form id="form-federacao" onSubmit={enviar} className="space-y-6" noValidate data-dica="federacao-formulario">
       <FederationPublicFields f={f} set={set} setNome={setNome} erros={erros} setSlugManual={setSlugManual} />
+
+      {multi && (
+        <V2Surface className="space-y-3">
+          <h2 className="font-display text-lg font-bold text-ink">{t('Esporte da federação')}</h2>
+          <p className="text-sm text-gray-500">{t('O ranking oficial e os torneios chancelados são deste esporte, e ele não muda depois do pedido.')}</p>
+          <SportPicker multiple={false} value={f.sport} onChange={(sport) => set({ sport })} label={t('Esporte da federação')} />
+        </V2Surface>
+      )}
 
       <V2Surface className="space-y-4">
         <h2 className="font-display text-lg font-bold text-ink">{t('Dados da entidade')}</h2>
@@ -119,7 +131,7 @@ function ApplyPage() {
       state: recusada?.state || userProfile?.state || '', city: recusada?.city || userProfile?.city || '', about: recusada?.about || '',
       site: recusada?.site || '', instagram: recusada?.instagram || '',
       contact_email: recusada?.contact_public?.email || userProfile?.email || user?.email || '', contact_phone: recusada?.contact_public?.phone || '',
-      cnpj: '', legal_name: '', notes: '', accept_terms: false,
+      cnpj: '', legal_name: '', notes: '', accept_terms: false, sport: sportOf(recusada || {}),
     };
     corpo = (
       <div className="grid gap-6 lg:grid-cols-12">

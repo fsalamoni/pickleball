@@ -1614,4 +1614,8 @@ export default {
   "Manhã": "Mañana",
   "Tarde": "Tarde",
   "Noite": "Noche",
+  "Esporte da aula": "Deporte de la clase",
+  "Esportes que ensina": "Deportes que enseña",
+  "Esporte da clínica": "Deporte de la clínica",
+  "Esporte do pacote": "Deporte del paquete",
 };

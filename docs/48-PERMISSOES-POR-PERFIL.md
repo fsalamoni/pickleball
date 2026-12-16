@@ -428,7 +428,7 @@ validada por formato/autoria/revisão; só o admin modera. Detalhe em
 | Pedir a abertura | ✖ | ✔ (`status: 'pending'`, selos falsos, sem campos travados) | — | — | — | rules (flag ligada) |
 | Ler/gravar CNPJ, razão social (`private/data`) | ✖ | ◐ quem pediu, enquanto pendente | ✖ | ✔ `admin` | ✔ | rules |
 | Aprovar, recusar, suspender, selos "Verificada"/"Oficial" | ✖ | ✖ | ✖ | ✖ | ✔ | **Cloud Function** `federationReview` |
-| Editar página, Pix, marca, módulos | ✖ | ✖ | ✖ | ✔ `admin` (nunca `fedLocked()`; nome/sigla/endereço/nível revalidados); `finance` só o Pix (`payment`) | ✔ | rules |
+| Editar página, Pix, marca, módulos | ✖ | ✖ | ✖ | ✔ `admin` (nunca `fedLocked()`; nome/sigla/endereço/nível revalidados); o esporte (`sport`) também está em `fedLocked()`; `finance` só o Pix (`payment`) | ✔ | rules |
 | Ler a equipe da federação | ✖ | ◐ federação aprovada | ✔ | ✔ | ✔ | rules (a diretoria é pública na página; anônimo não lê) |
 | Criar/editar plano | ✖ | ✖ | ✖ | ✔ `admin` ou `finance` (federação aprovada) | ✔ | rules; apagar só Plat |
 | Montar cargos, mexer em admin master, passar a administração | ✖ | ✖ | ✖ | ✔ admin master | ✔ com acesso justificado | **Cloud Function** `federationStaff` |
