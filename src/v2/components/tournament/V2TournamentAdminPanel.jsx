@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ClipboardCheck, FolderCog, LayoutDashboard, Settings2, Swords, Users } from 'lucide-react';
 import { CompetitionAdminHub } from '@/v2/components/competition/CompetitionHero';
 import V2TournamentOpsTab from '@/v2/components/tournament/V2TournamentOpsTab';
@@ -49,6 +50,7 @@ const ADMIN_TABS = [
   { value: 'sorteio', label: tk('Sorteio'), icon: ClipboardCheck, dica: 'torneio-aba-sorteio' },
   { value: 'resultados', label: tk('Resultados'), icon: Swords, dica: 'torneio-aba-resultados' },
 ];
+const TAB_IDS = ['resumo', ...ADMIN_TABS.map((a) => a.value)];
 
 /**
  * `embedded`: dentro da gestão de um EVENTO de clube (docs/59 §12) — o mesmo
@@ -56,9 +58,20 @@ const ADMIN_TABS = [
  * "Novo jogo → Modalidade de torneio"; abre a aba e o formulário de criar.
  */
 export default function V2TournamentAdminPanel({ tournament, initialTab = 'geral', embedded = false, novaModalidade = 0 }) {
-  const [activeTab, setActiveTab] = useState(initialTab);
+  // Fora do evento a aba mora no endereço (`?secao=`, como na gestão da liga):
+  // recarregar ou mandar o link não volta para a primeira aba. Dentro do
+  // evento o `?aba=` já é da página do evento, então ela fica só na memória.
+  const [params, setParams] = useSearchParams();
+  const [abaLocal, setAbaLocal] = useState(initialTab);
+  const daUrl = params.get('secao');
+  const activeTab = embedded ? abaLocal : (TAB_IDS.includes(daUrl) ? daUrl : initialTab);
+  const setActiveTab = (id) => {
+    if (embedded) setAbaLocal(id);
+    else setParams((p) => { p.set('secao', id); return p; }, { replace: true });
+  };
   useEffect(() => {
     if (novaModalidade) setActiveTab('modalidades');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [novaModalidade]);
   const opsOn = true;
   useAutoCloseTournament(tournament);

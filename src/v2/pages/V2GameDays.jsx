@@ -8,7 +8,7 @@
  */
 
 import React, {
-  Suspense, lazy, useEffect, useMemo, useState,
+  Suspense, lazy, useEffect, useMemo, useRef, useState,
 } from 'react';
 import {
   Navigate, useNavigate, useParams, useSearchParams, Link,
@@ -113,6 +113,17 @@ function GameDayList() {
     resto.delete('criar');
     setParams(resto, { replace: true });
   }, [params, setParams]);
+  // O botão fixo do celular só aparece quando o do topo saiu da tela — com os
+  // dois à vista, eram dois "criar" iguais, um por cima da lista.
+  const topoRef = useRef(null);
+  const [topoVisivel, setTopoVisivel] = useState(true);
+  useEffect(() => {
+    const el = topoRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const obs = new IntersectionObserver(([e]) => setTopoVisivel(e.isIntersecting));
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
   const today = todayISO();
   const open = (id) => navigate(`/dia-de-jogo/${id}`);
 
@@ -136,7 +147,7 @@ function GameDayList() {
       <V2PageIntro
         title={t('Dia de jogo')}
         subtitle={t('Os seus dias de jogo, os com vaga para você entrar — e o seu, se quiser organizar a rodada.')}
-        action={<V2Button onClick={() => setCreateOpen(true)} data-dica="dia-de-jogo-criar"><Plus className="h-4 w-4" /> {t('Novo dia de jogo')}</V2Button>}
+        action={<span ref={topoRef} className="inline-flex"><V2Button onClick={() => setCreateOpen(true)} data-dica="dia-de-jogo-criar"><Plus className="h-4 w-4" /> {t('Novo dia de jogo')}</V2Button></span>}
       />
 
       {isLoading ? (
@@ -205,9 +216,11 @@ function GameDayList() {
         </div>
       )}
 
-      {/* No celular, criar fica sempre à mão, acima da barra inferior — o
-          botão do topo rola para fora da tela com a lista. */}
-      {!isLoading && !isError && gameDays.length > 0 && (
+      {/* No celular, criar fica à mão acima da barra inferior quando o botão
+          do topo rolou para fora da tela; o espaço no fim impede que ele
+          cubra o último cartão. */}
+      {!isLoading && !isError && gameDays.length > 0 && <div className="h-16 lg:hidden" aria-hidden="true" />}
+      {!isLoading && !isError && gameDays.length > 0 && !topoVisivel && (
         <div
           className="pointer-events-none fixed inset-x-0 z-20 flex justify-center px-4 lg:hidden"
           style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}
