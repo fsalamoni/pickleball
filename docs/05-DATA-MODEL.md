@@ -189,6 +189,10 @@ Registro auditável de aceites legais (LGPD).
   Ausente/vazio = torneio antigo: vale o `stages[].tiebreak_order` de cada fase
   (ou a oficial). Lido por `effectiveTiebreakOrder`; nada migrado. Ver
   `docs/26-TORNEIO-FORMATOS-E-REGRAS.md` §3.
+- **Como a idade é contada** (2026-12-16, opcional): `age_ref` — `today`
+  (idade na inscrição; ausente vale isto) ou `dec31` (idade em 31/12 do ano
+  do torneio). Vale para todas as modalidades com faixa etária; lido por
+  `ageReferenceDate` (`domain/tournamentLists.js`). Ver `docs/26` §20.
 
 ### `tournament_modalities/{id}`
 Modalidade dentro de um torneio: `tournament_id`, formato
@@ -206,6 +210,10 @@ gravam `court: "Quadra 3"`/`court_index: 3`. Ausente = Quadra 1, 2…
 modalidade; ausente ou `null` = pickleball, que nunca é gravado; não muda
 depois de inscritos ou jogos, e a modalidade de outro esporte não tem
 `team_config`, `dupr_submit` nem `adapted_class` (`docs/62` §5H).
+`age_category`: id do catálogo de faixas etárias (`AGE_BRACKETS`, ausente =
+`open`) ou `custom` — a linha própria do torneio, com a fotografia opcional
+`age_label` (≤ 40), `age_min`/`age_max` (inteiros 0–120, `null` = sem limite);
+ler só por `ageCategoryOf` (`docs/26` §20).
 
 #### `stages[]` — a configuração de cada fase
 

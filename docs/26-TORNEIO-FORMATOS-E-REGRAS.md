@@ -831,3 +831,71 @@ pickleball, e nada é gravado.
 
 Zero coleção, índice ou regra novos: `tournament_modalities.sport` e
 `tournament_matches.sport`, opcionais.
+
+## 20. As listas do torneio: faixa etária e como a idade é contada (2026-12-16)
+
+Pedido do Flavio: a lista de faixas etárias da plataforma é o padrão, e cada
+torneio pode montar a sua (e as outras listas). O plano aprovado está em
+`/mnt/project-files/torneios/plano-listas-do-torneio.md` (fora do
+repositório) e sai em partes; esta seção diz o que JÁ existe.
+
+### 20.1 A fonte única da faixa etária
+
+`modules/tournament/domain/tournamentLists.js` responde o que a faixa de uma
+modalidade quer dizer:
+
+- **Catálogo** (`AGE_BRACKETS`, ids gravados, nunca renomeie): Open, Sub-10,
+  Sub-12, Sub-14, Sub-16, Sub-18, Sub-19, 19+, 30+, 35+, 40+, 45+, 50+, 55+,
+  60+, 65+, 70+, 75+, 80+, 85+ e 90+. "Sub-N" é até N−1 anos (o Sub-19 de
+  sempre é 18 anos ou menos, como nas confederações brasileiras); "N+" é N
+  anos ou mais (`AGE_RULE`).
+- **Lista padrão** (`DEFAULT_AGE_LIST`): a de sempre — Open, Sub-19, 35+,
+  50+, 60+, 70+. É o que o seletor da modalidade oferece hoje
+  (`ageCategoryChoices`, com a regra ao lado: "Sub-19 · até 18 anos"); a
+  faixa que a modalidade já tem entra sempre.
+- **Linha própria do torneio**: `age_category: 'custom'` com a fotografia
+  `age_label`/`age_min`/`age_max` na modalidade (`ageCategoryFields`, usado
+  por `createModality`/`updateModality`; voltar ao catálogo apaga a
+  fotografia). Linha sem nome, sem regra ou com mínimo > máximo não é aceita,
+  e uma gravada inválida nunca barra ninguém. A tela para criar a linha
+  própria é a próxima parte (aba Listas).
+- **Mostrar** é `ageCategoryText(modalidade)` / `ageCategoryLabel(id)`;
+  **conferir idade** é `ageCategoryOf`. Ler `AGE_CATEGORY_LABELS` fora da
+  fonte é reprovado pelo guarda `src/core/guards/listasDoTorneio.test.js`
+  (para a linha própria, o mapa daria vazio).
+
+### 20.2 Como a idade é contada (aba Geral)
+
+Com a flag `tournament_lists` (default OFF), a aba Geral do torneio ganha
+"Idade nas faixas etárias", com duas opções que valem para **todas** as
+modalidades com faixa etária (pedido do Flavio, 2026-12-16):
+
+| `tournaments.age_ref` | Quando a idade é contada |
+|---|---|
+| ausente ou `today` | **Idade na inscrição** — a de sempre |
+| `dec31` | **Idade no ano** — a idade que a pessoa completa até 31/12 do ano do torneio (ano de `starts_at`; sem data, o ano de agora) |
+
+`dec31` é a regra da USA Pickleball (idade em 31/12 do ano do torneio) e a
+convenção das confederações brasileiras. Torneio criado com a flag ligada já
+nasce `dec31`; salvar a aba Geral só grava `age_ref` quando ele muda. A conta
+é `ageReferenceDate`, usada por `evaluatePlayerEligibility(m, perfil,
+{ tournament })`; com `dec31` a mensagem diz a data ("exige idade mínima de
+50 anos em 31/12/2027"). Inscrição já feita não é refeita. Como antes, a
+conferência de idade é um aviso da tela de inscrição (a organização pode
+inscrever fora da faixa), não uma regra do banco.
+
+### 20.3 O que repercute fora do torneio
+
+- **Ranking oficial da federação**: a classe é `gênero_idade_formato`. Faixa
+  do catálogo vai como sempre. A **linha própria é exceção à regra** e não
+  vai: o botão "Enviar ao ranking oficial" vira o aviso "Exceção à regra ·
+  faixa etária própria", `sendFederationResult` recusa e o servidor
+  (`faixaPropria` em `functions/federationRanking.js`) não lança pontos.
+- **Carreira**: o seletor de idade da Carreira segue com a lista padrão (os
+  mesmos ids); os nomes saem de `ageCategoryLabel`.
+- **Duplicar torneio** copia `age_ref` e, na modalidade, a fotografia da
+  linha própria.
+
+Zero coleção, índice ou regra novos: `tournaments.age_ref` e
+`tournament_modalities.age_label`/`age_min`/`age_max`, opcionais. Nada antigo
+foi migrado.

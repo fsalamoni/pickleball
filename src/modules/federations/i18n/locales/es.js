@@ -5841,4 +5841,7 @@ export default {
   "O ranking oficial da federação é de pickleball: esta categoria é de outro esporte.": "El ranking oficial de la federación es de pickleball: esta categoría es de otro deporte.",
   "A federação e a confederação são de esportes diferentes.": "La federación y la confederación son de deportes diferentes.",
   "O ranking oficial da federação é de {esporte}: esta categoria é de outro esporte.": "El ranking oficial de la federación es de {esporte}: esta categoría es de otro deporte.",
+  "Esta categoria usa a faixa \"{faixa}\", criada pelo torneio. Ela não existe no ranking oficial da federação, então o resultado não é enviado.": "Esta categoría usa la franja \"{faixa}\", creada por el torneo. No existe en el ranking oficial de la federación, así que el resultado no se envía.",
+  "faixa etária própria": "categoría por edad propia",
+  "Esta categoria usa a faixa \"{faixa}\", criada pelo torneio. Ela não existe no ranking oficial da {sigla}, então o resultado não é enviado.": "Esta categoría usa la franja \"{faixa}\", creada por el torneo. No existe en el ranking oficial de la {sigla}, así que el resultado no se envía.",
 };

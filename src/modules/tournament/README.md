@@ -23,6 +23,14 @@
 > `v2/components/competition/TiebreakNotes.jsx` mostra "Como os empates foram
 > decididos" na gestão, em `/p/:id` e na impressão. O confronto direto só vale
 > com todos os empatados já se enfrentando (`headToHeadComplete`, docs/26 §3.2).
+>
+> **Faixa etária e idade** (2026-12-16, flag `tournament_lists`): a faixa da
+> modalidade sai SÓ de `ageCategoryOf` (`domain/tournamentLists.js`): catálogo
+> de 21 faixas (Sub-10 a 90+) ou a linha própria `custom` (`age_label`,
+> `age_min`, `age_max`). A idade é contada pela escolha do torneio
+> (`tournaments.age_ref`: inscrição ou 31/12, aba Geral) via
+> `ageReferenceDate`; `evaluatePlayerEligibility(m, p, { tournament })`.
+> Faixa própria não vai ao ranking oficial da federação. docs/26 §20.
 
 
 > **Pilar principal da plataforma.** Torneios de ponta a ponta: criação,

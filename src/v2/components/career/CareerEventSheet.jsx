@@ -21,7 +21,7 @@ import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { readViewPreference, writeViewPreference } from '@/core/lib/viewPreference';
 import { BR_UFS } from '@/core/domain/ufs.js';
-import { AGE_CATEGORY_LABELS } from '@/modules/tournament/domain/constants.js';
+import { ageCategoryLabel } from '@/modules/tournament/domain/tournamentLists';
 import { usePublicFederations } from '@/modules/federations/hooks/useFederations';
 import { prepareUpload } from '@/modules/training/services/mediaUploadService';
 import {
@@ -145,7 +145,7 @@ function Participacao({ entry, idx, onChange, onRemove, selfUid, past, formId, s
         <V2Field label={t('Idade')} htmlFor={`${id}-idade`}>
           <V2Select id={`${id}-idade`} value={entry.age || ''} onChange={(e) => set('age', e.target.value || null)}>
             <option value="">{t('— Sem idade —')}</option>
-            {CAREER_AGES.map((a) => <option key={a} value={a}>{a === 'other' ? t('Outra') : AGE_CATEGORY_LABELS[a]}</option>)}
+            {CAREER_AGES.map((a) => <option key={a} value={a}>{a === 'other' ? t('Outra') : ageCategoryLabel(a)}</option>)}
           </V2Select>
         </V2Field>
         {entry.age === 'other' && (

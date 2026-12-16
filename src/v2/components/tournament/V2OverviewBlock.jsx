@@ -20,12 +20,12 @@ import { useModalities, useRegistrationsByTournament } from '@/modules/tournamen
 import {
   MODALITY_FORMAT_LABELS,
   GENDER_CATEGORY_LABELS,
-  AGE_CATEGORY_LABELS,
   RULESET_LABELS,
   TOURNAMENT_STAGE_TYPE_LABELS,
   REGISTRATION_STATUS,
   TOURNAMENT_VISIBILITY,
 } from '@/modules/tournament/domain/constants';
+import { ageCategoryText } from '@/modules/tournament/domain/tournamentLists';
 import {
   countOccupiedRegistrations,
   getCapacityProgress,
@@ -373,7 +373,7 @@ function ModalityCard({ modality, confirmed, tournament, currentUserId, allRegis
             <V2Badge tone="neutral">{MODALITY_FORMAT_LABELS[modality.format]}</V2Badge>
             <V2Badge tone="neutral">{modalityLevelLabel(modality)}</V2Badge>
             <V2Badge tone="neutral">{GENDER_CATEGORY_LABELS[modality.gender_category]}</V2Badge>
-            <V2Badge tone="neutral">{AGE_CATEGORY_LABELS[modality.age_category]}</V2Badge>
+            <V2Badge tone="neutral">{ageCategoryText(modality)}</V2Badge>
             {stageBadgeLabel && <V2Badge tone="neutral">{stageBadgeLabel}</V2Badge>}
           </div>
         </div>

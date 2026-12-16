@@ -29,7 +29,8 @@ import { verifyPath } from '@/modules/federations/domain/card';
 import { COURSE_KIND_LABELS, ENROLLMENT_STATUS, ENROLLMENT_STATUS_LABELS, REPORT_KIND, REPORT_KIND_LABELS, REPORT_MAX_CHARS, REPORT_STATUS_LABELS } from '@/modules/federations/domain/constants';
 import { courseAction, createReport } from '@/modules/federations/services/federationService';
 import { useApprovedAffiliations, useFederationMutation, useFederationRanking, useFederationTournaments, useMyEnrollments, usePublicCourses, usePublicCredentials, useReport } from '@/modules/federations/hooks/useFederations';
-import { AGE_CATEGORY_LABELS, GENDER_CATEGORY_LABELS, MODALITY_FORMAT_LABELS } from '@/modules/tournament/domain/constants';
+import { GENDER_CATEGORY_LABELS, MODALITY_FORMAT_LABELS } from '@/modules/tournament/domain/constants';
+import { ageCategoryLabel } from '@/modules/tournament/domain/tournamentLists';
 import { V2Avatar, V2Badge, V2Button, V2ErrorState, V2Field, V2Input, V2SearchInput, V2Select, V2Skeleton, V2Surface, V2Textarea, V2Toggle } from '@/v2/ui/primitives';
 import { fmtData, t, tn } from '@/core/i18n';
 import CopyCodeButton from '@/v2/ui/CopyCodeButton';
@@ -200,7 +201,7 @@ function FedTierList({ federation }) {
   );
 }
 
-export const classeLabel = (c) => [GENDER_CATEGORY_LABELS[c.gender_category] || c.gender_category, AGE_CATEGORY_LABELS[c.age_category] || c.age_category, MODALITY_FORMAT_LABELS[c.format] || c.format].filter(Boolean).join(' · ');
+export const classeLabel = (c) => [GENDER_CATEGORY_LABELS[c.gender_category] || c.gender_category, ageCategoryLabel(c.age_category), MODALITY_FORMAT_LABELS[c.format] || c.format].filter(Boolean).join(' · ');
 
 const diaBR = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
 

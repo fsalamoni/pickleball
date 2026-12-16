@@ -21,6 +21,7 @@ import { V2Button } from '@/v2/ui/primitives';
 import { quando } from './federationUi';
 import { t } from '@/core/i18n';
 import { isDefaultSport, sportOf } from '@/core/domain/sports';
+import { ageCategoryText, ageCountsForFederation } from '@/modules/tournament/domain/tournamentLists';
 
 export default function FederationResultButton({ tournament, modality, className }) {
   const { user } = useAuth();
@@ -34,6 +35,15 @@ export default function FederationResultButton({ tournament, modality, className
   const fed = useFederation(st.approved ? st.federationId : null);
   const mesmoEsporte = fed.data ? sportOf(fed.data) === sportOf(modality) : isDefaultSport(modality);
   if (!st.approved || !mesmoEsporte) return null;
+  // Faixa etária própria do torneio é exceção à regra: não existe no ranking oficial (docs/26 §20.3).
+  if (!ageCountsForFederation(modality)) {
+    return (
+      <div className={`rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 ${className || ''}`} role="status">
+        <p className="font-bold">{t('Exceção à regra')} · {t('faixa etária própria')}</p>
+        <p className="mt-1">{t('Esta categoria usa a faixa "{faixa}", criada pelo torneio. Ela não existe no ranking oficial da {sigla}, então o resultado não é enviado.', { faixa: ageCategoryText(modality), sigla: st.acronym })}</p>
+      </div>
+    );
+  }
   const completa = matches.isSuccess && isModalityComplete(modality, matches.data || []);
   const atual = (enviados.data || []).find((r) => r.id === fedResultDocId(st.federationId, tournament.id, modality.id)) || null;
   const pronto = matches.isSuccess && registrations.isSuccess;

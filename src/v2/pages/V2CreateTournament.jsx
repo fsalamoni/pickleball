@@ -24,6 +24,9 @@ import { cn } from '@/core/lib/utils';
 import { RegistrationScheduleFields, formatInstant, scheduleFromInputs, scheduleInputProblems, withPaymentDefault } from '@/v2/components/tournament/RegistrationSchedule';
 import { localInputToMs } from '@/modules/tournament/domain/registrationWindow';
 import { t, tk, fmtData } from '@/core/i18n';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { AGE_REF } from '@/modules/tournament/domain/tournamentLists';
 
 // Só baixa o código da federação quando a tela vem da Central (`?federacao=`).
 const FedTournamentOrigin = lazy(() => import('@/v2/components/federations/FedTournamentOrigin'));
@@ -50,6 +53,7 @@ export default function V2CreateTournament() {
   const navigate = useNavigate();
   const { isAuthAvailable, user } = useAuth();
   const createMutation = useCreateTournament();
+  const listsOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_LISTS);
   const wizardOn = true;
   const isPreview = import.meta.env.DEV && !isAuthAvailable;
   const [step, setStep] = useState(0);
@@ -99,6 +103,8 @@ export default function V2CreateTournament() {
         scoring: { ruleset: form.ruleset, win_by_two: true },
         arena_id: form.arena_id || null,
         ...(clubChoice || {}),
+        // Torneio novo conta a idade no ano (31/12, USA Pickleball); a aba Geral troca (docs/26 §20).
+        ...(listsOn ? { age_ref: AGE_REF.DEC31 } : {}),
       };
       const id = await createMutation.mutateAsync(payload);
       await roleConsent.recordAfterSuccess();

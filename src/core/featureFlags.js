@@ -197,6 +197,16 @@ export const FEATURE_FLAG = Object.freeze({
   FORMAT_PLANNER: 'format_planner',
 
   /**
+   * LISTAS DO TORNEIO (docs/26 §20): a organização escolhe as listas do
+   * próprio torneio a partir das listas padrão da plataforma. Hoje: na aba
+   * Geral, como a idade é contada nas faixas etárias (na inscrição ou no ano,
+   * em 31/12), valendo para todas as modalidades. Grava só
+   * `tournaments.age_ref`; zero coleção, zero índice, zero regra. Desligada,
+   * a escolha some e o que foi gravado continua valendo.
+   */
+  TOURNAMENT_LISTS: 'tournament_lists',
+
+  /**
    * LIGAS (`docs/57-LIGAS.md`) — a competição de longa duração: temporada com
    * rodadas no calendário, divisões, classificação acumulada e playoff
    * opcional, nos formatos do DUPR (duplas fixas, flexível, escadas, equipes
@@ -730,6 +740,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.FORMAT_PLANNER]: {
     label: tk('Evento — sugerir modalidades'),
     description: tk('Em "Gerir evento" → Jogos aparece "Sugerir modalidades": quem organiza informa os turnos, as quadras, o ritmo de jogo, quem joga em cada turno e o que importa (mais jogos, separar por nível ou categoria, ter campeão…), e a plataforma monta até três cenários com as modalidades, os formatos, as quadras e quantos jogos cada pessoa faz. Só sugere: nada é criado. Desligada, o botão some.'),
+  },
+  [FEATURE_FLAG.TOURNAMENT_LISTS]: {
+    label: tk('Torneio — listas do torneio'),
+    description: tk('Na aba Geral do torneio, a organização escolhe como a idade é contada nas faixas etárias: na inscrição ou no ano (a idade que a pessoa completa até 31/12 do ano do torneio, regra da USA Pickleball). A escolha vale para todas as modalidades que têm faixa etária, e o torneio novo já nasce com a idade no ano. Desligada, a escolha some e o que foi gravado continua valendo.'),
   },
   [FEATURE_FLAG.FORMAT_EXCEPTIONS]: {
     label: tk('Torneio — exceções de formato'),

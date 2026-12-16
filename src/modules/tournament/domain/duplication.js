@@ -61,6 +61,8 @@ export function duplicatedTournamentFields(source = {}, options = {}) {
     // A ordem de desempate do torneio. `options.tiebreakOrder` é a que vale
     // na origem (`tournamentTiebreakSummary`); `null` = a origem é um torneio
     // antigo com ordens diferentes por fase — a cópia herda as fases como estão.
+    // Como a idade é contada (docs/26 §20): ausente = na inscrição.
+    age_ref: source.age_ref || null,
     tiebreak_order: options.tiebreakOrder === undefined
       ? (Array.isArray(source.tiebreak_order) && source.tiebreak_order.length ? [...source.tiebreak_order] : null)
       : options.tiebreakOrder,
@@ -82,6 +84,10 @@ export function duplicatedModalityFields(modality = {}) {
     skill_level: modality.skill_level,
     gender_category: modality.gender_category,
     age_category: modality.age_category,
+    // A linha própria da faixa etária leva a fotografia junto (docs/26 §20).
+    age_label: modality.age_label,
+    age_min: modality.age_min,
+    age_max: modality.age_max,
     max_entries: modality.max_entries,
     entry_fee_cents: modality.entry_fee_cents,
     scoring_override: modality.scoring_override || null,

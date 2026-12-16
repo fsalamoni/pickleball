@@ -297,7 +297,11 @@ export const COMPETITION_GENDER_LABELS = rotulos({
   [COMPETITION_GENDER.FEMALE]: tk('Competir na categoria feminina'),
 });
 
-/** Faixa etária (CBP). */
+/**
+ * Faixa etária: a LISTA PADRÃO da plataforma (a que todo torneio recebe).
+ * O catálogo completo, com a regra de idade de cada faixa, é `AGE_BRACKETS`
+ * (`tournamentLists.js`, docs/26 §20). Os ids são GRAVADOS: nunca renomeie.
+ */
 export const AGE_CATEGORY = Object.freeze({
   OPEN: 'open',
   U19: 'u19',
@@ -307,13 +311,33 @@ export const AGE_CATEGORY = Object.freeze({
   A70: '70plus',
 });
 
+/**
+ * O nome de TODA faixa do catálogo (a padrão e as que o torneio pode
+ * escolher). Para mostrar a faixa de uma modalidade use `ageCategoryText`
+ * (`tournamentLists.js`): a linha própria do torneio não está aqui.
+ */
 export const AGE_CATEGORY_LABELS = rotulos({
   [AGE_CATEGORY.OPEN]: tk('Open'),
+  u10: tk('Sub-10'),
+  u12: tk('Sub-12'),
+  u14: tk('Sub-14'),
+  u16: tk('Sub-16'),
+  u18: tk('Sub-18'),
   [AGE_CATEGORY.U19]: tk('Sub-19'),
+  '19plus': '19+',
+  '30plus': '30+',
   [AGE_CATEGORY.A35]: '35+',
+  '40plus': '40+',
+  '45plus': '45+',
   [AGE_CATEGORY.A50]: '50+',
+  '55plus': '55+',
   [AGE_CATEGORY.A60]: '60+',
+  '65plus': '65+',
   [AGE_CATEGORY.A70]: '70+',
+  '75plus': '75+',
+  '80plus': '80+',
+  '85plus': '85+',
+  '90plus': '90+',
 });
 
 /** Status do torneio. */

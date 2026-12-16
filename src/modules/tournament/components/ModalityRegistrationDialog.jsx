@@ -191,21 +191,22 @@ export default function ModalityRegistrationDialog({
             dupr_rating: selB.dupr_rating ?? null,
           }
         : undefined;
-      const r = evaluateRegistrationEligibility(modality, profileA, profileB);
+      const r = evaluateRegistrationEligibility(modality, profileA, profileB, { tournament });
       return { errors: [], warnings: [...r.errors, ...r.warnings] };
     }
     if (isAdmin) {
       // Admin pode sobrescrever — apresentamos os apontamentos como aviso.
-      const r = evaluateRegistrationEligibility(modality, userProfile, undefined);
+      const r = evaluateRegistrationEligibility(modality, userProfile, undefined, { tournament });
       return { errors: [], warnings: [...r.errors, ...r.warnings] };
     }
     // O perfil do jogador B só é conhecido quando ele já tem conta na
     // plataforma (caso comum: convite por e-mail, perfil ainda não criado).
     // Passamos `undefined` para sinalizar "desconhecido" e a engine emite
     // aviso quando precisar.
-    return evaluateRegistrationEligibility(modality, userProfile, undefined);
+    return evaluateRegistrationEligibility(modality, userProfile, undefined, { tournament });
   }, [
     modality,
+    tournament,
     userProfile,
     isAdmin,
     canPickAthletes,

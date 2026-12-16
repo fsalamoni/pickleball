@@ -2049,6 +2049,21 @@ const ATLETA = {
       ],
     },
     {
+      id: 'idade-nas-faixas',
+      flags: ['tournament_lists'],
+      title: tk('Faixas etárias: como a idade é contada no torneio'),
+      summary: tk('Idade na inscrição ou idade no ano (31/12): a organização escolhe uma vez, e vale para todas as modalidades com faixa etária.'),
+      keywords: ['idade', 'faixa etária', 'sub-19', '50+', '31/12', '31 de dezembro', 'idade no ano', 'categoria de idade', 'sub', 'master'],
+      blocks: [
+        p(tk('Cada modalidade pode ter uma faixa etária (Open, Sub-19, 35+, 50+, 60+, 70+). "Sub-19" quer dizer até 18 anos; "50+" quer dizer 50 anos ou mais. Na aba Geral do torneio, em "Idade nas faixas etárias", a organização escolhe como a idade é contada:')),
+        list(
+          tk('IDADE NA INSCRIÇÃO — vale a idade que a pessoa tem no dia em que se inscreve. É o que vale nos torneios antigos.'),
+          tk('IDADE NO ANO — vale a idade que a pessoa completa até 31/12 do ano do torneio, a regra da USA Pickleball e das confederações brasileiras. Quem faz 50 anos em novembro já joga o 50+ em março; quem faz 19 em dezembro não joga mais o Sub-19. O torneio novo já nasce assim.'),
+        ),
+        tip(tk('A escolha vale para todas as modalidades do torneio que têm faixa etária. Inscrições já feitas não são refeitas; a organização pode inscrever alguém fora da faixa, e a tela avisa.')),
+      ],
+    },
+    {
       id: 'sugerir-modalidades',
       flags: ['format_planner'],
       title: tk('Sugerir modalidades: a plataforma monta o evento ou o torneio'),
@@ -3311,6 +3326,7 @@ export const HELP_ROUTE_HINTS = Object.freeze([
       [HELP_SECTION.ATHLETE, 'torneio-rascunho-e-prazos'],
       [HELP_SECTION.ATHLETE, 'sugerir-modalidades'],
       [HELP_SECTION.ATHLETE, 'excecoes-de-formato'],
+      [HELP_SECTION.ATHLETE, 'idade-nas-faixas'],
       [HELP_SECTION.ATHLETE, 'inscritos-numero-incomum'],
       [HELP_SECTION.ATHLETE, 'durante-torneio'],
     ] },

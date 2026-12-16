@@ -359,7 +359,7 @@ async function recomputeSeason(ctx, fedId, season) {
   const cfg = normalizeRankingConfig(fed.ranking_config || {});
   for (const d of resSnap.docs) {
     const res = d.data() || {};
-    if (res.status !== 'sent' || comLancamento.has(d.id) || !(await mesmoEsporte(db, fed, res))) continue;
+    if (res.status !== 'sent' || faixaPropria(res) || comLancamento.has(d.id) || !(await mesmoEsporte(db, fed, res))) continue;
     const members = cfg.members_only ? await filiacoesDe(db, fedId, res.rows) : [];
     const escritas = ledgerDiff({ resultId: d.id, antes: null, depois: res, awards: awardPoints({ result: res, members, config: cfg }), existing: [], nowMs: agora });
     if (!escritas.length) continue;
@@ -384,6 +384,13 @@ async function recomputeSeason(ctx, fedId, season) {
  * outro esporte não pontua — o navegador já recusa, aqui é a defesa do servidor.
  */
 const esporteDe = (d) => (d && d.sport ? d.sport : null);
+
+/**
+ * Faixa etária PRÓPRIA do torneio (`age_category: 'custom'`, docs/26 §20.3) é
+ * exceção à regra: não existe no ranking oficial e não pontua. O navegador
+ * recusa o envio; aqui é a defesa do servidor.
+ */
+const faixaPropria = (res) => Boolean(res && res.age_category === 'custom');
 async function mesmoEsporte(db, fed, res) {
   if (!res || !res.modality_id) return true;
   const mod = await db.collection('tournament_modalities').doc(res.modality_id).get();
@@ -420,7 +427,7 @@ async function onResultWritten(ctx, antes, depois, resultId) {
   const existSnap = await db.collection('federation_points').where('result_id', '==', id).get();
   const existing = existSnap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
   let awards = [];
-  if (depois && depois.status === 'sent' && await mesmoEsporte(db, fed, depois)) {
+  if (depois && depois.status === 'sent' && !faixaPropria(depois) && await mesmoEsporte(db, fed, depois)) {
     const cfg = normalizeRankingConfig(config);
     const members = cfg.members_only ? await filiacoesDe(db, fedId, depois.rows) : [];
     awards = awardPoints({ result: depois, members, config: cfg });
@@ -452,5 +459,5 @@ async function onFederationWritten(ctx, fedId, antes, depois) {
 module.exports = {
   DEFAULT_RANKING_CONFIG, POINTS_STATUS, POINTS_CANCEL_REASON, TIER_MAX_PLACES, TIER_MAX, normalizeTier, normalizeRankingConfig, rankingCategoryKey, memberValidOn, pointsFor,
   awardPoints, aggregateSeason, seasonClosesAtMs, seasonLastDay, seasonClosed, openSeasons, ledgerDiff,
-  rankingDocument, recomputeSeason, onResultWritten, onFederationWritten,
+  rankingDocument, recomputeSeason, onResultWritten, onFederationWritten, faixaPropria,
 };

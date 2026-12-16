@@ -16,6 +16,7 @@ import {
   orderBy,
   serverTimestamp,
   limit,
+  deleteField,
 } from 'firebase/firestore';
 import { db } from '@/core/config/firebase';
 import { createAuditLog } from '@/core/services/auditService';
@@ -23,7 +24,6 @@ import {
   MODALITY_FORMAT,
   SKILL_LEVEL,
   GENDER_CATEGORY,
-  AGE_CATEGORY,
   REGISTRATION_STATUS,
 } from '../domain/constants.js';
 import { DEFAULT_MAX_ENTRIES, normalizeMaxEntries } from '../domain/capacity.js';
@@ -33,6 +33,7 @@ import { normalizePhases } from '../domain/phases.js';
 import { normalizeTeamConfig } from '../domain/teamFormat.js';
 import { sportField, sportOf, sportPatch } from '@/core/domain/sports';
 import { t } from '@/core/i18n';
+import { ageCategoryFields, CUSTOM_AGE } from '../domain/tournamentLists.js';
 
 /** Campos de agendamento mantidos na modalidade. */
 const SCHEDULING_FIELDS = [
@@ -75,7 +76,9 @@ export async function createModality(tournamentId, data, actor) {
     // Outro esporte nasce OPEN: os níveis dele não são os do pickleball (§5I).
     skill_level: data.skill_level || (sportField(data.sport).sport ? SKILL_LEVEL.OPEN : SKILL_LEVEL.INTERMEDIATE),
     gender_category: data.gender_category || GENDER_CATEGORY.OPEN,
-    age_category: data.age_category || AGE_CATEGORY.OPEN,
+    // A faixa etária (docs/26 §20): do catálogo grava só o id; a linha própria
+    // do torneio grava a fotografia (nome + idade mínima/máxima).
+    ...ageCategoryFields(data),
     max_entries: normalizeMaxEntries(data.max_entries, { defaultValue: DEFAULT_MAX_ENTRIES, allowUnlimited: true }),
     entry_fee_cents: Math.max(0, Number(data.entry_fee_cents) || 0),
     /** Override de regras de pontuação (opcional, herda do torneio se vazio). */
@@ -139,6 +142,18 @@ export async function updateModality(id, updates, actor) {
     normalizedUpdates.team_config = normalizedUpdates.team_config
       ? normalizeTeamConfig(normalizedUpdates.team_config).value
       : null;
+  }
+  // A faixa etária (docs/26 §20): normalizada como na criação; voltar ao
+  // catálogo apaga a fotografia da linha própria.
+  if (Object.hasOwn(normalizedUpdates, 'age_category')) {
+    const faixa = ageCategoryFields(normalizedUpdates);
+    delete normalizedUpdates.age_label;
+    delete normalizedUpdates.age_min;
+    delete normalizedUpdates.age_max;
+    Object.assign(normalizedUpdates, faixa);
+    if (faixa.age_category !== CUSTOM_AGE) {
+      Object.assign(normalizedUpdates, { age_label: deleteField(), age_min: deleteField(), age_max: deleteField() });
+    }
   }
   // O esporte (docs/62 §5H): sem mudança, nada é gravado (pickleball segue sem
   // o campo); com inscritos ou jogos ele não muda mais — nível, placar e

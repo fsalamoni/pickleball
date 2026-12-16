@@ -19,7 +19,6 @@ import {
   GENDER_CATEGORY,
   GENDER_CATEGORY_LABELS,
   AGE_CATEGORY,
-  AGE_CATEGORY_LABELS,
   TOURNAMENT_STAGE_TYPE,
   TOURNAMENT_STAGE_TYPE_LABELS,
   STAGE_TYPES_BY_FORMAT,
@@ -27,6 +26,7 @@ import {
   MAX_REGISTRATIONS_PER_MODALITY,
   TARGET_SCORE,
 } from '@/modules/tournament/domain/constants';
+import { ageCategoryChoices } from '@/modules/tournament/domain/tournamentLists';
 import { DEFAULT_MAX_ENTRIES, hasUnlimitedEntries } from '@/modules/tournament/domain/capacity';
 import {
   DEFAULT_COURT_COUNT,
@@ -70,6 +70,9 @@ const emptyForm = {
   skill_level: SKILL_LEVEL.INTERMEDIATE,
   gender_category: GENDER_CATEGORY.OPEN,
   age_category: AGE_CATEGORY.OPEN,
+  age_label: '',
+  age_min: null,
+  age_max: null,
   max_entries: DEFAULT_MAX_ENTRIES,
   has_unlimited_entries: false,
   entry_fee_brl: 0,
@@ -103,6 +106,10 @@ function buildFormState(modality) {
     skill_level: modality.skill_level || SKILL_LEVEL.INTERMEDIATE,
     gender_category: modality.gender_category || GENDER_CATEGORY.OPEN,
     age_category: modality.age_category || AGE_CATEGORY.OPEN,
+    // A fotografia da linha própria da faixa (docs/26 §20) segue junto: salvar não a perde.
+    age_label: modality.age_label || '',
+    age_min: modality.age_min ?? null,
+    age_max: modality.age_max ?? null,
     max_entries: hasUnlimitedEntries(modality.max_entries) ? DEFAULT_MAX_ENTRIES : modality.max_entries,
     has_unlimited_entries: hasUnlimitedEntries(modality.max_entries),
     entry_fee_brl: ((Number(modality.entry_fee_cents || 0)) / 100).toFixed(2),
@@ -310,6 +317,9 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       skill_level: categoria,
       gender_category: form.gender_category,
       age_category: form.age_category,
+      age_label: form.age_label,
+      age_min: form.age_min,
+      age_max: form.age_max,
       max_entries: form.has_unlimited_entries ? null : (Number(form.max_entries) || DEFAULT_MAX_ENTRIES),
       entry_fee_cents: Math.round(Number(form.entry_fee_brl) * 100) || 0,
       stages,
@@ -451,7 +461,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
             <div className="space-y-2">
               <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Faixa Etária')}</label>
               <select value={form.age_category} onChange={(e) => set('age_category', e.target.value)} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30">
-                {Object.entries(AGE_CATEGORY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                {ageCategoryChoices({ current: editingModality }).map((o) => <option key={o.value} value={o.value}>{o.label} · {o.hint}</option>)}
               </select>
             </div>
           </div>

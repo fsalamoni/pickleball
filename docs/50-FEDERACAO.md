@@ -320,7 +320,10 @@ pontos no ranking.
   nunca outra conta), `rows[] { uid, name, photo_url, position, played, won }`
   (≤ 400, uma linha por **pessoa**, via `registrationAllPeople`), `uids[]`,
   `gender_category`, `age_category`, `format`, `tier`, `date`, `season` (ano
-  do fim do torneio), `status: 'sent'`. Só o organizador (`isTournamentAdmin`)
+  do fim do torneio), `status: 'sent'`. Categoria com faixa etária PRÓPRIA do
+  torneio (`age_category: 'custom'`) é exceção à regra e não vai: a tela
+  mostra o aviso, `sendFederationResult` recusa e o servidor não lança
+  pontos (`faixaPropria`; `docs/26` §20.3). Só o organizador (`isTournamentAdmin`)
   de torneio com a chancela daquela federação aprovada (`fedSanctionedBy`);
   reenviar sobrescreve. A equipe `competitions` **recusa** (motivo) ou
   **readmite** (`reviewFederationResult`), só em `status`/`review`.

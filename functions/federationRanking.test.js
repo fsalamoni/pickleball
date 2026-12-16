@@ -54,6 +54,19 @@ describe('ranking oficial é do esporte da federação (docs/62 §5N)', () => {
   });
 });
 
+describe('faixa etária própria do torneio não pontua (docs/26 §20.3)', () => {
+  it('resultado de categoria com faixa própria não lança pontos, nem no gatilho nem na soma do ano', async () => {
+    const db = cenario();
+    const proprio = resultado({ age_category: 'custom' });
+    await enviar(db, RID, proprio);
+    expect(doc(db, `federation_points/${RID}_ana`)).toBeUndefined();
+    await fr.recomputeSeason(ctx(db), 'fpp', 2026);
+    expect(doc(db, `federation_points/${RID}_ana`)).toBeUndefined();
+    expect(fr.faixaPropria(proprio)).toBe(true);
+    expect(fr.faixaPropria(resultado())).toBe(false);
+  });
+});
+
 describe('ranking oficial no servidor: lançamento por torneio', () => {
   it('o resultado enviado lança os pontos no histórico de quem pontua e soma o ano', async () => {
     const db = cenario();

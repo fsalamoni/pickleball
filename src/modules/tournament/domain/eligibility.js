@@ -5,13 +5,11 @@
  * Este módulo expõe funções puras para validar se um jogador (perfil)
  * atende aos critérios e produzir mensagens claras para a UI.
  *
- * Idade:
- *  - "open"  → qualquer idade
- *  - "u19"   → até 18 anos (sub-19)
- *  - "35+"   → 35 anos ou mais
- *  - "50+"   → 50 anos ou mais
- *  - "60+"   → 60 anos ou mais
- *  - "70+"   → 70 anos ou mais
+ * Idade: a faixa da modalidade sai de `ageCategoryOf` (`tournamentLists.js`),
+ * que conhece o catálogo (Sub-10 … 90+) e a linha própria do torneio
+ * (`age_category: 'custom'` + `age_min`/`age_max`). A data em que a idade é
+ * contada é a do torneio (`tournaments.age_ref`): na inscrição (padrão) ou em
+ * 31/12 do ano do torneio.
  *
  * Gênero (categoria competitiva, não identidade):
  *  - "open"  → qualquer pessoa
@@ -26,8 +24,6 @@
  */
 
 import {
-  AGE_CATEGORY,
-  AGE_CATEGORY_LABELS,
   GENDER_CATEGORY,
   GENDER_CATEGORY_LABELS,
   COMPETITION_GENDER,
@@ -40,30 +36,34 @@ import { t, tk, fmtNumero } from '@/core/i18n';
 import { declaredLevelIn, isDefaultSport } from '@/core/domain/sports';
 import { modalityLevelLabel, playerLevelLabel, playerLevelRank } from './modalityLevel.js';
 import { bracketRange } from '@/core/domain/levelBrackets.js';
+import { ageCategoryOf, ageReferenceDate, ageReferenceText } from './tournamentLists.js';
 
-const MIN_AGE_BY_CATEGORY = Object.freeze({
-  [AGE_CATEGORY.A35]: 35,
-  [AGE_CATEGORY.A50]: 50,
-  [AGE_CATEGORY.A60]: 60,
-  [AGE_CATEGORY.A70]: 70,
-});
-
-const MAX_AGE_BY_CATEGORY = Object.freeze({
-  [AGE_CATEGORY.U19]: 18, // sub-19 (18 anos ou menos)
-});
-
-function ageIssue(category, age) {
-  const label = AGE_CATEGORY_LABELS[category];
-  const min = MIN_AGE_BY_CATEGORY[category];
-  const max = MAX_AGE_BY_CATEGORY[category];
+/**
+ * A idade confere com a faixa? A faixa (nome e regra) sai de `ageCategoryOf`
+ * — catálogo ou linha própria do torneio — e a idade é contada na data que o
+ * torneio escolheu (`ageReferenceDate`: no dia da inscrição, como sempre,
+ * quando o torneio não diz nada).
+ */
+function ageIssue(faixa, birthDate, tournament) {
+  const { label, min, max } = faixa;
+  if (min == null && max == null) return null;
+  if (!birthDate) {
+    return t('Esta modalidade tem categoria de idade ({label}). Informe sua data de nascimento no perfil para se inscrever.', { label });
+  }
+  const age = calculateAge(birthDate, ageReferenceDate(tournament));
   if (age == null) {
     return t('Esta modalidade tem categoria de idade ({label}). Informe sua data de nascimento no perfil para se inscrever.', { label });
   }
+  const quando = ageReferenceText(tournament);
   if (min != null && age < min) {
-    return t('Categoria {label} exige idade mínima de {min} anos (você tem {age}).', { label, min, age });
+    return quando
+      ? t('Categoria {label} exige idade mínima de {min} anos {quando} (você terá {age}).', { label, min, age, quando })
+      : t('Categoria {label} exige idade mínima de {min} anos (você tem {age}).', { label, min, age });
   }
   if (max != null && age > max) {
-    return t('Categoria {label} exige idade máxima de {max} anos (você tem {age}).', { label, max, age });
+    return quando
+      ? t('Categoria {label} exige idade máxima de {max} anos {quando} (você terá {age}).', { label, max, age, quando })
+      : t('Categoria {label} exige idade máxima de {max} anos (você tem {age}).', { label, max, age });
   }
   return null;
 }
@@ -139,16 +139,14 @@ function levelWarning(modality, profile) {
  *
  * @param {object} modality
  * @param {object} profile - userProfile (precisa ter birth_date, competition_gender, leveling_level quando aplicável)
+ * @param {{ tournament?: object }} [opts] - o torneio decide em que data a idade é contada (docs/26 §20)
  */
-export function evaluatePlayerEligibility(modality, profile) {
+export function evaluatePlayerEligibility(modality, profile, { tournament = null } = {}) {
   const errors = [];
   const warnings = [];
 
-  if (modality.age_category && modality.age_category !== AGE_CATEGORY.OPEN) {
-    const age = profile?.birth_date ? calculateAge(profile.birth_date) : null;
-    const issue = ageIssue(modality.age_category, age);
-    if (issue) errors.push(issue);
-  }
+  const ageErr = ageIssue(ageCategoryOf(modality), profile?.birth_date || null, tournament);
+  if (ageErr) errors.push(ageErr);
 
   if (modality.gender_category && modality.gender_category !== GENDER_CATEGORY.OPEN
       && modality.gender_category !== GENDER_CATEGORY.MIXED) {
@@ -258,15 +256,15 @@ export function genderRegistrationErrors(modality, { aGender, bGender, isDoubles
 /**
  * Avalia ambos os jogadores (A e B) de uma inscrição. Concatena os resultados.
  */
-export function evaluateRegistrationEligibility(modality, profileA, profileB) {
+export function evaluateRegistrationEligibility(modality, profileA, profileB, opts = {}) {
   const issues = { errors: [], warnings: [] };
-  const a = evaluatePlayerEligibility(modality, profileA);
+  const a = evaluatePlayerEligibility(modality, profileA, opts);
   a.errors.forEach((e) => issues.errors.push(t('Jogador A: {e}', { e })));
   a.warnings.forEach((w) => issues.warnings.push(t('Jogador A: {w}', { w })));
 
   if (modality?.format === MODALITY_FORMAT.DOUBLES && profileB !== undefined) {
     if (profileB) {
-      const b = evaluatePlayerEligibility(modality, profileB);
+      const b = evaluatePlayerEligibility(modality, profileB, opts);
       b.errors.forEach((e) => issues.errors.push(t('Jogador B: {e}', { e })));
       b.warnings.forEach((w) => issues.warnings.push(t('Jogador B: {w}', { w })));
     }
