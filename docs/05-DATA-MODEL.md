@@ -479,7 +479,7 @@ comprovante. O sinal público `finance_on` (opcional) mora em
 `wall_on` (2026-12-01, flag `event_wall`): o espelho de `walls/{chave}.enabled`,
 gravado pela ação `settings` da `eventWall`; ausente = mural desligado.
 
-**Torneio (2026-12-16, flag `tournament_bag`, docs/63):** o mesmo par serve à
+**Torneio (2026-12-16, flag `tournament_bag`, docs/64):** o mesmo par serve à
 sacola de inscrições, com a chave `tournament_{id}`. `event_finance` ganha
 `pricing` (`mode` modality|count, `tiers[]` em centavos, `modality_kinds`
 {modalidade: count|own|free}, `max_per_athlete`, `refund` refund|credit,

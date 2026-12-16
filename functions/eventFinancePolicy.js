@@ -72,7 +72,7 @@ function normalizeFinance(s = {}, opts = {}) {
     extras.push({ id, name, price_cents: price, options: opts });
   }
   const enabled = s.enabled === true;
-  // O torneio (sacola, docs/63) não tem categorias: as linhas saem das inscrições.
+  // O torneio (sacola, docs/64) não tem categorias: as linhas saem das inscrições.
   if (enabled && !categories.length && !opts.noCategories) return { error: 'Cadastre ao menos uma categoria de participação.' };
   // Link de pagamento de fora (cartão, boleto, plataforma de inscrição): só https.
   const link = String(s.pay_link_url == null ? '' : s.pay_link_url).trim();
@@ -177,7 +177,7 @@ function coveredUids(due = {}) {
 
 /**
  * O valor devido: linhas + extras + parte do rateio + ajuste (desconto negativo), nunca abaixo de zero.
- * Linha `outside` (inscrição de torneio paga fora da sacola, docs/63) aparece mas não soma.
+ * Linha `outside` (inscrição de torneio paga fora da sacola, docs/64) aparece mas não soma.
  */
 function dueAmount(due = {}) {
   const soma = (arr) => (Array.isArray(arr) ? arr : []).reduce((t, l) => t + (l && l.outside ? 0 : (inteiro(l.qty) || 0) * (inteiro(l.price_cents) || 0)), 0);

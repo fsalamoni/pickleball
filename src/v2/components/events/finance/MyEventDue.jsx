@@ -29,7 +29,7 @@ const dataHora = (ms) => (ms ? fmtData(new Date(ms), { day: '2-digit', month: 's
 
 export default function MyEventDue({ alvo, settings, my, party, self = null, title, coveredBy = null, contasFechadas = false }) {
   const { user } = useAuth();
-  // No torneio a sacola sai das inscrições (docs/63): nada a escolher aqui.
+  // No torneio a sacola sai das inscrições (docs/64): nada a escolher aqui.
   const torneio = alvo.kind === 'tournament';
   const acao = useEventFinanceAction(alvo);
   const grupo = JSON.stringify(party || []);

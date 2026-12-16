@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
 import { sportOf } from '@/core/domain/sports';
 import { SportBadges } from '@/v2/components/sports/SportChips';
 import { Link } from 'react-router-dom';
@@ -16,6 +16,8 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
 import { useModalities, useRegistrationsByTournament } from '@/modules/tournament/hooks/useTournament';
 import {
   MODALITY_FORMAT_LABELS,
@@ -44,12 +46,10 @@ import { hasCheckedIn, isActiveRegistration, selfCheckInState } from '@/modules/
 import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat';
 import { useRespondPartnerInvite, useSelfCheckIn } from '@/modules/tournament/hooks/useTournament';
 import { toast } from 'sonner';
-import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
-import { FEATURE_FLAG } from '@/core/featureFlags';
 import { bagOf, modalityKind, tiersText } from '@/modules/tournament/domain/bag';
 import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { rolarAte } from '@/v2/ui/rolarAte';
-import { V2Badge, V2Button, V2Surface } from '@/v2/ui/primitives';
+import { V2Badge, V2Button, V2ErrorState, V2Surface } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
 import { isPaymentOpen, registrationBlockReason } from '@/modules/tournament/domain/registrationWindow';
 import { formatInstant } from './RegistrationSchedule';
@@ -62,6 +62,9 @@ import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 import {
   CapacityBar, CriteriaCard, InfoSurface, RankingRule, SummaryTile, ruleOrder,
 } from '@/v2/components/competition/CompetitionOverview';
+
+// O explorador só baixa quando a flag está ligada (docs/63).
+const ModalityFinder = lazy(() => import('./ModalityFinder'));
 
 function formatDate(value) {
   if (!value) return null;
@@ -145,16 +148,48 @@ function TiebreakCard({ tournament, modalities, modalitiesFailed }) {
 }
 
 export function V2TournamentOverview({ tournament, isAdmin }) {
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
+  const finderOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_MODALITY_FINDER);
   // "Ler a descrição completa" da capa chega com #torneio-sobre.
   useHashScroll();
-  const { data: modalities = [], isError: modalitiesFailed } = useModalities(tournament.id);
-  const { data: registrations = [] } = useRegistrationsByTournament(tournament.id);
+  const { data: modalities = [], isError: modalitiesFailed, refetch: refetchModalities } = useModalities(tournament.id);
+  const { data: registrations = [], isError: registrationsFailed } = useRegistrationsByTournament(tournament.id);
   const [infoModalityId, setInfoModalityId] = useState(null);
   const [registerModalityId, setRegisterModalityId] = useState(null);
 
   const confirmedByModality = (mid) =>
     registrations.filter((r) => r.modality_id === mid && isActiveRegistration(r)).length;
+
+  // Os números de cada modalidade para o explorador. Inscrições que falharam
+  // ⇒ sem números: a lista não afirma "com vaga" nem "lotada" (docs/27).
+  const finderStats = useMemo(() => {
+    if (registrationsFailed) return {};
+    return Object.fromEntries(modalities.map((m) => {
+      const regs = registrations.filter((r) => r.modality_id === m.id);
+      const occupied = countOccupiedRegistrations(regs);
+      return [m.id, {
+        mine: Boolean(user?.uid) && regs.some((r) => registrationIncludesUid(r, user.uid)),
+        occupied,
+        max: Number(m.max_entries || 0),
+        unlimited: hasUnlimitedEntries(m.max_entries),
+        full: isRegistrationCapacityReached(occupied, m.max_entries),
+      }];
+    }));
+  }, [modalities, registrations, registrationsFailed, user?.uid]);
+
+  const renderCard = (m, onAfterAction) => (
+    <ModalityCard
+      key={m.id}
+      modality={m}
+      confirmed={confirmedByModality(m.id)}
+      tournament={tournament}
+      currentUserId={user?.uid}
+      allRegistrations={registrations}
+      isAdmin={isAdmin}
+      onInfo={() => { onAfterAction?.(); setInfoModalityId(m.id); }}
+      onRegister={() => { onAfterAction?.(); setRegisterModalityId(m.id); }}
+    />
+  );
 
   const startsAt = formatDate(tournament.starts_at);
   const endsAt = formatDate(tournament.ends_at);
@@ -229,7 +264,9 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
           )}
         </div>
 
-        {modalities.length === 0 ? (
+        {modalitiesFailed ? (
+          <V2ErrorState inline onRetry={refetchModalities} />
+        ) : modalities.length === 0 ? (
           <V2Surface className="text-center">
             <p className="py-6 text-sm text-gray-500">
               {isAdmin
@@ -237,21 +274,20 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
                 : t('O admin ainda não cadastrou modalidades para este torneio.')}
             </p>
           </V2Surface>
+        ) : finderOn ? (
+          <Suspense fallback={<div className="h-40 animate-pulse rounded-3xl bg-gray-50" />}>
+            <ModalityFinder
+              modalities={modalities}
+              stats={finderStats}
+              profile={userProfile || null}
+              uid={user?.uid || null}
+              tournament={tournament}
+              renderDetail={(m, close) => renderCard(m, close)}
+            />
+          </Suspense>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
-            {modalities.map((m) => (
-              <ModalityCard
-                key={m.id}
-                modality={m}
-                confirmed={confirmedByModality(m.id)}
-                tournament={tournament}
-                currentUserId={user?.uid}
-                allRegistrations={registrations}
-                isAdmin={isAdmin}
-                onInfo={() => setInfoModalityId(m.id)}
-                onRegister={() => setRegisterModalityId(m.id)}
-              />
-            ))}
+            {modalities.map((m) => renderCard(m))}
           </div>
         )}
       </section>
@@ -294,7 +330,7 @@ function ModalityCard({ modality, confirmed, tournament, currentUserId, allRegis
   const paymentOn = true;
   const respondMutation = useRespondPartnerInvite();
   const [payOpen, setPayOpen] = useState(false);
-  // Com a sacola ligada (docs/63) o pagamento é um só, na sacola do torneio.
+  // Com a sacola ligada (docs/64) o pagamento é um só, na sacola do torneio.
   const sacola = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) ? bagOf(tournament) : null;
   const tipoNaSacola = sacola?.mode === 'count' && !modality.team_config ? modalityKind(sacola, modality.id) : null;
   // Convite de dupla endereçado a mim, ainda pendente (flag partner_invites).

@@ -66,7 +66,7 @@ const SAFE_BATCH_WRITE_SIZE = 450; // abaixo do limite de 500 operações por ba
 
 /**
  * A inscrição nova custa algo? Com a sacola no valor por número de inscrições
- * (docs/63) o preço sai da tabela, não da modalidade; o servidor confere de
+ * (docs/64) o preço sai da tabela, não da modalidade; o servidor confere de
  * novo (`tournamentBagSync` devolve a "confirmada" sem pagamento à fila).
  */
 function registrationCosts(tournament, modality) {

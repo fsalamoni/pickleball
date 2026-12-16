@@ -1,5 +1,5 @@
 /**
- * SACOLA DO TORNEIO — a régua (lado da TELA; flag `tournament_bag`, docs/63).
+ * SACOLA DO TORNEIO — a régua (lado da TELA; flag `tournament_bag`, docs/64).
  * Cópia de `functions/tournamentBagPolicy.js`, com paridade em
  * `functions/tournamentBag.test.js`: mudar num lado só reprova.
  *

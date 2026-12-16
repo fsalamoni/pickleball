@@ -56,7 +56,7 @@ function Resumo({ summary, settings, torneio }) {
   );
 }
 
-/** Registrar um pagamento recebido — ou, com `devolver`, a devolução do que foi pago a mais (docs/63). */
+/** Registrar um pagamento recebido — ou, com `devolver`, a devolução do que foi pago a mais (docs/64). */
 function Pagar({ alvo, due, onFim, devolver = false }) {
   const acao = useEventFinanceAction(alvo);
   const [valor, setValor] = useState((((devolver ? due.credit_cents : due.balance_cents) || 0) / 100).toFixed(2).replace('.', ','));
@@ -85,7 +85,7 @@ function Pagar({ alvo, due, onFim, devolver = false }) {
   );
 }
 
-/** No torneio a sacola sai das inscrições: a organização só AJUSTA o valor (desconto ou acréscimo), com motivo (docs/63). */
+/** No torneio a sacola sai das inscrições: a organização só AJUSTA o valor (desconto ou acréscimo), com motivo (docs/64). */
 function Ajustar({ alvo, due, onFim }) {
   const acao = useEventFinanceAction(alvo);
   const [ajuste, setAjuste] = useState(due.adjust_cents ? (due.adjust_cents / 100).toFixed(2).replace('.', ',') : '');

@@ -149,7 +149,7 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdm
   const confirmMutation = useConfirmRegistrationPayment(modality.id);
   const promoteMutation = usePromoteFromWaitlist(modality.id);
   const cancelMutation = useCancelRegistration(modality.id);
-  // Com a sacola ligada (docs/63) cancelar mexe no valor de quem joga: diz antes.
+  // Com a sacola ligada (docs/64) cancelar mexe no valor de quem joga: diz antes.
   const sacola = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) ? bagOf(tournament) : null;
   const semDevolucao = Boolean(sacola?.no_refund_after_ms && Date.now() > sacola.no_refund_after_ms);
   const deleteMutation = useDeleteRegistration(modality.id);

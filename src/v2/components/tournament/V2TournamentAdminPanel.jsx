@@ -17,7 +17,7 @@ import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { V2Skeleton } from '@/v2/ui/primitives';
 
-// Financeiro do torneio (docs/63): o mesmo do evento, só baixa ao abrir a aba.
+// Financeiro do torneio (docs/64): o mesmo do evento, só baixa ao abrir a aba.
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
 
 /**
@@ -56,7 +56,7 @@ const ADMIN_TABS = [
   { value: 'sorteio', label: tk('Sorteio'), icon: ClipboardCheck, dica: 'torneio-aba-sorteio' },
   { value: 'resultados', label: tk('Resultados'), icon: Swords, dica: 'torneio-aba-resultados' },
 ];
-// A aba Financeiro (sacola, docs/63) entra com a flag `tournament_bag`.
+// A aba Financeiro (sacola, docs/64) entra com a flag `tournament_bag`.
 const TAB_FINANCEIRO = { value: 'financeiro', label: tk('Financeiro'), icon: Wallet, dica: 'torneio-aba-financeiro' };
 const TAB_IDS = ['resumo', ...ADMIN_TABS.map((a) => a.value), TAB_FINANCEIRO.value];
 

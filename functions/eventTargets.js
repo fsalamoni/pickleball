@@ -6,7 +6,7 @@
  *   - `club_event`: `club_events/{id}`;
  *   - `game_day`:   `game_days/{id}` do atleta ou da arena. O dia de jogo de
  *     CLUBE (com `club_event_id`) é o evento dele — o alvo vira o evento.
- *   - `tournament`: `tournaments/{id}` — só o FINANCEIRO (a sacola, docs/63).
+ *   - `tournament`: `tournaments/{id}` — só o FINANCEIRO (a sacola, docs/64).
  *     Organiza o criador, quem está em `tournament_admins` e o admin da
  *     plataforma; vê quem vê o torneio (rascunho, só a equipe).
  *
@@ -19,7 +19,7 @@ const { FederationError } = require('./federations.js');
 
 const falha = (code, msg) => { throw new FederationError(code, msg); };
 const KINDS = ['club_event', 'game_day'];
-/** O financeiro também serve ao torneio (a sacola, docs/63); as outras ferramentas, não. */
+/** O financeiro também serve ao torneio (a sacola, docs/64); as outras ferramentas, não. */
 const FINANCE_KINDS = [...KINDS, 'tournament'];
 
 async function ler(ctx, col, id) {

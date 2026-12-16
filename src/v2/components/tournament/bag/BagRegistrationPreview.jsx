@@ -1,5 +1,5 @@
 /**
- * Ao se INSCREVER com a sacola ligada (docs/63): quanto esta inscrição custa
+ * Ao se INSCREVER com a sacola ligada (docs/64): quanto esta inscrição custa
  * e como a sacola fica. No valor por número de inscrições, a posição dela na
  * contagem ("Esta será sua 3ª inscrição: R$ 50,00"). Passou do limite por
  * atleta, diz antes — o servidor recusa igual.

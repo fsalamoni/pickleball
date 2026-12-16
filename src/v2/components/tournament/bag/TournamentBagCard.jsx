@@ -1,5 +1,5 @@
 /**
- * A SACOLA do atleta na página do torneio (docs/63): as inscrições dele com o
+ * A SACOLA do atleta na página do torneio (docs/64): as inscrições dele com o
  * valor de cada uma, o total, o que falta e como pagar (Pix ou link). Aparece
  * só com a flag `tournament_bag` e a sacola ligada no torneio (`tournament.bag`,
  * espelho que o servidor grava). `?sacola=1` rola até ela (avisos e o botão

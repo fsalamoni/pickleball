@@ -1,5 +1,5 @@
 /**
- * As linhas da SACOLA do torneio (docs/63), iguais para o atleta e para a
+ * As linhas da SACOLA do torneio (docs/64), iguais para o atleta e para a
  * organização: cada inscrição com a posição na contagem ("2ª inscrição"), a
  * dupla e o valor. A inscrição paga à parte (confirmada direto na inscrição)
  * aparece, ocupa a posição e não soma.

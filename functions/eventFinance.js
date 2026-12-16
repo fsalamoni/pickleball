@@ -30,7 +30,7 @@ const MOTIVO_MIN = 3;
 const falha = (code, msg) => { throw new FederationError(code, msg); };
 const texto = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
 
-/** O torneio (a sacola, docs/63) tem a flag própria; evento e dia de jogo, a do financeiro do evento. */
+/** O torneio (a sacola, docs/64) tem a flag própria; evento e dia de jogo, a do financeiro do evento. */
 const flagDo = (kind) => (kind === 'tournament' ? 'tournament_bag' : 'event_finance');
 
 async function flagLigada(ctx, kind) {
@@ -305,7 +305,7 @@ async function save(ctx, actor, data, { alvo, cfg }) {
     const pr = B.normalizePricing((data.settings || {}).pricing || {});
     if (pr.error) falha('invalid-argument', pr.error);
     pricing = pr.pricing;
-    // A tabela só BAIXA depois que há inscrições (decisão do dono, docs/63 §4): ninguém passa a dever mais.
+    // A tabela só BAIXA depois que há inscrições (decisão do dono, docs/64 §4): ninguém passa a dever mais.
     if (r.settings.enabled) {
       const prev = await bag.sincronizar(ctx, alvo.id, { dryRun: true, raw: { ...r.settings, pricing } });
       const sobem = (prev.changes || []).filter((c) => c.after_cents > c.before_cents);

@@ -2367,7 +2367,7 @@ exports.eventWall = federationCallable('eventWall', (ctx, actor, data) => eventW
 // `event_dues` não têm regra — só esta função lê e grava.
 const eventFinanceLib = require('./eventFinance');
 exports.eventFinance = federationCallable('eventFinance', (ctx, actor, data) => eventFinanceLib.finance(comBucket(ctx), actor, data));
-// SACOLA DO TORNEIO (flag `tournament_bag`, docs/63): o mesmo financeiro com o
+// SACOLA DO TORNEIO (flag `tournament_bag`, docs/64): o mesmo financeiro com o
 // alvo `tournament`. A inscrição que muda refaz a sacola do torneio e acerta a
 // situação das inscrições (paga ⇒ confirmada). Sem a sacola ligada, sai com uma leitura.
 const tournamentBagLib = require('./tournamentBag');

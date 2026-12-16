@@ -1,5 +1,5 @@
 /**
- * SACOLA DO TORNEIO — o servidor (flag `tournament_bag`, docs/63).
+ * SACOLA DO TORNEIO — o servidor (flag `tournament_bag`, docs/64).
  *
  * O torneio usa o FINANCEIRO DO EVENTO (`eventFinance.js`, alvo `tournament`):
  * os ajustes em `event_finance/tournament_{id}` (com `pricing`) e uma

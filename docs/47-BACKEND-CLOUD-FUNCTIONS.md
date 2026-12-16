@@ -838,7 +838,7 @@ A gestão do evento de clube (docs/59 §8) mora em `functions/eventManage.js`
 O financeiro do evento (docs/59 §6) mora em `functions/eventFinance.js`
 (régua em `eventFinancePolicy.js`, paridade em `eventFinance.test.js`). Desde
 2026-12-16 ele também é a **sacola do torneio** (alvo `tournament`, flag
-`tournament_bag`, docs/63): `save` grava `pricing` e o espelho `tournaments.bag`
+`tournament_bag`, docs/64): `save` grava `pricing` e o espelho `tournaments.bag`
 (e recusa subir a tabela de quem já pagou, por prévia), `refund` registra a
 devolução do que foi pago a mais, `choose`/`cancel` são recusados no torneio,
 `staff_set` vira só ajuste, `pending` inclui os torneios e as ações de dinheiro

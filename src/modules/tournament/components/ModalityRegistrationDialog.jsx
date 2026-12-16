@@ -68,7 +68,7 @@ export default function ModalityRegistrationDialog({
   const paymentOn = true;
   const partnerInvitesOn = true;
   const createMutation = useCreateRegistration();
-  // Sacola ligada (docs/63): o valor sai da sacola e o pagamento é um só, lá.
+  // Sacola ligada (docs/64): o valor sai da sacola e o pagamento é um só, lá.
   const sacola = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) ? bagOf(tournament) : null;
   // Etapa de pagamento (flag payment_instructions): guarda o id da inscrição
   // recém-criada para exibir as instruções PIX sem fechar o dialog.

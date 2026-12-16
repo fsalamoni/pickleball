@@ -1848,6 +1848,24 @@ const ATLETA = {
       ],
     },
     {
+      id: 'achar-modalidades-torneio',
+      flags: ['tournament_modality_finder'],
+      title: tk('Achar a modalidade certa num torneio grande'),
+      summary: tk('Busca, filtros, cores por categoria e o selo "serve para você" na Visão geral do torneio.'),
+      keywords: ['modalidade', 'modalidades', 'categoria', 'filtro', 'buscar', 'faixa etária', 'nível', 'feminino', 'masculino', 'mista', 'serve para você', 'indicar'],
+      blocks: [
+        p(tk('Na Visão geral do torneio, as modalidades aparecem numa lista que dá para buscar e filtrar. A cor da faixa à esquerda diz a categoria: roxo é masculino, amarelo é feminino, verde-limão é misto e cinza é aberto.')),
+        list(
+          tk('BUSCA — escreva parte do nome ou da categoria ("mista 50+", "iniciante"); acentos não importam.'),
+          tk('PARA VOCÊ — mostra só as modalidades que aceitam o seu perfil. Idade e categoria barram a inscrição; o nível só avisa. Sem data de nascimento ou categoria no perfil, a lista diz que falta o dado.'),
+          tk('FILTROS — categoria, faixa etária, nível, simples ou duplas, dia, situação (minhas, com vaga, lotada) e valor. O número ao lado de cada opção diz quantas modalidades sobram se você marcá-la.'),
+          tk('AGRUPAR E ORDENAR — por categoria, dia, faixa etária ou nível; e por nome, vagas, data ou valor. A escolha fica guardada neste aparelho.'),
+          tk('INDICAR A ALGUÉM — os filtros ficam no endereço da página: copie o link e mande para quem você quer indicar.'),
+        ),
+        tip(tk('Tocar numa modalidade abre o cartão de sempre, com inscrição, lista de espera, pagamento e check-in.')),
+      ],
+    },
+    {
       id: 'ligas',
       flags: ['leagues_athletes', 'leagues_clubs', 'leagues_arenas', 'leagues_coaches', 'leagues_federations'],
       title: tk('Ligas: uma temporada de jogos, rodada a rodada'),

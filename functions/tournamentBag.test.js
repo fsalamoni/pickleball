@@ -1,5 +1,5 @@
 /**
- * SACOLA DO TORNEIO (docs/63) contra um Firestore falso: a régua tem a mesma
+ * SACOLA DO TORNEIO (docs/64) contra um Firestore falso: a régua tem a mesma
  * cópia na tela; o exemplo do dono (100 + 75 + 50 + 40…), cada atleta da
  * dupla na sua sacola, o pagamento parcial confirmando as inscrições mais
  * antigas, o cancelamento virando valor a devolver, a tabela que só baixa, o

@@ -438,7 +438,7 @@ O que a categoria decide:
 ## 6. Financeiro (flag `event_finance`, default OFF)
 
 > O mesmo financeiro é a **sacola de inscrições do torneio** (alvo
-> `tournament`, flag `tournament_bag`): ver docs/63. Lá não há categorias nem
+> `tournament`, flag `tournament_bag`): ver docs/64. Lá não há categorias nem
 > extras (as linhas saem das inscrições) e o link de pagamento
 > (`pay_link_url`) vale para todo alvo.
 

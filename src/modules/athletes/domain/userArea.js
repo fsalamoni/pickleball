@@ -180,7 +180,7 @@ export function userAreaPending(fontes = {}) {
 
   // Financeiro do evento (flag `event_finance`): o que falta pagar e ainda não teve "Já paguei".
   // `eventosAPagar`: os itens de `useMyEventDues` (o mais urgente primeiro), undefined = não carregou.
-  // A sacola do torneio (flag `tournament_bag`, docs/63) vem na mesma lista, com `kind: 'tournament'`.
+  // A sacola do torneio (flag `tournament_bag`, docs/64) vem na mesma lista, com `kind: 'tournament'`.
   const todos = lista(fontes.eventosAPagar);
   const aPagar = todos && todos.filter((x) => x?.kind !== 'tournament');
   const sacolas = todos && todos.filter((x) => x?.kind === 'tournament');

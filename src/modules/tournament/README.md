@@ -219,6 +219,20 @@ Ver `docs/37-TORNEIO-ETAPAS-TURNOS-E-CHECKIN.md`.
 
 Ver `docs/55-TORNEIO-MINHA-PARTICIPACAO.md`.
 
+## Achar modalidades (flag `tournament_modality_finder`)
+
+- Na Visão geral, `v2/components/tournament/ModalityFinder.jsx` (lazy): busca,
+  "Todas / Para você", filtros com contagem, agrupar/ordenar, cor por categoria.
+- Regra pura em `domain/modalityFinder.js` (`applyFinder`, `buildFacets`,
+  `groupModalities`, `sortModalities`, `modalityFit`, estado ↔ endereço). O selo
+  "serve para você" é `evaluatePlayerEligibility` — nunca outra conta.
+- Faixa etária por `domain/tournamentLists.js` (`ageCategoryOf`), o resolvedor
+  que as listas próprias do torneio vão estender.
+- O detalhe é o MESMO `ModalityCard` da Visão geral (`renderDetail`): uma porta
+  de inscrição só. Zero banco.
+
+Ver `docs/63-TORNEIO-ACHAR-MODALIDADES.md`.
+
 ## Classificação e colocação: uma conta só (2026-12-06)
 
 - `domain/phaseStandings.js` (`phaseStandings`, `phaseFinalOrder`) monta as
@@ -357,7 +371,7 @@ Ver `docs/61-SUGESTAO-E-EXCECOES.md`.
   resultados recentes). Colunas da tabela por `standingsWords`, a linha da
   fase por `phaseScoringLine`.
 
-## Sacola de inscrições (flag `tournament_bag`, docs/63)
+## Sacola de inscrições (flag `tournament_bag`, docs/64)
 
 `domain/bag.js` é a cópia da régua do servidor (`functions/tournamentBagPolicy.js`,
 paridade em `functions/tournamentBag.test.js`): `bagOf(tournament)` lê o espelho

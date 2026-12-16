@@ -1,6 +1,6 @@
 /**
  * SACOLA DO TORNEIO — a régua (lado do SERVIDOR; flag `tournament_bag`,
- * docs/63). Cópia de `src/modules/tournament/domain/bag.js`, com paridade em
+ * docs/64). Cópia de `src/modules/tournament/domain/bag.js`, com paridade em
  * `tournamentBag.test.js`: mudar num lado só reprova.
  *
  * O preço de cada atleta sai das INSCRIÇÕES dele no torneio:

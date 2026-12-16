@@ -31,7 +31,7 @@ export function useEventFinanceAction(alvo) {
     onSuccess: (_r, vars) => {
       qc.invalidateQueries({ queryKey: chave(alvo) });
       qc.invalidateQueries({ queryKey: ['eventFinance', 'pending'] });
-      // No torneio a sacola confirma inscrições (docs/63): o quadro e o espelho `bag` mudam.
+      // No torneio a sacola confirma inscrições (docs/64): o quadro e o espelho `bag` mudam.
       if (alvo.kind === 'tournament') {
         qc.invalidateQueries({ queryKey: ['tournament', alvo.id] });
         qc.invalidateQueries({ queryKey: ['registrations-tournament', alvo.id] });

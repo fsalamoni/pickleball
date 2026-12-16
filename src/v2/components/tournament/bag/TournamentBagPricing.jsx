@@ -1,5 +1,5 @@
 /**
- * Como o TORNEIO cobra (docs/63), dentro de "Configurar" do financeiro: valor
+ * Como o TORNEIO cobra (docs/64), dentro de "Configurar" do financeiro: valor
  * por modalidade (o de sempre) ou por NÚMERO de inscrições — a tabela de
  * degraus com a prévia do total, como cada modalidade entra na contagem, o
  * limite por atleta e o que acontece com a diferença quando alguém cancela.

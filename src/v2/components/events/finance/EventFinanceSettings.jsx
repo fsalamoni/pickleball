@@ -44,7 +44,7 @@ function formDe(s = {}, treasurers = []) {
 
 export default function EventFinanceSettings({ alvo, settings, treasurers }) {
   const acao = useEventFinanceAction(alvo);
-  // O torneio não tem categorias: o valor sai das inscrições (docs/63).
+  // O torneio não tem categorias: o valor sai das inscrições (docs/64).
   const torneio = alvo.kind === 'tournament';
   const [form, setForm] = useState(() => formDe(settings, treasurers));
   useEffect(() => { setForm(formDe(settings, treasurers)); }, [settings, treasurers]);
