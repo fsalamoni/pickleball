@@ -15,7 +15,7 @@ import { createModality, deleteModality } from '@/modules/tournament/services/mo
 import { createRegistration, deleteRegistration, listRegistrations } from '@/modules/tournament/services/registrationService';
 import { listAllMatchesForModality } from '@/modules/tournament/services/matchService';
 import { createClubGameDay, discardClubGameDay, archiveClubGameDay } from '@/modules/games/services/clubGameDayService';
-import { addGameDayParticipant, listGameDayGames } from '@/modules/games/services/gameDayService';
+import { addGameDayParticipant, listGameDayGames, updateGameDay } from '@/modules/games/services/gameDayService';
 import { addEventDate, deleteEventDate } from '@/modules/clubs/services/clubService';
 import { GD_PARTICIPANT_SOURCE } from '@/modules/games/domain/gameDay';
 import { PLAN_ACTION } from '../domain/implement';
@@ -64,6 +64,9 @@ export async function applyPlannerActions({
       if (!st.id) {
         const { id } = await createClubGameDay({ clubId: club?.id || event.club_id, club, event, input: a.gameDay }, actor);
         try {
+          // O formato do placar do esporte (docs/62 §5K) entra pela porta de sempre do dia —
+          // antes da data, para uma falha aqui não deixar uma data apontando para o nada.
+          if (a.gameDay.scoring) await updateGameDay(id, { scoring: a.gameDay.scoring }, actor);
           st.dateId = await addEventDate(event.id, {
             club_id: club?.id || event.club_id || '', date_time: a.gameDay.date_time, note: a.gameDay.note, game_day_id: id,
           }, actor);

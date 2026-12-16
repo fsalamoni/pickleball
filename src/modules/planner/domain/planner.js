@@ -20,9 +20,11 @@
  */
 import { tk } from '@/core/i18n';
 import { bracketRange } from '@/core/domain/levelBrackets';
-import { PLAN_FORMAT, PLAN_FORMATS, PLAN_FORMAT_META, evaluateFormat, minCourtsFor } from './formats.js';
+import {
+  PLAN_FORMAT, PLAN_FORMATS, PLAN_FORMAT_META, evaluateFormat, minCourtsFor, planFormatChoices, planFormatLabel,
+} from './formats.js';
 
-export { PLAN_FORMAT, PLAN_FORMATS, PLAN_FORMAT_META };
+export { PLAN_FORMAT, PLAN_FORMATS, PLAN_FORMAT_META, planFormatChoices, planFormatLabel };
 
 /** As três linhas de cenário. */
 export const PLAN_STRATEGY = Object.freeze({
@@ -96,12 +98,12 @@ export function turnSlots(turn, matchMinutes) {
   return Number.isFinite(total) && total > 0 ? Math.floor(total / dur) : 0;
 }
 
-/** O teto do turno: jogos possíveis e, com `present` pessoas, o máximo de jogos por pessoa. */
-export function turnCapacity(turn, present, matchMinutes) {
+/** O teto do turno: jogos possíveis e, com `present` pessoas, o máximo de jogos por pessoa (`perCourt`: 4 em duplas, 2 em simples). */
+export function turnCapacity(turn, present, matchMinutes, perCourt = 4) {
   const slots = turnSlots(turn, matchMinutes);
   const courts = Math.max(0, Math.floor(Number(turn?.courts) || 0));
   const matches = slots * courts;
-  return { slots, courts, matches, perPerson: present > 0 ? Math.floor((4 * matches) / present) : 0 };
+  return { slots, courts, matches, perPerson: present > 0 ? Math.floor((perCourt * matches) / present) : 0 };
 }
 
 /** O índice da faixa (0 a 4) de um nível, ou `null` quando ele é desconhecido. */
@@ -129,10 +131,9 @@ export function peopleByTurn(people, turns) {
 }
 
 /** Divide `lista` (já com a faixa de cada um) em `k` grupos de faixas vizinhas, o mais parecidos em tamanho. */
-function porFaixas(lista, k) {
+function porFaixas(lista, k, nFaixas) {
   const conhecidos = lista.filter((p) => p.band != null);
   const desconhecidos = lista.filter((p) => p.band == null);
-  const nFaixas = LEVEL_BANDS.length;
   let melhor = null;
   const cortes = (inicio, faltam, acc) => {
     if (faltam === 0) {
@@ -158,8 +159,10 @@ function porFaixas(lista, k) {
   return melhor?.grupos || null;
 }
 
-const faixaDe = (g) => {
+const faixaDe = (g, bands) => {
   if (!g) return {};
+  // Outro esporte (docs/62 §5K): a faixa é a posição dos níveis DELE, da mais fraca à mais forte.
+  if (bands) return { bandFrom: g.from, bandTo: g.to };
   const min = g.from === 0 ? null : bracketRange(LEVEL_BANDS[g.from]).min;
   const max = g.to === LEVEL_BANDS.length - 1 ? null : bracketRange(LEVEL_BANDS[g.to]).max;
   return { levelMin: min, levelMax: max };
@@ -170,16 +173,22 @@ const faixaDe = (g) => {
  * nível (2 ou 3 faixas) e por categoria e nível. Só entram divisões em que
  * todo grupo tem ao menos 4 pessoas.
  *
- * @param {Array<{ id: string, gender: 'female'|'male'|null, level: number|null }>} people
+ * `bands` (outro esporte): quantos níveis o esporte tem; cada pessoa já traz a
+ * posição do dela em `band` (ou `null`) e o nível de pickleball não é lido.
+ *
+ * @param {Array<{ id: string, gender: 'female'|'male'|null, level: number|null, band?: number|null }>} people
+ * @param {number} [bands]
  */
-export function segmentations(people) {
-  const lista = (people || []).map((p) => ({ ...p, band: bandOf(p.level) }));
+export function segmentations(people, bands = 0) {
+  const nFaixas = bands || LEVEL_BANDS.length;
+  const faixaDaPessoa = (p) => (bands ? (Number.isInteger(p.band) && p.band >= 0 && p.band < bands ? p.band : null) : bandOf(p.level));
+  const lista = (people || []).map((p) => ({ ...p, band: faixaDaPessoa(p) }));
   const ids = (g) => g.map((p) => p.id);
   const saidas = [{ key: 'todos', byLevel: false, byCategory: false, segments: [{ gender: null, people: ids(lista) }] }];
   [2, 3].forEach((k) => {
-    const grupos = porFaixas(lista, k);
+    const grupos = porFaixas(lista, k, nFaixas);
     if (grupos) {
-      saidas.push({ key: `nivel${k}`, byLevel: true, byCategory: false, segments: grupos.map((g) => ({ gender: null, ...faixaDe(g), people: ids(g.people) })) });
+      saidas.push({ key: `nivel${k}`, byLevel: true, byCategory: false, segments: grupos.map((g) => ({ gender: null, ...faixaDe(g, bands), people: ids(g.people) })) });
     }
   });
   const fem = lista.filter((p) => p.gender === 'female');
@@ -191,8 +200,8 @@ export function segmentations(people) {
       segments: [{ gender: 'female', people: ids(fem) }, { gender: 'male', people: ids(masc) }],
     });
     const dividir = (grupo, gender) => {
-      const g = grupo.length >= 8 ? porFaixas(grupo, 2) : null;
-      return g ? g.map((x) => ({ gender, ...faixaDe(x), people: ids(x.people) })) : [{ gender, people: ids(grupo) }];
+      const g = grupo.length >= 8 ? porFaixas(grupo, 2, nFaixas) : null;
+      return g ? g.map((x) => ({ gender, ...faixaDe(x, bands), people: ids(x.people) })) : [{ gender, people: ids(grupo) }];
     };
     const segs = [...dividir(fem, 'female'), ...dividir(masc, 'male')];
     if (segs.length > 2) saidas.push({ key: 'categoria_nivel', byLevel: true, byCategory: true, segments: segs });
@@ -265,10 +274,10 @@ function encaixar(escolhas, courts, slots, guardarQuadra) {
     if (e.option.fill) {
       const r = e.option.fill(c, slots);
       if (!r) return null;
-      segmentos.push({ ...e.segment, format: e.option.format, courts: c, exception: e.option.exception, groups: e.option.groups || null, pairs: null, unpaired: 0, ...r });
+      segmentos.push({ ...e.segment, format: e.option.format, singles: e.option.singles, courts: c, exception: e.option.exception, groups: e.option.groups || null, pairs: null, unpaired: 0, ...r });
     } else {
       segmentos.push({
-        ...e.segment, format: e.option.format, courts: c, exception: e.option.exception, groups: e.option.groups || null,
+        ...e.segment, format: e.option.format, singles: e.option.singles, courts: c, exception: e.option.exception, groups: e.option.groups || null,
         pairs: e.option.pairs || null, unpaired: e.option.unpaired, matches: e.option.matches,
         slots: e.option.slotsFor(c), games: e.option.games,
       });
@@ -317,7 +326,7 @@ const estrutura = (plano) => `${plano.key}:${plano.segments.map((g) => `${g.form
  * cada linha de cenário pesa de um jeito).
  */
 function montagensDoTurno(turn, ids, peopleById, ctx) {
-  const cap = turnCapacity(turn, ids.length, ctx.matchMinutes);
+  const cap = turnCapacity(turn, ids.length, ctx.matchMinutes, ctx.singles ? 2 : 4);
   if (ids.length < 4 || cap.slots < 1 || cap.courts < 1) {
     const motivo = ids.length < 4 ? OUT_REASON.FEW : OUT_REASON.NO_FIT;
     const plano = { key: 'nenhum', byLevel: false, byCategory: false, segments: [], freeCourts: cap.courts, out: ids.length ? [{ ids, count: ids.length, reason: motivo }] : [] };
@@ -326,9 +335,9 @@ function montagensDoTurno(turn, ids, peopleById, ctx) {
   const pessoas = ids.map((id) => peopleById.get(id));
   const montagens = [];
   const vistos = new Set();
-  segmentations(pessoas).forEach((div) => {
+  segmentations(pessoas, ctx.bands).forEach((div) => {
     const opcoes = div.segments.map((segment) => ctx.formats
-      .map((f) => evaluateFormat(f, segment.people.length, { allowExceptions: ctx.allowExceptions }))
+      .map((f) => evaluateFormat(f, segment.people.length, { allowExceptions: ctx.allowExceptions, singles: ctx.singles }))
       .filter(Boolean)
       .filter((o) => (o.fill ? Boolean(o.fill(Math.min(o.maxCourts, cap.courts), cap.slots)) : minCourtsFor(o, cap.slots) != null))
       .map((option) => ({ segment, option })));
@@ -362,12 +371,14 @@ function montagensDoTurno(turn, ids, peopleById, ctx) {
  * Sugere os cenários.
  *
  * @param {{
- *   people: Array<{ id: string, gender?: string|null, level?: number|null, turns?: string[] }>,
+ *   people: Array<{ id: string, gender?: string|null, level?: number|null, band?: number|null, turns?: string[] }>,
  *   turns: Array<{ id: string, start: string, end: string, courts: number }>,
  *   matchMinutes: number,
  *   priorities?: string[],
  *   formats?: string[],
  *   allowExceptions?: boolean,
+ *   singles?: boolean,   // jogo de um contra um (docs/62 §5K)
+ *   bands?: number,      // outro esporte: quantos níveis ele tem (a pessoa traz `band`)
  *   max?: number,
  * }} input
  */
@@ -378,9 +389,11 @@ export function suggestScenarios(input = {}) {
     matchMinutes: Math.max(5, Number(input.matchMinutes) || 20),
     formats: (input.formats && input.formats.length ? input.formats : PLAN_FORMATS).filter((f) => PLAN_FORMATS.includes(f)),
     allowExceptions: Boolean(input.allowExceptions),
+    singles: Boolean(input.singles),
+    bands: Math.max(0, Math.floor(Number(input.bands) || 0)),
   };
   const max = Math.max(1, Math.min(3, Math.floor(Number(input.max) || 3)));
-  const peopleById = new Map(people.map((p) => [p.id, { id: p.id, gender: p.gender || null, level: p.level ?? null }]));
+  const peopleById = new Map(people.map((p) => [p.id, { id: p.id, gender: p.gender || null, level: p.level ?? null, band: p.band ?? null }]));
   const { porTurno, semTurno } = peopleByTurn(people, turns);
   const turnos = turns.map((turn) => ({ turn, ids: porTurno.get(turn.id), ...montagensDoTurno(turn, porTurno.get(turn.id), peopleById, ctx) }));
   const prioridades = pesosDasPrioridades(input.priorities);

@@ -36,6 +36,10 @@ preferências, cenários) e o mesmo `ImplementScenarioPanel` com `tournament`
 (`scenarioActions(…, { register: false })`, `applyPlannerActions({ tournamentId })`).
 A sugestão de grupos mora no convite do `PlayGroupsCard`.
 
+Outros esportes (docs/62 §5K): `domain/sportPlan.js` (ritmos, faixas de nível
+e placar do esporte), `usePlannerGame.js` + `GameEditor` na tela;
+`scenarioActions(…, { sport, pace })` grava o esporte e o placar no que cria.
+
 Ao mexer:
 
 - Exceções de formato só entram com `allowExceptions` (a tela passa a flag

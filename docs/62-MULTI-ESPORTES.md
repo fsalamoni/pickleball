@@ -21,7 +21,8 @@
 > "Encontrar jogadores" por esporte, o placar do dia de jogo contado como o
 > esporte conta, a modalidade do torneio que diz o seu esporte (§5H), a
 > categoria e o nível do jogador do torneio com os nomes do esporte (§5I) e o
-> placar do torneio contado como o esporte conta, com o formato por fase (§5J).
+> placar do torneio contado como o esporte conta, com o formato por fase (§5J),
+> e o "Sugerir modalidades" que planeja no esporte escolhido (§5K).
 > Ligas e ranking por esporte **ainda não existem**: seguem só de pickleball.
 
 ## 1. As regras de ouro
@@ -805,6 +806,56 @@ somas do pickleball (§5H).
 de modalidades por esporte e a liga com esporte são as próximas partes da
 etapa 6.
 
+## 5K. "Sugerir modalidades" por esporte (etapa 6, quarta parte)
+
+O planejador (docs/61 §12, flag `format_planner`) passa a planejar no esporte
+que a pessoa escolhe no topo, no evento de clube (`EventPlannerDialog`) e no
+torneio avulso (`TournamentPlannerDialog`). O estado mora em UM hook,
+`usePlannerGame` (`src/v2/components/planner/usePlannerGame.js`), e o cartão
+em `GameEditor` (`PlannerParts.jsx`).
+
+**O esporte.** Vem do esporte ativo (`useNewSportChoice`). Com um esporte só
+liberado o cartão não aparece e o planejamento é o de pickleball de sempre,
+bit a bit.
+
+**O ritmo de jogo.** As opções são as do esporte (`matchPaces`,
+`src/modules/planner/domain/sportPlan.js`): para cada formato de placar do
+esporte (`scoringFormats`), a duração média de um jogo, e mais "Outro (minutos)"
+(`CUSTOM_PACE`). O id do ritmo é o id do formato de placar; trocar o esporte
+volta ao padrão dele (`paceFor`). Ao implementar, o formato escolhido vai
+para cada fase da modalidade (`stages[].scoring_override.format`, §5J) e para o
+dia de jogo (`game_days.scoring`, §5F) — no pickleball nada muda.
+
+**Os níveis.** No pickleball o planejador separa pelo nível 2.0–8.0 de sempre.
+Em outro esporte as faixas são os níveis declarados NAQUELE esporte
+(`planBandCount`, `planBandOf`, `planBandText`): no evento, o nível de cada
+pessoa vem de `useSportLevels(uids, sport)` (`useMyUnifiedLevel.js`, sobre
+`fetchSportLevelValues`, a mesma fonte dos cabeças do torneio, §5I); no torneio
+avulso a pessoa conta quantas espera por faixa (`peopleFromCounts(…, { bands })`).
+Quem não declarou o nível no esporte não barra ninguém (entra no grupo
+menor). A modalidade criada leva a categoria do esporte (`skillLevelOf`, os ids
+de `modalityLevelOptions`) e o nível de pickleball nunca entra no lugar.
+
+**Simples ou duplas.** Em outro esporte o cartão tem "Duplas | Simples"
+(`GameKindToggle`), e tênis de mesa e squash começam em simples
+(`startsInSingles`, §5G). Em simples só entram os formatos de dupla do
+planejador com uma pessoa por lado (`evaluateFormat(…, { singles })`, rótulos
+de `planFormatLabel`), cada inscrição é de uma pessoa e o dia de jogo é o
+Americano aprimorado de simples.
+
+**O que é criado.** `scenarioActions(cenário, { sport, pace })` espalha
+`sportField(sport)` na modalidade e no dia de jogo e o placar em cada fase; o
+dia de jogo recebe o formato por `updateGameDay({ scoring })` ANTES de entrar
+na data do evento (se falhar, o dia é desfeito, `plannerApplyService.js`).
+O planejamento guardado (`event_planner`, só pelo servidor) ganhou `sport` e
+`singles`, opcionais: o rascunho de pickleball segue igual
+(`limparRascunho` em `functions/eventPlanner.js`).
+
+**O que não muda.** Pickleball: mesmos ritmos (11 e 15 pontos), mesmas faixas
+de nível, mesmas sugestões (o teste de 300 eventos segue verde). "Sugerir
+duplas" e a sugestão de grupos do Play seguem só onde já valiam: o Play e as
+duplas usam o nível do esporte do dia (§5D).
+
 ## 6. As peças de tela (`src/v2/components/sports/`)
 
 | Peça | Uso |
@@ -829,7 +880,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 3 | Atleta: esportes que joga, nível por esporte e esporte ativo | **publicada** (§5B) |
 | 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | **publicada** em três partes: dia de jogo e convite com esporte (§5C), o nível do esporte no sorteio e nos grupos do Play (§5D) e o jogo aberto da arena e "Encontrar jogadores" por esporte (§5E) |
 | 5 | Placar de cada esporte (games e sets) | **publicada** em duas partes: o placar do dia de jogo por esporte (§5F) e simples ou duplas como padrão de cada esporte (§5G) |
-| 6 | Torneio e liga | **em partes**: publicadas a modalidade do torneio com esporte (§5H), a categoria e o nível do jogador no esporte (§5I) e o placar do esporte no torneio (§5J). A fazer: sugestão de modalidades e liga |
+| 6 | Torneio e liga | **em partes**: publicadas a modalidade do torneio com esporte (§5H), a categoria e o nível do jogador no esporte (§5I) o placar do esporte no torneio (§5J) e a sugestão de modalidades por esporte (§5K). A fazer: liga |
 | 7 | Ranking e desempenho por esporte | a fazer |
 | 8 | Professor, clube e federação | a fazer |
 | 9 | Lojas, divulgação e busca | a fazer |
@@ -837,8 +888,9 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 11 | Revisão geral | a fazer |
 
 **O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** a
-sugestão de modalidades e o formato de equipes do torneio (a modalidade já
-diz o esporte, a categoria é a dele e o placar também, §5H a §5J), a
+o formato de equipes do torneio (a modalidade já diz o esporte, a categoria
+é a dele, o placar também e a sugestão de modalidades planeja nele, §5H a
+§5K), a
 liga, os rankings (o dia de jogo e o torneio de outro esporte
 ficam fora deles), o professor, o clube, a
 federação, o Mercado e os textos gerais da plataforma. Ligar uma flag hoje
@@ -869,6 +921,7 @@ o esporte conta (§5F). A lista de espera de horário
 | `tournament_matches/{id}` | `sport` | id | opcional (etapa 6, §5H); cópia do esporte da modalidade, posta quando o jogo nasce; pickleball nunca é gravado |
 | `tournament_registrations/{id}` | `sport` | id | opcional (etapa 6, §5I); cópia do esporte da modalidade, posta quando a inscrição nasce; diz de que esporte é `player_*_level`; pickleball nunca é gravado |
 | `tournament_modalities/{id}` | `stages[].scoring_override.format`, `.deuce` | ids | opcional (etapa 6, §5J); o formato do placar do esporte na fase; ausente = padrão de torneio do esporte; leia por `phaseSportScoring`/`resolveStageScoringConfig` |
+| `event_planner/{id}` | `sport`, `singles` | id, booleano | opcionais (etapa 6, §5K); o esporte e o jogo de simples do planejamento; só o servidor grava; ausentes = pickleball em duplas |
 | `tournament_matches/{id}` | `games[].mtb` | booleano | opcional (etapa 6, §5J); marca a parcial que foi match tie-break (vale um set e um game nas somas) |
 | `arena_open_slots/{id}` | `sport` | id | opcional (etapa 4, §5E); cópia do esporte do dia de jogo do jogo aberto; pickleball nunca é gravado |
 | `arena_open_slots/{id}` | `min_level`, `max_level` | número | campos que já existiam. Em jogo aberto de outro esporte guardam os números dos níveis do esporte (§5E) |
@@ -991,6 +1044,14 @@ existia foi migrado.
   guarda `multiEsportes.test.js` (ninguém soma parciais fora de `gamesTotal`;
   o formato da fase só por `phaseSportScoring`; o resultado é gravado com a
   marca; as três tabelas usam `standingsWords`).
+- Etapa 6, quarta parte: `sportPlan.test.js` (ritmos e faixas de cada
+  esporte, o pickleball igual, simples só com formatos de uma pessoa por lado,
+  modalidade e dia de jogo criados com o esporte e o placar),
+  `TournamentPlannerDialog.runtime.test.jsx` e
+  `EventPlannerDialog.runtime.test.jsx` (o cartão só com mais de um esporte;
+  níveis do esporte no lugar do DUPR), `plannerApplyService.test.js` (o placar
+  do dia antes da data; falhou, o dia é desfeito) e `eventPlanner.test.js` do
+  servidor (o rascunho guarda `sport`/`singles` e recusa id inválido).
 - `tests/e2e/esportes.spec.js` (navegador de verdade, `@emuladores`): o gestor
   marca o esporte da quadra, a arena entra no filtro da lista e, com a flag
   desligada de novo, o esporte sai do filtro e o gravado continua na página
@@ -1015,7 +1076,8 @@ começam em simples. Etapa 6: artigo "Torneio com modalidades de outros
 esportes" (parte Atleta, depois de "Organizar um torneio", mesmas flags), que
 diz também o que ainda usa os nomes e as regras do pickleball; desde a
 terceira parte ele explica o placar de cada fase, onde trocar o formato e as
-colunas GF e GC da classificação.
+colunas GF e GC da classificação, e desde a quarta parte o "Sugerir
+modalidades" no esporte escolhido.
 
 ## 11. Fontes da pesquisa
 

@@ -15,16 +15,18 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { V2Badge, V2Button, V2Select, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
 import { V2NumberInput } from '@/v2/ui/V2NumberInput';
 import {
-  ALL_TURNS, DEFAULT_TURNS, LEVEL_BANDS, MATCH_PACES, PLAN_FORMAT, PLAN_FORMATS, suggestScenarios,
+  ALL_TURNS, DEFAULT_TURNS, LEVEL_BANDS, PLAN_FORMAT, PLAN_FORMATS, suggestScenarios,
 } from '@/modules/planner/domain/planner';
+import { paceFor, planBandOptions } from '@/modules/planner/domain/sportPlan';
 import { COUNT_LIMITS, peopleFromCounts } from '@/modules/planner/domain/counts';
 import { levelBracketText } from '@/core/domain/levelBrackets';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { t } from '@/core/i18n';
 import {
-  DEFAULT_PRIORITIES, GENDER_OPTIONS, PreferencesEditor, ScenarioList, TurnsEditor, paceMinutes,
+  DEFAULT_PRIORITIES, GENDER_OPTIONS, GameEditor, PreferencesEditor, ScenarioList, TurnsEditor, paceMinutes,
 } from './PlannerParts';
+import { usePlannerGame } from './usePlannerGame';
 
 const ImplementScenarioPanel = lazy(() => import('@/v2/components/events/planner/ImplementScenarioPanel'));
 
@@ -35,7 +37,10 @@ const linha = (gender) => ({ key: `l${Date.now()}${Math.random().toString(36).sl
 export default function TournamentPlannerDialog({ tournament, open, onOpenChange }) {
   const allowExceptions = useFeatureFlag(FEATURE_FLAG.FORMAT_EXCEPTIONS);
   const [turns, setTurns] = useState(() => DEFAULT_TURNS.map((x) => ({ ...x, label: t(x.label) })));
-  const [pace, setPace] = useState(MATCH_PACES[0].id);
+  // O esporte e o tipo de jogo (docs/62 §5K): com um esporte só, é o pickleball de sempre.
+  const game = usePlannerGame();
+  const { sport, singles, bands } = game;
+  const [pace, setPace] = useState('');
   const [customMinutes, setCustomMinutes] = useState('20');
   const [priorities, setPriorities] = useState(DEFAULT_PRIORITIES);
   const [formats, setFormats] = useState([...FORMATOS]);
@@ -45,25 +50,35 @@ export default function TournamentPlannerDialog({ tournament, open, onOpenChange
   const [implementar, setImplementar] = useState(null);
 
   const limpar = () => setResult(null);
-  const matchMinutes = paceMinutes(pace, customMinutes);
-  const pessoas = useMemo(() => peopleFromCounts(rows), [rows]);
+  const matchMinutes = paceMinutes(pace, customMinutes, sport);
+  // Sem dia de jogo (ele mora no evento), e só os formatos do tipo de jogo.
+  const formatOptions = game.formatChoices.filter((f) => f !== PLAN_FORMAT.PLAY);
+  const escolhidos = formats.filter((f) => formatOptions.includes(f));
+  const pessoas = useMemo(() => peopleFromCounts(rows, { bands }), [rows, bands]);
   const porId = useMemo(() => new Map(pessoas.map((p) => [p.id, p])), [pessoas]);
 
   const mudar = (key, campo, valor) => { setRows((rs) => rs.map((r) => (r.key === key ? { ...r, [campo]: valor } : r))); limpar(); };
   const turnLabel = (id) => turns.find((x) => x.id === id)?.label || t('Sem turno');
   const turnOptions = [{ value: ALL_TURNS, label: t('O dia todo') }, ...turns.map((x) => ({ value: x.id, label: x.label }))];
-  const bandOptions = [{ value: '', label: t('Nível: não sei') }, ...LEVEL_BANDS.map((b) => ({ value: b, label: levelBracketText(b) }))];
+  // As faixas são as do esporte: as de DUPR no pickleball, os níveis dele nos outros.
+  const bandOptions = [
+    { value: '', label: t('Nível: não sei') },
+    ...(bands ? planBandOptions(sport) : LEVEL_BANDS.map((b) => ({ value: b, label: levelBracketText(b) }))),
+  ];
+  const trocarEsporte = () => { setRows((rs) => rs.map((r) => ({ ...r, band: '' }))); limpar(); };
 
   const sugerir = () => {
     setRodada((n) => n + 1);
     setImplementar(null);
     setResult(suggestScenarios({
-      people: pessoas.map((p) => ({ id: p.id, gender: p.gender, level: p.level, turns: [p.turn] })),
+      people: pessoas.map((p) => ({ id: p.id, gender: p.gender, level: p.level, band: p.band, turns: [p.turn] })),
       turns: turns.map((x) => ({ ...x, courts: Number(x.courts) || 0 })),
       matchMinutes,
       priorities,
-      formats,
+      formats: escolhidos,
       allowExceptions,
+      singles,
+      bands,
     }));
   };
 
@@ -76,7 +91,9 @@ export default function TournamentPlannerDialog({ tournament, open, onOpenChange
         </DialogDescription>
 
         <div className="space-y-5">
+          <GameEditor game={game} onChange={trocarEsporte} />
           <TurnsEditor
+            sport={sport}
             turns={turns}
             setTurns={setTurns}
             pace={pace}
@@ -118,11 +135,12 @@ export default function TournamentPlannerDialog({ tournament, open, onOpenChange
             setFormats={setFormats}
             allowExceptions={allowExceptions}
             onChange={limpar}
-            formatOptions={FORMATOS}
+            formatOptions={formatOptions}
+            singles={singles}
           />
 
           <div className="flex justify-end">
-            <V2Button type="button" onClick={sugerir} disabled={!pessoas.length || !formats.length || !turns.length}>
+            <V2Button type="button" onClick={sugerir} disabled={!pessoas.length || !escolhidos.length || !turns.length}>
               <Sparkles className="h-4 w-4" aria-hidden="true" /> {result ? t('Sugerir de novo') : t('Ver sugestões')}
             </V2Button>
           </div>
@@ -134,6 +152,8 @@ export default function TournamentPlannerDialog({ tournament, open, onOpenChange
                 scenario={result.scenarios.find((s) => s.id === implementar)}
                 turns={turns}
                 matchMinutes={matchMinutes}
+                sport={sport}
+                pace={paceFor(sport, pace)}
                 people={porId}
                 onBack={() => setImplementar(null)}
               />
@@ -141,7 +161,7 @@ export default function TournamentPlannerDialog({ tournament, open, onOpenChange
           )}
 
           {result && !implementar && (
-            <ScenarioList key={rodada} result={result} turnLabel={turnLabel} onImplement={setImplementar} />
+            <ScenarioList key={rodada} result={result} turnLabel={turnLabel} onImplement={setImplementar} sport={sport} />
           )}
         </div>
       </DialogContent>

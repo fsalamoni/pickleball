@@ -23,21 +23,28 @@ export function bandMidpoint(band) {
 /**
  * As pessoas de mentira de cada linha.
  *
+ * `bands` (outro esporte, docs/62 §5K): quantos níveis o esporte tem — aí
+ * `row.band` é a POSIÇÃO do nível e vai em `band`, sem nível de pickleball.
+ *
  * @param {Array<{ gender?: 'female'|'male'|''|null, band?: string|null, turn?: string, count: number }>} rows
- * @returns {Array<{ id: string, name: string, gender: string|null, level: number|null, turn: string, include: true, extra: true }>}
+ * @param {{ bands?: number }} [opts]
+ * @returns {Array<{ id: string, name: string, gender: string|null, level: number|null, band?: number|null, turn: string, include: true, extra: true }>}
  */
-export function peopleFromCounts(rows = []) {
+export function peopleFromCounts(rows = [], { bands = 0 } = {}) {
   const out = [];
   (rows || []).forEach((row, i) => {
     const n = Math.max(0, Math.min(COUNT_LIMITS.PER_ROW, Math.floor(Number(row?.count) || 0)));
     const gender = row?.gender === 'female' || row?.gender === 'male' ? row.gender : null;
-    const level = LEVEL_BANDS.includes(row?.band) ? bandMidpoint(row.band) : null;
+    const level = !bands && LEVEL_BANDS.includes(row?.band) ? bandMidpoint(row.band) : null;
+    const posicao = bands && row?.band !== '' && row?.band != null ? Number(row.band) : NaN;
+    const band = Number.isInteger(posicao) && posicao >= 0 && posicao < bands ? posicao : null;
     for (let k = 0; k < n && out.length < COUNT_LIMITS.TOTAL; k += 1) {
       out.push({
         id: `cnt-${i}-${k}`,
         name: `#${out.length + 1}`,
         gender,
         level,
+        ...(bands ? { band } : {}),
         turn: row?.turn || ALL_TURNS,
         include: true,
         extra: true,
@@ -48,4 +55,4 @@ export function peopleFromCounts(rows = []) {
 }
 
 /** Quantas pessoas as linhas somam (com os tetos). */
-export const countsTotal = (rows) => peopleFromCounts(rows).length;
+export const countsTotal = (rows, opts) => peopleFromCounts(rows, opts).length;

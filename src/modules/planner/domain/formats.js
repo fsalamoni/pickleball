@@ -67,6 +67,35 @@ export const PLAN_FORMAT_META = Object.freeze({
 
 export const PLAN_FORMATS = Object.freeze(Object.values(PLAN_FORMAT));
 
+/**
+ * JOGO DE SIMPLES (um contra um; docs/62 §5K). Os três formatos de inscrição
+ * fixa valem com cada pessoa no lugar da dupla; os de dupla que roda
+ * (Americano, Americano em etapas, Mexicano) não existem em simples.
+ */
+const ROTULO_EM_SIMPLES = Object.freeze({
+  [PLAN_FORMAT.ROUND_ROBIN_PAIRS]: tk('Simples em pontos corridos'),
+  [PLAN_FORMAT.GROUPS_KNOCKOUT]: tk('Simples: grupos e chave'),
+  [PLAN_FORMAT.KNOCKOUT_CONSOLATION]: tk('Simples: chave com consolação'),
+  [PLAN_FORMAT.PLAY]: tk('Dia de jogo de simples (Americano aprimorado)'),
+});
+
+/** O nome do formato (chave de tradução) no jogo de duplas ou de simples. */
+export function planFormatLabel(format, singles = false) {
+  return (singles && ROTULO_EM_SIMPLES[format]) || PLAN_FORMAT_META[format]?.label || format;
+}
+
+/**
+ * Os formatos que podem entrar. Em simples só os de inscrição fixa; o dia de
+ * jogo só entra quando o esporte COMEÇA no tipo de jogo pedido (`daySingles`:
+ * tênis de mesa e squash começam em simples) — o tipo de cada quadra do dia
+ * sai do esporte, não de um campo que o planejador pudesse gravar.
+ */
+export function planFormatChoices({ singles = false, daySingles = false } = {}) {
+  return PLAN_FORMATS.filter((f) => (f === PLAN_FORMAT.PLAY
+    ? singles === daySingles
+    : !singles || PLAN_FORMAT_META[f].pairs));
+}
+
 /** Exceções à regra que o planejador pode propor (as do torneio, docs/61). */
 export const PLAN_EXCEPTION = Object.freeze({
   COMPLEMENT: 'americano_complement',
@@ -116,11 +145,15 @@ function horariosDaChave(entrants, c) {
  *
  * @param {string} format
  * @param {number} n pessoas
- * @param {{ allowExceptions?: boolean }} [opts]
+ * @param {{ allowExceptions?: boolean, singles?: boolean }} [opts] `singles`: jogo de um contra um
  */
-export function evaluateFormat(format, n, { allowExceptions = false } = {}) {
+export function evaluateFormat(format, n, { allowExceptions = false, singles = false } = {}) {
   if (!Number.isInteger(n) || n < 4) return null;
-  const base = { format, people: n, unpaired: 0, exception: null };
+  if (singles && !PLAN_FORMAT_META[format]?.pairs && format !== PLAN_FORMAT.PLAY) return null;
+  const base = { format, people: n, unpaired: 0, exception: null, singles: Boolean(singles) };
+  // Quantas pessoas formam um lado nos formatos de inscrição fixa.
+  const lado = singles ? 1 : 2;
+  const fixos = (p) => ({ pairs: singles ? null : p, unpaired: n % lado });
   switch (format) {
     case PLAN_FORMAT.AMERICANO: {
       const fecha = americanoFits(n);
@@ -184,32 +217,33 @@ export function evaluateFormat(format, n, { allowExceptions = false } = {}) {
       };
     }
     case PLAN_FORMAT.PLAY: {
-      const par = Math.floor(n / 4);
+      const porQuadra = 2 * lado;
+      const par = Math.floor(n / porQuadra);
       return {
         ...base, maxCourts: par, minRounds: 1,
         fill(c, slots) {
           const quadras = Math.min(c, par);
           if (quadras < 1 || slots < 1) return null;
           const matches = quadras * slots;
-          const media = (4 * matches) / n;
+          const media = (porQuadra * matches) / n;
           if (media < 1) return null; // alguém ficaria sem jogar
           return { matches, slots, games: { min: Math.floor(media), max: Math.ceil(media) } };
         },
       };
     }
     case PLAN_FORMAT.ROUND_ROBIN_PAIRS: {
-      const p = Math.floor(n / 2);
+      const p = Math.floor(n / lado);
       if (p < 3 || p > 7) return null;
       const matches = comb2(p);
       const par = Math.floor(p / 2);
       return {
-        ...base, pairs: p, unpaired: n % 2, matches, maxCourts: par,
+        ...base, ...fixos(p), matches, maxCourts: par,
         games: { min: p - 1, max: p - 1 },
         slotsFor: (c) => horarios(matches, c, par),
       };
     }
     case PLAN_FORMAT.GROUPS_KNOCKOUT: {
-      const p = Math.floor(n / 2);
+      const p = Math.floor(n / lado);
       if (p < 6) return null;
       const plano = bestGroupPlan(p, { qualifiersPerGroup: 2 });
       if (!plano || plano.groupCount < 2) return null;
@@ -217,14 +251,14 @@ export function evaluateFormat(format, n, { allowExceptions = false } = {}) {
       const matches = plano.totalMatches + Math.max(0, q - 1);
       const par = Math.floor(p / 2);
       return {
-        ...base, pairs: p, unpaired: n % 2, groups: plano.sizes, matches, maxCourts: par,
+        ...base, ...fixos(p), groups: plano.sizes, matches, maxCourts: par,
         games: { min: plano.matchesPerEntrant.min, max: plano.matchesPerEntrant.max + log2ceil(q) },
         slotsFor: (c) => horarios(plano.totalMatches, c, par) + horariosDaChave(q, Math.min(c, par)),
       };
     }
     case PLAN_FORMAT.KNOCKOUT_CONSOLATION: {
       if (!allowExceptions) return null;
-      const p = Math.floor(n / 2);
+      const p = Math.floor(n / lado);
       if (p < 5) return null;
       const b = pow2(p);
       // Quem perde o primeiro jogo: os da 1ª rodada e cerca de metade de quem passou direto.
@@ -233,7 +267,7 @@ export function evaluateFormat(format, n, { allowExceptions = false } = {}) {
       const matches = (p - 1) + (entram - 1);
       const par = Math.floor(p / 2);
       return {
-        ...base, pairs: p, unpaired: n % 2, exception: PLAN_EXCEPTION.CONSOLATION, matches, maxCourts: par,
+        ...base, ...fixos(p), exception: PLAN_EXCEPTION.CONSOLATION, matches, maxCourts: par,
         games: { min: 2, max: log2ceil(p) },
         slotsFor: (c) => Math.max(horarios(matches, c, par), horariosDaChave(p, Math.min(c, par))),
       };

@@ -11,9 +11,15 @@ import {
 } from '@/v2/ui/primitives';
 import { V2NumberInput } from '@/v2/ui/V2NumberInput';
 import {
-  MATCH_PACES, OUT_REASON, PLAN_FORMAT_META, PLAN_FORMATS, PLAN_PRIORITY, PLAN_PRIORITY_LABEL, PLAN_STRATEGY_META,
+  OUT_REASON, PLAN_FORMATS, PLAN_PRIORITY, PLAN_PRIORITY_LABEL, PLAN_STRATEGY_META, planFormatLabel,
 } from '@/modules/planner/domain/planner';
+import {
+  CUSTOM_PACE, matchPaces, paceFor, paceMinutesFor, planBandText,
+} from '@/modules/planner/domain/sportPlan';
 import { formatDuprRating } from '@/core/domain/duprRating';
+import { SportPicker } from '@/v2/components/sports/SportChips';
+import { GameKindToggle } from '@/v2/components/games/GameKindToggle';
+import { GAME_KIND } from '@/modules/games/domain/gameKind';
 import { t, tk } from '@/core/i18n';
 
 export const MAX_TURNS = 3;
@@ -32,13 +38,40 @@ const OUT_LABEL = {
 
 const novoTurno = (n) => ({ id: `t${Date.now()}${n}`, label: `${t('Turno')} ${n}`, start: '18:00', end: '22:00', courts: 4 });
 
-/** Minutos por jogo do ritmo escolhido. */
-export const paceMinutes = (pace, customMinutes) => (pace === 'custom'
-  ? Number(customMinutes) || 20
-  : MATCH_PACES.find((p) => p.id === pace)?.minutes || 20);
+/** Minutos por jogo do ritmo escolhido (o ritmo é do esporte: `sportPlan.js`). */
+export const paceMinutes = (pace, customMinutes, sport) => paceMinutesFor(sport, paceFor(sport, pace), customMinutes);
 
-function segmentTitle(g) {
+/** O cartão "Esporte e tipo de jogo" — some quando só o pickleball está liberado. */
+export function GameEditor({ game, onChange }) {
+  if (game.options.length < 2) return null;
+  return (
+    <V2Surface className="space-y-3">
+      <h3 className="font-display text-base font-bold text-ink">{t('Esporte')}</h3>
+      <SportPicker multiple={false} options={game.options} value={game.sport} onChange={(id) => { game.setSport(id); onChange(); }} label={t('Esporte do planejamento')} />
+      {game.outroEsporte && (
+        <div className="flex flex-wrap items-center gap-2">
+          <GameKindToggle
+            value={game.singles ? GAME_KIND.SINGLES : GAME_KIND.DOUBLES}
+            onChange={(kind) => { game.setSingles(kind === GAME_KIND.SINGLES); onChange(); }}
+          />
+          <p className="text-xs text-gray-500">
+            {game.singles
+              ? t('Jogo de um contra um: as sugestões usam pontos corridos, grupos e chave, com cada pessoa inscrita.')
+              : t('Jogo de duplas: as sugestões usam os formatos de dupla, como no pickleball.')}
+          </p>
+        </div>
+      )}
+      <p className="text-xs text-gray-500">
+        {t('O ritmo de jogo e os níveis das pessoas são os deste esporte. O que for criado nasce com ele.')}
+      </p>
+    </V2Surface>
+  );
+}
+
+function segmentTitle(g, sport) {
   const cat = g.gender === 'female' ? t('Feminina') : g.gender === 'male' ? t('Masculina') : t('Todos');
+  const doEsporte = planBandText(sport, g);
+  if (doEsporte) return `${cat} · ${doEsporte}`;
   if (g.levelMin == null && g.levelMax == null) return cat;
   const nivel = g.levelMin == null
     ? t('até {max}', { max: formatDuprRating(g.levelMax) })
@@ -61,7 +94,8 @@ function segmentDetail(g) {
 const gamesText = (g) => (g.min === g.max ? t('{n} jogos por pessoa', { n: g.min }) : t('{min} a {max} jogos por pessoa', { min: g.min, max: g.max }));
 
 /** Turnos, quadras e ritmo de jogo. `children` entra no fim do cartão. */
-export function TurnsEditor({ turns, setTurns, pace, setPace, customMinutes, setCustomMinutes, onChange, children }) {
+export function TurnsEditor({ turns, setTurns, pace, setPace, customMinutes, setCustomMinutes, onChange, children, sport }) {
+  const ritmo = paceFor(sport, pace);
   const mudarTurno = (i, campo, valor) => { setTurns((ts) => ts.map((x, j) => (j === i ? { ...x, [campo]: valor } : x))); onChange(); };
   return (
     <V2Surface className="space-y-3">
@@ -94,12 +128,12 @@ export function TurnsEditor({ turns, setTurns, pace, setPace, customMinutes, set
         <V2Field label={t('Ritmo de jogo')} htmlFor="planner-ritmo" hint={t('A duração estimada já conta a troca de quadra.')}>
           <V2Select
             id="planner-ritmo"
-            value={pace}
+            value={ritmo}
             onChange={(e) => { setPace(e.target.value); onChange(); }}
-            options={[...MATCH_PACES.map((p) => ({ value: p.id, label: `${t(p.label)} (${t('{n} min', { n: p.minutes })})` })), { value: 'custom', label: t('Outro') }]}
+            options={[...matchPaces(sport).map((p) => ({ value: p.id, label: `${p.label} (${t('{n} min', { n: p.minutes })})` })), { value: CUSTOM_PACE, label: t('Outro') }]}
           />
         </V2Field>
-        {pace === 'custom' && (
+        {ritmo === CUSTOM_PACE && (
           <V2Field label={t('Minutos por jogo')} htmlFor="planner-minutos">
             <V2NumberInput id="planner-minutos" rotulo={t('Minutos por jogo')} min={5} max={120} step={5} value={customMinutes} onChange={(e) => { setCustomMinutes(e.target.value); onChange(); }} />
           </V2Field>
@@ -111,7 +145,7 @@ export function TurnsEditor({ turns, setTurns, pace, setPace, customMinutes, set
 }
 
 /** O que importa (em ordem) e os formatos que podem entrar. */
-export function PreferencesEditor({ priorities, setPriorities, formats, setFormats, allowExceptions, onChange, formatOptions = PLAN_FORMATS }) {
+export function PreferencesEditor({ priorities, setPriorities, formats, setFormats, allowExceptions, onChange, formatOptions = PLAN_FORMATS, singles = false }) {
   const alternar = (setter, lista, id) => { setter(lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id]); onChange(); };
   const mover = (i, d) => {
     setPriorities((ps) => {
@@ -144,7 +178,7 @@ export function PreferencesEditor({ priorities, setPriorities, formats, setForma
       <h3 className="pt-2 font-display text-base font-bold text-ink">{t('Formatos que podem entrar')}</h3>
       <div className="flex flex-wrap gap-2">
         {formatOptions.map((f) => (
-          <V2FilterChip key={f} active={formats.includes(f)} onClick={() => alternar(setFormats, formats, f)}>{t(PLAN_FORMAT_META[f].label)}</V2FilterChip>
+          <V2FilterChip key={f} active={formats.includes(f)} onClick={() => alternar(setFormats, formats, f)}>{t(planFormatLabel(f, singles))}</V2FilterChip>
         ))}
       </div>
       {!allowExceptions && (
@@ -156,9 +190,10 @@ export function PreferencesEditor({ priorities, setPriorities, formats, setForma
 
 /**
  * Os cenários sugeridos. `nomes` (id → nome) liga o "Ver nomes" de cada grupo;
- * sem ele (torneio avulso, só contagens) o botão não aparece.
+ * sem ele (torneio avulso, só contagens) o botão não aparece. `sport` dá o
+ * nome das faixas de nível quando o planejamento é de outro esporte.
  */
-export function ScenarioList({ result, turnLabel, nomes = null, onImplement }) {
+export function ScenarioList({ result, turnLabel, nomes = null, onImplement, sport }) {
   const [aberto, setAberto] = useState(null);
   return (
     <section className="space-y-3" aria-label={t('Sugestões')}>
@@ -189,7 +224,7 @@ export function ScenarioList({ result, turnLabel, nomes = null, onImplement }) {
                 return (
                   <div key={chave} className="rounded-2xl border border-gray-100 p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm font-bold text-ink">{segmentTitle(g)} · {t(PLAN_FORMAT_META[g.format].label)}</p>
+                      <p className="text-sm font-bold text-ink">{segmentTitle(g, sport)} · {t(planFormatLabel(g.format, g.singles))}</p>
                       {g.exception && <V2Badge tone="amber">{t('Exceção à regra')}</V2Badge>}
                     </div>
                     <p className="text-xs text-gray-500">

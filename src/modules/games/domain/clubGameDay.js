@@ -32,6 +32,7 @@
  */
 
 import { GAME_DAY_FORMAT } from '@/modules/clubs/domain/gameDayFormats.js';
+import { sportField } from '@/core/domain/sports.js';
 import { GAME_DAY_MANAGE_MODE } from './gameDayRoles.js';
 import { t } from '@/core/i18n';
 
@@ -151,7 +152,7 @@ export function clubGameDayTitle(eventTitle, dateTime) {
  * Só monta os campos que a ORIGEM decide; o resto (visibilidade, membros,
  * status) é do serviço, como no dia de jogo da arena.
  *
- * @param {object} input `{ date_time, location, note, format, play_courts, manage_mode }`
+ * @param {object} input `{ date_time, location, note, format, play_courts, manage_mode, sport }`
  * @param {{ event?: object }} [ctx]
  * @returns {{ valid: boolean, errors: Record<string,string>, value: object }}
  */
@@ -169,6 +170,8 @@ export function normalizeClubGameDayInput(input = {}, { event = null } = {}) {
     format: formato,
     play_courts: input.play_courts,
     court_numbers: input.court_numbers ?? null,
+    // ESPORTE do dia (docs/62 §5K): só entra quando não é pickleball.
+    ...sportField(input.sport),
     // O padrão do clube é COLABORATIVO, e não por comodidade: no evento de
     // clube legado qualquer membro mexia em participantes e jogos. Nascer
     // restrito seria tirar da comunidade algo que ela já tinha.

@@ -518,6 +518,13 @@ devolve só as modalidades, **vazias** (as inscrições abrem como sempre), e
 `createModality` de sempre; dia de jogo fora de um evento é recusado.
 "Desfazer" apaga as que ainda não têm jogo. **Zero banco novo.**
 
+### 12.7 Outros esportes
+
+Com mais de um esporte liberado, o planejamento (evento e torneio avulso)
+escolhe o esporte no topo: o ritmo de jogo, as faixas de nível e o tipo de
+jogo (duplas ou simples) passam a ser os dele, e o que for implementado nasce
+com o esporte e o placar dele. Detalhe em `docs/62-MULTI-ESPORTES.md` §5K.
+
 ## 13. Sugerir duplas (flag `format_planner`, default OFF)
 
 O mesmo diálogo, `PairsSuggestDialog` (`src/v2/components/planner/`), em dois
