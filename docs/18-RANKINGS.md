@@ -21,8 +21,8 @@ os jogos decididos das **ligas** (desde 2026-11-13, com as regras do torneio:
 `functions/leagueRanking.js`, `docs/57-LIGAS.md` §14 — nas equipes, só a linha
 com escalação).
 
-Os três são **só de pickleball**: jogo com `sport` (modalidade de torneio ou
-liga de outro esporte) fica fora deles e entra apenas no ranking do esporte
+Os três são **só de pickleball**: jogo com `sport` (modalidade de torneio,
+liga ou dia de jogo publicado de outro esporte) fica fora deles e entra apenas no ranking do esporte
 dele, `sport_rankings`, calculado na mesma passada pelo mesmo motor do
 nacional (`functions/sportRankings.js`, `docs/62-MULTI-ESPORTES.md` §5M). Os
 esportes nunca se misturam.

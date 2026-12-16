@@ -270,7 +270,7 @@ const COMECAR = {
         p(tk('Quem joga mais de um esporte ganha o seletor ESPORTE ATIVO no topo da tela (no celular, dentro do menu). As listas que têm filtro de esporte, como a de arenas e a de atletas, abrem no esporte escolhido. Dá para ver todos a qualquer momento pelo filtro da lista.')),
         link('/perfil/editar', tk('Abrir e completar meu perfil')),
         tip(tk('O nível dos outros esportes é declarado por você: use a classificação do seu clube, do seu professor ou da federação. Ele não muda sozinho com os resultados.')),
-        warn(tk('O dia de jogo, o convite do Procura-se jogo, o torneio e a liga já dizem o esporte, e a tela de Ranking tem o ranking de cada esporte, com os jogos de torneio e de liga. Os números do perfil e de "Meu desempenho" ainda são os de pickleball.')),
+        warn(tk('O dia de jogo, o convite do Procura-se jogo, o torneio e a liga já dizem o esporte, e a tela de Ranking tem o ranking de cada esporte, com os jogos de torneio, de liga e de dia de jogo publicado. Os números do perfil e de "Meu desempenho" ainda são os de pickleball.')),
       ],
     },
     {
@@ -1657,7 +1657,7 @@ const ATLETA = {
         p(tk('ENCONTRAR JOGADORES — escolha o esporte no topo da tela. Nos outros esportes aparece quem marcou o esporte no perfil, com o nível declarado nele, e "Nível parecido" mostra quem está a até um nível do seu.')),
         link('/dia-de-jogo', tk('Ver dias de jogo')),
         link('/encontrar-jogadores', tk('Encontrar jogadores')),
-        warn(tk('Por enquanto, só os dias de jogo de pickleball vão para o ranking da plataforma, o DUPR e o controle de linhas. Nos outros esportes vale o ranking do dia.')),
+        warn(tk('Quem organiza pode publicar o dia de outro esporte no ranking daquele esporte, separado do pickleball (tela de Ranking, escolhendo o esporte). DUPR e controle de linhas seguem só no pickleball.')),
       ],
     },
     {

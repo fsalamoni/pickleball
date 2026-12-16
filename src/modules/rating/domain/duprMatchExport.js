@@ -232,6 +232,7 @@ export function normalizeExportMatches({
 
   // 2) Espelho do ranking: dias de jogo, eventos de clube e confrontos de equipe.
   clubEventMatches.forEach((m, idx) => {
+    if (!isDefaultSport(m)) return; // o DUPR é só do pickleball (docs/62 §5M)
     if (m.winner_side !== 'a' && m.winner_side !== 'b') return;
     const aUids = (Array.isArray(m.side_a_ids) ? m.side_a_ids : []).filter(Boolean);
     const bUids = (Array.isArray(m.side_b_ids) ? m.side_b_ids : []).filter(Boolean);

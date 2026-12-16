@@ -157,6 +157,7 @@ export async function listFinishedEngineMatches() {
 
   // Dias de jogo (clube e atleta): `side_a_ids`/`side_b_ids` já são uids.
   clubEventGames.forEach((g) => {
+    if (!isDefaultSport(g)) return; // dia de jogo de outro esporte (docs/62 §5M)
     if (g.winner_side !== 'a' && g.winner_side !== 'b') return;
     const a = Array.isArray(g.side_a_ids) ? g.side_a_ids.filter(Boolean) : [];
     const b = Array.isArray(g.side_b_ids) ? g.side_b_ids.filter(Boolean) : [];

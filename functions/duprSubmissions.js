@@ -150,6 +150,9 @@ function buildCandidates({ tournamentMatches = [], clubEventMatches = [], regByI
     });
   });
   clubEventMatches.forEach((m) => {
+    // Dia de jogo de OUTRO esporte (o espelho leva a cópia): o DUPR é só do
+    // pickleball (docs/62 §5M).
+    if (m.sport) return;
     if (m.winner_side !== 'a' && m.winner_side !== 'b') return;
     const a = Array.isArray(m.side_a_ids) ? m.side_a_ids : [];
     const b = Array.isArray(m.side_b_ids) ? m.side_b_ids : [];

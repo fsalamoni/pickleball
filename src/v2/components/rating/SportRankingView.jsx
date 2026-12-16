@@ -47,7 +47,7 @@ export default function SportRankingView({ sport }) {
     <>
       <V2PageIntro
         title={t('Ranking de {esporte}', { esporte: nome })}
-        subtitle={t('Rating calculado só com os jogos de {esporte}: torneios e ligas.', { esporte: nome })}
+        subtitle={t('Rating calculado só com os jogos de {esporte}: torneios, ligas e dias de jogo publicados.', { esporte: nome })}
       />
 
       <V2Surface className="mb-8">
@@ -60,7 +60,7 @@ export default function SportRankingView({ sport }) {
           <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-6 text-gray-600">
             <li>{t('É a mesma conta do ranking nacional (estilo Elo), feita só com os jogos deste esporte: nada do pickleball nem de outro esporte entra aqui.')}</li>
             <li>{t('Todo mundo começa com a mesma pontuação; a cada jogo, quem vence ganha pontos e quem perde cede, conforme a força do adversário.')}</li>
-            <li>{t('Entram os jogos com placar de torneios públicos e de ligas, em que todos os atletas têm conta.')}</li>
+            <li>{t('Entram os jogos com placar de torneios públicos, de ligas e de dias de jogo publicados, em que todos os atletas têm conta.')}</li>
             <li>{t('O saldo conta games nos esportes de games e sets, e pontos nos outros.')}</li>
             <li>{t('É um rating próprio da plataforma, não um ranking oficial de federação.')}</li>
           </ul>

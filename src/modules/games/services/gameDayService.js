@@ -1953,9 +1953,8 @@ async function applyGameDayMirror(gameDay, actor) {
  */
 export async function publishGameDayToRanking(gameDay, actor) {
   if (!gameDay?.id) throw new Error(t('Dia de jogo inválido.'));
-  // O ranking e o rating da plataforma são de pickleball: os esportes nunca
-  // se misturam (docs/62 §1). O ranking do DIA segue valendo em todo esporte.
-  if (!isDefaultSport(gameDay)) throw new Error(t('Por enquanto, só os dias de jogo de pickleball vão para o ranking da plataforma.'));
+  // Dia de outro esporte vai para o ranking DELE: o espelho leva a cópia do
+  // esporte, e as somas de pickleball o pulam (docs/62 §5M).
   const { result } = await applyGameDayMirror(gameDay, actor);
 
   await updateDoc(doc(db, COL, gameDay.id), {
@@ -2121,6 +2120,8 @@ export async function listPublishedGameDayGamesFor(uid) {
 
   const out = [];
   mirrorDocs.forEach((m) => {
+    // Perfil e "Meu desempenho" ainda são de pickleball (docs/62 §5M).
+    if (!isDefaultSport(m)) return;
     const g = mirrorGameToMyGame(uid, m, nameByUid);
     if (g) out.push(g);
   });

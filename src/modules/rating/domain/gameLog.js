@@ -76,6 +76,7 @@ export function normalizeFinishedGames({ tournamentMatches = [], clubEventMatche
 
   // 4b) Jogos de dia de jogo — uids já são dos próprios atletas.
   clubEventMatches.forEach((m) => {
+    if (m.sport) return; // dia de jogo de outro esporte (docs/62 §5M)
     if (m.winner_side !== 'a' && m.winner_side !== 'b') return;
     const sideA = Array.isArray(m.side_a_ids) ? m.side_a_ids : [];
     const sideB = Array.isArray(m.side_b_ids) ? m.side_b_ids : [];

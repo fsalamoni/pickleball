@@ -1031,6 +1031,10 @@ Mesmo schema de `tournament_matches` + campos extras:
   `set_scores?: [{a,b}]` com o placar de cada set (a exportação ao DUPR manda
   um jogo por set). Um set só: tudo como antes, sem `set_scores`.
 - `kind: 'singles'|'doubles'`, `result_recorded_at`.
+- `sport?` (2026-12-16): cópia do esporte do dia de jogo quando não é
+  pickleball (pickleball não grava nada). O jogo com `sport` entra só no
+  ranking do esporte dele (`sport_rankings`) e fica fora do ranking/rating de
+  pickleball, do ranking do clube e do DUPR (`docs/62-MULTI-ESPORTES.md` §5M).
 
 O **Dia de jogo do atleta** (`game_days`, sempre ligado) reaproveita
 esta MESMA coleção: `source='athlete_game_day'`, `event_id = game_day_id`,

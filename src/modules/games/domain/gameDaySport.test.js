@@ -6,7 +6,7 @@
  *  2. o dia da arena é do esporte que as quadras recebem, e quadra de esportes
  *     diferentes no mesmo dia é recusada dizendo qual;
  *  3. o "Jogar" carrega o esporte de cada item e filtra por ele;
- *  4. o ranking da plataforma segue só do pickleball, e o dia diz isso.
+ *  4. o dia de outro esporte é publicado no ranking dele (etapa 7).
  */
 import { describe, it, expect } from 'vitest';
 import { SPORT, sportField, sportPatch, isDefaultSport, sportOf } from '@/core/domain/sports';
@@ -150,12 +150,12 @@ describe('o "Jogar" por esporte', () => {
   });
 });
 
-describe('ranking da plataforma: só o pickleball, por enquanto', () => {
+describe('ranking da plataforma: cada esporte no seu (docs/62 §5M)', () => {
   const linha = (gd) => describeGameDayRules(gd).rows.find((r) => r.key === 'ranking');
   const dia = (over) => ({ id: 'g', title: 'Racha', format: GAME_DAY_FORMAT.AMERICANO, ...over });
 
-  it('o dia de outro esporte diz que fica só no ranking do dia', () => {
-    expect(linha(dia({ sport: BT })).value).toBe('Só o ranking do dia');
+  it('o dia de outro esporte também é publicado, no ranking dele', () => {
+    expect(linha(dia({ sport: BT })).value).toBe('Só depois de publicado');
     expect(linha(dia()).value).toBe('Só depois de publicado');
     expect(sportOf(dia())).toBe(SPORT.PICKLEBALL);
   });
