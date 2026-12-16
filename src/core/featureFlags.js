@@ -178,6 +178,16 @@ export const FEATURE_FLAG = Object.freeze({
   TOURNAMENT_PERSONAL_VIEW: 'tournament_personal_view',
 
   /**
+   * TORNEIO — explorador de modalidades (docs/63): na Visão geral do torneio,
+   * as modalidades viram uma lista com busca, filtros com contagem (categoria,
+   * faixa etária, nível, tipo, dia, situação, valor), agrupar e ordenar, faixa
+   * de cor por categoria e o selo "serve para você" pela régua da inscrição.
+   * Zero coleção, zero índice, zero regra; filtros no endereço e a escolha de
+   * agrupar/ordenar no navegador. Desligada, a tela volta aos cards de antes.
+   */
+  TOURNAMENT_MODALITY_FINDER: 'tournament_modality_finder',
+
+  /**
    * EXCEÇÕES DE FORMATO (docs/61): quando o número de inscritos não fecha o
    * formato, a organização escolhe uma exceção à regra, que aparece SEMPRE
    * com o aviso "Exceção à regra" e a descrição. Hoje: o Americano com jogo
@@ -726,6 +736,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.TOURNAMENT_PERSONAL_VIEW]: {
     label: tk('Torneio — Minha participação e Acompanhar'),
     description: tk('Dentro de cada torneio, quem está inscrito ganha a aba "Minha participação": todos os seus jogos, de todas as categorias, em ordem de dia e horário, com fase, quadra, placar, colocação e o próximo confronto possível na chave. A aba "Acompanhar" mostra o mesmo para outros inscritos escolhidos na lista do torneio. Só usa o que o quadro do torneio já mostra; nada é gravado. Desligada, as duas abas somem.'),
+  },
+  [FEATURE_FLAG.TOURNAMENT_MODALITY_FINDER]: {
+    label: tk('Torneio — achar modalidades'),
+    description: tk('Na Visão geral do torneio, as modalidades viram uma lista com busca, filtros, cor por categoria e o selo "serve para você" (a régua da inscrição). Nada é gravado. Desligada, voltam os cards de antes.'),
   },
   [FEATURE_FLAG.FORMAT_PLANNER]: {
     label: tk('Evento — sugerir modalidades'),
