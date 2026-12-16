@@ -56,9 +56,9 @@ describe('aba da gestão do torneio no endereço', () => {
     expect(local.search).toBe('?secao=inscricoes');
   });
 
-  it('valor desconhecido cai na aba padrão', () => {
+  it('valor desconhecido cai na aba padrão (o Painel)', () => {
     montar('/torneios/t1/gerenciar?secao=nada');
-    expect(el.textContent).toContain('aba-geral');
+    expect(el.textContent).toContain('aba-resumo');
   });
 
   it('dentro do evento não mexe no `?aba=` da página', () => {

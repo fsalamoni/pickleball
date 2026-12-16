@@ -212,6 +212,10 @@ pickleball/ (raiz do repositório)
 │   │                                     `tournament_bag`): valor por modalidade ou
 │   │                                     por número de inscrições, Pix/link, aba
 │   │                                     Financeiro = o financeiro dos eventos
+│   ├── 65-TORNEIO-PAINEL-E-EVENTO.md 📊 ⭐ o Painel do torneio (1ª aba da gestão,
+│   │                                     `?secao=resumo`, zero banco) e a frente
+│   │                                     "evento para todos / torneio com
+│   │                                     ferramentas de evento", parte a parte
 │   ├── 26-TORNEIO-FORMATOS-E-REGRAS.md ⭐ grupos, classificação, chaves e o
 │   │                                     controle total do admin do torneio
 │   ├── 20-SEGURANCA-E-PRIVACIDADE/ 🔴 ⭐ PRIORIDADE MÁXIMA — segurança, LGPD,
