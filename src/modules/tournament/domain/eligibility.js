@@ -145,7 +145,10 @@ export function evaluatePlayerEligibility(modality, profile) {
   const warnings = [];
 
   if (modality.age_category && modality.age_category !== AGE_CATEGORY.OPEN) {
-    const age = profile?.birth_date ? calculateAge(profile.birth_date) : null;
+    // Sem data de nascimento, vale a idade já calculada do perfil PÚBLICO
+    // (`athlete_profiles.age`): é o que o explorador tem de outra pessoa.
+    const age = profile?.birth_date ? calculateAge(profile.birth_date)
+      : (Number.isFinite(profile?.age) ? profile.age : null);
     const issue = ageIssue(modality.age_category, age);
     if (issue) errors.push(issue);
   }
