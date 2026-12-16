@@ -16,6 +16,7 @@ import TiebreakCriteriaList from './TiebreakCriteriaList';
 import StageExplanation from '@/modules/tournament/components/StageExplanation';
 import { V2Badge } from '@/v2/ui/primitives';
 import { t } from '@/core/i18n';
+import { CompetitionText } from '@/v2/components/competition/CompetitionText';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 
 function formatBRL(cents) {
@@ -171,7 +172,7 @@ export default function V2ModalityInfoContent({ modality, tournament, registrati
       {modality.notes && (
         <section className="space-y-1">
           <h4 className="font-display font-bold text-ink">{t('Observações do organizador')}</h4>
-          <p className="whitespace-pre-line">{modality.notes}</p>
+          <CompetitionText text={modality.notes} />
         </section>
       )}
     </div>

@@ -35,7 +35,7 @@ export default function FederationResultButton({ tournament, modality, className
   const fed = useFederation(st.approved ? st.federationId : null);
   const mesmoEsporte = fed.data ? sportOf(fed.data) === sportOf(modality) : isDefaultSport(modality);
   if (!st.approved || !mesmoEsporte) return null;
-  // Faixa etária própria do torneio é exceção à regra: não existe no ranking oficial (docs/26 §20.3).
+  // Faixa etária própria do torneio é exceção à regra: não existe no ranking oficial (docs/26 §21.3).
   if (!ageCountsForFederation(modality)) {
     return (
       <div className={`rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 ${className || ''}`} role="status">

@@ -20,9 +20,10 @@ import { isDefaultSport, sportField } from '@/core/domain/sports';
 import { useNewSportChoice } from '@/core/lib/useActiveSport';
 import { SportPicker } from '@/v2/components/sports/SportChips';
 import {
-  V2BackLink, V2Badge, V2Button, V2Field, V2Input, V2Page, V2SectionHeader, V2Select, V2Surface, V2Textarea, V2Toggle,
+  V2BackLink, V2Badge, V2Button, V2Field, V2Input, V2Page, V2SectionHeader, V2Select, V2Surface, V2Toggle,
 } from '@/v2/ui/primitives';
 import { CompetitionCreateHero } from '@/v2/components/competition/CompetitionHero';
+import { CompetitionTextField } from '@/v2/components/competition/CompetitionText';
 import { CompetitionStepper, CompetitionWizardFooter } from '@/v2/components/competition/CompetitionNav';
 import { SEASON_CADENCE_LABELS } from '@/modules/leagues/domain/leagueSeason';
 import { useMyClubs } from '@/modules/clubs/hooks/useClubs';
@@ -328,8 +329,8 @@ function Criar() {
             <V2Field label={t('Nome da liga')} htmlFor="liga-nome" required>
               <V2Input id="liga-nome" value={dados.name} maxLength={100} onChange={(e) => setDados({ ...dados, name: e.target.value })} placeholder={t('Ex.: Liga de Duplas do Verão')} />
             </V2Field>
-            <V2Field label={t('Descrição')} htmlFor="liga-desc">
-              <V2Textarea id="liga-desc" value={dados.description} maxLength={2000} onChange={(e) => setDados({ ...dados, description: e.target.value })} placeholder={t('Regras da casa, premiação, onde jogar…')} />
+            <V2Field label={t('Descrição')} htmlFor="liga-desc" hint={t('Use a barra para títulos, negrito, listas e tabelas. Enter quebra a linha; uma linha em branco começa outro parágrafo.')}>
+              <CompetitionTextField id="liga-desc" value={dados.description} onChange={(v) => setDados((x) => ({ ...x, description: v }))} placeholder={t('Regras da casa, premiação, onde jogar…')} />
             </V2Field>
             <div className="grid gap-4 sm:grid-cols-[1fr,140px]">
               <V2Field label={t('Cidade')} htmlFor="liga-cidade"><V2Input id="liga-cidade" value={dados.city} maxLength={80} onChange={(e) => setDados({ ...dados, city: e.target.value })} /></V2Field>

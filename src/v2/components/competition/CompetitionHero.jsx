@@ -15,7 +15,9 @@ import React from 'react';
 import { MapPin, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react';
 import { t } from '@/core/i18n';
 import { cn } from '@/core/lib/utils';
+import { Link } from 'react-router-dom';
 import { HERO_TITLE, V2Badge } from '@/v2/ui/primitives';
+import { textSummary } from '@/core/domain/richText';
 
 export const HERO_CHIP = 'rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs font-bold text-white';
 export const HERO_CHIP_ACID = 'rounded-full bg-acid px-3 py-1 text-xs font-bold text-ink';
@@ -44,13 +46,14 @@ export function HeroFact({ icon: Icon, label, value }) {
  *   icon: React.ComponentType<any>,
  *   title: React.ReactNode,
  *   description?: React.ReactNode,
+ *   moreTo?: string,
  *   chips?: React.ReactNode,
  *   facts?: Array<{ icon: React.ComponentType<any>, label: string, value: React.ReactNode }>,
  *   note?: React.ReactNode,
  *   actions?: React.ReactNode,
  * }} props
  */
-export function CompetitionHero({ icon: Icon, title, description, chips, facts = [], note, actions }) {
+export function CompetitionHero({ icon: Icon, title, description, moreTo, chips, facts = [], note, actions }) {
   return (
     <div className="relative overflow-hidden rounded-4xl bg-mesh p-6 shadow-organic sm:p-8">
       <div className="absolute -right-10 -top-10 h-64 w-64 rounded-full bg-acid opacity-20 blur-[80px]" />
@@ -59,7 +62,12 @@ export function CompetitionHero({ icon: Icon, title, description, chips, facts =
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-white backdrop-blur-sm"><Icon className="h-6 w-6" aria-hidden="true" /></div>
           <div className="min-w-0 flex-1">
             <h1 className={HERO_TITLE}>{title}</h1>
-            {description && <p className="mt-2 max-w-2xl text-sm leading-7 text-gray-300">{description}</p>}
+            {description && <p className="mt-2 max-w-2xl whitespace-pre-line break-words text-sm leading-7 text-gray-300">{description}</p>}
+            {moreTo && (
+              <Link to={moreTo} className="mt-2 inline-flex min-h-9 items-center text-sm font-semibold text-acid underline underline-offset-4 hover:no-underline coarse:min-h-11">
+                {t('Ler a descrição completa')}
+              </Link>
+            )}
           </div>
         </div>
 
@@ -112,7 +120,7 @@ export function CompetitionCreateHero({ eyebrow, title, description, children, p
         <div className="mt-6 rounded-3xl border border-white/10 bg-white/5 p-5 backdrop-blur-lg">
           <div className="text-2xs font-bold uppercase tracking-widest text-acid">{t('Prévia do evento')}</div>
           <div className="mt-2 font-display text-2xl font-bold text-white">{preview.name}</div>
-          <p className="mt-2 text-sm leading-6 text-gray-300">{preview.description}</p>
+          <p className="mt-2 whitespace-pre-line break-words text-sm leading-6 text-gray-300">{textSummary(preview.description).summary}</p>
           <div className="mt-4 flex items-center gap-2 text-sm text-gray-300"><MapPin className="h-4 w-4 text-acid" aria-hidden="true" /> {preview.location}</div>
           <div className="mt-4 grid grid-cols-2 gap-2">
             {preview.facts.map((f) => <PreviewFact key={f.label} {...f} />)}

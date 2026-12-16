@@ -13,9 +13,10 @@ import {
   TOURNAMENT_VISIBILITY_LABELS,
 } from '@/modules/tournament/domain/constants';
 import {
-  V2Button, V2Field, V2Input, V2SectionHeader, V2Select, V2Surface, V2Textarea, V2BackLink, V2Page,
+  V2Button, V2Field, V2Input, V2SectionHeader, V2Select, V2Surface, V2BackLink, V2Page,
 } from '@/v2/ui/primitives';
 import { CompetitionCreateHero } from '@/v2/components/competition/CompetitionHero';
+import { CompetitionTextField } from '@/v2/components/competition/CompetitionText';
 import { CompetitionStepper, CompetitionWizardFooter } from '@/v2/components/competition/CompetitionNav';
 import { useRoleConsent } from '@/v2/components/legal/useRoleConsent';
 import V2TutorialLauncher from '@/v2/components/tutorial/V2TutorialLauncher';
@@ -103,7 +104,7 @@ export default function V2CreateTournament() {
         scoring: { ruleset: form.ruleset, win_by_two: true },
         arena_id: form.arena_id || null,
         ...(clubChoice || {}),
-        // Torneio novo conta a idade no ano (31/12, USA Pickleball); a aba Geral troca (docs/26 §20).
+        // Torneio novo conta a idade no ano (31/12, USA Pickleball); a aba Geral troca (docs/26 §21).
         ...(listsOn ? { age_ref: AGE_REF.DEC31 } : {}),
       };
       const id = await createMutation.mutateAsync(payload);
@@ -186,8 +187,8 @@ export default function V2CreateTournament() {
                 <V2Input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder={t('Ex.: Open de Pickleball de Floripa')} />
               </V2Field>
             </div>
-            <V2Field label={t('Descrição')}>
-              <V2Textarea value={form.description} onChange={(e) => set('description', e.target.value)} placeholder={t('Apresentação do torneio e o que o atleta deve esperar.')} />
+            <V2Field label={t('Descrição')} htmlFor="torneio-descricao" hint={t('Use a barra para títulos, negrito, listas e tabelas. Enter quebra a linha; uma linha em branco começa outro parágrafo.')}>
+              <CompetitionTextField id="torneio-descricao" value={form.description} onChange={(v) => set('description', v)} placeholder={t('Apresentação do torneio e o que o atleta deve esperar.')} />
             </V2Field>
             <div className="grid gap-4 sm:grid-cols-[1fr,120px]">
               <V2Field label={t('Cidade')}><V2Input value={form.city} onChange={(e) => set('city', e.target.value)} /></V2Field>

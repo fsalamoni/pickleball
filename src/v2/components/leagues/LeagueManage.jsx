@@ -15,6 +15,7 @@ import {
 } from '@/v2/ui/primitives';
 import { V2SectionNav } from '@/v2/ui/V2SectionNav';
 import { CompetitionAdminHub } from '@/v2/components/competition/CompetitionHero';
+import { CompetitionTextField } from '@/v2/components/competition/CompetitionText';
 import PersonPicker from '@/v2/components/people/PersonPicker';
 import { useAllAthletes } from '@/modules/athletes/hooks/useAthletes';
 import { useLeagueAction } from '@/modules/leagues/hooks/useLeagues';
@@ -146,7 +147,9 @@ function Dados({ league }) {
   return (
     <V2Surface className="space-y-4">
       <V2Field label={t('Nome da liga')} htmlFor="g-nome" required><V2Input id="g-nome" value={f.name} maxLength={100} onChange={(e) => set({ name: e.target.value })} /></V2Field>
-      <V2Field label={t('Descrição')} htmlFor="g-desc"><V2Textarea id="g-desc" value={f.description} maxLength={2000} onChange={(e) => set({ description: e.target.value })} /></V2Field>
+      <V2Field label={t('Descrição')} htmlFor="g-desc" hint={t('Use a barra para títulos, negrito, listas e tabelas. Enter quebra a linha; uma linha em branco começa outro parágrafo.')}>
+        <CompetitionTextField id="g-desc" value={f.description} onChange={(v) => set({ description: v })} />
+      </V2Field>
       <div className="grid gap-4 sm:grid-cols-[1fr,140px]">
         <V2Field label={t('Cidade')} htmlFor="g-cidade"><V2Input id="g-cidade" value={f.city} maxLength={80} onChange={(e) => set({ city: e.target.value })} /></V2Field>
         <V2Field label={t('UF')} htmlFor="g-uf"><V2Select id="g-uf" value={f.state} onChange={(e) => set({ state: e.target.value })} options={[{ value: '', label: '—' }, ...BR_UFS.map((u) => ({ value: u, label: u }))]} /></V2Field>

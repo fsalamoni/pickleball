@@ -323,7 +323,7 @@ pontos no ranking.
   do fim do torneio), `status: 'sent'`. Categoria com faixa etária PRÓPRIA do
   torneio (`age_category: 'custom'`) é exceção à regra e não vai: a tela
   mostra o aviso, `sendFederationResult` recusa e o servidor não lança
-  pontos (`faixaPropria`; `docs/26` §20.3). Só o organizador (`isTournamentAdmin`)
+  pontos (`faixaPropria`; `docs/26` §21.3). Só o organizador (`isTournamentAdmin`)
   de torneio com a chancela daquela federação aprovada (`fedSanctionedBy`);
   reenviar sobrescreve. A equipe `competitions` **recusa** (motivo) ou
   **readmite** (`reviewFederationResult`), só em `status`/`review`.

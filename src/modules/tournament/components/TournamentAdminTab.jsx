@@ -70,6 +70,7 @@ import { t, tk } from '@/core/i18n';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { AGE_REF, AGE_REF_HINTS, AGE_REF_LABELS, ageRefOf, isOpenAge, normalizeAgeRef } from '@/modules/tournament/domain/tournamentLists';
+import { CompetitionTextField } from '@/v2/components/competition/CompetitionText';
 
 function buildFormState(tournament) {
   return {
@@ -97,7 +98,7 @@ function buildFormState(tournament) {
     // aqui (torneio antigo): nada é gravado até o organizador mexer, para que
     // salvar o nome não troque, de tabela, a ordem que as fases já usavam.
     tiebreak_order: hasTournamentTiebreak(tournament) ? tournament.tiebreak_order : null,
-    // Como a idade é contada nas faixas etárias (docs/26 §20). Ausente = na inscrição.
+    // Como a idade é contada nas faixas etárias (docs/26 §21). Ausente = na inscrição.
     age_ref: ageRefOf(tournament),
   };
 }
@@ -399,12 +400,9 @@ export default function TournamentAdminTab({ tournament }) {
                   <Input value={form.name} onChange={(e) => set('name', e.target.value)} className="mt-2" />
                 </div>
                 <div className="md:col-span-2">
-                  <Label>{t('Descrição')}</Label>
-                  <textarea
-                    className="mt-2 flex min-h-28 w-full rounded-[1rem] border border-input bg-background px-3 py-3 text-sm"
-                    value={form.description}
-                    onChange={(e) => set('description', e.target.value)}
-                  />
+                  <Label htmlFor="torneio-descricao">{t('Descrição')}</Label>
+                  <p className="mt-1 text-xs text-gray-500">{t('Use a barra para títulos, negrito, listas e tabelas. Enter quebra a linha; uma linha em branco começa outro parágrafo.')}</p>
+                  <CompetitionTextField id="torneio-descricao" className="mt-2" value={form.description} onChange={(v) => set('description', v)} />
                 </div>
                 <div>
                   <Label>{t('Cidade')}</Label>

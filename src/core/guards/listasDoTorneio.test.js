@@ -1,5 +1,5 @@
 /**
- * 🐞 A FAIXA ETÁRIA TEM UMA FONTE SÓ (docs/26 §20).
+ * 🐞 A FAIXA ETÁRIA TEM UMA FONTE SÓ (docs/26 §21).
  *
  * Desde as listas do torneio, a faixa de uma modalidade pode ser uma linha
  * PRÓPRIA do torneio (`age_category: 'custom'` + `age_label`/`age_min`/

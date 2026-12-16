@@ -163,7 +163,7 @@ Registro auditável de aceites legais (LGPD).
 ## Torneios
 
 ### `tournaments/{id}`
-- `name`, `description`, `owner_id`, `status`
+- `name`, `description` (Markdown, até 5.000 na tela; texto antigo sem marcação segue valendo — docs/26 §20), `owner_id`, `status`
   (`draft | published | registrations_open | registrations_closed | in_progress | finished | cancelled`;
   `draft` só a equipe do torneio lê, `published` = visível com as inscrições ainda por abrir — `docs/56`),
 - `visibility`: `'public' | 'private'`, `invite_code` (ingresso por código),
@@ -192,7 +192,7 @@ Registro auditável de aceites legais (LGPD).
 - **Como a idade é contada** (2026-12-16, opcional): `age_ref` — `today`
   (idade na inscrição; ausente vale isto) ou `dec31` (idade em 31/12 do ano
   do torneio). Vale para todas as modalidades com faixa etária; lido por
-  `ageReferenceDate` (`domain/tournamentLists.js`). Ver `docs/26` §20.
+  `ageReferenceDate` (`domain/tournamentLists.js`). Ver `docs/26` §21.
 
 ### `tournament_modalities/{id}`
 Modalidade dentro de um torneio: `tournament_id`, formato
@@ -213,7 +213,7 @@ depois de inscritos ou jogos, e a modalidade de outro esporte não tem
 `age_category`: id do catálogo de faixas etárias (`AGE_BRACKETS`, ausente =
 `open`) ou `custom` — a linha própria do torneio, com a fotografia opcional
 `age_label` (≤ 40), `age_min`/`age_max` (inteiros 0–120, `null` = sem limite);
-ler só por `ageCategoryOf` (`docs/26` §20).
+ler só por `ageCategoryOf` (`docs/26` §21).
 
 #### `stages[]` — a configuração de cada fase
 
@@ -333,7 +333,7 @@ Leitura de quem tem conta, **escrita só pela função `leagues`**; zero índice
 Ver `docs/57-LIGAS.md` §4.
 
 ### `leagues/{id}`
-`name`, `description`, `city`, `state`, `location`, `format`, `entry_type`,
+`name`, `description` (Markdown, até 5.000 — o servidor corta), `city`, `state`, `location`, `format`, `entry_type`,
 `organizer {type, id, name}`, `status` (`draft`|`open`|`running`|`finished`|`cancelled`),
 `season {cadence, start_date, dates[], time, round_window_days, legs, skip_dates[]}`,
 `standings {mode, win, loss, wo_loss, tiebreak_order[]}`, `visibility` (`public`|`unlisted`),

@@ -139,7 +139,7 @@ function levelWarning(modality, profile) {
  *
  * @param {object} modality
  * @param {object} profile - userProfile (precisa ter birth_date, competition_gender, leveling_level quando aplicável)
- * @param {{ tournament?: object }} [opts] - o torneio decide em que data a idade é contada (docs/26 §20)
+ * @param {{ tournament?: object }} [opts] - o torneio decide em que data a idade é contada (docs/26 §21)
  */
 export function evaluatePlayerEligibility(modality, profile, { tournament = null } = {}) {
   const errors = [];

@@ -98,3 +98,10 @@ de gestão, cartões da lista e da criação saem de `src/v2/components/competit
     nível declarado no esporte (`playerFromProfile`), nunca o de pickleball;
     equipes e DUPR são recusados; e a liga fica fora do ranking e dos números
     do atleta nos dois lados (`isLeagueRankingEligible`, `leagueGamesOfPlayer`).
+
+## Descrição formatada (docs/26 §20)
+
+A descrição da liga é Markdown (até 5.000, o servidor corta em
+`functions/leagues.js`), escrita por `CompetitionTextField` e lida por
+`CompetitionText` no bloco "Sobre a liga" (`#liga-sobre`); a capa mostra o
+resumo de `textSummary`. Texto antigo segue valendo, com as quebras de linha.

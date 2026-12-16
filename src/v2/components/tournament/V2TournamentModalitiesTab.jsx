@@ -55,6 +55,7 @@ import { isDefaultSport, isSport, sportOf } from '@/core/domain/sports';
 import { useSports } from '@/core/lib/useSports';
 import { useNewSportChoice } from '@/core/lib/useActiveSport';
 import { SportBadges, SportPicker } from '@/v2/components/sports/SportChips';
+import { CompetitionTextField, MODALITY_NOTES_MAX } from '@/v2/components/competition/CompetitionText';
 
 const TournamentPlannerDialog = lazy(() => import('@/v2/components/planner/TournamentPlannerDialog'));
 
@@ -106,7 +107,7 @@ function buildFormState(modality) {
     skill_level: modality.skill_level || SKILL_LEVEL.INTERMEDIATE,
     gender_category: modality.gender_category || GENDER_CATEGORY.OPEN,
     age_category: modality.age_category || AGE_CATEGORY.OPEN,
-    // A fotografia da linha própria da faixa (docs/26 §20) segue junto: salvar não a perde.
+    // A fotografia da linha própria da faixa (docs/26 §21) segue junto: salvar não a perde.
     age_label: modality.age_label || '',
     age_min: modality.age_min ?? null,
     age_max: modality.age_max ?? null,
@@ -589,8 +590,8 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
         </V2Surface>
 
         <V2Surface className="p-5 sm:p-6">
-          <div className="flex items-center gap-2 mb-4 text-ink font-bold"><BookOpen className="h-4 w-4" /> {t('Instruções (Opcional)')}</div>
-          <textarea value={form.notes} onChange={(e) => set('notes', e.target.value)} rows={2} maxLength={500} placeholder={t('Recomendações visíveis para os atletas na aba Informações desta modalidade.')} className="w-full resize-y rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30" />
+          <label htmlFor="modalidade-observacoes" className="flex items-center gap-2 mb-4 text-ink font-bold"><BookOpen className="h-4 w-4" /> {t('Instruções (Opcional)')}</label>
+          <CompetitionTextField id="modalidade-observacoes" rows={4} maxLength={MODALITY_NOTES_MAX} value={form.notes} onChange={(v) => set('notes', v)} placeholder={t('Recomendações visíveis para os atletas na aba Informações desta modalidade.')} />
         </V2Surface>
 
         <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
