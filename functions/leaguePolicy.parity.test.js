@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { AUTO_CONFIRM_HOURS, LEAGUE_FORMAT_META, LEAGUE_STATUS_NEXT, leagueDuprBucket, resultRules } from '@/modules/leagues/domain/leagueFormats.js';
 import { LEAGUE_FLAG_BY_ORGANIZER } from '@/modules/leagues/domain/leagueAccess.js';
 import { normalizeSeason, roundsFor } from '@/modules/leagues/domain/leagueSeason.js';
-import { normalizeDivisionRule, divisionEligibility, teamCompositionError, DIVISION_GENDER } from '@/modules/leagues/domain/leagueDivisions.js';
+import { normalizeDivisionRule, divisionEligibility, teamCompositionError, DIVISION_GENDER, divisionRuleKinds, MAX_RULE_LEVELS } from '@/modules/leagues/domain/leagueDivisions.js';
 import { validateResult, MAX_GAMES } from '@/modules/leagues/domain/leagueResults.js';
 import { LEVEL_BRACKETS, LEVEL_BRACKET_RANGE, isOfficialBracket } from '@/core/domain/levelBrackets.js';
 import { TIEBREAK_CRITERIA, normalizeTiebreakOrder } from '@/core/domain/tiebreak.js';
@@ -83,8 +83,17 @@ describe('paridade das ligas', () => {
       { rule: { kind: 'bracket', bracket: '3.500-3.999' } }, { rule: { kind: 'bracket', bracket: '4.500+', allow_unrated: false } },
       { rule: { kind: 'bracket', bracket: 'pro' } }, { rule: { kind: 'bracket', bracket: 'other', label: '  Liga B  ' } },
       { rule: { kind: 'bracket', bracket: '4.0' } },
+      // Liga de outro esporte (docs/62 §5L): os níveis declarados naquele esporte.
+      { rule: { kind: 'sport_level', levels: ['c4', 'c3', 'c3', 'X Y', 7] } },
+      { rule: { kind: 'sport_level', levels: ['c2'], allow_unrated: false } },
+      { rule: { kind: 'sport_level', levels: [] } },
     ];
+    expect(s.ruleKinds(true)).toEqual(divisionRuleKinds(true));
+    expect(s.ruleKinds(false)).toEqual(divisionRuleKinds(false));
+    expect(s.MAX_RULE_LEVELS).toBe(MAX_RULE_LEVELS);
     const elencos = [
+      [{ level: 'c3', gender: 'male' }, { level: null, gender: 'male' }],
+      [{ level: 'c2' }, { level: 'c1' }],
       [{ dupr: 3.6, gender: 'male' }, { dupr: 4.2, gender: 'female' }],
       [{ dupr: null, gender: 'female' }, { dupr: 3.9, gender: 'female' }],
       [{ dupr: 4.7 }, { dupr: 3 }, { dupr: 3 }, { dupr: null }],

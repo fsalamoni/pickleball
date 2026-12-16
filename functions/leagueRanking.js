@@ -30,7 +30,9 @@ const LEAGUE_FORA = Object.freeze({
   SEM_VENCEDOR: 'sem_vencedor',
 });
 
-const isLeagueRankingEligible = (lg) => Boolean(lg && LEAGUE_RANKING_STATUSES.includes(lg.status));
+// A liga de outro esporte (`sport` gravado, docs/62 §5L) não entra nas somas
+// do pickleball: ranking, rating e DUPR.
+const isLeagueRankingEligible = (lg) => Boolean(lg && !lg.sport && LEAGUE_RANKING_STATUSES.includes(lg.status));
 
 /**
  * O grupo do DUPR de cada formato — os do torneio: equipes são confrontos de
@@ -156,6 +158,7 @@ async function loadLeagueGames(db) {
   let lidos = 0;
   await Promise.all(ligas.docs.map(async (d) => {
     const lg = { id: d.id, ...d.data() };
+    if (!isLeagueRankingEligible(lg)) return;
     const [entries, matches, divisions] = await Promise.all([
       d.ref.collection('entries').get(),
       d.ref.collection('matches').where('status', '==', 'done').get(),

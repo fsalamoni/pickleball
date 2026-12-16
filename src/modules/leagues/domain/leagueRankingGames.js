@@ -13,6 +13,7 @@
  * Puro: recebe os documentos já lidos.
  */
 import { instanteEmMs } from '@/core/domain/instant.js';
+import { isDefaultSport } from '@/core/domain/sports';
 import { t } from '@/core/i18n';
 import { resultRules } from './leagueFormats.js';
 
@@ -33,7 +34,8 @@ export const LEAGUE_OUT_REASON = Object.freeze({
   NO_ACCOUNT: 'liga_sem_conta',
 });
 
-export const isLeagueRankingEligible = (lg) => Boolean(lg && LEAGUE_RANKING_STATUSES.includes(lg.status));
+// A liga de outro esporte (docs/62 §5L) não entra nas somas do pickleball.
+export const isLeagueRankingEligible = (lg) => Boolean(lg && isDefaultSport(lg) && LEAGUE_RANKING_STATUSES.includes(lg.status));
 
 const placar = (g) => ({ a: Math.trunc(Number(g && g.a) || 0), b: Math.trunc(Number(g && g.b) || 0) });
 
@@ -141,7 +143,9 @@ function placarDoLado(games, lado) {
  * @returns {Array<object>} jogos no formato de `games/domain/myGames.js`
  */
 export function leagueGamesOfPlayer(uid, league, entries, matches) {
-  if (!uid || !league) return [];
+  // Os números de outro esporte esperam a etapa 7 (docs/62): a liga dele
+  // segue na agenda, na Carreira e nos troféus, mas não aqui.
+  if (!uid || !league || !isDefaultSport(league)) return [];
   const entryById = new Map((entries || []).map((e) => [e.id, e]));
   const nomePorUid = new Map();
   (entries || []).forEach((e) => (e.players || []).forEach((p) => { if (p && p.uid) nomePorUid.set(p.uid, String(p.name || '').trim()); }));

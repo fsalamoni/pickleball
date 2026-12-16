@@ -208,7 +208,7 @@ function DivisionCard({ league, division, active, matches, uid, onRegister, onOp
             {minha && <V2Badge tone="green">{t('Você está inscrito')}</V2Badge>}
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
-            <V2Badge tone="neutral">{divisionSummary(division)}</V2Badge>
+            <V2Badge tone="neutral">{divisionSummary(division, league?.sport)}</V2Badge>
           </div>
         </div>
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-ink text-acid">

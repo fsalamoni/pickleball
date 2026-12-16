@@ -21,6 +21,8 @@ import LeaguesGate from '@/v2/components/leagues/LeaguesGate';
 import { formatMeta } from '@/modules/leagues/domain/leagueFormats';
 import { LEAGUE_ORGANIZER_LABELS } from '@/modules/leagues/domain/leagueAccess';
 import { LeagueStatusBadge, entryNoun, shortDate } from '@/v2/components/leagues/leagueUi';
+import { SportBadges } from '@/v2/components/sports/SportChips';
+import { sportOf } from '@/core/domain/sports';
 
 // Rolando primeiro, depois as abertas, depois o resto (o mais novo antes).
 const ORDEM = { running: 0, open: 1, draft: 2, finished: 3, cancelled: 4 };
@@ -157,6 +159,7 @@ function LeagueCard({ league, distancia = null }) {
       description={league.description}
       badges={(
         <>
+          <SportBadges sports={[sportOf(league)]} />
           {meta && <V2Badge tone="neutral"><Trophy className="h-3 w-3" aria-hidden="true" /> {t(meta.label)}</V2Badge>}
           {league.season?.start_date && <V2Badge tone="neutral"><CalendarDays className="h-3 w-3" aria-hidden="true" /> {t('Desde {data}', { data: shortDate(league.season.start_date) })}</V2Badge>}
           <V2Badge tone="neutral">

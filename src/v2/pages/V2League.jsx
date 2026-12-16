@@ -18,6 +18,7 @@ import {
 import { CompetitionHero, HERO_ACTION, HERO_ACTION_PRIMARY, HERO_CHIP, HeroAdminChip } from '@/v2/components/competition/CompetitionHero';
 import { CompetitionTabs } from '@/v2/components/competition/CompetitionNav';
 import { LEAGUE_ORGANIZER_LABELS } from '@/modules/leagues/domain/leagueAccess';
+import { isDefaultSport, sportLabel } from '@/core/domain/sports';
 import { LEAGUE_STATUS_LABELS, formatMeta } from '@/modules/leagues/domain/leagueFormats';
 import { SEASON_CADENCE_LABELS, normalizeSeason } from '@/modules/leagues/domain/leagueSeason';
 import LeaguesGate from '@/v2/components/leagues/LeaguesGate';
@@ -137,6 +138,8 @@ function Liga() {
         chips={(
           <>
             <span className={HERO_CHIP}>{t(LEAGUE_STATUS_LABELS[l.status] || l.status || '')}</span>
+            {/* O esporte gravado aparece sempre, mesmo com a flag dele desligada (docs/62). */}
+            {!isDefaultSport(l) && <span className={HERO_CHIP}>{sportLabel(l.sport)}</span>}
             {meta && <span className={HERO_CHIP}>{t(meta.label)}</span>}
             <span className={HERO_CHIP}>{l.visibility === 'unlisted' ? t('Só com o link') : t('Na lista de ligas')}</span>
             {gere && <HeroAdminChip />}

@@ -50,7 +50,7 @@ export default function LeagueStandings({ league, divisions, entries, matches })
     <div className="space-y-4">
       <DivisionChips divisions={divs} value={div?.id} onChange={setEscolhida} />
       <V2Surface className="overflow-hidden p-0">
-        {div && <p className="border-b border-gray-100 px-5 py-3 text-sm text-gray-500"><span className="font-bold text-ink">{div.name}</span> · {divisionSummary(div)}</p>}
+        {div && <p className="border-b border-gray-100 px-5 py-3 text-sm text-gray-500"><span className="font-bold text-ink">{div.name}</span> · {divisionSummary(div, league?.sport)}</p>}
         {!linhas.length ? (
           <V2EmptyState icon={Trophy} title={t('Ninguém nesta divisão ainda')} description={t('A tabela aparece com os primeiros inscritos.')} />
         ) : (

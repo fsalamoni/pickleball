@@ -17,12 +17,7 @@ import PersonPicker from '@/v2/components/people/PersonPicker';
 import { useLeagueAction } from '@/modules/leagues/hooks/useLeagues';
 import { formatMeta } from '@/modules/leagues/domain/leagueFormats';
 import { ELIGIBILITY_REASON_LABELS, divisionEligibility, teamCompositionError } from '@/modules/leagues/domain/leagueDivisions';
-import { divisionSummary, personUid } from './leagueUi';
-
-const perfilParaJogador = (p) => ({
-  dupr: Number(p?.dupr_rating) || null,
-  gender: p?.competition_gender || p?.gender || null,
-});
+import { divisionSummary, personUid, playerFromProfile } from './leagueUi';
 
 /** Quem pode se inscrever sozinho agora (inscrições abertas e liberadas ao atleta). */
 export const selfRegistrationOpen = (league) => league?.status === 'open' && league?.self_registration !== false;
@@ -47,7 +42,7 @@ export default function LeagueRegisterDialog({ league, divisions, entries, divis
     ativos.filter((e) => e.division_id === div?.id).forEach((e) => (e.player_uids || []).forEach((u) => m.set(u, t('Já está nesta divisão'))));
     return m;
   }, [ativos, div]);
-  const jogadores = [perfilParaJogador(profile), ...parceiro.slice(0, faltam).map(perfilParaJogador)];
+  const jogadores = [profile, ...parceiro.slice(0, faltam)].map((p) => playerFromProfile(p, league.sport));
   const completo = parceiro.length === faltam;
   const elig = div && completo ? divisionEligibility(div, jogadores) : null;
   const montagem = completo ? teamCompositionError(league.format, jogadores) : null;
@@ -91,7 +86,7 @@ export default function LeagueRegisterDialog({ league, divisions, entries, divis
               id="liga-insc-div"
               value={div?.id || ''}
               onChange={(e) => setDivisionId(e.target.value)}
-              options={divs.map((d) => ({ value: d.id, label: `${d.name} · ${divisionSummary(d)}` }))}
+              options={divs.map((d) => ({ value: d.id, label: `${d.name} · ${divisionSummary(d, league?.sport)}` }))}
             />
           </V2Field>
           {duplas && (

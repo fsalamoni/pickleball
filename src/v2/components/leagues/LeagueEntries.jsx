@@ -26,7 +26,7 @@ export default function LeagueEntries({ league, divisions, entries }) {
         const es = todos.filter((e) => e.division_id === d.id);
         return (
           <V2Surface key={d.id} className="space-y-3">
-            <V2SectionHeader eyebrow={`${es.filter((e) => e.status === 'active').length} ${entryNoun(league.format, true)}`} title={d.name} description={divisionSummary(d)} />
+            <V2SectionHeader eyebrow={`${es.filter((e) => e.status === 'active').length} ${entryNoun(league.format, true)}`} title={d.name} description={divisionSummary(d, league?.sport)} />
             {!es.length ? (
               <p className="text-sm text-gray-500">{t('Ninguém nesta divisão ainda.')}</p>
             ) : (

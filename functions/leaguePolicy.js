@@ -98,7 +98,12 @@ function normalizeSeason(raw = {}) {
 
 /* ------------------------------------------------------------- divisões -- */
 
-const RULES = ['open', 'bracket', 'dupr_range', 'dupr_sum'];
+const RULES = ['open', 'bracket', 'dupr_range', 'dupr_sum', 'sport_level'];
+
+/** As regras de cada liga: as de DUPR no pickleball, o nível do esporte nos outros (docs/62 §5L). */
+const ruleKinds = (otherSport) => (otherSport ? ['open', 'sport_level'] : ['open', 'bracket', 'dupr_range', 'dupr_sum']);
+const NIVEL = /^[a-z0-9_]{1,20}$/;
+const MAX_RULE_LEVELS = 20;
 
 /** A lista OFICIAL de faixas (cópia de `src/core/domain/levelBrackets.js`) e o intervalo das numéricas. */
 const LEVEL_BRACKETS = [
@@ -147,6 +152,11 @@ function normalizeDivisionRule(raw = {}) {
   if (kind === 'dupr_sum') {
     return { kind, cap: num(r.cap), individual_cap: num(r.individual_cap), unrated_value: num(r.unrated_value) || 3.0 };
   }
+  if (kind === 'sport_level') {
+    const levels = [...new Set((Array.isArray(r.levels) ? r.levels : []).filter((v) => typeof v === 'string' && NIVEL.test(v)))].slice(0, MAX_RULE_LEVELS);
+    if (!levels.length) return { kind: 'open' };
+    return { kind, levels, allow_unrated: r.allow_unrated !== false };
+  }
   return { kind };
 }
 
@@ -164,6 +174,13 @@ function divisionEligibility(division, players) {
   const genero = confereGenero(division && division.gender, lista);
   const resp = (reason, value = null, unrated = false) => ({ ok: !reason, reason, value, unrated });
   if (genero) return resp(genero);
+  if (rule.kind === 'sport_level') {
+    const niveis = lista.map((p) => (p && typeof p.level === 'string' && p.level ? p.level : null));
+    const semNivel = niveis.some((n) => n == null);
+    if (semNivel && !rule.allow_unrated) return resp('missing_level');
+    if (niveis.some((n) => n != null && !rule.levels.includes(n))) return resp('out_of_level', null, semNivel);
+    return resp(null, null, semNivel);
+  }
   const duprs = lista.map((p) => num(p && p.dupr));
   const semDupr = duprs.some((d) => d == null);
   const faixa = rule.kind === 'bracket' ? (BRACKET_RANGE[rule.bracket] || null) : null;
@@ -262,5 +279,5 @@ module.exports = {
   FORMATS, ORGANIZER_FLAG, STATUS_NEXT, canMoveStatus,
   isIsoDate, normalizeSeason, normalizeDivisionRule, divisionEligibility, validateResult, roundRobin,
   resultRules, teamCompositionError,
-  GENDERS, MAX_GAMES, LEVEL_BRACKETS, BRACKET_RANGE, TIEBREAK_KEYS, tiebreakOrder,
+  GENDERS, MAX_GAMES, ruleKinds, MAX_RULE_LEVELS, LEVEL_BRACKETS, BRACKET_RANGE, TIEBREAK_KEYS, tiebreakOrder,
 };

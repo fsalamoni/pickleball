@@ -534,3 +534,36 @@ antes dos desempates. Guarda de comportamento:
 - **Ajuda**: o artigo das ligas ganhou o item DESEMPATE (onde se troca a
   ordem e onde ela aparece).
 - Os nomes dos critérios do editor saem traduzidos em inglês e espanhol.
+
+## 16. Liga de outro esporte (2026-12-16)
+
+Etapa 6 dos esportes de raquete (`docs/62-MULTI-ESPORTES.md` §5L). A liga
+inteira é de um esporte, escolhido no passo "Formato" de "Criar liga"
+(`useNewSportChoice` + `SportPicker`, só com mais de um esporte liberado).
+
+- **Dado**: `leagues.sport` (opcional; pickleball não grava; só o servidor
+  grava, conferindo a flag `sport_<id>`; não muda depois de criada). A regra de
+  divisão ganha o tipo `sport_level` (`{ kind, levels: [ids do esporte],
+  allow_unrated }`, até 20 níveis) e o atleta inscrito guarda `level` (o nível
+  declarado em `users.sport_levels`, nunca o de pickleball) no lugar de
+  `dupr`.
+- **Régua**: `divisionRuleKinds(outroEsporte)` — em outro esporte só
+  `open` e `sport_level`; em pickleball as quatro de sempre e nunca
+  `sport_level`. Cópia em `functions/leaguePolicy.js` (`ruleKinds`), com
+  paridade. Fora da faixa é `out_of_level`, sem nível é `missing_level` (a não
+  ser com `allow_unrated`); a organização inscreve fora da regra como sempre
+  (`override`).
+- **Recusado pelo servidor** numa liga de outro esporte: o formato de equipes
+  (MiLP), as regras de DUPR e `dupr_submit` (apagado na criação e na edição).
+- **Ranking e DUPR**: a liga de outro esporte fica fora de
+  `isLeagueRankingEligible` nos dois lados (`functions/leagueRanking.js` e
+  `leagues/domain/leagueRankingGames.js`) e `leagueGamesOfPlayer` devolve
+  vazio para ela — os números de "Meus jogos", perfil e confronto direto são
+  do pickleball. Agenda, Carreira e troféus valem em todo esporte.
+- **Telas**: "Uma divisão por nível do esporte" (`suggestedSportDivisions`,
+  até 12 níveis), a faixa De/Até com os nomes do esporte (`DivisionFields`),
+  o texto da regra (`divisionRuleText(divisão, esporte)`), o selo do esporte na
+  lista e na capa, e "Enviar ao DUPR" some da gestão.
+- **Placar**: o de sempre (até 5 parciais, ganha quem venceu mais) — serve aos
+  sets do tênis e aos games dos esportes de pontos. Formato de placar por
+  esporte na liga fica para depois.

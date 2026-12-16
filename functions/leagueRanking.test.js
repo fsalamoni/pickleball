@@ -29,6 +29,8 @@ describe('quais ligas e jogos valem', () => {
     expect(['draft', 'open', 'running', 'finished', 'cancelled'].map((status) => isLeagueRankingEligible({ status })))
       .toEqual([false, true, true, true, false]);
     expect(isLeagueRankingEligible(null)).toBe(false);
+    // Liga de outro esporte (docs/62 §5L): fora das somas do pickleball.
+    expect(isLeagueRankingEligible({ status: 'running', sport: 'tennis' })).toBe(false);
   });
 
   it('duplas: o jogo decidido vale; placar a confirmar e lado sem conta não', () => {

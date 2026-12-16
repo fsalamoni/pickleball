@@ -22,8 +22,9 @@
 > esporte conta, a modalidade do torneio que diz o seu esporte (§5H), a
 > categoria e o nível do jogador do torneio com os nomes do esporte (§5I) e o
 > placar do torneio contado como o esporte conta, com o formato por fase (§5J),
-> e o "Sugerir modalidades" que planeja no esporte escolhido (§5K).
-> Ligas e ranking por esporte **ainda não existem**: seguem só de pickleball.
+> o "Sugerir modalidades" que planeja no esporte escolhido (§5K) e a liga
+> de outro esporte, com divisões pelo nível declarado nele (§5L).
+> O ranking por esporte **ainda não existe**: segue só de pickleball.
 
 ## 1. As regras de ouro
 
@@ -856,6 +857,62 @@ de nível, mesmas sugestões (o teste de 300 eventos segue verde). "Sugerir
 duplas" e a sugestão de grupos do Play seguem só onde já valiam: o Play e as
 duplas usam o nível do esporte do dia (§5D).
 
+## 5L. A liga com esporte (etapa 6, quinta parte)
+
+A liga é um módulo próprio, ao lado do torneio (docs/57), e passa a poder ser
+de outro esporte. O esporte é da LIGA inteira: todas as divisões jogam o
+mesmo esporte.
+
+**Onde se escolhe.** No assistente de criação (`V2CreateLeague`), no passo do
+formato, pelo `SportPicker` sobre `useNewSportChoice` — só com mais de um
+esporte liberado; com um só, nada aparece e a liga é de pickleball como
+sempre. Trocar o esporte no assistente recomeça as divisões (a régua de nível
+de um não vale no outro). O esporte **não muda depois de criada a liga**: não
+está na lista de campos que a edição aceita (`camposDaLiga`).
+
+**O que o servidor confere** (`functions/leagues.js`). `leagues.sport` é
+opcional e pickleball não grava nada. Outro esporte só entra com a flag dele
+ligada (`esporteDaLiga`: `sport_<id>` em `platform_settings/global`, sem
+escrever o id); o formato de equipes (MiLP) é recusado ("O formato de equipes
+é só do pickleball"); `dupr_submit` é descartado na criação e na edição; e a
+regra de nível de cada divisão tem de ser do esporte (`P.ruleKinds(sport)`).
+
+**As divisões.** No pickleball, as regras de sempre (faixa oficial, DUPR,
+soma do DUPR). Em outro esporte só duas: aberta ou `sport_level` — uma lista
+de níveis do esporte (`rule.levels`, ids de `core/domain/sportLevels.js`, até
+20) e `allow_unrated`. A tela (`DivisionFields` com `sport`) pede "De" e "Até"
+nos níveis do esporte, do mais fraco ao mais forte, e grava a lista entre os
+dois; "Uma divisão por nível do esporte" (`suggestedSportDivisions`) cria uma
+divisão por nível, menos no tênis de mesa (níveis demais para uma liga). A
+conta da regra é a mesma no aplicativo (`leagueDivisions.js`,
+`divisionRuleKinds`) e no servidor (`leaguePolicy.js`), com paridade: cada
+atleta da inscrição precisa ter declarado um nível da lista
+(`out_of_level`); sem nível declarado, entra só com `allow_unrated`
+(`missing_level`). A inscrição guarda o nível declarado (`players[].level`,
+lido como `sportLevelsOf`: só vale o de um esporte que a pessoa ainda tem na
+lista) e nunca o DUPR (`dupr: null`). A prévia "cabe na divisão" lê o mesmo do
+perfil (`playerFromProfile`, `leagueUi.jsx`). O texto da regra sai de
+`divisionRuleText(divisão, sport)`: "5ª classe a 3ª classe".
+
+**O que fica de fora das somas do pickleball.** `isLeagueRankingEligible`
+(aplicativo e servidor, paridade) devolve falso para liga com esporte: os
+jogos dela não entram no ranking, no rating nem no DUPR
+(`loadLeagueGames` os pula), e `leagueGamesOfPlayer` não os leva a Meus
+jogos nem ao recorde do atleta (os números por esporte são da etapa 7). A
+liga de outro esporte segue em tudo o que não soma: agenda ("Próximos"),
+Carreira, "Precisa de você" e troféus dos três primeiros de cada divisão.
+
+**O placar.** É o da liga de sempre: até 5 parciais por jogo, quem fez mais
+em cada uma ganha a parcial e quem ganhou mais parciais ganha o jogo
+(`validateResult`). Serve para sets de tênis e padel (6–4, 7–6) e games de
+badminton, squash e tênis de mesa até melhor de 5. O formato de placar por
+esporte (§5F/§5J) e o melhor de 7 do tênis de mesa **ainda não** existem na
+liga.
+
+**Onde aparece.** O selo do esporte no cartão da liga (`SportBadges` em
+`V2Leagues`) e o chip no topo da liga (`V2League`), que aparece mesmo com a
+flag desligada (o que está gravado nunca some).
+
 ## 6. As peças de tela (`src/v2/components/sports/`)
 
 | Peça | Uso |
@@ -880,7 +937,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 3 | Atleta: esportes que joga, nível por esporte e esporte ativo | **publicada** (§5B) |
 | 4 | Jogar no dia a dia (dia de jogo, jogo aberto, convites) | **publicada** em três partes: dia de jogo e convite com esporte (§5C), o nível do esporte no sorteio e nos grupos do Play (§5D) e o jogo aberto da arena e "Encontrar jogadores" por esporte (§5E) |
 | 5 | Placar de cada esporte (games e sets) | **publicada** em duas partes: o placar do dia de jogo por esporte (§5F) e simples ou duplas como padrão de cada esporte (§5G) |
-| 6 | Torneio e liga | **em partes**: publicadas a modalidade do torneio com esporte (§5H), a categoria e o nível do jogador no esporte (§5I) o placar do esporte no torneio (§5J) e a sugestão de modalidades por esporte (§5K). A fazer: liga |
+| 6 | Torneio e liga | **publicada** em cinco partes: a modalidade do torneio com esporte (§5H), a categoria e o nível do jogador no esporte (§5I), o placar do esporte no torneio (§5J), a sugestão de modalidades por esporte (§5K) e a liga com esporte (§5L). Fica para depois: o formato de placar por esporte na liga |
 | 7 | Ranking e desempenho por esporte | a fazer |
 | 8 | Professor, clube e federação | a fazer |
 | 9 | Lojas, divulgação e busca | a fazer |
@@ -890,8 +947,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 **O que ainda é só de pickleball, mesmo com uma flag de esporte ligada:** a
 o formato de equipes do torneio (a modalidade já diz o esporte, a categoria
 é a dele, o placar também e a sugestão de modalidades planeja nele, §5H a
-§5K), a
-liga, os rankings (o dia de jogo e o torneio de outro esporte
+§5K), o formato de equipes da liga (§5L), os rankings (o dia de jogo e o torneio de outro esporte
 ficam fora deles), o professor, o clube, a
 federação, o Mercado e os textos gerais da plataforma. Ligar uma flag hoje
 serve para as arenas marcarem as quadras e receberem reservas do esporte,
@@ -922,6 +978,9 @@ o esporte conta (§5F). A lista de espera de horário
 | `tournament_registrations/{id}` | `sport` | id | opcional (etapa 6, §5I); cópia do esporte da modalidade, posta quando a inscrição nasce; diz de que esporte é `player_*_level`; pickleball nunca é gravado |
 | `tournament_modalities/{id}` | `stages[].scoring_override.format`, `.deuce` | ids | opcional (etapa 6, §5J); o formato do placar do esporte na fase; ausente = padrão de torneio do esporte; leia por `phaseSportScoring`/`resolveStageScoringConfig` |
 | `event_planner/{id}` | `sport`, `singles` | id, booleano | opcionais (etapa 6, §5K); o esporte e o jogo de simples do planejamento; só o servidor grava; ausentes = pickleball em duplas |
+| `leagues/{id}` | `sport` | id | opcional (etapa 6, §5L); o esporte da liga inteira; só o servidor grava, conferindo a flag; não muda depois de criada; pickleball nunca é gravado |
+| `leagues/{id}` | `divisions[].rule` `{ kind: 'sport_level', levels, allow_unrated }` | ids, booleano | opcional (etapa 6, §5L); só em liga de outro esporte; os níveis do esporte que a divisão aceita |
+| `leagues/{id}` | `entries[].players[].level` | id | opcional (etapa 6, §5L); o nível declarado no esporte da liga, no lugar de `dupr` |
 | `tournament_matches/{id}` | `games[].mtb` | booleano | opcional (etapa 6, §5J); marca a parcial que foi match tie-break (vale um set e um game nas somas) |
 | `arena_open_slots/{id}` | `sport` | id | opcional (etapa 4, §5E); cópia do esporte do dia de jogo do jogo aberto; pickleball nunca é gravado |
 | `arena_open_slots/{id}` | `min_level`, `max_level` | número | campos que já existiam. Em jogo aberto de outro esporte guardam os números dos níveis do esporte (§5E) |
@@ -1052,6 +1111,12 @@ existia foi migrado.
   níveis do esporte no lugar do DUPR), `plannerApplyService.test.js` (o placar
   do dia antes da data; falhou, o dia é desfeito) e `eventPlanner.test.js` do
   servidor (o rascunho guarda `sport`/`singles` e recusa id inválido).
+- Etapa 6, quinta parte: `functions/leagues.test.js` ("liga de outro
+  esporte": flag, `sport` gravado, `dupr_submit` apagado, equipes e regra de
+  DUPR recusadas, inscrição pelo nível declarado e o esporte que não muda),
+  `leaguePolicy.parity.test.js` (a regra `sport_level` nos dois lados),
+  `leagueRanking.test.js` e `leagueRankingGames.test.js` (a liga de outro
+  esporte fora do ranking e dos números do atleta).
 - `tests/e2e/esportes.spec.js` (navegador de verdade, `@emuladores`): o gestor
   marca o esporte da quadra, a arena entra no filtro da lista e, com a flag
   desligada de novo, o esporte sai do filtro e o gravado continua na página
@@ -1077,7 +1142,9 @@ esportes" (parte Atleta, depois de "Organizar um torneio", mesmas flags), que
 diz também o que ainda usa os nomes e as regras do pickleball; desde a
 terceira parte ele explica o placar de cada fase, onde trocar o formato e as
 colunas GF e GC da classificação, e desde a quarta parte o "Sugerir
-modalidades" no esporte escolhido.
+modalidades" no esporte escolhido. Quinta parte: artigo "Liga de outro
+esporte" (logo depois, mesmas flags): divisões pelo nível do esporte,
+inscrição, placar e o que fica só no pickleball.
 
 ## 11. Fontes da pesquisa
 
