@@ -365,3 +365,11 @@ por `CompetitionTextField` e lidas SÓ por `CompetitionText`
 resumo de `textSummary` e os cartões, `plainTextExcerpt`. Nunca desenhe a
 descrição como texto corrido nem com `dangerouslySetInnerHTML`. Texto antigo
 não é migrado: as quebras de linha dele valem (`preserveBreaks`).
+
+## Padrões de formato por número de inscritos (docs/26 §21, em construção)
+
+Regra em `domain/formatPatterns.js`: faixas de inscritos com as MESMAS
+`stages[]` da modalidade, o mínimo (cancelar/juntar/decidir), a fotografia
+que a modalidade guarda (`buildFormatRule`) e os padrões de fábrica
+(`FACTORY_PATTERNS`). Ainda sem tela nem banco. As faixas passam por
+`validatePhases`; a modalidade guarda a fotografia, nunca o padrão vivo.
