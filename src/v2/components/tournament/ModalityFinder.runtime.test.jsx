@@ -1,8 +1,15 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import ModalityFinder from './ModalityFinder';
+
+// O perfil PÚBLICO da pessoa escolhida (athlete_profiles): idade já calculada.
+const PUBLICOS = { ana: { platform_name: 'Ana Souza', age: 55, competition_gender: 'female' } };
+vi.mock('@/modules/athletes/hooks/useAthletes', () => ({
+  useAthlete: (uid) => ({ data: uid ? PUBLICOS[uid] ?? null : undefined, isLoading: false, isError: false, isSuccess: Boolean(uid) }),
+}));
+vi.mock('@/v2/components/people/PersonPicker', () => ({ default: () => null }));
 
 const M = Array.from({ length: 8 }, (_, i) => ({
   id: `m${i}`,
@@ -67,5 +74,20 @@ describe('ModalityFinder', () => {
     montar();
     act(() => container.querySelector('li button').click());
     expect(document.body.querySelector('[data-testid="detalhe"]')?.textContent).toBe('Masculino 0');
+  });
+
+  it('para outra pessoa: o selo e o filtro usam o perfil público dela', () => {
+    montar({ url: '/?para=ana' });
+    // Feminino: as quatro (aberta e 50+, ela tem 55).
+    expect(linhas()).toHaveLength(4);
+    expect(container.textContent).toContain('Para Ana');
+    expect(container.textContent).toContain('Serve para Ana');
+  });
+
+  it('com a minha dupla: só onde os dois jogam juntos', () => {
+    montar({ profile: { birth_date: '1990-01-01', competition_gender: 'male' }, url: '/?para=dupla-ana' });
+    // Só masculino e feminino neste torneio: nenhuma aceita um homem e uma mulher juntos.
+    expect(linhas()).toHaveLength(0);
+    expect(container.textContent).toContain('não aceitam você e Ana jogando juntos');
   });
 });
