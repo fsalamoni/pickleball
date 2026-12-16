@@ -12,6 +12,12 @@ ativa naquela federação (`fedIdsOfMember`); a campanha da federação **não
 manda aviso** (`PROMO_AUDIENCES_BY_ISSUER.federation = []`); destinos: a
 página da federação e a loja oficial. Ver `docs/50-FEDERACAO.md` §6.7.
 
+**Público "Por esporte" (etapa 9 dos esportes):** a plataforma pode mandar a
+campanha (e o aviso em massa do admin) a quem joga um esporte
+(`PROMO_AUDIENCE.SPORT`, `audience_detail.sport`; quem nunca escolheu conta
+como pickleball). A tela pergunta `audiencesFor(emissor, { multi })`, que só
+oferece a opção com algum esporte liberado. Ver `docs/62-MULTI-ESPORTES.md` §5O.
+
 **Quarto emissor (Bloco C2 dos clubes):** `PROMO_ISSUER.CLUB` (`issuer_id` = id
 do clube). Emite `comms`/administrador do clube, com a flag `club_association`
 e a associação publicada (regra `isPromoIssuer` + `promoPageOk`). Divulga **só na

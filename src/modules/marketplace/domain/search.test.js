@@ -3,6 +3,7 @@ import {
   searchListings, filterListings, facetCounts, filtersFromParams, filtersToParams, textMatchScore,
   activeFilterChips, clearChip, EMPTY_FILTERS,
 } from './search.js';
+import { DEFAULT_SPORT, SPORT_IDS } from '@/core/domain/sports';
 
 const day = 86400000;
 const now = Date.UTC(2026, 9, 13);
@@ -80,5 +81,33 @@ describe('busca do Mercado', () => {
     expect(clearChip(f, 'seller:store').sellers).toEqual(['arena']);
     expect(clearChip(f, 'price').min).toBeNull();
     expect(clearChip(f, 'attr:cor').attrs).toEqual({});
+  });
+});
+
+describe('esporte do anúncio (docs/62 §5O)', () => {
+  const [, outro, terceiro] = SPORT_IDS;
+  const lista = [
+    { id: 'p', status: 'active', title: 'Bola de pickleball' },
+    { id: 'o', status: 'active', title: 'Bola do outro esporte', sports: [outro] },
+    { id: 'a', status: 'active', title: 'Viseira para os dois', sports: [DEFAULT_SPORT, outro] },
+  ];
+  it('sem esporte gravado é pickleball; o filtro pega quem lista o esporte', () => {
+    const ids = (sport) => filterListings(lista, { ...EMPTY_FILTERS, sport }).map((l) => l.id);
+    expect(ids(DEFAULT_SPORT)).toEqual(['p', 'a']);
+    expect(ids(outro)).toEqual(['o', 'a']);
+    expect(ids(terceiro)).toEqual([]);
+    expect(ids('')).toEqual(['p', 'o', 'a']);
+  });
+  it('a URL leva o esporte; "todos" e lixo não filtram', () => {
+    expect(filtersFromParams(`esporte=${outro}`).sport).toBe(outro);
+    expect(filtersFromParams('esporte=todos').sport).toBe('');
+    expect(filtersFromParams('esporte=Hack!').sport).toBe('');
+    expect(filtersToParams({ ...EMPTY_FILTERS, sport: outro }).get('esporte')).toBe(outro);
+  });
+  it('conta por esporte sem o próprio filtro e vira chip removível', () => {
+    expect(facetCounts(lista, { ...EMPTY_FILTERS, sport: outro }).sport).toEqual({ [DEFAULT_SPORT]: 2, [outro]: 2 });
+    const f = { ...EMPTY_FILTERS, sport: outro };
+    expect(activeFilterChips(f).map((c) => c.key)).toContain('sport');
+    expect(clearChip(f, 'sport').sport).toBe('');
   });
 });

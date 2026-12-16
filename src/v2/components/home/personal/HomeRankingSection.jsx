@@ -10,7 +10,10 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BadgeCheck, Handshake, Medal, Sparkles } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
-import { useMyDoublesRankings, useMyPlayerRating } from '@/modules/rating/hooks/useRating';
+import { useMyDoublesRankings, useMyPlayerRating, useSportRankingsOf } from '@/modules/rating/hooks/useRating';
+import { DEFAULT_SPORT, sportLabel } from '@/core/domain/sports';
+import { useSports } from '@/core/lib/useSports';
+import { useActiveSport } from '@/core/lib/useActiveSport';
 import { useDuprRatingForUid } from '@/modules/rating/hooks/useDuprRating';
 import { useDuprMirror, useDuprMode } from '@/modules/rating/hooks/useDuprMode';
 import { V2ErrorState, V2Skeleton } from '@/v2/ui/primitives';
@@ -43,7 +46,42 @@ function Tile({ to, icon: Icon, label, value, detail, carregando, falhou, onRetr
   );
 }
 
+/**
+ * Quem está olhando OUTRO esporte (o esporte ativo, docs/62 §5O) vê o ranking
+ * dele: a posição, o rating e os jogos, da linha `sport_rankings` da pessoa.
+ * Os esportes nunca se misturam — o pickleball segue no quadro de sempre.
+ */
+function OutroEsporteRanking({ sport, reason }) {
+  const { user } = useAuth();
+  const q = useSportRankingsOf(user?.uid);
+  const linha = (q.data || []).find((l) => l.sport === sport) || null;
+  const nome = sportLabel(sport);
+  return (
+    <HomeSection id="ranking" icon={Medal} title={t('Ranking de {esporte}', { esporte: nome })} reason={reason} action={{ to: '/ranking', label: t('Ranking') }}>
+      {!q.isLoading && !q.isError && !linha ? (
+        <p className="text-sm text-gray-500">{t('Você ainda não tem jogos de {esporte} que contam no ranking.', { esporte: nome })}</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Tile to="/ranking" icon={Medal} label={t('Posição')} carregando={q.isLoading} falhou={q.isError} onRetry={q.refetch}
+            value={linha ? `${linha.position}º` : '—'} detail={t('No ranking de {esporte}', { esporte: nome })} />
+          <Tile to="/ranking" icon={Sparkles} label={t('Rating')} carregando={q.isLoading} falhou={q.isError} onRetry={q.refetch}
+            value={linha ? fmt(linha.rating) : '—'} detail={t('Só com os jogos deste esporte')} />
+          <Tile to="/meu-desempenho" icon={Handshake} label={t('Jogos')} carregando={q.isLoading} falhou={q.isError} onRetry={q.refetch}
+            value={linha ? fmt(linha.games) : '—'} detail={linha ? t('{v}V – {d}D', { v: linha.wins || 0, d: linha.losses || 0 }) : ''} />
+        </div>
+      )}
+    </HomeSection>
+  );
+}
+
 export default function HomeRankingSection({ reason }) {
+  const { active } = useActiveSport();
+  const { enabled } = useSports();
+  if (active && active !== DEFAULT_SPORT && enabled.includes(active)) return <OutroEsporteRanking sport={active} reason={reason} />;
+  return <PickleballRanking reason={reason} />;
+}
+
+function PickleballRanking({ reason }) {
   const { user } = useAuth();
   // Com o DUPR oficial valendo, os dois primeiros quadros mostram o rating do
   // DUPR no lugar do rating próprio (que nem é consultado).

@@ -11,7 +11,7 @@
  * em memória (`domain/search.js`).
  */
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, limit, query, serverTimestamp,
+  collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, query, serverTimestamp,
   setDoc, updateDoc, where, addDoc, increment,
 } from 'firebase/firestore';
 import { db } from '@/core/config/firebase';
@@ -263,6 +263,8 @@ export async function saveListing({ id, input, publish, seller, uid, settings, k
   // A quantidade do anúncio ligado ao estoque da arena é do servidor: o
   // formulário aberto há minutos não pode regravá-la com um número velho.
   if (id && keepQuantity) delete base.quantity;
+  // Voltar a ser só de pickleball apaga a marca (sem esporte = pickleball).
+  if (base.sports === null) { if (id) base.sports = deleteField(); else delete base.sports; }
   if (id) {
     await updateDoc(doc(db, C.listings, id), base);
     return id;

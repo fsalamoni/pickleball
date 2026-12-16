@@ -13,8 +13,10 @@ import { FEATURE_FLAG } from '@/core/featureFlags';
 import { useAllPlatformUsers } from '@/modules/admin/hooks/usePlatformUsers';
 import { PLATFORM_INTEREST_META } from '@/modules/athletes/domain/profileMeta';
 import {
-  BR_UFS, PROMO_AUDIENCE, PROMO_AUDIENCES_BY_ISSUER, PROMO_AUDIENCE_META, PROMO_ISSUER, platformRecipients,
+  BR_UFS, PROMO_AUDIENCE, PROMO_AUDIENCE_META, PROMO_ISSUER, audiencesFor, platformRecipients,
 } from '@/modules/promo/domain/promo';
+import { useSports } from '@/core/lib/useSports';
+import { SportPicker } from '@/v2/components/sports/SportChips';
 import { BROADCAST_MESSAGE_MAX, BROADCAST_TITLE_MAX, validateBroadcast } from '@/modules/admin/domain/broadcast';
 import { sendAdminBroadcast } from '@/modules/admin/services/broadcastService';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -22,8 +24,6 @@ import {
   V2Button, V2ErrorState, V2Field, V2FilterChip, V2Input, V2Select, V2Skeleton, V2Surface, V2Textarea,
 } from '@/v2/ui/primitives';
 import { t, tk, tn } from '@/core/i18n';
-
-const AUDIENCIAS = PROMO_AUDIENCES_BY_ISSUER[PROMO_ISSUER.PLATFORM];
 
 const CANAIS_EXTRAS = [
   { id: 'email', label: tk('E-mail') },
@@ -34,7 +34,9 @@ const CANAIS_EXTRAS = [
 export default function AdminBroadcastTab() {
   const { user, isPlatformAdmin } = useAuth();
   const usuarios = useAllPlatformUsers({ enabled: isPlatformAdmin });
-  const [f, setF] = useState({ title: '', message: '', link: '', audience: PROMO_AUDIENCE.ALL, detail: { interest: '', state: '', city: '' } });
+  const [f, setF] = useState({ title: '', message: '', link: '', audience: PROMO_AUDIENCE.ALL, detail: { interest: '', state: '', city: '', sport: '' } });
+  const { multi } = useSports();
+  const AUDIENCIAS = audiencesFor(PROMO_ISSUER.PLATFORM, { multi });
   const [confirmar, setConfirmar] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const externo = useFeatureFlag(FEATURE_FLAG.EXTERNAL_MESSAGING);
@@ -114,6 +116,9 @@ export default function AdminBroadcastTab() {
                     {PLATFORM_INTEREST_META.map((m) => <option key={m.value} value={m.value}>{t(m.label)}</option>)}
                   </V2Select>
                 </V2Field>
+              )}
+              {precisa === 'sport' && (
+                <SportPicker multiple={false} value={f.detail.sport} onChange={(sport) => setDetail({ sport })} label={t('Esporte')} />
               )}
               {(precisa === 'state' || precisa === 'city') && (
                 <div className="grid gap-2 sm:grid-cols-[8rem_minmax(0,1fr)]">

@@ -8,7 +8,7 @@ import {
   PROMO_DESTINATION, PROMO_DESTINATIONS_BY_ISSUER, normalizePromoDestination, promoDestinationLink,
   promoNoticeLink, promoDestinationCta,
   normalizePromoPlacement, defaultPromoUntil, isPromoBannerLive, livePromoBanners, promoPlacementText,
-  PROMO_AUDIENCE, PROMO_AUDIENCES_BY_ISSUER, platformRecipients, coachRecipients,
+  PROMO_AUDIENCE, PROMO_AUDIENCES_BY_ISSUER, platformRecipients, coachRecipients, audiencesFor,
   promoUsageReport,
   LESSON_COUPON_STATUS, lessonCouponFromPromo, normalizeLessonCoupon, lessonCouponDiscount, lessonCouponProblem,
   lessonReferencePrice, lessonCouponBase, resolveLessonCoupon, lessonCouponLine,
@@ -16,6 +16,7 @@ import {
   homePromoItems, promoItemsInRegion, promoCities, mergeBannerCities, byExpiry,
 } from './promo.js';
 import { COUPON_KIND, COUPON_TYPE } from '../../arenas/domain/marketing.js';
+import { SPORT_IDS } from '../../../core/domain/sports.js';
 import { BANNER_REGION } from '../../arenas/domain/homeBanners.js';
 import { isRuleSafeLink } from '../../../core/domain/internalLink.js';
 
@@ -339,6 +340,20 @@ describe('público do aviso', () => {
 
   it('professores', () => {
     expect(platformRecipients(PROMO_AUDIENCE.COACHES, { users })).toEqual(['a']);
+  });
+
+  it('⭐ por esporte: quem nunca escolheu conta como pickleball; sem esporte, ninguém', () => {
+    const [pk, outro] = SPORT_IDS;
+    const comEsporte = [{ uid: 'p' }, { uid: 'o', sports: [outro] }, { uid: 'ambos', sports: [pk, outro] }];
+    expect(platformRecipients(PROMO_AUDIENCE.SPORT, { users: comEsporte, sport: pk })).toEqual(['p', 'ambos']);
+    expect(platformRecipients(PROMO_AUDIENCE.SPORT, { users: comEsporte, sport: outro })).toEqual(['o', 'ambos']);
+    expect(platformRecipients(PROMO_AUDIENCE.SPORT, { users: comEsporte })).toEqual([]);
+  });
+
+  it('"Por esporte" só aparece com mais de um esporte liberado', () => {
+    expect(audiencesFor(PROMO_ISSUER.PLATFORM)).not.toContain(PROMO_AUDIENCE.SPORT);
+    expect(audiencesFor(PROMO_ISSUER.PLATFORM, { multi: true })).toContain(PROMO_AUDIENCE.SPORT);
+    expect(audiencesFor(PROMO_ISSUER.COACH, { multi: true })).not.toContain(PROMO_AUDIENCE.SPORT);
   });
 
   it('⭐ alunos do professor: convite não aceito não recebe', () => {

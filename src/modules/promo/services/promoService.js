@@ -462,6 +462,7 @@ export async function publishPromoCampaign(issuer, input = {}, recipients = [], 
     interest: str(input.audience_detail.interest).slice(0, 40),
     state: str(input.audience_detail.state).toUpperCase().slice(0, 2),
     city: str(input.audience_detail.city).slice(0, 80),
+    sport: /^[a-z_]{2,30}$/.test(str(input.audience_detail.sport)) ? str(input.audience_detail.sport) : '',
   } : null;
   await setDoc(doc(db, COL_CAMPAIGNS, id), {
     id,

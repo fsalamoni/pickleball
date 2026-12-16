@@ -38,7 +38,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | Módulo | domain | services | hooks | components | pages | i18n | README |
 |---|---|---|---|---|---|---|---|
 | `achievements` | 2 | 1 | 2 | 3 | · | · | sim |
-| `admin` | 13 | 7 | 2 | 3 | · | 2 | sim |
+| `admin` | 13 | 8 | 2 | 3 | · | 2 | sim |
 | `analytics` | 1 | · | 1 | 1 | · | · | sim |
 | `arenas` | 63 | 24 | 17 | 6 | · | 2 | sim |
 | `athletes` | 9 | 1 | 2 | 1 | · | · | sim |

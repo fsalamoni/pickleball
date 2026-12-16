@@ -32,6 +32,7 @@ import { LESSON_COUPON_STATUS } from './lessonCoupon.js';
 import { BR_UFS } from '../../../core/domain/ufs.js';
 import { membershipState } from '../../federations/domain/membership.js';
 import { t, tk, fmtLista } from '@/core/i18n';
+import { sportsOf } from '@/core/domain/sports';
 
 /* ------------------------------------------------------------------ */
 /*  Emissor                                                           */
@@ -565,6 +566,7 @@ export const PROMO_AUDIENCE = Object.freeze({
   STATE: 'estado',
   CITY: 'cidade',
   COACHES: 'professores',
+  SPORT: 'esporte',
   // professor
   ACTIVE_STUDENTS: 'alunos_ativos',
   ALL_STUDENTS: 'todos_alunos',
@@ -578,12 +580,13 @@ export const PROMO_AUDIENCE_META = Object.freeze({
   [A.STATE]: { label: tk('Por estado'), hint: tk('Quem informou o estado no perfil.'), needs: 'state' },
   [A.CITY]: { label: tk('Por cidade'), hint: tk('Quem informou a cidade no perfil.'), needs: 'city' },
   [A.COACHES]: { label: tk('Professores'), hint: tk('Quem tem perfil de professor ativo.') },
+  [A.SPORT]: { label: tk('Por esporte'), hint: tk('Quem joga o esporte (quem nunca escolheu conta como pickleball).'), needs: 'sport' },
   [A.ACTIVE_STUDENTS]: { label: tk('Alunos ativos'), hint: tk('Os alunos com vínculo ativo com você.') },
   [A.ALL_STUDENTS]: { label: tk('Todos os alunos'), hint: tk('Ativos e em pausa (quem ainda não aceitou o convite fica de fora).') },
 });
 
 export const PROMO_AUDIENCES_BY_ISSUER = Object.freeze({
-  [PROMO_ISSUER.PLATFORM]: Object.freeze([A.ALL, A.INTEREST, A.STATE, A.CITY, A.COACHES]),
+  [PROMO_ISSUER.PLATFORM]: Object.freeze([A.ALL, A.INTEREST, A.STATE, A.CITY, A.COACHES, A.SPORT]),
   [PROMO_ISSUER.COACH]: Object.freeze([A.ACTIVE_STUDENTS, A.ALL_STUDENTS]),
   // A federação não avisa pela campanha (a comunicação não lê a lista de
   // filiados): o aviso aos filiados é a NOTÍCIA, pelo servidor.
@@ -591,6 +594,14 @@ export const PROMO_AUDIENCES_BY_ISSUER = Object.freeze({
   // O clube também não: o aviso aos associados é o COMUNICADO (`clubContent`).
   [PROMO_ISSUER.CLUB]: Object.freeze([]),
 });
+
+/**
+ * Os públicos que o emissor pode escolher AGORA: "Por esporte" só com mais de
+ * um esporte liberado (com as flags de esporte desligadas, nada muda).
+ */
+export function audiencesFor(issuerType, { multi = false } = {}) {
+  return (PROMO_AUDIENCES_BY_ISSUER[issuerType] || []).filter((a) => multi || a !== A.SPORT);
+}
 
 const uniq = (lista) => [...new Set((lista || []).filter(Boolean))];
 
@@ -602,7 +613,7 @@ const uniq = (lista) => [...new Set((lista || []).filter(Boolean))];
  * @param {{ users?: object[], interest?: string, state?: string, city?: string }} ctx
  * @returns {string[]} uids
  */
-export function platformRecipients(audience, { users = [], interest = '', state = '', city = '' } = {}) {
+export function platformRecipients(audience, { users = [], interest = '', state = '', city = '', sport = '' } = {}) {
   // Conta suspensa ou bloqueada não recebe: não tem como entrar para ler.
   const vivos = (users || []).filter((u) => u && (u.uid || u.id) && u.hidden !== true
     && !['suspended', 'blocked'].includes(u.account_status));
@@ -620,6 +631,9 @@ export function platformRecipients(audience, { users = [], interest = '', state 
       return uniq(vivos.filter((u) => normalizeLocality(u.city) === normalizeLocality(city)
         && (!uf(state) || uf(u.state) === uf(state))).map(id));
     case A.COACHES: return uniq(vivos.filter((u) => u.is_coach === true).map(id));
+    case A.SPORT:
+      if (!sport) return [];
+      return uniq(vivos.filter((u) => sportsOf(u).includes(sport)).map(id));
     default: return [];
   }
 }

@@ -1418,6 +1418,17 @@ torna a chave estável independentemente de quem foi lado A ou B.
   `player_skill_ratings`. Ver `docs/18-RANKINGS.md`.
 - **Migração**: nenhuma — a coleção nasce no primeiro recálculo.
 
+### Campos de esporte do Mercado e da divulgação (etapa 9 dos esportes, 2026-12-16)
+
+Opcionais; sem eles é pickleball (`docs/62-MULTI-ESPORTES.md` §5O). Nada
+antigo foi migrado e nenhum índice novo.
+
+- `market_listings/{id}.sports` (lista de ids): os esportes do anúncio
+  (`sportsPatch` em `validateListingInput`; só pickleball apaga o campo).
+  A busca filtra por `?esporte=` no cliente e na cópia do servidor.
+- `promo_campaigns/{id}.audience_detail.sport` (id): o esporte do público
+  "Por esporte" (`audience: 'esporte'`).
+
 ### Campos de esporte do professor, do clube e da federação (etapa 8 dos esportes, 2026-12-16)
 
 Todos opcionais; sem eles é pickleball, e pickleball nunca é gravado

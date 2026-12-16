@@ -5,6 +5,7 @@
  * resultados unificados, filtrados por um termo e agrupados por tipo. Sem I/O.
  */
 import { t } from '@/core/i18n';
+import { DEFAULT_SPORT, sportLabel, sportsOf } from '@/core/domain/sports';
 
 /** Normaliza texto para busca (minúsculas, sem acentos). */
 export function normalizeText(value) {
@@ -17,9 +18,21 @@ export function normalizeText(value) {
 function matches(term, ...fields) {
   const busca = normalizeText(term);
   if (!busca) return false;
-  const hay = normalizeText(fields.filter(Boolean).join(' '));
+  const hay = normalizeText(fields.filter(Boolean).flat().join(' '));
   return hay.includes(busca);
 }
+
+/**
+ * Os OUTROS esportes gravados (docs/62 §5O): "tênis" acha a arena e o clube de
+ * tênis. O pickleball fica de fora de propósito — sem esporte gravado é
+ * pickleball, e buscar "pickleball" acharia todo mundo.
+ */
+function outrosEsportes(x) {
+  return sportsOf(x).filter((s) => s !== DEFAULT_SPORT).map(sportLabel);
+}
+
+const linha = (x) => [x.city, x.state].filter(Boolean).join(' / ');
+const comEsportes = (x) => [linha(x), outrosEsportes(x).join(', ')].filter(Boolean).join(' · ');
 
 /**
  * Executa a busca federada.
@@ -38,9 +51,9 @@ export function searchAll(term, sources = {}, opts = {}) {
   } = sources;
 
   const athleteItems = athletes
-    .filter((a) => matches(term, a.platform_name, a.full_name, a.city, a.state))
+    .filter((a) => matches(term, a.platform_name, a.full_name, a.city, a.state, outrosEsportes(a)))
     .slice(0, perGroup)
-    .map((a) => ({ id: a.id, type: 'athlete', title: a.platform_name || a.full_name || t('Atleta'), subtitle: [a.city, a.state].filter(Boolean).join(' / '), to: `/atletas/${a.id}`, photo: a.photo_url || '' }));
+    .map((a) => ({ id: a.id, type: 'athlete', title: a.platform_name || a.full_name || t('Atleta'), subtitle: comEsportes(a), to: `/atletas/${a.id}`, photo: a.photo_url || '' }));
 
   const tournamentItems = tournaments
     .filter((x) => matches(term, x.name, x.city, x.state))
@@ -48,14 +61,14 @@ export function searchAll(term, sources = {}, opts = {}) {
     .map((x) => ({ id: x.id, type: 'tournament', title: x.name || t('Torneio'), subtitle: [x.city, x.state].filter(Boolean).join(' / '), to: `/torneios/${x.id}` }));
 
   const arenaItems = arenas
-    .filter((x) => matches(term, x.name, x.city, x.state, x.neighborhood))
+    .filter((x) => matches(term, x.name, x.city, x.state, x.neighborhood, outrosEsportes(x)))
     .slice(0, perGroup)
-    .map((x) => ({ id: x.id, type: 'arena', title: x.name || t('Arena'), subtitle: [x.city, x.state].filter(Boolean).join(' / '), to: `/arenas/${x.id}` }));
+    .map((x) => ({ id: x.id, type: 'arena', title: x.name || t('Arena'), subtitle: comEsportes(x), to: `/arenas/${x.id}` }));
 
   const clubItems = clubs
-    .filter((x) => matches(term, x.name, x.city, x.state))
+    .filter((x) => matches(term, x.name, x.city, x.state, outrosEsportes(x)))
     .slice(0, perGroup)
-    .map((x) => ({ id: x.id, type: 'club', title: x.name || t('Clube'), subtitle: [x.city, x.state].filter(Boolean).join(' / '), to: `/clubes/${x.id}` }));
+    .map((x) => ({ id: x.id, type: 'club', title: x.name || t('Clube'), subtitle: comEsportes(x), to: `/clubes/${x.id}` }));
 
   const groups = [
     { type: 'athlete', label: t('Atletas'), items: athleteItems },

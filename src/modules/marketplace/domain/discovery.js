@@ -8,6 +8,7 @@
 import { filtersFromParams, filtersToParams, filterListings, publishedMs } from './search.js';
 import { findCategory } from './taxonomy.js';
 import { formatBRL } from './money.js';
+import { SPORT_META } from '@/core/domain/sports';
 
 /** Quantas buscas salvas por pessoa (o resto pede para apagar alguma). */
 export const SAVED_SEARCH_LIMIT = 20;
@@ -40,6 +41,8 @@ export function savedSearchLabel(filters) {
   const partes = [];
   if (filters.q) partes.push(`“${filters.q}”`);
   if (filters.cat) partes.push(findCategory(filters.cat)?.label || filters.cat);
+  // Gravado em português, como a categoria (o rótulo cru do catálogo, sem tradução).
+  if (filters.sport) partes.push(SPORT_META[filters.sport]?.label || filters.sport);
   if (filters.cond) partes.push(filters.cond === 'used' ? 'usados' : 'novos');
   if (filters.max != null) partes.push(`até ${formatBRL(filters.max)}`);
   else if (filters.min != null) partes.push(`a partir de ${formatBRL(filters.min)}`);

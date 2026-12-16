@@ -21,6 +21,8 @@ import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useRegionalList } from '@/core/lib/useMyRegion';
 import { readViewPreference } from '@/core/lib/viewPreference';
 import { REGION_MODE } from '@/core/domain/region';
+import { sportLabel, sportsOf } from '@/core/domain/sports';
+import { useSportFilter } from '@/core/lib/useActiveSport';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -378,13 +380,26 @@ function Results({ listings, filters, setFilters, settings, viewer }) {
 function MarketPage() {
   const { user, userProfile } = useAuth();
   const [params, setParams] = useSearchParams();
-  const filters = useMemo(() => filtersFromParams(params), [params]);
+  // O Mercado abre no esporte ativo da pessoa (docs/62 §5O); `esporte=todos` é a escolha de ver todos.
+  const [esporteAtivo] = useSportFilter();
+  const filters = useMemo(() => {
+    const f = filtersFromParams(params);
+    return params.has('esporte') ? f : { ...f, sport: esporteAtivo };
+  }, [params, esporteAtivo]);
   const feed = usePublicListings();
   const settings = useMarketSettings();
-  const buscando = filtersToParams(filters).toString() !== '';
+  const buscando = filtersToParams({ ...filters, sport: '' }).toString() !== '';
   const stores = useStores({ enabled: !buscando });
   const viewer = useMemo(() => ({ city: userProfile?.city || '' }), [userProfile?.city]);
-  const setFilters = (next) => setParams(filtersToParams(next), { replace: false });
+  const setFilters = (next) => {
+    const p = filtersToParams(next);
+    if (!next.sport && esporteAtivo) p.set('esporte', 'todos');
+    setParams(p, { replace: false });
+  };
+  const doEsporte = useMemo(
+    () => (filters.sport ? (feed.data || []).filter((l) => sportsOf(l).includes(filters.sport)) : (feed.data || [])),
+    [feed.data, filters.sport],
+  );
 
   let corpo;
   if (feed.isError) corpo = <V2ErrorState onRetry={() => feed.refetch()} />;
@@ -392,7 +407,19 @@ function MarketPage() {
   else if (buscando) {
     corpo = <Results listings={feed.data || []} filters={filters} setFilters={setFilters} settings={settings.data} viewer={viewer} />;
   } else {
-    corpo = <Showcase listings={feed.data || []} stores={stores.data || []} settings={settings.data} uid={user?.uid} />;
+    corpo = (
+      <>
+        {filters.sport && (
+          <p className="text-sm text-gray-500">
+            {t('Mostrando os produtos de {esporte}.', { esporte: sportLabel(filters.sport) })}{' '}
+            <button type="button" onClick={() => setFilters({ ...filters, sport: '' })} className="font-bold text-ink underline">
+              {t('Ver de todos os esportes')}
+            </button>
+          </p>
+        )}
+        <Showcase listings={doEsporte} stores={stores.data || []} settings={settings.data} uid={user?.uid} />
+      </>
+    );
   }
 
   return (

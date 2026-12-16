@@ -42,6 +42,8 @@ import {
   FavoriteButton, FollowButton, ListingCard, ListingGrid, MarketGate, Price, SellerTypeTag, Stars, StockUrgency, VerifiedMark, LOW_STOCK_MAX,
 } from '@/v2/components/marketplace/marketUi';
 import { t, tn, fmtData } from '@/core/i18n';
+import { sportsOf } from '@/core/domain/sports';
+import { SportBadges } from '@/v2/components/sports/SportChips';
 
 function Breadcrumb({ slug }) {
   const trilha = categoryBreadcrumb(slug);
@@ -151,6 +153,7 @@ function BuyBox({ listing, isOperator, settings }) {
         <span>{listing.type === LISTING_TYPE.USED ? t(CONDITION_LABELS[listing.condition] || 'Usado') : t('Novo')}</span>
         {listing.quantity_sold > 0 && <span>· {tn(listing.quantity_sold, '{n} vendido', '{n} vendidos')}</span>}
         <SellerTypeTag type={listing.seller_type} />
+        <SportBadges sports={sportsOf(listing)} />
       </div>
       <h1 className={PAGE_TITLE}>{listing.title}</h1>
       <Price cents={listing.price_cents} compareAt={listing.compare_at_cents} size="lg" />
