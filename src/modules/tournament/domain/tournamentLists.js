@@ -1,5 +1,5 @@
 /**
- * ⭐ As LISTAS do torneio (docs/26 §21): a fonte única do que a faixa etária
+ * ⭐ As LISTAS do torneio (docs/26 §22): a fonte única do que a faixa etária
  * de uma modalidade QUER DIZER — o nome, a regra de idade e a data em que a
  * idade é contada.
  *
@@ -195,7 +195,7 @@ export function ageCategoryChoices({ current = null } = {}) {
 
 /**
  * A faixa vai ao ranking oficial da federação? Só as do catálogo: a linha
- * própria é exceção do torneio (docs/26 §21.3) — o navegador recusa o envio e
+ * própria é exceção do torneio (docs/26 §22.3) — o navegador recusa o envio e
  * o servidor (`functions/federationRanking.js`) não lança os pontos.
  */
 export const ageCountsForFederation = (modality) => !isCustomAge(modality);

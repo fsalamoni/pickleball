@@ -30,7 +30,7 @@
 > `age_min`, `age_max`). A idade é contada pela escolha do torneio
 > (`tournaments.age_ref`: inscrição ou 31/12, aba Geral) via
 > `ageReferenceDate`; `evaluatePlayerEligibility(m, p, { tournament })`.
-> Faixa própria não vai ao ranking oficial da federação. docs/26 §21.
+> Faixa própria não vai ao ranking oficial da federação. docs/26 §22.
 
 
 > **Pilar principal da plataforma.** Torneios de ponta a ponta: criação,
@@ -238,6 +238,11 @@ Ver `docs/55-TORNEIO-MINHA-PARTICIPACAO.md`.
   que as listas próprias do torneio vão estender.
 - O detalhe é o MESMO `ModalityCard` da Visão geral (`renderDetail`): uma porta
   de inscrição só. Zero banco.
+- Jogos, Ranking, Resultados da gestão e `/p/:id`: `ModalitiesBrowse.jsx`. Com
+  6+ modalidades (`FINDER_MIN_MODALITIES`) o explorador escolhe UMA
+  (`ModalityPicker`, `?modalidade=`) e só ela consulta jogos/ranking/inscritos;
+  vagas e "Suas modalidades" por `finderStatsFrom` (inscrições do torneio numa
+  consulta).
 
 Ver `docs/63-TORNEIO-ACHAR-MODALIDADES.md`.
 
@@ -399,3 +404,11 @@ por `CompetitionTextField` e lidas SÓ por `CompetitionText`
 resumo de `textSummary` e os cartões, `plainTextExcerpt`. Nunca desenhe a
 descrição como texto corrido nem com `dangerouslySetInnerHTML`. Texto antigo
 não é migrado: as quebras de linha dele valem (`preserveBreaks`).
+
+## Padrões de formato por número de inscritos (docs/26 §21, em construção)
+
+Regra em `domain/formatPatterns.js`: faixas de inscritos com as MESMAS
+`stages[]` da modalidade, o mínimo (cancelar/juntar/decidir), a fotografia
+que a modalidade guarda (`buildFormatRule`) e os padrões de fábrica
+(`FACTORY_PATTERNS`). Ainda sem tela nem banco. As faixas passam por
+`validatePhases`; a modalidade guarda a fotografia, nunca o padrão vivo.

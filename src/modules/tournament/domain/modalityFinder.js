@@ -21,6 +21,36 @@ import { GENDER_CATEGORY, GENDER_CATEGORY_LABELS, MODALITY_FORMAT } from './cons
 import { evaluatePlayerEligibility } from './eligibility.js';
 import { modalityLevelLabel } from './modalityLevel.js';
 import { ageCategoryKey, ageCategoryOf } from './tournamentLists.js';
+import { countOccupiedRegistrations, hasUnlimitedEntries, isRegistrationCapacityReached } from './capacity.js';
+import { registrationIncludesUid } from './teamFormat.js';
+
+/**
+ * A partir de quantas modalidades a lista ganha filtros, agrupamento e, nas
+ * abas Jogos e Ranking, a escolha de UMA modalidade. Abaixo disso a lista
+ * cabe na tela como sempre coube.
+ */
+export const FINDER_MIN_MODALITIES = 6;
+
+/**
+ * Os números de cada modalidade para o explorador (inscrições do torneio
+ * numa consulta só). Inscrições que falharam ⇒ `{}`: a lista não afirma
+ * "com vaga", "lotada" nem "sua" (docs/27).
+ * @returns {Record<string, { mine: boolean, occupied: number, max: number, unlimited: boolean, full: boolean }>}
+ */
+export function finderStatsFrom(modalities = [], registrations = [], uid = null, failed = false) {
+  if (failed) return {};
+  return Object.fromEntries(modalities.map((m) => {
+    const regs = registrations.filter((r) => r.modality_id === m.id);
+    const occupied = countOccupiedRegistrations(regs);
+    return [m.id, {
+      mine: Boolean(uid) && regs.some((r) => registrationIncludesUid(r, uid)),
+      occupied,
+      max: Number(m.max_entries || 0),
+      unlimited: hasUnlimitedEntries(m.max_entries),
+      full: isRegistrationCapacityReached(occupied, m.max_entries),
+    }];
+  }));
+}
 
 /* --------------------------------- filtros --------------------------------- */
 

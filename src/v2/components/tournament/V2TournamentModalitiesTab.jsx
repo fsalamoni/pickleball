@@ -107,7 +107,7 @@ function buildFormState(modality) {
     skill_level: modality.skill_level || SKILL_LEVEL.INTERMEDIATE,
     gender_category: modality.gender_category || GENDER_CATEGORY.OPEN,
     age_category: modality.age_category || AGE_CATEGORY.OPEN,
-    // A fotografia da linha própria da faixa (docs/26 §21) segue junto: salvar não a perde.
+    // A fotografia da linha própria da faixa (docs/26 §22) segue junto: salvar não a perde.
     age_label: modality.age_label || '',
     age_min: modality.age_min ?? null,
     age_max: modality.age_max ?? null,

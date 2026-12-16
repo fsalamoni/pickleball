@@ -386,7 +386,7 @@ async function recomputeSeason(ctx, fedId, season) {
 const esporteDe = (d) => (d && d.sport ? d.sport : null);
 
 /**
- * Faixa etária PRÓPRIA do torneio (`age_category: 'custom'`, docs/26 §21.3) é
+ * Faixa etária PRÓPRIA do torneio (`age_category: 'custom'`, docs/26 §22.3) é
  * exceção à regra: não existe no ranking oficial e não pontua. O navegador
  * recusa o envio; aqui é a defesa do servidor.
  */

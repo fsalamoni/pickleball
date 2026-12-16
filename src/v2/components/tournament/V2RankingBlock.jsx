@@ -12,6 +12,7 @@ import V2BracketTree from './V2BracketTree';
 import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
 import { V2Badge, V2Surface } from '@/v2/ui/primitives';
 import V2Collapsible from './V2Collapsible';
+import ModalitiesBrowse from './ModalitiesBrowse';
 import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
 import { PhaseExceptionNotes } from '@/modules/tournament/components/ExceptionBadge';
 import { cn } from '@/core/lib/utils';
@@ -132,7 +133,7 @@ function GroupRanking({ group, showName, isTeam = false, order = null, scoring =
   );
 }
 
-export function V2ModalityRanking({ modality }) {
+export function V2ModalityRanking({ modality, picked = false }) {
   const { data, isLoading } = useModalityRankingStructured(modality.id);
   // Modalidade de EQUIPES: quem classifica é a equipe e o "set" é a ETAPA
   // vencida dentro do confronto.
@@ -151,7 +152,7 @@ export function V2ModalityRanking({ modality }) {
   const subtitle = isLoading ? t('Carregando…') : phases.length === 0 ? t('Aguardando resultados') : showPhaseHeaders ? t('{n} fases com resultados', { n: phases.length }) : t('Classificação');
 
   return (
-    <V2Collapsible defaultOpen={false} persistId={`rank:${modality.id}`} title={<span className="inline-flex items-center gap-2"><Trophy className="h-4 w-4 text-ink" /> {modality.name}</span>} subtitle={subtitle}>
+    <V2Collapsible defaultOpen={picked} persistId={picked ? undefined : `rank:${modality.id}`} title={<span className="inline-flex items-center gap-2"><Trophy className="h-4 w-4 text-ink" /> {modality.name}</span>} subtitle={subtitle}>
       {isLoading ? (
         <p className="text-sm text-gray-500">{t('Carregando…')}</p>
       ) : phases.length === 0 ? (
@@ -219,7 +220,11 @@ export function V2TournamentRanking({ tournament }) {
           {' '}{t('Em torneios com fases e grupos, a classificação é mostrada por fase e por grupo; no mata-mata, pela chave.')}
         </div>
       </div>
-      {modalities.map((m) => <V2ModalityRanking key={m.id} modality={m} />)}
+      <ModalitiesBrowse
+        tournament={tournament}
+        modalities={modalities}
+        renderModality={(m, picked) => <V2ModalityRanking modality={m} picked={picked} />}
+      />
     </div>
   );
 }

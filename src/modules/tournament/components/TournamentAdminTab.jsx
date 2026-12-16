@@ -98,7 +98,7 @@ function buildFormState(tournament) {
     // aqui (torneio antigo): nada é gravado até o organizador mexer, para que
     // salvar o nome não troque, de tabela, a ordem que as fases já usavam.
     tiebreak_order: hasTournamentTiebreak(tournament) ? tournament.tiebreak_order : null,
-    // Como a idade é contada nas faixas etárias (docs/26 §21). Ausente = na inscrição.
+    // Como a idade é contada nas faixas etárias (docs/26 §22). Ausente = na inscrição.
     age_ref: ageRefOf(tournament),
   };
 }

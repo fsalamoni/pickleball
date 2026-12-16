@@ -218,7 +218,7 @@ export const FEATURE_FLAG = Object.freeze({
   TOURNAMENT_BAG: 'tournament_bag',
 
   /**
-   * LISTAS DO TORNEIO (docs/26 §21): a organização escolhe as listas do
+   * LISTAS DO TORNEIO (docs/26 §22): a organização escolhe as listas do
    * próprio torneio a partir das listas padrão da plataforma. Hoje: na aba
    * Geral, como a idade é contada nas faixas etárias (na inscrição ou no ano,
    * em 31/12), valendo para todas as modalidades. Grava só

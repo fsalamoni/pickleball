@@ -54,7 +54,7 @@ describe('ranking oficial é do esporte da federação (docs/62 §5N)', () => {
   });
 });
 
-describe('faixa etária própria do torneio não pontua (docs/26 §21.3)', () => {
+describe('faixa etária própria do torneio não pontua (docs/26 §22.3)', () => {
   it('resultado de categoria com faixa própria não lança pontos, nem no gatilho nem na soma do ano', async () => {
     const db = cenario();
     const proprio = resultado({ age_category: 'custom' });

@@ -192,7 +192,7 @@ Registro auditável de aceites legais (LGPD).
 - **Como a idade é contada** (2026-12-16, opcional): `age_ref` — `today`
   (idade na inscrição; ausente vale isto) ou `dec31` (idade em 31/12 do ano
   do torneio). Vale para todas as modalidades com faixa etária; lido por
-  `ageReferenceDate` (`domain/tournamentLists.js`). Ver `docs/26` §21.
+  `ageReferenceDate` (`domain/tournamentLists.js`). Ver `docs/26` §22.
 
 ### `tournament_modalities/{id}`
 Modalidade dentro de um torneio: `tournament_id`, formato
@@ -213,7 +213,7 @@ depois de inscritos ou jogos, e a modalidade de outro esporte não tem
 `age_category`: id do catálogo de faixas etárias (`AGE_BRACKETS`, ausente =
 `open`) ou `custom` — a linha própria do torneio, com a fotografia opcional
 `age_label` (≤ 40), `age_min`/`age_max` (inteiros 0–120, `null` = sem limite);
-ler só por `ageCategoryOf` (`docs/26` §21).
+ler só por `ageCategoryOf` (`docs/26` §22).
 
 #### `stages[]` — a configuração de cada fase
 

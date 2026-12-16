@@ -104,7 +104,7 @@ export default function V2CreateTournament() {
         scoring: { ruleset: form.ruleset, win_by_two: true },
         arena_id: form.arena_id || null,
         ...(clubChoice || {}),
-        // Torneio novo conta a idade no ano (31/12, USA Pickleball); a aba Geral troca (docs/26 §21).
+        // Torneio novo conta a idade no ano (31/12, USA Pickleball); a aba Geral troca (docs/26 §22).
         ...(listsOn ? { age_ref: AGE_REF.DEC31 } : {}),
       };
       const id = await createMutation.mutateAsync(payload);

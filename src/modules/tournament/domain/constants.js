@@ -300,7 +300,7 @@ export const COMPETITION_GENDER_LABELS = rotulos({
 /**
  * Faixa etária: a LISTA PADRÃO da plataforma (a que todo torneio recebe).
  * O catálogo completo, com a regra de idade de cada faixa, é `AGE_BRACKETS`
- * (`tournamentLists.js`, docs/26 §21). Os ids são GRAVADOS: nunca renomeie.
+ * (`tournamentLists.js`, docs/26 §22). Os ids são GRAVADOS: nunca renomeie.
  */
 export const AGE_CATEGORY = Object.freeze({
   OPEN: 'open',

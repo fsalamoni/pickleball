@@ -31,6 +31,25 @@ Cores por categoria (constante `CATEGORIA_VISUAL` em `ModalityFinder.jsx`):
 masculino roxo + ♂, feminino âmbar + ♀, misto verde-limão + ⚥, aberto cinza +
 pessoas. A cor nunca é o único sinal: a categoria vem escrita na linha.
 
+## 1a. Jogos, Ranking, topo e página pública (PR 2)
+
+Com a flag ligada e **6 modalidades ou mais** (`FINDER_MIN_MODALITIES`):
+
+- **Abas Jogos e Ranking** (também a aba Resultados da gestão) e a **página
+  pública `/p/:id`** mostram o explorador (`ModalitiesBrowse` →
+  `ModalityPicker` → `ModalityFinder` com `onSelect`). Tocar numa modalidade a
+  **escolhe**: só ela é desenhada, já aberta, e só ela consulta jogos, ranking e
+  inscritos. Antes cada modalidade montada fazia as suas consultas (na página
+  pública, três por modalidade ao abrir o link). "Todas as modalidades" volta à
+  lista. As vagas e "Suas modalidades" saem de UMA consulta das inscrições do
+  torneio (`finderStatsFrom`, a mesma conta da Visão geral).
+- A escolha mora no endereço, `?modalidade=<id>` (contrato de link), e a troca
+  de aba leva o endereço junto (`goTab` em `V2Tournament`): escolhida em Jogos,
+  continua escolhida em Ranking. Id que não existe mais cai na lista.
+- **Topo da página**: a fileira de etiquetas das modalidades vira um botão
+  "N modalidades · Ver e filtrar", que leva à Visão geral.
+- Menos de 6 modalidades, ou flag desligada: tudo empilhado, como sempre.
+
 ## 2. As regras (fonte única)
 
 Tudo o que a lista decide mora em `src/modules/tournament/domain/modalityFinder.js`
@@ -61,7 +80,7 @@ Tudo o que a lista decide mora em `src/modules/tournament/domain/modalityFinder.
 ## 3. Endereço e preferências (zero banco)
 
 - Busca, filtros e "para você" ficam no endereço:
-  `?q=…&categoria=female,mixed&idade=50plus&nivel=pickleball:beginner&tipo=doubles&esporte=…&dia=2027-01-10&situacao=vaga&valor=gratuita&para=eu`.
+  `?q=…&modalidade=<id>&categoria=female,mixed&idade=50plus&nivel=pickleball:beginner&tipo=doubles&esporte=…&dia=2027-01-10&situacao=vaga&valor=gratuita&para=eu`.
   Os nomes dos parâmetros são **contrato de link** (indicar a alguém = mandar o
   link). Os outros parâmetros da página são preservados.
 - Agrupar e ordenar ficam no navegador, por pessoa:
@@ -76,8 +95,6 @@ de dica: `torneio-modalidades-explorador`, `torneio-modalidades-para-voce`,
 
 ## 5. Próximas partes (ainda NÃO existem)
 
-- PR 2: o mesmo explorador escolhendo a modalidade nas abas Jogos e Ranking e na
-  página pública `/p/:id`, carregando só a modalidade escolhida.
 - PR 3: "Para outra pessoa" (escolher um atleta pelo `PersonPicker` e ver o que
   serve para ele pelo espelho público), "para mim e minha dupla" e botão de
   compartilhar o link filtrado.

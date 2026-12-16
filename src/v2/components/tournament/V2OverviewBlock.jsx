@@ -44,6 +44,7 @@ import {
 } from '@/modules/tournament/domain/partnerInvite';
 import { hasCheckedIn, isActiveRegistration, selfCheckInState } from '@/modules/tournament/domain/checkin';
 import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat';
+import { finderStatsFrom } from '@/modules/tournament/domain/modalityFinder';
 import { useRespondPartnerInvite, useSelfCheckIn } from '@/modules/tournament/hooks/useTournament';
 import { toast } from 'sonner';
 import { bagOf, modalityKind, tiersText } from '@/modules/tournament/domain/bag';
@@ -162,20 +163,10 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
 
   // Os números de cada modalidade para o explorador. Inscrições que falharam
   // ⇒ sem números: a lista não afirma "com vaga" nem "lotada" (docs/27).
-  const finderStats = useMemo(() => {
-    if (registrationsFailed) return {};
-    return Object.fromEntries(modalities.map((m) => {
-      const regs = registrations.filter((r) => r.modality_id === m.id);
-      const occupied = countOccupiedRegistrations(regs);
-      return [m.id, {
-        mine: Boolean(user?.uid) && regs.some((r) => registrationIncludesUid(r, user.uid)),
-        occupied,
-        max: Number(m.max_entries || 0),
-        unlimited: hasUnlimitedEntries(m.max_entries),
-        full: isRegistrationCapacityReached(occupied, m.max_entries),
-      }];
-    }));
-  }, [modalities, registrations, registrationsFailed, user?.uid]);
+  const finderStats = useMemo(
+    () => finderStatsFrom(modalities, registrations, user?.uid, registrationsFailed),
+    [modalities, registrations, registrationsFailed, user?.uid],
+  );
 
   const renderCard = (m, onAfterAction) => (
     <ModalityCard

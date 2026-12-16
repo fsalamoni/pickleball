@@ -76,7 +76,7 @@ export async function createModality(tournamentId, data, actor) {
     // Outro esporte nasce OPEN: os níveis dele não são os do pickleball (§5I).
     skill_level: data.skill_level || (sportField(data.sport).sport ? SKILL_LEVEL.OPEN : SKILL_LEVEL.INTERMEDIATE),
     gender_category: data.gender_category || GENDER_CATEGORY.OPEN,
-    // A faixa etária (docs/26 §21): do catálogo grava só o id; a linha própria
+    // A faixa etária (docs/26 §22): do catálogo grava só o id; a linha própria
     // do torneio grava a fotografia (nome + idade mínima/máxima).
     ...ageCategoryFields(data),
     max_entries: normalizeMaxEntries(data.max_entries, { defaultValue: DEFAULT_MAX_ENTRIES, allowUnlimited: true }),
@@ -143,7 +143,7 @@ export async function updateModality(id, updates, actor) {
       ? normalizeTeamConfig(normalizedUpdates.team_config).value
       : null;
   }
-  // A faixa etária (docs/26 §21): normalizada como na criação; voltar ao
+  // A faixa etária (docs/26 §22): normalizada como na criação; voltar ao
   // catálogo apaga a fotografia da linha própria.
   if (Object.hasOwn(normalizedUpdates, 'age_category')) {
     const faixa = ageCategoryFields(normalizedUpdates);
