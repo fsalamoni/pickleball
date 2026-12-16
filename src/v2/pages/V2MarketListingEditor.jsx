@@ -38,6 +38,9 @@ import { V2SubTabs } from '@/v2/ui/V2SectionNav';
 import V2CollapsibleCard from '@/v2/ui/V2CollapsibleCard';
 import { ListingCard, MarketGate } from '@/v2/components/marketplace/marketUi';
 import { t, tk } from '@/core/i18n';
+import { sportsOf } from '@/core/domain/sports';
+import { useSports } from '@/core/lib/useSports';
+import { SportPicker } from '@/v2/components/sports/SportChips';
 import MarketPhoto, { AiStamp } from '@/v2/components/marketplace/MarketPhoto';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -75,6 +78,7 @@ function fromListing(l) {
     city: l?.city || '',
     state: l?.state || '',
     media: l?.media || [],
+    sports: sportsOf(l || {}),
   };
 }
 
@@ -463,6 +467,7 @@ function EditorPage() {
   const operador = useIsMarketOperator(sellerKey);
   const settings = useMarketSettings();
   const [form, setForm] = useState(null);
+  const { multi: esportesMulti } = useSports();
   const [errors, setErrors] = useState({});
   const [abrirPrevia, setAbrirPrevia] = useState(false);
   const m = useMarketMutation(saveListing);
@@ -593,6 +598,13 @@ function EditorPage() {
                 ))}
               </V2Select>
             </V2Field>
+            {esportesMulti && (
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-bold text-ink">{t('Para quais esportes')}</legend>
+                <p className="text-xs text-gray-500">{t('Quem procura produtos destes esportes encontra o anúncio.')}</p>
+                <SportPicker value={form.sports} onChange={(sports) => set({ sports })} label={t('Para quais esportes')} />
+              </fieldset>
+            )}
             <fieldset className="space-y-2">
               <legend className="text-sm font-bold text-ink">{t('Estado')}</legend>
               <div className="flex flex-wrap gap-2">

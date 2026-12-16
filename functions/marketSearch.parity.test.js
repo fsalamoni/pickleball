@@ -21,11 +21,14 @@ const LISTINGS = [
   { id: '4', status: 'active', quantity: 2, title: 'Tênis de quadra', description: 'Ótimo para pickleball, número 42', category_path: ['calcados'], type: 'product_used', price_cents: 25000, seller_type: 'coach', fulfillment: ['meetup', 'shipping'], shipping_cents: 1500, state: 'sp', city: 'sao paulo', created_at_ms: agora - 5 * dia },
   { id: '5', status: 'paused', quantity: 1, title: 'Raquete pausada', category_path: ['raquetes'], type: 'product_new', price_cents: 50000, published_at: agora },
   { id: '6', status: 'active', quantity: 0, title: 'Raquete esgotada mas ativa', category_path: ['raquetes'], type: 'product_new', price_cents: 50000, published_at: agora },
+  { id: '7', status: 'active', quantity: 1, title: 'Raquete de tênis', category_path: ['raquetes'], type: 'product_new', price_cents: 70000, sports: ['tennis', 'padel'], published_at: agora - dia },
+  { id: '8', status: 'active', quantity: 1, title: 'Viseira', category_path: ['acessorios'], type: 'product_new', price_cents: 7000, sports: ['pickleball', 'tennis'], published_at: agora - dia },
 ];
 const BUSCAS = [
   '', 'q=raquete', 'q=Ráquete+joola', 'cat=raquetes', 'estado=used', 'estado=new&uf=sp', 'min=100&max=900',
   'vende=store,coach', 'entrega=shipping', 'oferta=1', 'cidade=S%C3%A3o+Paulo', 'cat=raquetes&a_core_mm=16',
   'q=pickleball', 'q=de+para', 'max=abc&vende=hacker', 'q=tenis&estado=used&entrega=meetup', 'frete=gratis', 'cat=bolas&frete=gratis',
+  'esporte=tennis', 'esporte=pickleball', 'esporte=padel&cat=raquetes', 'esporte=todos', 'esporte=Hack!', 'esporte=squash',
 ];
 
 describe('paridade: busca do Mercado', () => {

@@ -87,9 +87,19 @@ function filtersFromParams(params) {
     freeShipping: p.get('frete') === 'gratis',
     uf: /^[A-Za-z]{2}$/.test(p.get('uf') || '') ? p.get('uf').toUpperCase() : '',
     city: (p.get('cidade') || '').slice(0, 60),
+    sport: esporteDaBusca(p.get('esporte')),
     attrs,
   };
 }
+
+/** O esporte da busca (`esporte=`): `todos` e id que não é id = sem filtro. */
+function esporteDaBusca(v) {
+  const s = String(v || '');
+  return s !== 'todos' && /^[a-z_]{2,30}$/.test(s) ? s : '';
+}
+
+/** Os esportes do anúncio: sem lista = pickleball (docs/62 §5O). */
+const esportesDoAnuncio = (l) => (Array.isArray(l.sports) && l.sports.length ? l.sports : ['pickleball']);
 
 function filterListings(listings, f) {
   const attrs = Object.entries(f.attrs || {}).filter(([, v]) => v !== '' && v != null);
@@ -106,6 +116,7 @@ function filterListings(listings, f) {
     if (f.freeShipping && !((l.fulfillment || []).includes('shipping') && Number(l.shipping_cents) === 0 && !l.shipping_to_agree)) return false;
     if (f.uf && String(l.state || '').toUpperCase() !== f.uf.toUpperCase()) return false;
     if (f.city && normalizeSearchText(l.city) !== normalizeSearchText(f.city)) return false;
+    if (f.sport && !esportesDoAnuncio(l).includes(f.sport)) return false;
     for (const [k, v] of attrs) {
       if (String((l.attributes || {})[k] == null ? '' : l.attributes[k]) !== String(v)) return false;
     }

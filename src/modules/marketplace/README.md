@@ -118,7 +118,10 @@ marketplace/
 `market_orders` (+ `events`, `private/shipping`), `market_reviews`,
 `market_disputes`, `market_reports`, `market_coupons` (+ `market_coupon_uses`),
 `market_gift_cards`; configuração em `platform_settings/marketplace`. Detalhe
-em `docs/05-DATA-MODEL.md` § Mercado. Regras provadas em
+em `docs/05-DATA-MODEL.md` § Mercado. O anúncio pode dizer os esportes
+(`market_listings.sports`, opcional; sem ele é pickleball) e a busca filtra
+por `?esporte=` (`filters.sport`, com a mesma conta na cópia do servidor;
+`docs/62-MULTI-ESPORTES.md` §5O). Regras provadas em
 `tests/rules/marketplace.rules.test.js`; funções em
 `tests/rules/marketplace.functions.test.js`.
 

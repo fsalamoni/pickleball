@@ -29,7 +29,7 @@ import {
   BR_UFS, PROMO_AUDIENCE, PROMO_AUDIENCES_BY_ISSUER, PROMO_AUDIENCE_META, PROMO_DESTINATION,
   PROMO_DESTINATION_META, PROMO_ISSUER, PROMO_REACH, PROMO_VISIBILITY, coachRecipients, defaultPromoUntil,
   normalizePromoDestination, normalizePromoPlacement, normalizeReach, platformRecipients, promoDestinationCta,
-  reachLabel,
+  reachLabel, audiencesFor,
 } from '@/modules/promo/domain/promo';
 import { usePromoTemplatesSource, usePublishPromoCampaign, useUpdatePromoCampaign } from '@/modules/promo/hooks/usePromo';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -37,6 +37,8 @@ import {
   V2Badge, V2Button, V2ErrorState, V2Field, V2Input, V2Select, V2Textarea,
 } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
+import { useSports } from '@/core/lib/useSports';
+import { SportPicker } from '@/v2/components/sports/SportChips';
 import BannerDesigner from '@/v2/components/arenas/marketing/campaigns/BannerDesigner';
 import BannerUploader from '@/v2/components/arenas/marketing/campaigns/BannerUploader';
 import PromoDestinationPicker from './PromoDestinationPicker';
@@ -68,7 +70,7 @@ function estadoInicial(campaign, today, issuerType) {
     name: campaign?.name || '',
     message: campaign?.message || '',
     audience: PROMO_AUDIENCES_BY_ISSUER[issuerType][0],
-    detail: { interest: '', state: '', city: '' },
+    detail: { interest: '', state: '', city: '', sport: '' },
     notify: !campaign && PROMO_AUDIENCES_BY_ISSUER[issuerType].length > 0,
     destination: campaign?.destination || { type: PROMO_DESTINATION.DETAILS, target_id: '', target_label: '' },
     source: !b ? (campaign ? SEM_BANNER : BANNER_SOURCE.DESIGN) : b.source,
@@ -96,6 +98,9 @@ function DetalheDoPublico({ audience, detail, onChange }) {
   const precisa = PROMO_AUDIENCE_META[audience]?.needs;
   if (!precisa) return null;
   const set = (patch) => onChange({ ...detail, ...patch });
+  if (precisa === 'sport') {
+    return <SportPicker multiple={false} value={detail.sport} onChange={(sport) => set({ sport })} label={t('Esporte')} />;
+  }
   if (precisa === 'interest') {
     return (
       <V2Field label={t('Interesse')} htmlFor="pcamp-interesse" hint={t('O que a pessoa marcou no perfil.')}>
@@ -138,6 +143,7 @@ export default function PromoCampaignForm({ issuer, campaign = null, onClose }) 
   const [f, setF] = useState(() => estadoInicial(campaign, today, issuer.type));
   const set = (patch) => setF((atual) => ({ ...atual, ...patch }));
   const [confirmar, setConfirmar] = useState(false);
+  const { multi } = useSports();
 
   const publicar = usePublishPromoCampaign();
   const editar = useUpdatePromoCampaign();
@@ -339,7 +345,7 @@ export default function PromoCampaignForm({ issuer, campaign = null, onClose }) 
                     description={t('Sem ele não dá para saber quem recebe o aviso.')} onRetry={() => publicoQ.refetch()} />
                 ) : (
                   <div className="grid gap-2 sm:grid-cols-2">
-                    {PROMO_AUDIENCES_BY_ISSUER[issuer.type].map((a) => {
+                    {audiencesFor(issuer.type, { multi }).map((a) => {
                       const meta = PROMO_AUDIENCE_META[a];
                       const precisa = Boolean(meta.needs);
                       const quantos = publicoCarregando ? null : destinatariosDe(a, a === f.audience ? f.detail : {}).length;

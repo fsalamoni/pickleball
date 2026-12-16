@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { normalizeText, searchAll } from './globalSearch.js';
+import { DEFAULT_SPORT, SPORT_IDS, sportLabel } from '@/core/domain/sports';
 
 describe('normalizeText', () => {
   it('remove acentos e baixa a caixa', () => {
@@ -46,5 +47,17 @@ describe('searchAll', () => {
     const many = { athletes: Array.from({ length: 20 }, (_, i) => ({ id: `a${i}`, platform_name: `Atleta Teste ${i}` })) };
     const { groups } = searchAll('atleta', many, { perGroup: 5 });
     expect(groups[0].items).toHaveLength(5);
+  });
+
+  it('acha pelo nome do OUTRO esporte gravado; "pickleball" não acha todo mundo (docs/62 §5O)', () => {
+    const outro = SPORT_IDS.find((s) => s !== DEFAULT_SPORT);
+    const fontes = {
+      arenas: [{ id: 'x', name: 'Arena Um', sports: [outro] }, { id: 'y', name: 'Arena Dois' }],
+      clubs: [{ id: 'c', name: 'Clube', sports: [DEFAULT_SPORT, outro] }],
+    };
+    const r = searchAll(sportLabel(outro), fontes);
+    expect(r.groups.flatMap((g) => g.items.map((i) => i.id))).toEqual(['x', 'c']);
+    expect(r.groups[0].items[0].subtitle).toContain(sportLabel(outro));
+    expect(searchAll(sportLabel(DEFAULT_SPORT), fontes).total).toBe(0);
   });
 });

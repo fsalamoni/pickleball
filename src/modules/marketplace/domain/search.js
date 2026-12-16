@@ -8,6 +8,7 @@ import { normalizeSearchText, tokenize, listingCompleteness } from './listing.js
 import { LISTING_TYPE, SELLER_TYPE, FULFILLMENT, LISTING_STATUS } from './constants.js';
 import { filterableAttributes } from './taxonomy.js';
 import { t, tk } from '@/core/i18n';
+import { sportLabel, sportsOf } from '@/core/domain/sports';
 
 export const SORT_OPTIONS = Object.freeze([
   { id: 'relevance', label: tk('Mais relevantes') },
@@ -22,8 +23,14 @@ const SORT_IDS = new Set(SORT_OPTIONS.map((s) => s.id));
 
 export const EMPTY_FILTERS = Object.freeze({
   q: '', cat: '', cond: '', min: null, max: null, sellers: [], ship: '',
-  offers: false, freeShipping: false, uf: '', city: '', attrs: {}, sort: 'relevance',
+  offers: false, freeShipping: false, uf: '', city: '', sport: '', attrs: {}, sort: 'relevance',
 });
+
+/** O esporte da busca (`esporte=`): `todos` e o que não é id = sem filtro. Paridade: `functions/marketSearch.js`. */
+function esporteDaBusca(v) {
+  const s = String(v || '');
+  return s !== 'todos' && /^[a-z_]{2,30}$/.test(s) ? s : '';
+}
 
 /** Frete grátis: envia, custa zero e não é "a combinar" (a mesma regra do selo do cartão). */
 export function hasFreeShipping(l) {
@@ -78,6 +85,7 @@ export function filterListings(listings, f = EMPTY_FILTERS) {
     if (f.freeShipping && !hasFreeShipping(l)) return false;
     if (f.uf && String(l.state || '').toUpperCase() !== f.uf.toUpperCase()) return false;
     if (f.city && normalizeSearchText(l.city) !== normalizeSearchText(f.city)) return false;
+    if (f.sport && !sportsOf(l).includes(f.sport)) return false;
     for (const [k, v] of attrs) {
       if (String(l.attributes?.[k] ?? '') !== String(v)) return false;
     }
@@ -157,6 +165,7 @@ export function facetCounts(listings, filters = EMPTY_FILTERS) {
     uf: count(without('uf', ''), (l) => String(l.state || '').toUpperCase()),
     // Cidades só dentro do estado escolhido (sem estado, a lista seria o Brasil inteiro).
     city: f.uf ? count(without('city', ''), (l) => String(l.city || '').trim()) : {},
+    sport: count(without('sport', ''), (l) => sportsOf(l)),
     freeShipping: without('freeShipping', false).filter(hasFreeShipping).length,
     attrs: f.cat ? Object.fromEntries(filterableAttributes(f.cat).map((a) => [
       a.key,
@@ -178,6 +187,7 @@ export function activeFilterChips(f, labels = {}) {
   if (f.freeShipping) chips.push({ key: 'freeShipping', label: t('Frete grátis') });
   if (f.uf) chips.push({ key: 'uf', label: f.uf });
   if (f.city) chips.push({ key: 'city', label: f.city });
+  if (f.sport) chips.push({ key: 'sport', label: sportLabel(f.sport) });
   Object.entries(f.attrs || {}).forEach(([k, v]) => { if (v !== '' && v != null) chips.push({ key: `attr:${k}`, label: t(String(v)) }); });
   return chips;
 }
@@ -229,6 +239,7 @@ export function filtersFromParams(params) {
     freeShipping: p.get('frete') === 'gratis',
     uf: /^[A-Za-z]{2}$/.test(p.get('uf') || '') ? p.get('uf').toUpperCase() : '',
     city: (p.get('cidade') || '').slice(0, 60),
+    sport: esporteDaBusca(p.get('esporte')),
     attrs,
     sort: SORT_IDS.has(sort) ? sort : 'relevance',
   };
@@ -248,6 +259,7 @@ export function filtersToParams(f) {
   if (f.freeShipping) p.set('frete', 'gratis');
   if (f.uf) p.set('uf', f.uf);
   if (f.city) p.set('cidade', f.city);
+  if (f.sport) p.set('esporte', f.sport);
   Object.entries(f.attrs || {}).forEach(([k, v]) => { if (v !== '' && v != null) p.set(`a_${k}`, String(v)); });
   if (f.sort && f.sort !== 'relevance') p.set('ordem', f.sort);
   return p;

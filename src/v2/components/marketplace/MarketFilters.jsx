@@ -13,6 +13,8 @@ import { MARKET_CATEGORIES, findCategory, rootOf, filterableAttributes, formatAt
 import { parseBRL } from '@/modules/marketplace/domain/money';
 import { FULFILLMENT_LABELS } from '@/modules/marketplace/domain/constants';
 import { t, tk } from '@/core/i18n';
+import { SPORT_IDS, sportLabel } from '@/core/domain/sports';
+import { useSports } from '@/core/lib/useSports';
 
 const VENDIDO_POR = { store: tk('Lojas'), arena: tk('Arenas'), coach: tk('Professores'), athlete: tk('Atletas') };
 
@@ -80,6 +82,9 @@ export default function MarketFilters({ filters: f, facets, onChange }) {
   const attrs = f.cat ? filterableAttributes(f.cat) : [];
   const cidades = Object.keys(facets.city || {}).filter((c) => c).sort((x, y) => x.localeCompare(y, 'pt-BR'));
   if (f.city && !cidades.includes(f.city)) cidades.push(f.city);
+  // Esporte (docs/62 §5O): só com mais de um esporte liberado — com as flags desligadas, nada muda.
+  const { multi } = useSports();
+  const esportes = SPORT_IDS.filter((id) => facets.sport?.[id] || f.sport === id);
 
   return (
     <div>
@@ -95,6 +100,14 @@ export default function MarketFilters({ filters: f, facets, onChange }) {
           <Opt active={f.cat === root.slug} label={t('Tudo em {categoria}', { categoria: t(root.label) })} count={facets.cat?.[root.slug]} onClick={() => set({ cat: root.slug, attrs: {} })} />
           {subs.map((c) => (
             <Opt key={c.slug} active={f.cat === c.slug} label={t(c.label)} count={facets.cat?.[c.slug] || 0} onClick={() => set({ cat: c.slug })} />
+          ))}
+        </Section>
+      )}
+
+      {(multi || f.sport) && (esportes.length > 1 || f.sport) && (
+        <Section title={t('Esporte')}>
+          {esportes.map((id) => (
+            <Opt key={id} active={f.sport === id} label={sportLabel(id)} count={facets.sport?.[id] || 0} onClick={() => set({ sport: f.sport === id ? '' : id })} />
           ))}
         </Section>
       )}

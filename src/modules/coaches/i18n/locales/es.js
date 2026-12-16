@@ -1618,4 +1618,6 @@ export default {
   "Esportes que ensina": "Deportes que enseña",
   "Esporte da clínica": "Deporte de la clínica",
   "Esporte do pacote": "Deporte del paquete",
+  "Por esporte": "Por deporte",
+  "Quem joga o esporte (quem nunca escolheu conta como pickleball).": "Quienes juegan el deporte (quien nunca eligió cuenta como pickleball).",
 };

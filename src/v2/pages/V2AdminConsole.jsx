@@ -99,6 +99,7 @@ import { useAdminInbox } from '@/v2/components/admin/useAdminInbox';
 // Sob demanda: só com a flag `platform_marketing`, e só quando a aba abre.
 const PlatformPromoConsole = lazy(() => import('@/v2/components/promo/PlatformPromoConsole'));
 const AdminBroadcastTab = lazy(() => import('@/v2/components/admin/AdminBroadcastTab'));
+const AdminSportMetrics = lazy(() => import('@/v2/components/admin/AdminSportMetrics'));
 const AdminAvatarCatalogTab = lazy(() => import('@/v2/components/admin/AdminAvatarCatalogTab'));
 const AdminAvatarAiTab = lazy(() => import('@/v2/components/admin/AdminAvatarAiTab'));
 const AdminGameDaysTab = lazy(() => import('@/v2/components/admin/AdminGameDaysTab'));
@@ -483,6 +484,8 @@ function OverviewTab({ inbox, onTab }) {
           )}
         </>
       )}
+
+      <Suspense fallback={null}><AdminSportMetrics /></Suspense>
 
       <div className="mt-6">
         <RankingAutomatico />

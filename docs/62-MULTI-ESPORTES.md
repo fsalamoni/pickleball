@@ -1025,6 +1025,44 @@ ponto). A rede nacional também é de um esporte: a federação só se filia à
 confederação do mesmo esporte (`canOpenLink`, cliente e servidor com
 paridade), então o ranking nacional nunca soma esportes diferentes.
 
+## 5O. Mercado, divulgação, busca, início e métricas (etapa 9)
+
+**Mercado.** O anúncio diz para quais esportes serve ("Para quais esportes"
+no editor, `market_listings.sports`, gravado por `sportsPatch` em
+`validateListingInput`; só pickleball apaga a lista antiga com
+`deleteField`). Sem lista o anúncio é de pickleball (`sportsOf`). A busca
+ganha o filtro "Esporte" (`filters.sport`, na URL `?esporte=`; `todos` ou
+valor inválido = sem filtro, `esporteDaBusca`) com a contagem de cada
+esporte, e a cópia da busca no servidor (`functions/marketSearch.js`) faz a
+mesma conta, então as buscas salvas e o aviso "preço baixou" seguem iguais
+(paridade em `marketSearch.parity.test.js`). A vitrine abre no esporte ativo
+da pessoa (`useSportFilter`) e diz "Mostrando os produtos de X", com "Ver de
+todos os esportes" (grava `esporte=todos`). A página do anúncio mostra os
+esportes (`SportBadges`).
+
+**Divulgação.** A campanha da plataforma e o aviso em massa do admin ganham
+o público "Por esporte" (`PROMO_AUDIENCE.SPORT`, `audience_detail.sport`):
+quem marcou o esporte no perfil (quem nunca escolheu conta como pickleball).
+A opção só aparece com algum esporte liberado (`audiencesFor(emissor, {
+multi })`); a contagem antes de enviar é a de sempre (`platformRecipients`).
+Cupom e banner continuam por região: o desconto não é de um esporte.
+
+**Busca geral.** A busca do cabeçalho acha atleta, arena e clube também pelo
+nome do esporte ("tênis") e mostra os esportes que não são pickleball no
+subtítulo (`globalSearch.js`).
+
+**Início.** O card "Ranking" mostra o ranking do esporte ATIVO: fora do
+pickleball, a posição, o rating e os jogos da pessoa no `sport_rankings`
+daquele esporte (`useSportRankingsOf`), com "Você ainda não tem jogos de X
+que contam no ranking" só quando a consulta respondeu.
+
+**Métricas do admin.** Painel admin → Visão geral ganha "Por esporte"
+(`AdminSportMetrics`, `sportMetricsService.js`): para cada esporte liberado
+além do pickleball, quantas pessoas, arenas, clubes, professores, anúncios,
+modalidades de torneio, dias de jogo e ligas o têm. São contagens do servidor
+(`getCountFromServer`) com igualdade ou `array-contains`, sem índice novo;
+contagem que falhou aparece como "—", nunca zero.
+
 ## 6. As peças de tela (`src/v2/components/sports/`)
 
 | Peça | Uso |
@@ -1052,7 +1090,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 | 6 | Torneio e liga | **publicada** em cinco partes: a modalidade do torneio com esporte (§5H), a categoria e o nível do jogador no esporte (§5I), o placar do esporte no torneio (§5J), a sugestão de modalidades por esporte (§5K) e a liga com esporte (§5L). Fica para depois: o formato de placar por esporte na liga |
 | 7 | Ranking e desempenho por esporte | publicada: o ranking de cada esporte com os jogos de torneio, de liga e de dia de jogo publicado, o bloco "Outros esportes" no perfil e em "Meu desempenho" e o esporte no troféu (§5M). Confronto direto e ranking da casa seguem só de pickleball |
 | 8 | Professor, clube e federação | publicada: o professor com os esportes que ensina e o filtro da lista, a aula, a clínica e o pacote com esporte, o clube com esportes e o filtro da lista, e a federação de um esporte, com o ranking oficial e a rede nacional só dele (§5N) |
-| 9 | Lojas, divulgação e busca | a fazer |
+| 9 | Lojas, divulgação e busca | publicada: o anúncio do Mercado com esportes e o filtro da busca, a campanha e o aviso em massa "Por esporte", a busca geral pelo nome do esporte, o ranking do esporte ativo no início e as métricas "Por esporte" no painel do admin (§5O) |
 | 10 | Textos, ajuda e documentos legais | a fazer |
 | 11 | Revisão geral | a fazer |
 
@@ -1060,7 +1098,7 @@ esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
 o formato de equipes do torneio (a modalidade já diz o esporte, a categoria
 é a dele, o placar também e a sugestão de modalidades planeja nele, §5H a
 §5K), o formato de equipes da liga (§5L), o confronto direto e o ranking da
-casa da arena (§5M), o Mercado e os textos gerais da plataforma. Ligar uma flag hoje
+casa da arena (§5M), o cupom e o banner (que são por região, §5O) e os textos gerais da plataforma. Ligar uma flag hoje
 serve para as arenas marcarem as quadras e receberem reservas do esporte,
 para cada pessoa dizer que joga o esporte e em que nível, e para criar dias
 de jogo, jogos abertos e convites do esporte, com o sorteio, os grupos do
@@ -1098,6 +1136,8 @@ o esporte conta (§5F). A lista de espera de horário
 | `coach_lessons/{id}`, `coach_clinics/{id}`, `coach_packages/{id}` | `sport` | id | opcional (etapa 8, §5N); o esporte da aula, da clínica e do pacote; pickleball nunca é gravado |
 | `clubs/{id}` | `sports` | lista de ids | opcional (etapa 8, §5N); os esportes do clube; só pickleball não grava nada |
 | `federations/{id}` | `sport` | id | opcional (etapa 8, §5N); o esporte da federação, escolhido no pedido; em `fedLocked()`; pickleball nunca é gravado |
+| `market_listings/{id}` | `sports` | lista de ids | opcional (etapa 9, §5O); os esportes do anúncio; só pickleball não grava nada |
+| `promo_campaigns/{id}` | `audience_detail.sport` | id | opcional (etapa 9, §5O); o esporte do público "Por esporte" (`audience: 'esporte'`) |
 | `tournament_matches/{id}` | `games[].mtb` | booleano | opcional (etapa 6, §5J); marca a parcial que foi match tie-break (vale um set e um game nas somas) |
 | `arena_open_slots/{id}` | `sport` | id | opcional (etapa 4, §5E); cópia do esporte do dia de jogo do jogo aberto; pickleball nunca é gravado |
 | `arena_open_slots/{id}` | `min_level`, `max_level` | número | campos que já existiam. Em jogo aberto de outro esporte guardam os números dos níveis do esporte (§5E) |

@@ -9,6 +9,7 @@ import {
 import { findCategory, validateAttributes, categoryPath } from './taxonomy.js';
 import { t } from '@/core/i18n';
 import { normalizeAspect, normalizeFrame } from './mediaFrame.js';
+import { sportsPatch } from '@/core/domain/sports';
 
 const STOPWORDS = new Set([
   'a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'e', 'em', 'no', 'na',
@@ -273,6 +274,8 @@ export function validateListingInput(input = {}, { publish = false } = {}) {
     video_link: videoLink ? videoLink.url : '',
     city,
     state,
+    // Os esportes do produto (docs/62 §5O): sem lista = pickleball; `null` = só pickleball.
+    ...sportsPatch(input.sports),
     search_terms: buildSearchTerms({
       title, brand, categorySlug: input.category_slug, attributes, city, condition,
     }),
@@ -303,7 +306,7 @@ export function duplicateListingInput(listing) {
   const copia = {};
   ['description', 'category_slug', 'type', 'condition', 'brand', 'attributes', 'price_cents', 'compare_at_cents', 'quantity',
     'accepts_offers', 'fulfillment', 'shipping_cents', 'shipping_to_agree', 'pickup_note', 'media', 'video_link', 'city', 'state',
-    'variants', 'offer_auto_accept_cents', 'offer_auto_decline_cents']
+    'variants', 'offer_auto_accept_cents', 'offer_auto_decline_cents', 'sports']
     .forEach((k) => { if (listing?.[k] !== undefined) copia[k] = listing[k]; });
   return { ...copia, title };
 }
