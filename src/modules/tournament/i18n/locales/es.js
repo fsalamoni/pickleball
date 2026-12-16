@@ -2264,4 +2264,6 @@ export default {
   "As modalidades deste torneio não aceitam o seu perfil. Veja todas para indicar a alguém.": "Las modalidades de este torneo no aceptan tu perfil. Mira todas para recomendar a alguien.",
   "Os filtros escolhidos escondem todas as modalidades.": "Los filtros elegidos ocultan todas las modalidades.",
   "Detalhes e inscrição da modalidade": "Detalles e inscripción de la modalidad",
+  "Todas as modalidades": "Todas las modalidades",
+  "Ver e filtrar": "Ver y filtrar",
 };

@@ -35,6 +35,7 @@ import { normalizePhases } from '@/modules/tournament/domain/phases';
 import ExceptionBadge from '@/modules/tournament/components/ExceptionBadge';
 import { V2Badge, V2Button, V2Surface, V2ErrorState, V2Select } from '@/v2/ui/primitives';
 import V2Collapsible from './V2Collapsible';
+import ModalitiesBrowse from './ModalitiesBrowse';
 import WoReasonSelect from '@/v2/components/rating/WoReasonSelect';
 import { cn } from '@/core/lib/utils';
 import V2BracketTree from '@/v2/components/tournament/V2BracketTree';
@@ -819,7 +820,7 @@ function CourtsideScoreDialog({ match, modalityId, scoringConfig, labelById, onC
   );
 }
 
-export function V2ModalityMatches({ tournament, modality, isAdmin = false }) {
+export function V2ModalityMatches({ tournament, modality, isAdmin = false, picked = false }) {
   // ⚠️ Falha devolve lista vazia, e aqui vazio afirma "não foi sorteado ainda"
   // — na ABA DE RESULTADOS, com os jogos acontecendo. Ver docs/27.
   const {
@@ -874,7 +875,7 @@ export function V2ModalityMatches({ tournament, modality, isAdmin = false }) {
     : (matches.length === 0 ? t('Nenhum jogo gerado ainda') : t('{doneCount}/{n} jogos concluídos', { doneCount, n: matches.length }));
 
   return (
-    <V2Collapsible defaultOpen={false} persistId={`result:${modality.id}`} title={<span className="inline-flex items-center gap-2"><Swords className="h-4 w-4 text-ink" /> {modality.name}</span>} subtitle={subtitle}>
+    <V2Collapsible defaultOpen={picked} persistId={picked ? undefined : `result:${modality.id}`} title={<span className="inline-flex items-center gap-2"><Swords className="h-4 w-4 text-ink" /> {modality.name}</span>} subtitle={subtitle}>
       {/* O pódio (só com a categoria encerrada): cartões e parabéns. */}
       <PodiumBlock tournament={tournament} modality={modality} className="mb-4" />
       {isAdmin && <FederationResultButton tournament={tournament} modality={modality} className="mb-4" />}
@@ -946,8 +947,10 @@ export function V2TournamentMatches({ tournament, isAdmin = false }) {
     return <V2Surface className="text-center"><p className="py-6 text-sm text-gray-500">{t('Sem modalidades.')}</p></V2Surface>;
   }
   return (
-    <div className="space-y-4">
-      {modalities.map((m) => <V2ModalityMatches key={m.id} tournament={tournament} modality={m} isAdmin={isAdmin} />)}
-    </div>
+    <ModalitiesBrowse
+      tournament={tournament}
+      modalities={modalities}
+      renderModality={(m, picked) => <V2ModalityMatches tournament={tournament} modality={m} isAdmin={isAdmin} picked={picked} />}
+    />
   );
 }
