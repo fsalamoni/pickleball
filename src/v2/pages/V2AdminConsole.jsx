@@ -66,7 +66,7 @@ import {
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ImageUpload } from '@/components/ui/image-upload';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { UserCog, Wrench, FileDown, TicketPercent, BadgeCheck, FlaskConical, Send, Route } from 'lucide-react';
+import { UserCog, Wrench, FileDown, TicketPercent, BadgeCheck, FlaskConical, Send, Route, ListTree } from 'lucide-react';
 import ProfilesTab from './V2AdminProfiles.jsx';
 import {
   FLAG_GROUPS, FLAG_GROUP_OTHER, FLAG_GROUP_ARENA_V3, bucketAllFlags,
@@ -103,6 +103,7 @@ const AdminSportMetrics = lazy(() => import('@/v2/components/admin/AdminSportMet
 const AdminAvatarCatalogTab = lazy(() => import('@/v2/components/admin/AdminAvatarCatalogTab'));
 const AdminAvatarAiTab = lazy(() => import('@/v2/components/admin/AdminAvatarAiTab'));
 const AdminGameDaysTab = lazy(() => import('@/v2/components/admin/AdminGameDaysTab'));
+const AdminFormatPatternsTab = lazy(() => import('@/v2/components/admin/AdminFormatPatternsTab'));
 const DuprPolicyCard = lazy(() => import('@/v2/components/admin/DuprPolicyCard'));
 const AdminDuprPilotTab = lazy(() => import('@/v2/components/admin/AdminDuprPilotTab'));
 const AdminDuprSubmissionsTab = lazy(() => import('@/v2/components/admin/AdminDuprSubmissionsTab'));
@@ -148,6 +149,7 @@ const SECTIONS = Object.freeze([
   { id: 'competition', label: tk('Torneios'), icon: Trophy, tabs: [
     { id: 'tournaments', label: tk('Torneios'), icon: Trophy },
     { id: 'game-days', label: tk('Dias de jogo'), icon: CalendarClock, keywords: ['dia de jogo', 'play', 'americano', 'ajustar', 'horário', 'data', 'organizador'] },
+    { id: 'format-patterns', label: tk('Formatos padrão'), icon: ListTree, keywords: ['padrão', 'formato', 'modalidade', 'inscritos', 'mínimo', 'juntar', 'grupos', 'chave'] },
   ] },
   { id: 'arenasSection', label: tk('Arenas'), icon: Building2, tabs: [
     { id: 'arenas', label: tk('Arenas'), icon: Building2 },
@@ -274,6 +276,9 @@ export default function V2AdminConsole() {
         {tab === 'tournaments' && <TournamentsTab />}
         {tab === 'game-days' && (
           <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}><AdminGameDaysTab /></Suspense>
+        )}
+        {tab === 'format-patterns' && (
+          <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}><AdminFormatPatternsTab /></Suspense>
         )}
         {tab === 'partners'   && <PartnersTab />}
         {tab === 'arenas'     && <ArenasTab />}

@@ -64,6 +64,10 @@ export function duplicatedTournamentFields(source = {}, options = {}) {
     tiebreak_order: options.tiebreakOrder === undefined
       ? (Array.isArray(source.tiebreak_order) && source.tiebreak_order.length ? [...source.tiebreak_order] : null)
       : options.tiebreakOrder,
+    // Os padrões de formato (docs/26 §21) são configuração: vão juntos.
+    ...(Array.isArray(source.format_patterns) && source.format_patterns.length
+      ? { format_patterns: source.format_patterns.map((p) => JSON.parse(JSON.stringify(p))) }
+      : {}),
   };
 }
 

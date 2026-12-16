@@ -915,6 +915,31 @@ mata-mata…" — e a modalidade escolhe um deles, um da plataforma ou configura
   9+ grupos de até 4). Mínimo: 4 (3 nas equipes), a organização decide.
   Placar: o padrão da fase (11 pontos, vantagem de 2, 1 set).
 
-As partes seguintes (editores, escolha na modalidade, regra do mínimo,
-página pública) entram atrás da flag `tournament_format_patterns` e serão
-descritas aqui quando existirem.
+**Parte 2: onde se montam os padrões (flag `tournament_format_patterns`,
+desligada).**
+
+- **No torneio**: aba **Padrões** da gestão (`?secao=padroes`, logo depois
+  de Modalidades; só aparece com a flag — sem ela, o endereço cai na aba
+  inicial). Grava a lista em `tournaments.format_patterns` pelo
+  `updateTournament` de sempre (a regra do torneio já deixa a organização
+  mudar o documento — nenhuma regra nova). Dá para copiar um padrão da
+  plataforma para editar. Duplicar o torneio leva os padrões junto
+  (`duplicatedTournamentFields`).
+- **Na plataforma**: Painel admin → Torneios → **Formatos padrão**
+  (`?tab=format-patterns`), lista em `platform_settings/tournament_formats`
+  (`patterns`; leitura pública, escrita só do admin, como todo
+  `platform_settings`). Sem lista gravada valem os de fábrica; "Voltar aos
+  de fábrica" apaga a lista. Não depende da flag: o admin prepara antes de
+  ligar. Toda gravação vai à Auditoria (`tournament_format_patterns_changed`).
+  Leitura que falha mostra o erro e não oferece salvar (gravaria por cima).
+- **A tela é UMA** (`v2/components/tournament/formatPatterns/`):
+  `FormatPatternsManager` (lista, novo, editar, duplicar, remover, copiar) e
+  `FormatPatternEditor` (nome, descrição, a que serve, esporte só com mais
+  de um esporte liberado, mínimo e "fazer sozinho", faixas com o MESMO
+  `PhasesEditor` da modalidade, o que vem pronto, público, e o simulador
+  "com N inscritos fica assim", `outcomeLine`). Erros da `validatePattern`
+  impedem usar o padrão; avisos só informam. Editar um padrão sobe a
+  `version` (`withNextVersion`) só quando algo mudou.
+
+As partes seguintes (escolha na modalidade, regra do mínimo e junção,
+página pública) serão descritas aqui quando existirem.

@@ -188,6 +188,16 @@ export const FEATURE_FLAG = Object.freeze({
   TOURNAMENT_MODALITY_FINDER: 'tournament_modality_finder',
 
   /**
+   * TORNEIO — padrões de formato por número de inscritos (docs/26 §21): o
+   * torneio (aba "Padrões") e a plataforma (Painel admin → Torneios → Formatos
+   * padrão) guardam padrões que dizem, faixa a faixa de inscritos, como a
+   * modalidade é jogada e o que fazer abaixo do mínimo. Zero coleção, zero
+   * índice, zero regra: `tournaments.format_patterns` e
+   * `platform_settings/tournament_formats`. Desligada, a aba some.
+   */
+  TOURNAMENT_FORMAT_PATTERNS: 'tournament_format_patterns',
+
+  /**
    * EXCEÇÕES DE FORMATO (docs/61): quando o número de inscritos não fecha o
    * formato, a organização escolhe uma exceção à regra, que aparece SEMPRE
    * com o aviso "Exceção à regra" e a descrição. Hoje: o Americano com jogo
@@ -751,6 +761,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.TOURNAMENT_MODALITY_FINDER]: {
     label: tk('Torneio — achar modalidades'),
     description: tk('Na Visão geral do torneio, as modalidades viram uma lista com busca, filtros, cor por categoria e o selo "serve para você" (a régua da inscrição). Nada é gravado. Desligada, voltam os cards de antes.'),
+  },
+  [FEATURE_FLAG.TOURNAMENT_FORMAT_PATTERNS]: {
+    label: tk('Torneio — padrões de formato'),
+    description: tk('Na gestão do torneio aparece a aba "Padrões": quem organiza monta padrões que dizem, para cada faixa de inscritos, como a modalidade é jogada (as mesmas fases da modalidade) e o que fazer abaixo do mínimo (cancelar, juntar com outra ou decidir na hora). A plataforma também tem os seus, em Painel admin → Torneios → Formatos padrão. Desligada, a aba some; nada do que foi salvo é apagado.'),
   },
   [FEATURE_FLAG.FORMAT_PLANNER]: {
     label: tk('Evento — sugerir modalidades'),

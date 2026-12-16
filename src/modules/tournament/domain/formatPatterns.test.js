@@ -3,7 +3,7 @@ import {
   FACTORY_PATTERNS, MINIMUM_ACTION, PATTERN_KIND,
   normalizePattern, normalizePatterns, validatePattern, bandFor, patternOutcome,
   simulatePattern, patternApplies, patternsFor, platformPatterns, buildFormatRule,
-  formatRuleOutcome, modalityKind,
+  formatRuleOutcome, modalityKind, bandLabel, describeStages, withNextVersion,
 } from './formatPatterns.js';
 import { TOURNAMENT_STAGE_TYPE as T, PHASE_DIVISION_MODE } from './constants.js';
 
@@ -135,5 +135,23 @@ describe('plataforma e fotografia', () => {
     expect(rule).toMatchObject({ origin: 'tournament', pattern_id: 'x', version: 1, name: 'Meu padrão' });
     expect(formatRuleOutcome(rule, 4).stages[0].type).toBe(T.ROUND_ROBIN);
     expect(formatRuleOutcome(null, 4).kind).toBe('open');
+  });
+});
+
+describe('textos e versão', () => {
+  it('nome da faixa e fases numa linha', () => {
+    expect(bandLabel({ from: 6, to: 7 })).toBe('Faixa 6 a 7');
+    expect(bandLabel({ from: 8, to: 8 })).toBe('Faixa 8');
+    expect(bandLabel({ from: 25, to: null })).toBe('Faixa 25 ou mais');
+    const linha = describeStages(base().bands[1].stages, 7);
+    expect(linha).toContain('2 grupos');
+    expect(linha).toContain('passam 2 por grupo');
+    expect(linha).toContain('→');
+  });
+
+  it('a versão sobe só quando algo muda', () => {
+    const p = base();
+    expect(withNextVersion(p, { ...p }).version).toBe(1);
+    expect(withNextVersion(p, { ...p, name: 'Outro' }).version).toBe(2);
   });
 });

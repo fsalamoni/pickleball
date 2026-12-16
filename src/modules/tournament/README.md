@@ -402,5 +402,13 @@ não é migrado: as quebras de linha dele valem (`preserveBreaks`).
 Regra em `domain/formatPatterns.js`: faixas de inscritos com as MESMAS
 `stages[]` da modalidade, o mínimo (cancelar/juntar/decidir), a fotografia
 que a modalidade guarda (`buildFormatRule`) e os padrões de fábrica
-(`FACTORY_PATTERNS`). Ainda sem tela nem banco. As faixas passam por
-`validatePhases`; a modalidade guarda a fotografia, nunca o padrão vivo.
+(`FACTORY_PATTERNS`). As faixas passam por `validatePhases`; a modalidade
+guarda a fotografia, nunca o padrão vivo.
+
+Onde se montam (flag `tournament_format_patterns`): aba **Padrões** da
+gestão do torneio (`tournaments.format_patterns`, pelo `updateTournament`) e
+Painel admin → Torneios → **Formatos padrão**
+(`platform_settings/tournament_formats`, `services/formatPatternsService.js`,
+hooks `useFormatPatterns.js`). A tela é uma só:
+`v2/components/tournament/formatPatterns/` (`FormatPatternsManager` +
+`FormatPatternEditor`, que usa o mesmo `PhasesEditor` da modalidade).

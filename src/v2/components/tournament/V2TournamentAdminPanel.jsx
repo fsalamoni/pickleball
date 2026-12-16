@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ClipboardCheck, FolderCog, LayoutDashboard, Settings2, Swords, Users, Wallet } from 'lucide-react';
+import { ClipboardCheck, FolderCog, LayoutDashboard, ListTree, Settings2, Swords, Users, Wallet } from 'lucide-react';
 import { CompetitionAdminHub } from '@/v2/components/competition/CompetitionHero';
 import V2TournamentOpsTab from '@/v2/components/tournament/V2TournamentOpsTab';
 import V2TournamentModalitiesTab from '@/v2/components/tournament/V2TournamentModalitiesTab';
@@ -19,6 +19,9 @@ import { V2Skeleton } from '@/v2/ui/primitives';
 
 // Financeiro do torneio (docs/64): o mesmo do evento, só baixa ao abrir a aba.
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
+
+// Padrões de formato (docs/26 §21): só baixa quando a aba abre.
+const TournamentFormatPatternsTab = lazy(() => import('@/v2/components/tournament/formatPatterns/TournamentFormatPatternsTab'));
 
 /**
  * Encerra o torneio automaticamente quando o último resultado é lançado
@@ -58,7 +61,8 @@ const ADMIN_TABS = [
 ];
 // A aba Financeiro (sacola, docs/64) entra com a flag `tournament_bag`.
 const TAB_FINANCEIRO = { value: 'financeiro', label: tk('Financeiro'), icon: Wallet, dica: 'torneio-aba-financeiro' };
-const TAB_IDS = ['resumo', ...ADMIN_TABS.map((a) => a.value), TAB_FINANCEIRO.value];
+const PATTERNS_TAB = { value: 'padroes', label: tk('Padrões'), icon: ListTree, dica: 'torneio-aba-padroes' };
+const TAB_IDS = ['resumo', ...ADMIN_TABS.map((a) => a.value), PATTERNS_TAB.value, TAB_FINANCEIRO.value];
 
 /**
  * `embedded`: dentro da gestão de um EVENTO de clube (docs/59 §12) — o mesmo
@@ -71,8 +75,10 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'geral
   // evento o `?aba=` já é da página do evento, então ela fica só na memória.
   const [params, setParams] = useSearchParams();
   const [abaLocal, setAbaLocal] = useState(initialTab);
+  const padroesOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_FORMAT_PATTERNS);
   const daUrl = params.get('secao');
-  const activeTab = embedded ? abaLocal : (TAB_IDS.includes(daUrl) ? daUrl : initialTab);
+  const valida = TAB_IDS.includes(daUrl) && (daUrl !== PATTERNS_TAB.value || padroesOn);
+  const activeTab = embedded ? abaLocal : (valida ? daUrl : initialTab);
   const setActiveTab = (id) => {
     if (embedded) setAbaLocal(id);
     else setParams((p) => { p.set('secao', id); return p; }, { replace: true });
@@ -86,7 +92,9 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'geral
   // No torneio de um evento de clube o dinheiro é o do evento (docs/59 §6).
   const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && !embedded;
 
-  const abas = [...ADMIN_TABS, ...(bagOn ? [TAB_FINANCEIRO] : [])].map((a) => ({ ...a, label: t(a.label) }));
+  // A aba de padrões entra logo depois de Modalidades: é a base delas.
+  const comPadroes = padroesOn ? [ADMIN_TABS[0], ADMIN_TABS[1], PATTERNS_TAB, ...ADMIN_TABS.slice(2)] : ADMIN_TABS;
+  const abas = [...comPadroes, ...(bagOn ? [TAB_FINANCEIRO] : [])].map((a) => ({ ...a, label: t(a.label) }));
   const tabs = opsOn
     ? [{ value: 'resumo', label: t('Resumo'), icon: LayoutDashboard }, ...abas]
     : abas;
@@ -119,7 +127,10 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'geral
         {activeTab === 'resumo' && opsOn && <V2TournamentOpsTab tournament={tournament} />}
         {activeTab === 'geral' && <TournamentAdminTab tournament={tournament} />}
         {activeTab === 'modalidades' && <V2TournamentModalitiesTab tournament={tournament} isAdmin abrirNova={novaModalidade} />}
-        {activeTab === 'inscricoes' && <V2TournamentRegistrationsTab tournament={tournament} isAdmin />}
+        {activeTab === 'padroes' && padroesOn && (
+          <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}><TournamentFormatPatternsTab tournament={tournament} /></Suspense>
+        )}
+        {activeTab === 'inscricoes' &&<V2TournamentRegistrationsTab tournament={tournament} isAdmin />}
         {activeTab === 'sorteio' && <V2TournamentDrawTab tournament={tournament} isAdmin />}
         {activeTab === 'resultados' && <V2TournamentMatches tournament={tournament} isAdmin />}
         {activeTab === 'financeiro' && bagOn && (

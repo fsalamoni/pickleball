@@ -640,6 +640,7 @@ validada por formato/autoria/revisão; só o admin modera. Detalhe em
 | Painel `/admin/painel` | ✔ | ✔ | **só UI** (`AdminRoute`/`isPlatformAdmin`), e as regras de cada coleção |
 | Escrever ranking/rating pelo cliente | ✖ | ✖ | rules (`allow write: if false`) |
 | Cadastrar raquetes de marca do avatar (`platform_settings/avatar_catalog`) | ✔ | ✔ | rules (`platform_settings`) + auditoria `avatar_catalog_changed`; leitura pública |
+| Montar os formatos padrão de torneio da plataforma (`platform_settings/tournament_formats`) | ✔ | ✔ | rules (`platform_settings`) + auditoria `tournament_format_patterns_changed`; leitura pública. Os padrões de UM torneio (`tournaments.format_patterns`) seguem a regra de editar o torneio (criador, equipe do torneio, admin) |
 | Configurar o criador de avatar: ligar, chave do provedor, modelo, qualidade e limites (`platform_settings/avatar_ai`, `platform_secrets/avatar_ai`) | ✔ | ✔ | **servidor** (`avatarAi`, ações `config`/`config_save`, `isPlatformAdminUser`); a chave é só de escrita — nem o admin a lê de volta; auditoria `avatar_ai_config_changed` |
 | Escrever `season_rankings` pelo cliente | ✔ pelas regras (`isPlatformAdmin`) | ✔ | rules; na prática quem escreve é a função diária |
 | Excluir contas / unificar históricos (**executar**) | ✖ | ✔ | **Cloud Function** (e-mail do dono verificado) |

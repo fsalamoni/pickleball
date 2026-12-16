@@ -189,6 +189,14 @@ Registro auditável de aceites legais (LGPD).
   Ausente/vazio = torneio antigo: vale o `stages[].tiebreak_order` de cada fase
   (ou a oficial). Lido por `effectiveTiebreakOrder`; nada migrado. Ver
   `docs/26-TORNEIO-FORMATOS-E-REGRAS.md` §3.
+- **Padrões de formato** (2026-12-16, opcional, flag
+  `tournament_format_patterns`): `format_patterns[]` — até 20 padrões
+  (`id`, `name`, `description`, `applies {kinds[], sport}`, `minimum {count,
+  action, auto}`, `bands[] {from, to, stages[], match_duration_minutes,
+  note}`, `defaults {max_entries, entry_fee_cents, court_count, dupr_submit,
+  notes}`, `public`, `version`), normalizados por `normalizePatterns`.
+  Ausente = nenhum padrão. Gravado pela organização (`updateTournament`). Ver
+  `docs/26-TORNEIO-FORMATOS-E-REGRAS.md` §21.
 
 ### `tournament_modalities/{id}`
 Modalidade dentro de um torneio: `tournament_id`, formato
@@ -877,7 +885,11 @@ do domínio e dos modelos, escrito pelo servidor), `ranking_worker` (este
 escrito pelo servidor), `ranking_policy` (a regra do W.O. no ranking:
 `walkover.{no_show|withdrawal|injury|other} = { elo: full|half|none, doubles:
 count|none }`, `walkover_preset`, `updated_at`, `updated_by` — escrito pelo
-admin; ausente = "como sempre foi"; docs/18 §12) e `functions_health` (escrito pela vigilância e pelo
+admin; ausente = "como sempre foi"; docs/18 §12), `tournament_formats`
+(os padrões de formato da plataforma: `patterns[]`, mesmo formato de
+`tournaments.format_patterns`, `updated_at`, `updated_by` — escrito pelo
+admin; ausente ou sem `patterns` = os de fábrica, `FACTORY_PATTERNS`; docs/26
+§21) e `functions_health` (escrito pela vigilância e pelo
 deploy das funções, `scripts/functions-health.cjs`: `check` com esperadas,
 publicadas, os nomes que faltam e os que sobram (`extra`); `deploy` com `ok`,
 erro, as funções que não subiram (`failed`), commit e `last_ok_at` — o cartão "Funções no ar" do painel admin lê) e `ops`

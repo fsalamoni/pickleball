@@ -35,6 +35,14 @@ describe('duplicatedTournamentFields', () => {
     expect(out.starts_at).toBe('2026-01-01');
   });
 
+  it('leva os padrões de formato como cópia (docs/26 §21)', () => {
+    const format_patterns = [{ id: 'p1', name: 'Meu', bands: [{ from: 4, to: 5, stages: [] }] }];
+    const out = duplicatedTournamentFields({ name: 'X', format_patterns });
+    expect(out.format_patterns).toEqual(format_patterns);
+    expect(out.format_patterns[0]).not.toBe(format_patterns[0]);
+    expect(duplicatedTournamentFields({ name: 'X' })).not.toHaveProperty('format_patterns');
+  });
+
   it('sem definições, leva apenas o nome', () => {
     const out = duplicatedTournamentFields(source, { copyDefinitions: false });
     expect(out).toEqual({ name: 'Aberto de Verão (cópia)' });

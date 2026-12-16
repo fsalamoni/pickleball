@@ -23,6 +23,7 @@ import {
   TOURNAMENT_STAGE_TYPE as T,
   PHASE_DIVISION_MODE,
   PHASE_BRACKET_SEEDING,
+  TOURNAMENT_STAGE_TYPE_LABELS,
 } from './constants.js';
 import { normalizePhases, validatePhases, plannedGroupCount } from './phases.js';
 import { DIRECT_ENTRY_MODE } from './directEntry.js';
@@ -204,6 +205,53 @@ export function patternsFor(patterns, modality) {
   return (patterns || []).filter((p) => patternApplies(p, modality));
 }
 
+/** O nome da faixa na tela: "Faixa 6 a 7", "Faixa 8", "Faixa 25 ou mais". */
+export function bandLabel(band) {
+  if (band.to == null) return t('Faixa {from} ou mais', { from: band.from });
+  if (band.from === band.to) return t('Faixa {from}', { from: band.from });
+  return t('Faixa {from} a {to}', { from: band.from, to: band.to });
+}
+
+/**
+ * As fases numa linha, para `n` inscritos: "Fase de grupos (2 grupos, passam
+ * 2 por grupo) → Chaves (mata-mata)". O número de grupos só aparece na 1ª
+ * fase, onde ele depende de `n`.
+ */
+export function describeStages(stages, n) {
+  const fases = normalizePhases(stages);
+  return fases.map((s, i) => {
+    const partes = [];
+    if (i === 0 && Number(n) > 0) {
+      const g = plannedGroupCount(s, Number(n));
+      if (g > 1) partes.push(t('{g} grupos', { g }));
+    }
+    if (i < fases.length - 1 && s.qualifiers_per_group > 0 && s.type !== T.KNOCKOUT && s.type !== T.DOUBLE_KNOCKOUT) {
+      partes.push(t('passam {q} por grupo', { q: s.qualifiers_per_group }));
+    }
+    if (s.round_robin_legs === 2) partes.push(t('ida e volta'));
+    const nome = t(TOURNAMENT_STAGE_TYPE_LABELS[s.type] || s.type);
+    return partes.length ? `${nome} (${partes.join(', ')})` : nome;
+  }).join(' → ');
+}
+
+/** O que o padrão diz para `n` inscritos, numa frase (o simulador). */
+export function outcomeLine(pattern, n) {
+  const o = patternOutcome(pattern, n);
+  if (o.kind === 'below') return t('Abaixo do mínimo: {acao}', { acao: t(MINIMUM_ACTION_LABELS[o.action]) });
+  if (o.kind === 'open') return t('Nenhuma faixa: a modalidade decide');
+  return describeStages(o.stages, n);
+}
+
+/**
+ * A versão do padrão depois de uma edição: sobe quando algo mudou (a
+ * modalidade guarda a versão que fotografou).
+ */
+export function withNextVersion(antes, depois) {
+  const a = normalizePattern(antes);
+  const d = normalizePattern({ ...depois, version: a.version });
+  return JSON.stringify(a) === JSON.stringify(d) ? a : { ...d, version: a.version + 1 };
+}
+
 /** Os tamanhos dos grupos da 1ª fase com `n` inscritos, ou `null` se não divide. */
 function firstPhaseProblem(phase, n) {
   if (phase.type === T.AMERICANO && phase.division_mode === PHASE_DIVISION_MODE.SINGLE) {
@@ -239,9 +287,7 @@ export function validatePattern(pattern) {
   if (p.bands.length === 0) warnings.push(t('Sem faixas: o formato fica todo para a modalidade.'));
 
   p.bands.forEach((b, i) => {
-    const nome = b.to == null
-      ? t('Faixa {from} ou mais', { from: b.from })
-      : (b.from === b.to ? t('Faixa {from}', { from: b.from }) : t('Faixa {from} a {to}', { from: b.from, to: b.to }));
+    const nome = bandLabel(b);
     const anterior = p.bands[i - 1];
     if (anterior && (anterior.to == null || b.from <= anterior.to)) {
       errors.push(t('{nome}: sobrepõe a faixa anterior.', { nome }));
