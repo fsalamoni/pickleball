@@ -49,8 +49,9 @@ describe('normalização', () => {
   });
 
   it('campos em aberto ficam null', () => {
-    expect(normalizePattern({}).defaults).toEqual({ max_entries: null, entry_fee_brl: null, court_count: null, dupr_submit: null, notes: null });
-    expect(normalizePattern({ defaults: { entry_fee_brl: '35.555', max_entries: 16 } }).defaults).toMatchObject({ entry_fee_brl: 35.56, max_entries: 16 });
+    expect(normalizePattern({}).defaults).toEqual({ max_entries: null, entry_fee_cents: null, court_count: null, dupr_submit: null, notes: null });
+    expect(normalizePattern({ defaults: { entry_fee_cents: '3550', max_entries: 16 } }).defaults).toMatchObject({ entry_fee_cents: 3550, max_entries: 16 });
+    expect(normalizePattern({ defaults: { entry_fee_cents: 0 } }).defaults.entry_fee_cents).toBe(0);
   });
 
   it('a lista descarta sem id e repetidos', () => {

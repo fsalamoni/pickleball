@@ -111,12 +111,10 @@ export function normalizeBand(raw = {}) {
  * em aberto: fica para a modalidade.
  */
 function normalizeDefaults(raw = {}) {
-  const fee = Number(raw.entry_fee_brl);
   return {
     max_entries: inteiro(raw.max_entries, 2),
-    entry_fee_brl: raw.entry_fee_brl == null || raw.entry_fee_brl === '' || !Number.isFinite(fee) || fee < 0
-      ? null
-      : Math.round(fee * 100) / 100,
+    // Em centavos, como `tournament_modalities.entry_fee_cents`.
+    entry_fee_cents: raw.entry_fee_cents === '' ? null : inteiro(raw.entry_fee_cents, 0),
     court_count: inteiro(raw.court_count, 1),
     dupr_submit: typeof raw.dupr_submit === 'boolean' ? raw.dupr_submit : null,
     notes: raw.notes == null ? null : (texto(raw.notes, PATTERN_LIMITS.description) || null),
