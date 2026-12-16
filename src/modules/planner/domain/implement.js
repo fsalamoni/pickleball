@@ -9,6 +9,12 @@
  *  · Dia de jogo → um dia de jogo (Americano aprimorado) na data e no início
  *    do turno, com as pessoas dentro.
  *
+ * Outro esporte (docs/62 §5K): a modalidade e o dia de jogo nascem com o
+ * esporte, a categoria é a do esporte (o grupo de um nível só) e o ritmo
+ * escolhido vira o formato do placar de cada fase. Em jogo de SIMPLES, pontos
+ * corridos, grupos e chave e chave com consolação são modalidades de simples,
+ * com cada pessoa inscrita.
+ *
  * Puro: devolve as AÇÕES; quem grava é `services/plannerApplyService.js`. Os
  * nomes vão ao banco e por isso são em português (como todo dado gravado).
  * Pessoa acrescentada só na simulação (`extra`) não tem conta: fica de fora e
@@ -18,7 +24,9 @@ import { TOURNAMENT_STAGE_TYPE, PHASE_DIVISION_MODE, MODALITY_FORMAT, GENDER_CAT
 import { EXCEPTION_KIND } from '@/modules/tournament/domain/americanoExceptions';
 import { LEVEL_BRACKETS, bracketRange } from '@/core/domain/levelBrackets';
 import { GAME_DAY_FORMAT } from '@/modules/clubs/domain/gameDayFormats';
+import { sportField } from '@/core/domain/sports';
 import { PLAN_EXCEPTION, PLAN_FORMAT } from './formats';
+import { paceScoring, planBandLevelId, planBandText } from './sportPlan';
 
 export const PLAN_ACTION = Object.freeze({ MODALITY: 'modality', GAME_DAY: 'game_day' });
 
@@ -32,12 +40,22 @@ const NOME_DO_FORMATO = Object.freeze({
   [PLAN_FORMAT.PLAY]: 'Dia de jogo',
 });
 
+const NOME_EM_SIMPLES = Object.freeze({
+  [PLAN_FORMAT.ROUND_ROBIN_PAIRS]: 'Simples em pontos corridos',
+  [PLAN_FORMAT.GROUPS_KNOCKOUT]: 'Simples: grupos e chave',
+  [PLAN_FORMAT.KNOCKOUT_CONSOLATION]: 'Simples: chave com consolação',
+  [PLAN_FORMAT.PLAY]: 'Dia de jogo de simples',
+});
+const nomeDoFormato = (seg) => (seg.singles && NOME_EM_SIMPLES[seg.format]) || NOME_DO_FORMATO[seg.format];
+
 const SIMPLES = new Set([PLAN_FORMAT.AMERICANO, PLAN_FORMAT.AMERICANO_ETAPAS, PLAN_FORMAT.MEXICANO]);
 const nivelPt = (n) => Number(n).toFixed(3).replace('.', ',');
 
-/** "Feminina · 3,500 a 3,999" — o nome do grupo de pessoas, em português. */
-export function segmentNamePt(seg) {
+/** "Feminina · 3,500 a 3,999" (ou "Feminina · 3ª a 1ª classe") — o nome do grupo de pessoas, em português. */
+export function segmentNamePt(seg, sport) {
   const cat = seg.gender === 'female' ? 'Feminina' : seg.gender === 'male' ? 'Masculina' : 'Todos';
+  const doEsporte = planBandText(sport, seg, { pt: true });
+  if (doEsporte) return `${cat} · ${doEsporte}`;
   if (seg.levelMin == null && seg.levelMax == null) return cat;
   if (seg.levelMin == null) return `${cat} · até ${nivelPt(seg.levelMax)}`;
   if (seg.levelMax == null) return `${cat} · ${nivelPt(seg.levelMin)} ou mais`;
@@ -45,7 +63,9 @@ export function segmentNamePt(seg) {
 }
 
 /** A faixa oficial quando o grupo é exatamente uma; senão "aberta". */
-function skillLevelOf(seg) {
+function skillLevelOf(seg, sport) {
+  // Outro esporte: a categoria é a dele (um nível só) ou aberta — nunca uma faixa de DUPR.
+  if (sportField(sport).sport) return planBandLevelId(sport, seg) || SKILL_LEVEL.OPEN;
   // Sem piso no grupo = a régua começa em 2,000.
   const faixa = LEVEL_BRACKETS.find((b) => {
     const r = bracketRange(b);
@@ -95,12 +115,18 @@ export function stagesFor(seg) {
  *   matchMinutes: number,
  *   people: Map<string, { name: string, photo_url?: string, levelCode?: string|null, gender?: string|null, extra?: boolean }>,
  *   register?: boolean,      // false no torneio avulso: ninguém é inscrito
+ *   sport?: string,          // o esporte do planejamento (ausente = pickleball)
+ *   pace?: string,           // o ritmo escolhido (formato de placar do esporte)
  * }} ctx
  */
 export function scenarioActions(scenario, {
-  turns = [], date, matchMinutes, people = new Map(), register = true,
+  turns = [], date, matchMinutes, people = new Map(), register = true, sport, pace,
 } = {}) {
   const acoes = [];
+  const esporte = sportField(sport);
+  const placar = paceScoring(sport, pace);
+  // O ritmo vira o formato do placar de cada fase (sem ele valeria a partida inteira do esporte).
+  const comPlacar = (fases) => (placar ? fases.map((f) => ({ ...f, scoring_override: placar })) : fases);
   const variosTurnos = (scenario?.turns || []).filter((t) => t.segments.length).length > 1;
   (scenario?.turns || []).forEach((tr) => {
     const turno = turns.find((t) => t.id === tr.turnId) || {};
@@ -112,7 +138,7 @@ export function scenarioActions(scenario, {
       const n = Math.max(1, Number(seg.courts) || 1);
       const courtNumbers = Array.from({ length: n }, (_, k) => proximaQuadra + k);
       proximaQuadra += n;
-      const nome = [variosTurnos ? turno.label : null, segmentNamePt(seg), NOME_DO_FORMATO[seg.format]].filter(Boolean).join(' · ');
+      const nome = [variosTurnos ? turno.label : null, segmentNamePt(seg, sport), nomeDoFormato(seg)].filter(Boolean).join(' · ');
       // Torneio avulso (`register: false`): as pessoas são só contagens — a
       // modalidade nasce vazia e ninguém "fica de fora".
       const comConta = register ? seg.people.filter((id) => people.get(id) && !people.get(id).extra) : [];
@@ -126,12 +152,13 @@ export function scenarioActions(scenario, {
         acoes.push({
           ...base,
           kind: PLAN_ACTION.GAME_DAY,
-          gameDay: { date_time: `${date}T${turno.start}`, format: GAME_DAY_FORMAT.AMERICANO_LIVE, play_courts: seg.courts, court_numbers: courtNumbers, note: nome },
+          gameDay: { date_time: `${date}T${turno.start}`, format: GAME_DAY_FORMAT.AMERICANO_LIVE, play_courts: seg.courts, court_numbers: courtNumbers, note: nome, ...esporte, ...(placar ? { scoring: placar } : {}) },
           people: comConta.map(pessoa),
         });
         return;
       }
-      const simples = SIMPLES.has(seg.format);
+      // Inscrição por pessoa: nos formatos de dupla que roda e em todo jogo de simples.
+      const simples = SIMPLES.has(seg.format) || seg.singles === true;
       acoes.push({
         ...base,
         kind: PLAN_ACTION.MODALITY,
@@ -139,9 +166,10 @@ export function scenarioActions(scenario, {
           name: nome.slice(0, 80),
           format: simples ? MODALITY_FORMAT.SINGLES : MODALITY_FORMAT.DOUBLES,
           gender_category: seg.gender === 'female' ? GENDER_CATEGORY.FEMALE : seg.gender === 'male' ? GENDER_CATEGORY.MALE : GENDER_CATEGORY.OPEN,
-          skill_level: skillLevelOf(seg),
+          skill_level: skillLevelOf(seg, sport),
+          ...esporte,
           max_entries: simples ? seg.people.length : (seg.pairs || Math.floor(seg.people.length / 2)),
-          stages: stagesFor(seg),
+          stages: comPlacar(stagesFor(seg)),
           court_count: seg.courts,
           court_numbers: courtNumbers,
           match_duration_minutes: matchMinutes,

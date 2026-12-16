@@ -82,6 +82,10 @@ function limparRascunho(d) {
     .slice(0, LIMITS.EXTRAS_MAX)
     .map((x) => ({ id: String(x.id), name: texto(x.name, LIMITS.NAME_MAX), include: x.include !== false, gender: GENEROS.includes(x.gender) ? x.gender : '', turn: turnos.has(x.turn) ? x.turn : ALL_TURNS }));
   return {
+    // O esporte do planejamento e o jogo de simples (docs/62 §5K): só entram
+    // quando vieram — o rascunho de pickleball segue igual ao de sempre.
+    ...(typeof src['sport'] === 'string' && ID.test(src['sport']) ? { sport: src['sport'] } : {}),
+    ...(src.singles === true ? { singles: true } : {}),
     turns,
     pace: ID.test(String(src.pace || '')) ? String(src.pace) : '11',
     custom_minutes: inteiro(src.custom_minutes, 5, 240, 20),

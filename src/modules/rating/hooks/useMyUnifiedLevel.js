@@ -14,7 +14,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
-import { fetchUnifiedLevels } from '../services/unifiedLevelService.js';
+import { fetchSportLevelValues, fetchUnifiedLevels } from '../services/unifiedLevelService.js';
 
 /**
  * @param {{ side?: 'doubles'|'singles' }} [options]
@@ -71,4 +71,25 @@ export function useUnifiedLevels(uids = [], { side = 'doubles', enabled = true }
     },
   });
   return { levels: data || {}, isLoading: ids.length > 0 && isLoading };
+}
+
+/**
+ * O nível que cada conta DECLAROU num esporte que não é pickleball, já como
+ * número do sorteio (docs/62 §5D). Quem não declarou fica de fora — o nível de
+ * pickleball nunca entra no lugar. Uma consulta para o lote inteiro.
+ *
+ * @param {string[]} uids
+ * @param {string} sport
+ * @param {{ enabled?: boolean }} [options]
+ * @returns {{ levels: Record<string, number>, isLoading: boolean }}
+ */
+export function useSportLevels(uids = [], sport, { enabled = true } = {}) {
+  const ids = [...new Set((uids || []).filter(Boolean))].sort();
+  const { data, isLoading } = useQuery({
+    queryKey: ['sport-levels', sport, ids.join(',')],
+    enabled: enabled && ids.length > 0,
+    staleTime: 5 * 60_000,
+    queryFn: () => fetchSportLevelValues(ids, sport),
+  });
+  return { levels: data || {}, isLoading: enabled && ids.length > 0 && isLoading };
 }

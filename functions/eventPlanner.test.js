@@ -59,6 +59,16 @@ describe('planejamento do evento', () => {
     expect(doc(db).person_uids).toEqual(['ana']);
   });
 
+  it('guarda o esporte e o jogo de simples do planejamento (docs/62 §5K); id estranho não entra', async () => {
+    const db = cenario();
+    await chamar(db, 'org', { action: 'planner_save', draft: { ...rascunho, sport: 'tennis', singles: true } });
+    expect((await chamar(db, 'org', { action: 'planner_get' })).draft).toMatchObject({ sport: 'tennis', singles: true });
+    await chamar(db, 'org', { action: 'planner_save', draft: { ...rascunho, sport: 'a b/c', singles: 'sim' } });
+    const r = await chamar(db, 'org', { action: 'planner_get' });
+    expect(r.draft.sport).toBeUndefined();
+    expect(r.draft.singles).toBeUndefined();
+  });
+
   it('a pergunta do turno: desligada, quem participa não vê nada nem responde', async () => {
     const db = cenario();
     await chamar(db, 'org', { action: 'planner_save', draft: rascunho, ask_turn: false });

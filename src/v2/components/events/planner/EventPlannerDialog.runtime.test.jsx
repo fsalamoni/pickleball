@@ -6,6 +6,17 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { act } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { SPORT } from '@/core/domain/sports';
+import { sportLevelSteps } from '@/core/domain/sportLevels';
+
+// O esporte do planejamento (docs/62 §5K): por padrão, só o pickleball liberado.
+const esportes = { sport: SPORT.PICKLEBALL, options: [SPORT.PICKLEBALL] };
+vi.mock('@/core/lib/useActiveSport', () => ({
+  useNewSportChoice: () => ({ sport: esportes.sport, options: esportes.options, setSport: (id) => { esportes.sport = id; } }),
+}));
+vi.mock('@/core/lib/useSports', () => ({
+  useSports: () => ({ enabled: esportes.options, multi: esportes.options.length > 1, choicesFor: () => esportes.options, shows: () => false }),
+}));
 
 const flags = { format_exceptions: false };
 const NOMES = ['Ana', 'Bia', 'Caio', 'Duda', 'Edu', 'Fabi', 'Gil', 'Hugo', 'Iara', 'Juca', 'Kika', 'Leo'];
@@ -18,8 +29,10 @@ vi.mock('@/modules/events/hooks/useEventGames', () => ({
     isError: false,
   }),
 }));
+const useSportLevels = vi.fn((uids, sport, { enabled }) => ({ levels: enabled ? { u0: sportLevelSteps(sport)[0].value, u1: sportLevelSteps(sport)[3].value } : {}, isLoading: false }));
 vi.mock('@/modules/rating/hooks/useMyUnifiedLevel', () => ({
-  useUnifiedLevels: () => ({ levels: { u0: 3.2, u1: 3.6 }, isLoading: false }),
+  useUnifiedLevels: (uids, { enabled }) => ({ levels: enabled ? { u0: 3.2, u1: 3.6 } : {}, isLoading: false }),
+  useSportLevels: (...a) => useSportLevels(...a),
 }));
 
 const apply = vi.fn(async ({ actions, onStep }) => { onStep(1); return actions.map((a) => ({ kind: a.kind, id: a.key, name: a.name })); });
@@ -38,7 +51,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const { default: EventPlannerDialog } = await import('./EventPlannerDialog');
 
 let container, root;
-beforeEach(() => { container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); });
+beforeEach(() => { esportes.sport = SPORT.PICKLEBALL; esportes.options = [SPORT.PICKLEBALL]; container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); });
 afterEach(() => { act(() => root.unmount()); container.remove(); document.body.innerHTML = ''; });
 const botao = (texto) => [...document.body.querySelectorAll('button')].find((b) => b.textContent.includes(texto));
 
@@ -113,5 +126,20 @@ describe('EventPlannerDialog', () => {
     expect(salvar.mock.calls[0][0]).toMatchObject({ askTurn: true, draft: { turns: [{ id: 'manha', courts: 2 }], pace: '15', extras: [{ name: 'Zeca' }] } });
     expect(document.body.textContent).toContain('2 já responderam');
     guardado = { draft: null, ask_turn: false, answers: {} };
+  });
+
+  it('em outro esporte: o nível declarado NELE (nunca o de pickleball) e o esporte guardado no planejamento', async () => {
+    esportes.options = [SPORT.PICKLEBALL, SPORT.PADEL];
+    esportes.sport = SPORT.PADEL;
+    salvar.mockClear();
+    await act(async () => { root.render(<EventPlannerDialog event={{ id: 'ev1' }} open onOpenChange={() => {}} />); });
+    expect(useSportLevels).toHaveBeenLastCalledWith(expect.any(Array), SPORT.PADEL, { enabled: true });
+    expect(document.body.textContent).not.toContain('3,200');
+    expect(document.body.textContent).toContain('5ª categoria');
+    // Padel é de duplas: o tipo de jogo aparece e começa em duplas.
+    expect(document.body.textContent).toContain('Jogo de duplas');
+    await act(async () => { botao('Ver sugestões').click(); });
+    expect(salvar.mock.calls[0][0].draft).toMatchObject({ sport: SPORT.PADEL });
+    expect(document.body.textContent).toMatch(/jogos por pessoa/);
   });
 });

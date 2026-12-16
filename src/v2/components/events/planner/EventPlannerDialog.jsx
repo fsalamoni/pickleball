@@ -17,20 +17,22 @@ import {
   V2Badge, V2Button, V2ErrorState, V2Field, V2Input, V2Select, V2Skeleton, V2Surface,
 } from '@/v2/ui/primitives';
 import {
-  ALL_TURNS, DEFAULT_TURNS, MATCH_PACES, PLAN_FORMATS, suggestScenarios,
+  ALL_TURNS, DEFAULT_TURNS, PLAN_FORMATS, suggestScenarios,
 } from '@/modules/planner/domain/planner';
+import { paceFor, planBandId, planBandLabel, planBandOfValue } from '@/modules/planner/domain/sportPlan';
 import { draftFromState, personTurn, stateFromDraft } from '@/modules/planner/domain/draft';
 import { usePlannerDraft, useSavePlannerDraft } from '@/modules/planner/hooks/usePlannerDraft';
 import { useEventPlayerPool } from '@/modules/events/hooks/useEventGames';
-import { useUnifiedLevels } from '@/modules/rating/hooks/useMyUnifiedLevel';
+import { useSportLevels, useUnifiedLevels } from '@/modules/rating/hooks/useMyUnifiedLevel';
 import { playGenderOf } from '@/modules/athletes/domain/profileMeta';
 import { formatDuprRating } from '@/core/domain/duprRating';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { t } from '@/core/i18n';
 import {
-  DEFAULT_PRIORITIES, GENDER_OPTIONS, PreferencesEditor, ScenarioList, TurnsEditor, paceMinutes,
+  DEFAULT_PRIORITIES, GENDER_OPTIONS, GameEditor, PreferencesEditor, ScenarioList, TurnsEditor, paceMinutes,
 } from '@/v2/components/planner/PlannerParts';
+import { usePlannerGame } from '@/v2/components/planner/usePlannerGame';
 
 const ImplementScenarioPanel = lazy(() => import('./ImplementScenarioPanel'));
 
@@ -38,10 +40,16 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
   const allowExceptions = useFeatureFlag(FEATURE_FLAG.FORMAT_EXCEPTIONS);
   const pool = useEventPlayerPool(event.id, { enabled: open, finance: event.finance_on === true });
   const uids = useMemo(() => pool.people.map((p) => p.uid), [pool.people]);
-  const { levels, isLoading: levelsLoading } = useUnifiedLevels(uids, { enabled: open });
+  // O esporte e o tipo de jogo (docs/62 §5K). Em outro esporte o nível é o que
+  // cada pessoa declarou NELE — o de pickleball nunca entra no lugar.
+  const game = usePlannerGame();
+  const { sport, singles, bands } = game;
+  const unificado = useUnifiedLevels(uids, { enabled: open && !bands });
+  const doEsporte = useSportLevels(uids, sport, { enabled: open && bands > 0 });
+  const { levels, isLoading: levelsLoading } = bands ? doEsporte : unificado;
 
   const [turns, setTurns] = useState(() => DEFAULT_TURNS.map((x) => ({ ...x, label: t(x.label) })));
-  const [pace, setPace] = useState(MATCH_PACES[0].id);
+  const [pace, setPace] = useState('');
   const [customMinutes, setCustomMinutes] = useState('20');
   const [priorities, setPriorities] = useState(DEFAULT_PRIORITIES);
   const [formats, setFormats] = useState([...PLAN_FORMATS]);
@@ -62,6 +70,8 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
     if (restaurado || !rascunho.isSuccess) return;
     const s = stateFromDraft(rascunho.data?.draft);
     if (s) {
+      game.setSport(s.sport);
+      game.setSingles(s.singles);
       setTurns(s.turns);
       setPace(s.pace);
       setCustomMinutes(s.customMinutes);
@@ -72,12 +82,15 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
     }
     setAskTurn(rascunho.data?.ask_turn === true);
     setRestaurado(true);
+    // `game` muda a cada desenho; o efeito roda uma vez (`restaurado`).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurado, rascunho.isSuccess, rascunho.data]);
   const answers = useMemo(() => rascunho.data?.answers || {}, [rascunho.data]);
   const respostas = Object.keys(answers).length;
 
-  const matchMinutes = paceMinutes(pace, customMinutes);
+  const matchMinutes = paceMinutes(pace, customMinutes, sport);
   const limpar = () => setResult(null);
+  const escolhidos = formats.filter((f) => game.formatChoices.includes(f));
 
   const pessoas = useMemo(() => [
     ...pool.people.map((p) => {
@@ -89,9 +102,10 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
         // Quem confirmou numa categoria que não joga entra desmarcado (docs/59 §5.3).
         include: o.include ?? (p.status !== 'invited' && p.plays !== false),
         gender: o.gender ?? (playGenderOf(p) || ''),
-        level: levels[p.uid] ?? null,
+        ...(bands
+          ? { level: null, band: planBandOfValue(sport, levels[p.uid]), levelCode: planBandId(sport, planBandOfValue(sport, levels[p.uid])) }
+          : { level: levels[p.uid] ?? null, levelCode: p.leveling_level || null }),
         photo_url: p.photo_url || null,
-        levelCode: p.leveling_level || null,
         turn: personTurn(o, answers[p.uid]),
         fromInvite: o.turn == null && answers[p.uid] != null,
       };
@@ -114,7 +128,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
       };
     }),
     ...extras,
-  ], [pool.people, pool.guests, overrides, levels, extras, answers]);
+  ], [pool.people, pool.guests, overrides, levels, extras, answers, bands, sport]);
   const nomes = useMemo(() => new Map(pessoas.map((p) => [p.id, p.name])), [pessoas]);
   const porId = useMemo(() => new Map(pessoas.map((p) => [p.id, p])), [pessoas]);
   const incluidas = pessoas.filter((p) => p.include);
@@ -142,7 +156,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
   const salvarRascunho = async ({ ask = askTurn, aviso = true } = {}) => {
     if (!rascunho.isSuccess) return;
     try {
-      await guardar.mutateAsync({ draft: draftFromState({ turns, pace, customMinutes, priorities, formats, overrides, extras }), askTurn: ask });
+      await guardar.mutateAsync({ draft: draftFromState({ turns, pace: paceFor(sport, pace), customMinutes, priorities, formats, overrides, extras, sport, singles }), askTurn: ask });
       if (aviso) toast.success(t('Planejamento guardado.'));
     } catch (err) {
       toast.error(t(err?.message || 'Não foi possível guardar o planejamento.'));
@@ -156,12 +170,14 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
     setRodada((n) => n + 1);
     setImplementar(null);
     setResult(suggestScenarios({
-      people: incluidas.map((p) => ({ id: p.id, gender: p.gender || null, level: p.level, turns: [p.turn] })),
+      people: incluidas.map((p) => ({ id: p.id, gender: p.gender || null, level: p.level, band: p.band ?? null, turns: [p.turn] })),
       turns: turns.map((x) => ({ ...x, courts: Number(x.courts) || 0 })),
       matchMinutes,
       priorities,
-      formats,
+      formats: escolhidos,
       allowExceptions,
+      singles,
+      bands,
     }));
   };
 
@@ -181,7 +197,9 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
         )}
         {rascunho.isLoading ? <V2Skeleton className="h-64 rounded-3xl" /> : (
         <div className="space-y-5">
+          <GameEditor game={game} onChange={limpar} />
           <TurnsEditor
+            sport={sport}
             turns={turns}
             setTurns={setTurns}
             pace={pace}
@@ -232,7 +250,8 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
                       <input type="checkbox" className="h-4 w-4 accent-ink" checked={p.include} onChange={(e) => mudarPessoa(p.id, 'include', e.target.checked)} />
                       <span className="truncate">{p.name}</span>
                       <span className="shrink-0 text-xs text-gray-500">
-                        {p.level != null ? formatDuprRating(p.level) : levelsLoading && !p.extra ? '…' : t('nível ?')}
+                        {p.band != null ? planBandLabel(sport, p.band)
+                          : p.level != null ? formatDuprRating(p.level) : levelsLoading && !p.extra ? '…' : t('nível ?')}
                       </span>
                       {p.companionOf ? <V2Badge tone="neutral">{p.child ? t('criança, com {nome}', { nome: p.companionOf }) : t('com {nome}', { nome: p.companionOf })}</V2Badge>
                         : p.extra && <V2Badge tone="purple">{t('só na simulação')}</V2Badge>}
@@ -266,6 +285,8 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
             setFormats={setFormats}
             allowExceptions={allowExceptions}
             onChange={limpar}
+            formatOptions={game.formatChoices}
+            singles={singles}
           />
 
           <div className="flex flex-wrap justify-end gap-2">
@@ -274,7 +295,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
                 <Save className="h-4 w-4" aria-hidden="true" /> {t('Guardar planejamento')}
               </V2Button>
             )}
-            <V2Button type="button" onClick={sugerir} disabled={!incluidas.length || !formats.length || !turns.length}>
+            <V2Button type="button" onClick={sugerir} disabled={!incluidas.length || !escolhidos.length || !turns.length}>
               <Sparkles className="h-4 w-4" aria-hidden="true" /> {result ? t('Sugerir de novo') : t('Ver sugestões')}
             </V2Button>
           </div>
@@ -286,6 +307,8 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
                 scenario={result.scenarios.find((s) => s.id === implementar)}
                 turns={turns}
                 matchMinutes={matchMinutes}
+                sport={sport}
+                pace={paceFor(sport, pace)}
                 people={porId}
                 onBack={() => setImplementar(null)}
               />
@@ -293,7 +316,7 @@ export default function EventPlannerDialog({ event, open, onOpenChange }) {
           )}
 
           {result && !implementar && (
-            <ScenarioList key={rodada} result={result} turnLabel={turnLabel} nomes={nomes} onImplement={setImplementar} />
+            <ScenarioList key={rodada} result={result} turnLabel={turnLabel} nomes={nomes} onImplement={setImplementar} sport={sport} />
           )}
         </div>
         )}

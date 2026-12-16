@@ -1906,6 +1906,7 @@ const ATLETA = {
         warn(tk('Por enquanto, só as modalidades de pickleball vão para o ranking da plataforma, o DUPR e o ranking oficial de federação, e só elas têm o formato de equipes. Os números de "Meu desempenho" e do perfil também são os de pickleball. Troféus e histórico de torneios valem em todo esporte.')),
         p(tk('A categoria da modalidade e o nível de cada inscrito usam os nomes do esporte dela (classe no tênis, categoria no beach tennis e no padel). A modalidade de outro esporte nasce aberta a todos os níveis (OPEN). Quem se inscreve já vem com o nível que declarou naquele esporte no perfil, e é esse nível que ordena os cabeças e equilibra o sorteio. O nível de pickleball nunca entra no lugar.')),
         tip(tk('O placar de cada fase segue o esporte da modalidade: melhor de 3 sets no tênis e no padel, com o 3º set em match tie-break no beach tennis, e pontos no badminton, no tênis de mesa e no squash. Quem organiza troca o formato em cada fase, ao editar a modalidade ("Pontuação da fase"). O que for lançado fora do formato é avisado, nunca barrado. Na classificação, os esportes de games mostram GF e GC (games ganhos e perdidos), e o match tie-break vale um set e um game.')),
+        p(tk('Onde houver "Sugerir modalidades", escolha o esporte no topo do planejamento: o ritmo de jogo, as faixas de nível e o tipo de jogo (duplas ou simples) passam a ser os dele, e o que for criado já nasce com o esporte e o placar dele. Tênis de mesa e squash começam em simples.')),
       ],
     },
     {

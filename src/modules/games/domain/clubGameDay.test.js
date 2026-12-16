@@ -183,3 +183,14 @@ describe('canUpgradeLegacyDate', () => {
     expect(canUpgradeLegacyDate().ok).toBe(true);
   });
 });
+
+describe('o esporte do dia de jogo do clube (docs/62 §5K)', () => {
+  it('pickleball não grava nada; outro esporte grava o id', async () => {
+    const { SPORT } = await import('@/core/domain/sports');
+    const base = { date_time: '2026-12-20T19:00', format: 'play' };
+    const semEsporte = normalizeClubGameDayInput({ ...base, sport: SPORT.PICKLEBALL });
+    const comEsporte = normalizeClubGameDayInput({ ...base, sport: SPORT.PADEL });
+    expect(JSON.stringify(semEsporte)).not.toContain('"sport"');
+    expect(JSON.stringify(comEsporte)).toContain(`"sport":"${SPORT.PADEL}"`);
+  });
+});

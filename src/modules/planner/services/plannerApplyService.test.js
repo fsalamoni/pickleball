@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   archiveClubGameDay: vi.fn(async () => {}),
   addGameDayParticipant: vi.fn(async () => 'p'),
   listGameDayGames: vi.fn(async () => []),
+  updateGameDay: vi.fn(async () => {}),
   addEventDate: vi.fn(async () => 'D1'),
   deleteEventDate: vi.fn(async () => {}),
   createAuditLog: vi.fn(async () => {}),
@@ -27,7 +28,9 @@ vi.mock('@/modules/tournament/services/matchService', () => ({ listAllMatchesFor
 vi.mock('@/modules/games/services/clubGameDayService', () => ({
   createClubGameDay: m.createClubGameDay, discardClubGameDay: m.discardClubGameDay, archiveClubGameDay: m.archiveClubGameDay,
 }));
-vi.mock('@/modules/games/services/gameDayService', () => ({ addGameDayParticipant: m.addGameDayParticipant, listGameDayGames: m.listGameDayGames }));
+vi.mock('@/modules/games/services/gameDayService', () => ({
+  addGameDayParticipant: m.addGameDayParticipant, listGameDayGames: m.listGameDayGames, updateGameDay: m.updateGameDay,
+}));
 vi.mock('@/modules/clubs/services/clubService', () => ({ addEventDate: m.addEventDate, deleteEventDate: m.deleteEventDate }));
 
 const { applyPlannerActions, undoPlannerActions, stepsOf } = await import('./plannerApplyService');
@@ -76,6 +79,24 @@ describe('aplicar um cenário', () => {
     expect(m.createModality).toHaveBeenCalledTimes(1);
     expect(m.createRegistration).toHaveBeenCalledTimes(3);
     expect(m.createRegistration.mock.calls.map((c) => c[0].player_a.user_id)).toEqual(['u1', 'u2', 'u2']);
+  });
+
+  it('outro esporte: o formato do placar entra no dia ANTES da data do evento (docs/62 §5K)', async () => {
+    const ordem = [];
+    m.updateGameDay.mockImplementationOnce(async () => { ordem.push('placar'); });
+    m.addEventDate.mockImplementationOnce(async () => { ordem.push('data'); return 'D1'; });
+    const dia = { ...actions[1], gameDay: { ...actions[1].gameDay, sport: 'x', scoring: { format: 'set1' } } };
+    await applyPlannerActions({ event, club: null, actions: [dia], progress: {}, actor });
+    expect(m.updateGameDay).toHaveBeenCalledWith('G1', { scoring: { format: 'set1' } }, actor);
+    expect(ordem).toEqual(['placar', 'data']);
+  });
+
+  it('o placar falhando descarta o dia e não cria a data', async () => {
+    m.updateGameDay.mockRejectedValueOnce(new Error('rede'));
+    const dia = { ...actions[1], gameDay: { ...actions[1].gameDay, scoring: { format: 'set1' } } };
+    await expect(applyPlannerActions({ event, club: null, actions: [dia], progress: {}, actor })).rejects.toThrow('rede');
+    expect(m.discardClubGameDay).toHaveBeenCalledWith('G1');
+    expect(m.addEventDate).not.toHaveBeenCalled();
   });
 
   it('a data falhando descarta o dia de jogo recém-criado', async () => {

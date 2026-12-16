@@ -18,7 +18,7 @@ import { splitEventDateTime } from '@/modules/games/domain/clubGameDay';
 import { todayISO } from '@/modules/arenas/domain/calendar';
 import { t } from '@/core/i18n';
 
-export default function ImplementScenarioPanel({ event = null, tournament = null, scenario, turns, matchMinutes, people, onBack }) {
+export default function ImplementScenarioPanel({ event = null, tournament = null, scenario, turns, matchMinutes, people, onBack, sport, pace }) {
   const avulso = !event && Boolean(tournament);
   const { data: club = null } = useClub(event?.club_id);
   const { apply, undo } = usePlannerApply(event, event ? (club || { id: event.club_id }) : null, avulso ? tournament.id : null);
@@ -31,8 +31,8 @@ export default function ImplementScenarioPanel({ event = null, tournament = null
   const progress = useRef({});
 
   const actions = useMemo(
-    () => scenarioActions(scenario, { turns, date, matchMinutes, people, register: !avulso }),
-    [scenario, turns, date, matchMinutes, people, avulso],
+    () => scenarioActions(scenario, { turns, date, matchMinutes, people, register: !avulso, sport, pace }),
+    [scenario, turns, date, matchMinutes, people, avulso, sport, pace],
   );
   const resumo = actionsSummary(actions);
   const total = stepsOf(actions);
