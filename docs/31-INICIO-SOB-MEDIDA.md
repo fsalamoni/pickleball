@@ -138,11 +138,7 @@ localStorage  v2:view:<uid>:inicio:cards  =  {"v":1,"cards":["jogar","reservar",
 ```
 
 - **Sem a chave** ⇒ a pessoa nunca escolheu ⇒ vale o padrão (e o padrão pode
-  evoluir para todo mundo que nunca escolheu). Desde 2026-12-16 o padrão
-  segue o PAPEL (`defaultHomeCards(papeis)`): quem gere arena começa com
-  **Sua arena** e quem tem perfil de professor com **Suas aulas**, antes dos
-  três de sempre. O papel vem de `useMyManagedArenas` e `useCoach` (consultas
-  que o layout já faz); a escolha salva nunca é tocada.
+  evoluir para todo mundo que nunca escolheu).
 - **`cards: []`** ⇒ escolha de verdade ("só o resumo do dia") — não volta ao
   padrão sozinha. A tela diz "Seu início está enxuto" e oferece os dois
   caminhos.
