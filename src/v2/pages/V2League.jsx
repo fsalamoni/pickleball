@@ -11,6 +11,7 @@ import React, { useMemo } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Ban, CalendarDays, Check, EyeOff, ListOrdered, MapPin, Medal, Send, Share2, ShieldCheck, Swords, Trophy, Users } from 'lucide-react';
 import { t, tk } from '@/core/i18n';
+import { textSummary } from '@/core/domain/richText';
 import { useClipboard } from '@/core/lib/useClipboard';
 import {
   V2BackLink, V2Button, V2EmptyState, V2ErrorState, V2Page, V2Skeleton, V2Surface,
@@ -100,6 +101,8 @@ function Liga() {
   const organizacao = `${t(LEAGUE_ORGANIZER_LABELS[l.organizer?.type] || '')}${l.organizer?.name ? ` · ${l.organizer.name}` : ''}`;
   const publicUrl = typeof window !== 'undefined' ? `${window.location.origin}/ligas/${l.id}` : '';
   const dados = { league: l, divisions: divisoes, entries: inscricoes, matches: jogos, canManage: gere };
+  // A capa mostra o primeiro parágrafo; o texto inteiro mora em "Sobre a liga".
+  const capa = textSummary(l.description);
   const goTab = (v) => navigate(v === 'visao' ? `/ligas/${leagueId}` : `/ligas/${leagueId}/${v}`, { replace: true });
 
   return (
@@ -134,7 +137,8 @@ function Liga() {
       <CompetitionHero
         icon={ListOrdered}
         title={l.name}
-        description={l.description || t('Acompanhe a classificação, as rodadas e os inscritos da temporada.')}
+        description={capa.summary || t('Acompanhe a classificação, as rodadas e os inscritos da temporada.')}
+        moreTo={capa.more ? `/ligas/${leagueId}#liga-sobre` : undefined}
         chips={(
           <>
             <span className={HERO_CHIP}>{t(LEAGUE_STATUS_LABELS[l.status] || l.status || '')}</span>

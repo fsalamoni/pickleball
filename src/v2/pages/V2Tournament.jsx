@@ -28,6 +28,7 @@ import { V2Badge, V2EmptyState, V2ErrorState, V2Skeleton, V2Surface, V2BackLink,
 import { CompetitionHero, HERO_ACTION, HERO_ACTION_PRIMARY, HERO_CHIP, HeroAdminChip } from '@/v2/components/competition/CompetitionHero';
 import { CompetitionTabs } from '@/v2/components/competition/CompetitionNav';
 import { t, fmtData } from '@/core/i18n';
+import { stripMarkdown, textSummary } from '@/core/domain/richText';
 import { TournamentSanctionBadge } from '@/v2/components/federations/FedTags';
 import ClubTournamentBadge from '@/v2/components/clubs/ClubTournamentBadge';
 import { PublishTournamentBanner, RegistrationWindowNote, formatInstant } from '@/v2/components/tournament/RegistrationSchedule';
@@ -150,7 +151,7 @@ export default function V2Tournament() {
       uid: `tournament-${tournament.id}@picklerush`,
       start, end,
       title: tournament.name,
-      description: tournament.description || t('Torneio'),
+      description: stripMarkdown(tournament.description) || t('Torneio'),
       location: location !== t('Local a definir') ? location : '',
       url: publicUrl,
     });
@@ -191,6 +192,8 @@ export default function V2Tournament() {
     // Aba "Admin" embutida só quando o console dedicado está desligado.
     ...(isAdmin && !adminConsoleOn ? [{ value: 'admin', label: t('Admin'), icon: ShieldCheck }] : []),
   ];
+  // A capa mostra o primeiro parágrafo; o texto inteiro mora em "Sobre o torneio".
+  const capa = textSummary(tournament.description);
 
   return (
     <V2Page>
@@ -214,7 +217,8 @@ export default function V2Tournament() {
       <CompetitionHero
         icon={Trophy}
         title={tournament.name}
-        description={tournament.description || t('Acompanhe modalidades, jogos, ranking e operação do evento.')}
+        description={capa.summary || t('Acompanhe modalidades, jogos, ranking e operação do evento.')}
+        moreTo={capa.more ? `/torneios/${tournament.id}/visao-geral#torneio-sobre` : undefined}
         chips={(
           <>
             <span className={HERO_CHIP}>{TOURNAMENT_STATUS_LABELS[statusAgora] || statusAgora}</span>

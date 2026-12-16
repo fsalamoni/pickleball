@@ -5,6 +5,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
+import { plainTextExcerpt } from '@/core/domain/richText';
 
 /**
  * @param {{
@@ -38,7 +39,8 @@ export default function CompetitionCard({ to, icon: Icon, title, status, locatio
         <MapPin className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" /> <span className="truncate">{location}</span>
       </div>
 
-      {description && <p className="mt-3 line-clamp-2 text-sm leading-6 text-gray-500">{description}</p>}
+      {/* Resumo sem a marcação do texto formatado (nunca "**" cru numa lista). */}
+      {description && <p className="mt-3 line-clamp-2 text-sm leading-6 text-gray-500">{plainTextExcerpt(description, 240)}</p>}
 
       {badges && <div className="mt-4 flex flex-wrap gap-2 text-xs">{badges}</div>}
 

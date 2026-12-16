@@ -1,5 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { plainTextExcerpt, preserveLineBreaks } from './richText.js';
+import { plainTextExcerpt, preserveLineBreaks, stripMarkdown, textSummary } from './richText.js';
+
+describe('textSummary (resumo da capa)', () => {
+  it('texto antigo de uma linha por item mantém as quebras', () => {
+    expect(textSummary('Local: Clube X\nData: sábado')).toEqual({ summary: 'Local: Clube X\nData: sábado', more: false });
+  });
+
+  it('só o primeiro parágrafo, e avisa que há mais', () => {
+    expect(textSummary('Primeiro.\n\nSegundo.')).toEqual({ summary: 'Primeiro.', more: true });
+  });
+
+  it('pula o título sozinho e tira a marcação', () => {
+    expect(textSummary('## Sobre\n\n**Premiação** em _dinheiro_\n- troféu')).toEqual({ summary: 'Premiação em dinheiro\ntroféu', more: true });
+  });
+
+  it('corta por linhas e por caracteres', () => {
+    expect(textSummary('a\nb\nc\nd\ne')).toEqual({ summary: 'a\nb\nc\nd', more: true });
+    expect(textSummary('x'.repeat(400)).summary).toHaveLength(280);
+  });
+
+  it('stripMarkdown mantém linhas e parágrafos', () => {
+    expect(stripMarkdown('## Título\n\n**a**  \n- b\n\n\n\nc')).toBe('Título\n\na\nb\n\nc');
+  });
+
+  it('vazio', () => {
+    expect(textSummary('   ')).toEqual({ summary: '', more: false });
+    expect(textSummary(null)).toEqual({ summary: '', more: false });
+  });
+});
 
 describe('preserveLineBreaks', () => {
   it('quebra simples vira quebra dura; parágrafo continua parágrafo', () => {
