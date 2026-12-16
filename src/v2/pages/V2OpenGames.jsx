@@ -132,7 +132,7 @@ export default function V2OpenGames() {
   // tarde). O jogo aberto tem a seção própria, com entrar e fila.
   // O filtro de ESPORTE abre no esporte ativo da pessoa (docs/62, etapa 4);
   // com um esporte só liberado ele não existe e a tela é a de sempre.
-  const [sport, setSport] = useSportFilter();
+  const [sport, setSport, meusEsportes] = useSportFilter();
   const doEsporte = useMemo(() => playItemsOfSport(jogos.itens, sport), [jogos.itens, sport]);
   const itensDia = useMemo(() => doEsporte.filter((i) => i.kind === PLAY_KIND.DIA), [doEsporte]);
   const itensConvite = useMemo(() => doEsporte.filter((i) => i.kind === PLAY_KIND.CONVITE), [doEsporte]);
@@ -167,6 +167,7 @@ export default function V2OpenGames() {
       <RegionBar regional={dias} className="mb-6" mostrarFora={false} />
       <SportPicker
         multiple={false}
+        mine={meusEsportes}
         value={sport}
         onChange={setSport}
         allLabel={t('Todos os esportes')}

@@ -31,7 +31,7 @@ export default function V2Clubs() {
   const { data: myClubs = [] } = useMyClubs();
   const [search, setSearch] = useState('');
   // Filtro por esporte (docs/62 §5N): só existe com mais de um esporte liberado; '' = todos.
-  const [sport, setSport] = useSportFilter();
+  const [sport, setSport, meusEsportes] = useSportFilter();
 
   const myClubIds = useMemo(() => new Set(myClubs.map((c) => c.id)), [myClubs]);
 
@@ -76,6 +76,7 @@ export default function V2Clubs() {
         />
         <SportPicker
           multiple={false}
+          mine={meusEsportes}
           value={sport}
           onChange={setSport}
           allLabel={t('Todos os esportes')}

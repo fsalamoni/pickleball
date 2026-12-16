@@ -1098,7 +1098,7 @@ regras) seguem só dele.
 
 | Peça | Uso |
 |---|---|
-| `SportPicker` | escolher esportes: vários (`multiple`, padrão) ou um só, com a opção "todos" (`allLabel`). Não desenha nada com menos de duas opções. Com `options`, a lista vem da coisa (os esportes que a quadra ou a arena recebe), não das flags: é assim na reserva |
+| `SportPicker` | escolher esportes: vários (`multiple`, padrão) ou um só, com a opção "todos" (`allLabel`) e, com `mine`, só os esportes da pessoa mais "Mais esportes". Não desenha nada com menos de duas opções. Com `options`, a lista vem da coisa (os esportes que a quadra ou a arena recebe), não das flags: é assim na reserva |
 | `SportBadges` | os esportes de uma coisa, como selos. Não desenha nada quando a tela não precisa falar de esporte (`shows`) |
 
 | `SportsFields` | os esportes de uma PESSOA e o nível em cada um (cadastro e perfil); controlado, não grava nada |
@@ -1108,6 +1108,20 @@ regras) seguem só dele.
 
 As duas primeiras moram em `SportChips.jsx`. Toda tela que escolher ou mostrar
 esporte usa estas peças. Nunca escreva outra lista de esportes numa tela.
+
+**Revisão de usabilidade (2026-12-16).** Com os sete esportes ligados, cada
+filtro de lista eram quatro linhas de botões no celular antes da lista. Desde
+então o filtro de UMA escolha das listas (arenas, vagas, professores, clubes,
+atletas, encontrar jogadores, ranking) recebe `mine`, o terceiro valor de
+`useSportFilter()` (os esportes da pessoa): mostra "Todos", os esportes dela e o
+escolhido, mais "Mais esportes (N)", que abre o resto (`compactSportChoices`;
+esconder um só não vale o toque, e quem nunca marcou esporte vê o pickleball).
+Os seletores de formulário (`multiple`) seguem mostrando todos. No perfil, o
+cartão "Esportes que você joga" fica logo depois da identidade, e quem não
+joga pickleball não vê o DUPR nem o nivelamento, que são dele — a não ser que
+já tenha algo gravado ali (a experiência vira "no seu esporte", como no
+cadastro). No "Jogar" do início, quem joga mais de um esporte vê o esporte de
+cada jogo na linha.
 
 ## 7. As etapas
 

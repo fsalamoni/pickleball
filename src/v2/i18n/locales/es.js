@@ -880,4 +880,6 @@ export default {
   "Ver de todos os esportes": "Ver de todos los deportes",
   "Para quais esportes": "Para qué deportes",
   "Quem procura produtos destes esportes encontra o anúncio.": "Quien busca productos de estos deportes encuentra el anuncio.",
+  "Mais esportes ({n})": "Más deportes ({n})",
+  "Seu nível no pickleball": "Tu nivel en pickleball",
 };

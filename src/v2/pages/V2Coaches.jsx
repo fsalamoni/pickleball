@@ -166,7 +166,7 @@ export default function V2Coaches() {
   const [modality, setModality] = useState('');
   // Filtro por esporte (docs/62 §5N): só existe com mais de um esporte
   // liberado; '' = todos.
-  const [sport, setSport] = useSportFilter();
+  const [sport, setSport, meusEsportes] = useSportFilter();
   // Regra: o filtro de cidade/estado começa com a cidade do usuário logado.
   // Latcheado uma vez — se o usuário limpar o campo, mostra todos.
   const cityDefaulted = useRef(false);
@@ -264,6 +264,7 @@ export default function V2Coaches() {
         </div>
         <SportPicker
           multiple={false}
+          mine={meusEsportes}
           value={sport}
           onChange={setSport}
           allLabel={t('Todos os esportes')}

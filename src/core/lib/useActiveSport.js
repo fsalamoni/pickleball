@@ -47,7 +47,8 @@ export function useActiveSport() {
  * só liberado na plataforma o seletor da lista não existe, e o filtro fica
  * `''` (um filtro invisível esconderia itens sem dizer por quê).
  *
- * @returns {[string, (id: string) => void]}
+ * @returns {[string, (id: string) => void, string[]]} o terceiro: os esportes
+ *   da pessoa (`mine` do `SportPicker`, que mostra só eles e "Mais esportes").
  */
 export function useSportFilter() {
   const { options, active, setActive } = useActiveSport();
@@ -59,7 +60,7 @@ export function useSportFilter() {
     setProprio(id);
     if (options.includes(id)) setActive(id);
   }, [options, setActive]);
-  return [proprio ?? base, setSport];
+  return [proprio ?? base, setSport, options];
 }
 
 /**

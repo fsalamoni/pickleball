@@ -55,7 +55,7 @@ function V2ArenasContent() {
   // Filtro por esporte (docs/62): só existe com mais de um esporte liberado e
   // abre no esporte ativo da pessoa. '' = todos. Com o seletor escondido o
   // valor fica '' e nada é filtrado.
-  const [sport, setSport] = useSportFilter();
+  const [sport, setSport, meusEsportes] = useSportFilter();
 
   // Cidades disponíveis (para o filtro por chips), ordenadas em pt-BR.
   const cities = useMemo(() => {
@@ -103,6 +103,7 @@ function V2ArenasContent() {
         />
         <SportPicker
           multiple={false}
+          mine={meusEsportes}
           value={sport}
           onChange={setSport}
           allLabel={t('Todos os esportes')}

@@ -37,6 +37,7 @@ import {
 import { usePlayDiscovery } from '@/modules/games/hooks/usePlayDiscovery';
 import { PLAY_KIND, PLAY_ORIGIN, playItemsForMe } from '@/modules/games/domain/playDiscovery';
 import { useMySports } from '@/core/lib/useActiveSport';
+import { sportLabel } from '@/core/domain/sports';
 import { proximidade } from '@/modules/home/domain/homeTournaments';
 import { useRegionalList } from '@/core/lib/useMyRegion';
 import { useNavRotulos } from '@/core/lib/useNavRotulos';
@@ -108,6 +109,7 @@ export default function HomePlaySection({ reason, hoje, agora, perfil, naAgenda 
   // Só o que a pessoa pode fazer: o que preenche os requisitos, ou já tem
   // (este, só sem a agenda na tela — com ela, ele está lá).
   const sports = useMySports();
+  const variosEsportes = Array.isArray(sports) && sports.length > 1;
   const paraMim = useMemo(() => playItemsForMe(jogos.itens, { naAgenda, sports }), [jogos.itens, naAgenda, sports]);
   const regional = useRegionalList(paraMim, lugarDe);
 
@@ -167,7 +169,8 @@ export default function HomePlaySection({ reason, hoje, agora, perfil, naAgenda 
                   key={item.key}
                   item={item}
                   naAgenda={naAgenda}
-                  subtitulo={[item.subtitle, km].filter(Boolean).join(' · ')}
+                  // Quem joga mais de um esporte vê de qual é cada jogo (docs/62).
+                  subtitulo={[variosEsportes ? sportLabel(item.sport) : null, item.subtitle, km].filter(Boolean).join(' · ')}
                   selo={item.badge || perto}
                   tomSelo={item.origem === PLAY_ORIGIN.CLUBE ? 'blue' : item.badge ? 'green' : 'acid'}
                 />

@@ -31,7 +31,7 @@ export default function V2Athletes() {
   const q = params.get('q') || '';
   // Filtro por esporte (docs/62): só existe com mais de um esporte liberado;
   // abre no esporte ativo da pessoa. '' = todos.
-  const [sport, setSport] = useSportFilter();
+  const [sport, setSport, meusEsportes] = useSportFilter();
 
   const setQ = (value) => {
     const next = new URLSearchParams(params);
@@ -71,6 +71,7 @@ export default function V2Athletes() {
         />
         <SportPicker
           multiple={false}
+          mine={meusEsportes}
           value={sport}
           onChange={setSport}
           allLabel={t('Todos os esportes')}
