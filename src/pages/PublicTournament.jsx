@@ -28,6 +28,7 @@ import ExceptionBadge, { PhaseExceptionNotes } from '@/modules/tournament/compon
 import { V2ErrorState } from '@/v2/ui/primitives';
 import BrandMark from '@/v2/ui/BrandMark';
 import V2BracketTree from '@/v2/components/tournament/V2BracketTree';
+import ModalitiesBrowse from '@/v2/components/tournament/ModalitiesBrowse';
 import TiebreakCaption from '@/v2/components/tournament/TiebreakCaption';
 import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
 import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
@@ -240,9 +241,13 @@ export default function PublicTournament() {
           </Card>
         )}
 
-        {modalities.map((m) => (
-          <PublicModalityBlock key={m.id} tournament={tournament} modality={m} />
-        ))}
+        {/* Muitas modalidades (com a flag do explorador): escolhe-se UMA e só
+            ela faz as três consultas — eram três por modalidade ao abrir o link. */}
+        <ModalitiesBrowse
+          tournament={tournament}
+          modalities={modalities}
+          renderModality={(m) => <PublicModalityBlock tournament={tournament} modality={m} />}
+        />
 
         <TournamentGallery tournamentId={tournament.id} canManage={false} />
       </main>

@@ -1,8 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
   FIT, activeFilterCount, applyFinder, buildFacets, facetValues, finderStateFromParams, finderStateToParams,
-  groupModalities, matchesSearch, modalityFit, normalizeSearch, sortModalities,
+  groupModalities, matchesSearch, modalityFit, normalizeSearch, sortModalities, finderStatsFrom,
 } from './modalityFinder.js';
+
+describe('finderStatsFrom', () => {
+  const regs = [
+    { modality_id: 'a', status: 'confirmed', user_id: 'u1' },
+    { modality_id: 'a', status: 'confirmed', user_id: 'u2' },
+    { modality_id: 'b', status: 'cancelled', user_id: 'u1' },
+  ];
+  it('conta as vagas e acha as minhas numa lista só', () => {
+    const s = finderStatsFrom([{ id: 'a', max_entries: 2 }, { id: 'b', max_entries: 8 }], regs, 'u1');
+    expect(s.a).toMatchObject({ mine: true, occupied: 2, max: 2, full: true });
+    expect(s.b.occupied).toBe(0);
+  });
+  it('inscrições que falharam não viram números', () => {
+    expect(finderStatsFrom([{ id: 'a' }], regs, 'u1', true)).toEqual({});
+  });
+});
 
 const M = [
   { id: 'a', name: 'Masculino 3.5', format: 'doubles', gender_category: 'male', age_category: 'open', skill_level: '3.500-3.999', entry_fee_cents: 8000, play_date: '2027-01-10' },
