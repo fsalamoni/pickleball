@@ -28,6 +28,8 @@ import { t, tk, fmtData } from '@/core/i18n';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { AGE_REF } from '@/modules/tournament/domain/tournamentLists';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 
 // Só baixa o código da federação quando a tela vem da Central (`?federacao=`).
 const FedTournamentOrigin = lazy(() => import('@/v2/components/federations/FedTournamentOrigin'));
@@ -222,7 +224,8 @@ export default function V2CreateTournament() {
               <V2Field label={t('Cidade')} htmlFor="torneio-cidade"><V2Input id="torneio-cidade" value={form.city} onChange={(e) => set('city', e.target.value)} /></V2Field>
               <V2Field label={t('UF')} htmlFor="torneio-uf"><V2Input id="torneio-uf" value={form.state} onChange={(e) => set('state', e.target.value)} maxLength={2} /></V2Field>
             </div>
-            <V2Field label={t('Local (quadra/clube)')} htmlFor="torneio-local"><V2Input id="torneio-local" value={form.venue} onChange={(e) => set('venue', e.target.value)} /></V2Field>
+            <V2Field label={t('Local (quadra/clube)')} htmlFor="torneio-local" hint={t('O nome do lugar e, se puder, o endereço: vira o mapa com "Como chegar" na página do torneio.')}><V2Input id="torneio-local" value={form.venue} onChange={(e) => set('venue', e.target.value)} /></V2Field>
+            {form.venue.trim() && <PlaceMap preview title={form.venue} query={placeQuery(placeOf(form.venue, form.city, form.state))} />}
             <ArenaSelectField value={form.arena_id} onChange={(v) => set('arena_id', v)} />
             {fedId && (
               <Suspense fallback={null}>

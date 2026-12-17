@@ -11,6 +11,8 @@ import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { BR_UFS } from '@/core/domain/ufs';
 import { V2Button, V2Field, V2Input, V2Select } from '@/v2/ui/primitives';
 import { CompetitionTextField } from '@/v2/components/competition/CompetitionText';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 import { useMyClubs } from '@/modules/clubs/hooks/useClubs';
 import { useMyManagedArenas } from '@/modules/arenas/hooks/useArenas';
 import { useCoach } from '@/modules/coaches/hooks/useCoaches';
@@ -121,6 +123,8 @@ export default function PersonEventForm({ inicial = null, onSubmit, enviando = f
           </V2Select>
         </V2Field>
       </div>
+      {/* Prévia do mapa que vai à página do evento (docs/66). */}
+      {d.venue.trim() && <PlaceMap preview title={d.venue} query={placeQuery(placeOf(d.venue, d.city, d.state))} />}
       <div className="grid gap-4 sm:grid-cols-2">
         <V2Field label={t('Quem pode ver')} htmlFor="pe-vis">
           <V2Select id="pe-vis" value={d.visibility} onChange={set('visibility')}>

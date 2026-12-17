@@ -204,7 +204,7 @@ export default {
   },
 
   cookies: {
-    fonte: '7874b71f',
+    fonte: '5739f0cc',
     title: 'Cookie Policy',
     eyebrow: 'Supplementary',
     description: 'How we use cookies and similar technologies to operate and improve the platform.',
@@ -215,6 +215,7 @@ export default {
           'Essential cookies/storage: login session, preferences (theme, navigation) and security.',
           'Local storage (localStorage): interface state and PWA features (offline use/installation).',
           'We do not use third-party advertising cookies.',
+          'Embedded third-party content: Google Maps maps (the venue of tournaments, events, arenas and game days) and YouTube or Vimeo videos load directly from those services, which receive your IP address and may use their own cookies, under their own policies. The map only loads when it appears on screen and does not tell which page you came from.',
         ],
       },
       {

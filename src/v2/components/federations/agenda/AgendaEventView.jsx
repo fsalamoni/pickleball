@@ -17,6 +17,8 @@ import { AcervoFollowButton } from '../acervo/AcervoPublic';
 import { docPathFor, visibilityLabelFor } from '../acervo/acervoScope';
 import { agendaPathFor, hasComments, hasFollow, hasMeetings } from './agendaScope';
 import MeetingBlock from './MeetingBlock';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 import CommentsSection from '../comments/CommentsSection';
 import { StatusBadge, StatusBanner, baixarIcs, dataCurta, dataDoEvento, horarioDoEvento, urlDoEvento } from './agendaUi';
 
@@ -60,6 +62,8 @@ export default function AgendaEventView({ federation, ev }) {
         {ev.online_url && <Linha icone={Video}><a href={ev.online_url} target="_blank" rel="noopener noreferrer" className="break-all font-semibold text-ink underline underline-offset-2">{t('Acompanhar online')}</a></Linha>}
         {ev.organ && <Linha icone={Landmark}>{ev.organ}</Linha>}
       </section>
+      {/* O mapa do local com "Como chegar" (docs/66); evento cancelado não leva ninguém lá. */}
+      {local && !cancelado && <PlaceMap title={ev.place?.name} query={placeQuery({ ...placeOf(ev.place?.name, ev.place?.city, ev.place?.state), address: ev.place?.address })} />}
       {ev.description && <div className="whitespace-pre-line text-base leading-relaxed text-gray-800">{ev.description}</div>}
       {hasMeetings(federation) && <MeetingBlock federation={federation} ev={ev} />}
       {ev.related_docs?.length > 0 && (

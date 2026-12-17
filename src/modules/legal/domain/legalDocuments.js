@@ -297,7 +297,7 @@ export const LEGAL_DOCUMENTS = [
     eyebrow: 'Complementar',
     description: 'Como usamos cookies e tecnologias semelhantes para operar e melhorar a plataforma.',
     version: 1,
-    effectiveDate: '2026-07-29',
+    effectiveDate: '2026-12-17',
     category: LEGAL_CATEGORY.COMPLEMENTARY,
     audience: LEGAL_ROLE.ALL,
     gate: false,
@@ -310,6 +310,7 @@ export const LEGAL_DOCUMENTS = [
           'Cookies/armazenamento essenciais: sessão de login, preferências (tema, navegação) e segurança.',
           'Armazenamento local (localStorage): estado da interface e recursos do PWA (funcionamento offline/instalação).',
           'Não utilizamos cookies de publicidade de terceiros.',
+          'Conteúdo de terceiros incorporado: mapas do Google Maps (o local de torneios, eventos, arenas e dias de jogo) e vídeos do YouTube ou Vimeo carregam direto desses serviços, que recebem o seu endereço IP e podem usar os próprios cookies, conforme as políticas deles. O mapa só carrega quando aparece na tela e não informa de qual página você veio.',
         ],
       },
       {
