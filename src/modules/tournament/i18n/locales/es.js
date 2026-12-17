@@ -2830,4 +2830,5 @@ export default {
   "A organização mostra só os números: {n} inscrições sem os nomes.": ["La organización muestra solo los números: {n} inscripción sin nombres.", "La organización muestra solo los números: {n} inscripciones sin nombres."],
   "{n} inscritas, sem limite": ["{n} inscrita, sin límite", "{n} inscritas, sin límite"],
   "{occupiedCount}/{max_entries} ocupadas · {n} livres": ["{occupiedCount}/{max_entries} ocupadas · {n} libre", "{occupiedCount}/{max_entries} ocupadas · {n} libres"],
+  "Aqui ficam as tarefas, a equipe e as partes da gestão que a organização deu a você.": "Aquí están las tareas, el equipo y las partes de la gestión que la organización te dio.",
 };

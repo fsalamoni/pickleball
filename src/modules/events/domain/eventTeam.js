@@ -11,18 +11,50 @@ export const TASK_PRIORITIES = Object.freeze(['low', 'normal', 'high']);
 export const BOARD_MODES = Object.freeze(['board', 'list']);
 export const TEAM_MEMBER_STATUS = Object.freeze(['invited', 'active']);
 export const TEAM_LIMITS = Object.freeze({
-  members: 60, customRoles: 10, name: 60, contact: 80, roleName: 30,
+  members: 200, customRoles: 30, name: 60, contact: 80, roleName: 30,
   columns: 8, columnName: 24, tasks: 300, title: 120, desc: 1000,
-  labels: 5, label: 20, checklist: 20, checkText: 100, assignees: 5, history: 20,
-  amount: 100000000, myTemplates: 10, templateTasks: 100, templateName: 40, modalities: 20,
+  labels: 5, label: 20, checklist: 20, checkText: 100, assignees: 20, history: 20,
+  amount: 100000000, myTemplates: 10, templateTasks: 100, templateName: 40, modalities: 200,
 });
 /** O que uma função libera além de Equipe e Tarefas (docs/65 §8.4). Gravado: nunca renomeie. */
-export const TEAM_GRANTS = Object.freeze(['tasks', 'checkin', 'finance']);
+export const TEAM_GRANTS = Object.freeze([
+  'tasks', 'checkin', 'finance',
+  // As áreas da gestão do TORNEIO (docs/65 §10.2): cada aba vira uma atribuição.
+  'general', 'lists', 'modalities', 'patterns', 'registrations', 'draw', 'results', 'team', 'notices', 'partners', 'venue', 'awards',
+]);
+/** O que se pode liberar no evento de clube e no de pessoa. */
+export const EVENT_GRANTS = Object.freeze(['tasks', 'checkin', 'finance']);
+/** No torneio: TODAS as abas da gestão, na ordem delas (a presença do dia não existe no torneio). */
+export const TOURNAMENT_GRANTS = Object.freeze([
+  'general', 'lists', 'modalities', 'patterns', 'registrations', 'draw', 'results', 'finance',
+  'team', 'tasks', 'notices', 'partners', 'venue', 'awards',
+]);
+/** As atribuições que valem num tipo de alvo. */
+export const grantsForKind = (kind) => (kind === 'tournament' ? TOURNAMENT_GRANTS : EVENT_GRANTS);
 export const TEAM_GRANT_LABELS = Object.freeze({
   tasks: tk('Criar, editar e apagar tarefas'),
   checkin: tk('Marcar a presença no dia'),
   finance: tk('Registrar pagamentos (como tesoureiro)'),
+  general: tk('Geral (dados e status do torneio)'),
+  lists: tk('Listas'),
+  modalities: tk('Modalidades'),
+  patterns: tk('Padrões de formato'),
+  registrations: tk('Inscrições'),
+  draw: tk('Sorteio, grupos e chaves'),
+  results: tk('Resultados e avanço de fase'),
+  team: tk('Montar a equipe'),
+  notices: tk('Avisos aos inscritos'),
+  partners: tk('Patrocínio e fornecedores'),
+  venue: tk('Local'),
+  awards: tk('Premiação e brindes'),
 });
+/** Nos torneios os rótulos falam das abas (o "financeiro" é a sacola, "tarefas" é o quadro). */
+export const TOURNAMENT_GRANT_LABELS = Object.freeze({
+  ...TEAM_GRANT_LABELS,
+  finance: tk('Financeiro (a sacola de inscrições)'),
+  tasks: tk('Criar, editar e apagar tarefas'),
+});
+export const grantLabel = (kind, g) => (kind === 'tournament' ? TOURNAMENT_GRANT_LABELS : TEAM_GRANT_LABELS)[g] || g;
 export const DEFAULT_BOARD = Object.freeze({
   mode: 'board',
   columns: Object.freeze([{ id: 'todo', name: 'A fazer' }, { id: 'doing', name: 'Fazendo' }, { id: 'done', name: 'Feito' }]),
@@ -97,7 +129,7 @@ export function normalizeBoard(raw) {
   return { value: { mode, columns, done_col: doneCol } };
 }
 
-export function normalizeTeamMember(raw, { customRoleIds = [] } = {}) {
+export function normalizeTeamMember(raw, { customRoleIds = [], kind = null } = {}) {
   const m = raw && typeof raw === 'object' ? raw : {};
   const name = texto(m.name, TEAM_LIMITS.name);
   if (name.length < 2) return { error: 'Diga o nome da pessoa.' };
@@ -106,16 +138,19 @@ export function normalizeTeamMember(raw, { customRoleIds = [] } = {}) {
   if (!roles.length) return { error: 'Escolha ao menos uma função.' };
   const modalities = [...new Set((Array.isArray(m.modalities) ? m.modalities : []).map(String))].filter((x) => ID_MOD.test(x));
   if (modalities.length > TEAM_LIMITS.modalities) return { error: `Até ${TEAM_LIMITS.modalities} modalidades por pessoa.` };
-  return { value: { name, roles, contact: texto(m.contact, TEAM_LIMITS.contact), modalities } };
+  // O que SÓ esta pessoa tem, além das funções (docs/65 §10.2): as atribuições do tipo de alvo.
+  const lista = Array.isArray(m.grants) ? m.grants.map(String) : [];
+  const grants = grantsForKind(kind).filter((g) => lista.includes(g));
+  return { value: { name, roles, contact: texto(m.contact, TEAM_LIMITS.contact), modalities, grants } };
 }
 
 /** O que cada função libera (paridade com `normalizeRoleGrants` do servidor). */
-export function normalizeRoleGrants(raw, roleIds = []) {
+export function normalizeRoleGrants(raw, roleIds = [], kind = null) {
   const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const out = {};
   roleIds.forEach((r) => {
     const lista = Object.hasOwn(obj, r) && Array.isArray(obj[r]) ? obj[r] : [];
-    const g = TEAM_GRANTS.filter((x) => lista.includes(x));
+    const g = grantsForKind(kind).filter((x) => lista.includes(x));
     if (g.length) out[r] = g;
   });
   return out;
@@ -145,6 +180,7 @@ export function grantsOf(member, roleGrants) {
   if (!member || member.status !== 'active') return [];
   const mapa = roleGrants && typeof roleGrants === 'object' ? roleGrants : {};
   const tem = new Set((member.roles || []).flatMap((r) => (Object.hasOwn(mapa, r) && Array.isArray(mapa[r]) ? mapa[r] : [])));
+  (Array.isArray(member.grants) ? member.grants : []).forEach((g) => tem.add(g));
   return TEAM_GRANTS.filter((g) => tem.has(g));
 }
 

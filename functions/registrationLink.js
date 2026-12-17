@@ -111,7 +111,9 @@ async function applyRegistrationLink(ctx, pedido, { actor }) {
 
   if (!actor.isPlatformAdmin) {
     const adm = await db.collection('tournament_admins').doc(`${reg.tournament_id}_${actor.uid}`).get();
-    if (!adm.exists) return { status: 'denied', error: 'Só quem organiza o torneio liga inscrições a contas.' };
+    // A equipe com a área "Inscrições" também liga (docs/65 §10.2).
+    const daEquipe = !adm.exists && await require('./tournamentStaff.js').temArea(ctx, reg.tournament_id, actor.uid, 'registrations');
+    if (!adm.exists && !daEquipe) return { status: 'denied', error: 'Só quem organiza o torneio liga inscrições a contas.' };
   }
 
   const [userSnap, othersSnap] = await Promise.all([

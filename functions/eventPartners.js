@@ -14,7 +14,7 @@
  * Flag: `event_partners` (no evento de pessoa, também `events_for_all`).
  */
 const {
-  resolveTarget, colDoAlvo, TOOL_KINDS, toolKind, toolsOn, torneioDoAlvo, inscritosDoTorneio,
+  resolveTarget, colDoAlvo, TOOL_KINDS, toolKind, toolsOn, torneioDoAlvo, inscritosDoTorneio, podeArea,
 } = require('./eventTargets.js');
 const { FederationError } = require('./federations.js');
 const P = require('./eventPartnersPolicy.js');
@@ -43,7 +43,7 @@ async function acesso(ctx, actor, data) {
   const kind = toolKind(data);
   if (!(await flagsLigadas(ctx, kind))) falha('failed-precondition', 'Os parceiros do evento não estão disponíveis.');
   const alvo = await resolveTarget(ctx, actor, { kind, id: data.id }, TOOL_KINDS);
-  if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento vê e cuida dos parceiros.');
+  if (!podeArea(alvo, 'partners')) falha('permission-denied', 'Só quem organiza o evento vê e cuida dos parceiros.');
   const fin = await ctx.db.collection('event_finance').doc(alvo.key).get();
   return { alvo, fechadas: Boolean(fin.exists && fin.data().closing) };
 }

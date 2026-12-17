@@ -17,6 +17,7 @@ const {
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 const P = require('./eventTeamPolicy.js');
+const { syncStaff } = require('./tournamentStaff.js');
 
 const OPS = 'event_ops';
 const TASKS = 'event_tasks';
@@ -42,16 +43,39 @@ async function daEquipe(ctx, key, uid) {
   return team.find((m) => m.uid === uid) || null;
 }
 
-function lerEquipe(d) {
+function lerEquipe(d, kind = d.kind) {
   const roles = Array.isArray(d.team_roles) ? d.team_roles : [];
   return {
     team: Array.isArray(d.team) ? d.team : [],
     roles,
     board: d.board && Array.isArray(d.board.columns) ? d.board : P.DEFAULT_BOARD,
     // O que cada função libera (docs/65 §8.4); ausente = nada além de Equipe e Tarefas.
-    grants: P.normalizeRoleGrants(d.team_role_grants, [...P.ROLES, ...roles.map((r) => r.id)]),
+    grants: P.normalizeRoleGrants(d.team_role_grants, [...P.ROLES, ...roles.map((r) => r.id)], kind),
   };
 }
+
+/**
+ * No TORNEIO, quem o administra (quem criou e `tournament_admins`) também é
+ * da equipe (docs/65 §10.2): entra na lista como pessoa ativa, com o selo
+ * "administra", e pode ser responsável por tarefas. O id é o de sempre de
+ * quem tem conta (`u_{uid}`), então quem já estava na equipe não se repete.
+ */
+async function comAdmins(ctx, alvo, team) {
+  if (alvo.kind !== 'tournament') return team;
+  const snap = await ctx.db.collection('tournament_admins').where('tournament_id', '==', alvo.id).get();
+  const dono = String(alvo.doc.creator_uid || '');
+  const admins = new Map(snap.docs.map((d) => [String(d.data().user_id || ''), String(d.data().user_name || '')]));
+  if (dono && !admins.has(dono)) admins.set(dono, '');
+  admins.delete('');
+  const marca = (m) => (m.uid && admins.has(m.uid) ? { ...m, admin: true, owner: m.uid === dono } : m);
+  const naEquipe = new Set(team.map((m) => m.uid).filter(Boolean));
+  const extras = [...admins].filter(([uid]) => !naEquipe.has(uid))
+    .map(([uid, name]) => ({ id: `u_${uid}`, uid, name: name || 'Organizador', roles: [], status: 'active', admin: true, owner: uid === dono }));
+  return [...team.map(marca), ...extras];
+}
+
+/** Depois de mudar a equipe do torneio, as áreas que as regras leem (`tournament_staff`). */
+const refazerAreas = (ctx, alvo) => (alvo.kind === 'tournament' ? syncStaff(ctx, alvo.id) : null);
 
 /**
  * A pessoa ATIVA da equipe tem a concessão `grant` neste evento? (docs/65
@@ -81,11 +105,27 @@ async function acesso(ctx, actor, data, { org = false, ativo = true } = {}) {
   const ref = ctx.db.collection(OPS).doc(alvo.key);
   const s = await ref.get();
   const d = s.exists ? s.data() : {};
-  const eq = lerEquipe(d);
-  const me = eq.team.find((m) => m.uid === actor.uid) || null;
-  const pode = alvo.canModerate || (!org && me && (me.status === 'active' || !ativo));
+  const eq = lerEquipe(d, alvo.kind);
+  const pessoas = await comAdmins(ctx, alvo, eq.team);
+  const me = pessoas.find((m) => m.uid === actor.uid) || null;
+  const my_grants = P.grantsOf(me, eq.grants);
+  // `org: 'team'`: quem organiza OU quem tem a atribuição "Montar a equipe" (só no torneio).
+  const montaEquipe = org === 'team' && alvo.kind === 'tournament' && my_grants.includes('team');
+  const pode = alvo.canModerate || montaEquipe || (!org && me && (me.status === 'active' || !ativo));
   if (!pode) falha('permission-denied', org ? 'Só quem organiza o evento faz isso.' : 'Você não está na equipe deste evento.');
-  return { alvo, ref, d, ...eq, me, org: Boolean(alvo.canModerate), my_grants: P.grantsOf(me, eq.grants) };
+  return { alvo, ref, d, ...eq, pessoas, me, org: Boolean(alvo.canModerate), my_grants };
+}
+
+/**
+ * Quem monta a equipe sem administrar só dá o que ELE tem (docs/65 §10.2):
+ * as atribuições da pessoa (pela função e as próprias) cabem nas suas.
+ */
+function cabeNasMinhas(a, membro) {
+  if (a.org) return;
+  const dela = P.grantsOf({ ...membro, status: 'active' }, a.grants);
+  if (!dela.every((g) => a.my_grants.includes(g))) {
+    falha('permission-denied', 'Você só pode dar a alguém as atribuições que você tem.');
+  }
 }
 
 /**
@@ -122,6 +162,8 @@ function aviso(ctx, w, uid, { title, message, link }) {
 /** A pessoa como a tela vê: o contato só para quem organiza. */
 const membroParaTela = (m, org) => ({
   id: m.id, uid: m.uid || null, name: m.name, roles: m.roles || [], status: m.status, modalities: m.modalities || [],
+  grants: m.grants || [],
+  ...(m.admin ? { admin: true, owner: m.owner === true } : {}),
   ...(org && m.contact ? { contact: m.contact } : {}),
 });
 
@@ -172,7 +214,7 @@ async function get(ctx, actor, data) {
     ok: true,
     org: a.org,
     me: a.me ? a.me.id : null,
-    team: a.team.map((m) => membroParaTela(m, a.org)),
+    team: a.pessoas.map((m) => membroParaTela(m, a.org)),
     roles: a.roles,
     grants: a.grants,
     my_grants: a.my_grants,
@@ -189,7 +231,7 @@ async function get(ctx, actor, data) {
 async function mudarEquipe(ctx, a, fn) {
   return ctx.db.runTransaction(async (t) => {
     const s = await t.get(a.ref);
-    const team = lerEquipe(s.exists ? s.data() : {}).team;
+    const team = lerEquipe(s.exists ? s.data() : {}, a.alvo.kind).team;
     const nova = fn(team);
     t.set(a.ref, { ...base(a.alvo, ctx), team: nova, team_uids: nova.map((m) => m.uid).filter(Boolean) }, { merge: true });
     return nova;
@@ -197,10 +239,11 @@ async function mudarEquipe(ctx, a, fn) {
 }
 
 async function memberSave(ctx, actor, data) {
-  const a = await acesso(ctx, actor, data, { org: true });
+  const a = await acesso(ctx, actor, data, { org: 'team' });
   const m = data.member || {};
-  const n = P.normalizeMember(m, { customRoleIds: a.roles.map((r) => r.id) });
+  const n = P.normalizeMember(m, { customRoleIds: a.roles.map((r) => r.id), kind: a.alvo.kind });
   if (n.error) falha('invalid-argument', n.error);
+  cabeNasMinhas(a, n.value);
   if (n.value.modalities.length) {
     const doEvento = new Set((await modalidadesDoEvento(ctx, a.alvo)).map((x) => x.id));
     if (!n.value.modalities.every((x) => doEvento.has(x))) falha('invalid-argument', 'Essa modalidade não é do torneio deste evento.');
@@ -214,7 +257,10 @@ async function memberSave(ctx, actor, data) {
       if (!perfil.exists) falha('not-found', 'Pessoa não encontrada.');
       name = String(perfil.data().name || perfil.data().display_name || name).slice(0, P.LIMITS.name);
     }
-    novo = { id: uid ? `u_${uid}` : novoId(ctx, 'x'), uid, name, roles: n.value.roles, contact: n.value.contact, modalities: n.value.modalities, status: uid && uid !== actor.uid ? 'invited' : 'active', since_ms: ctx.now };
+    novo = {
+      id: uid ? `u_${uid}` : novoId(ctx, 'x'), uid, name, roles: n.value.roles, contact: a.org ? n.value.contact : '',
+      modalities: n.value.modalities, grants: n.value.grants, status: uid && uid !== actor.uid ? 'invited' : 'active', since_ms: ctx.now,
+    };
   }
   const team = await mudarEquipe(ctx, a, (atual) => {
     if (novo) {
@@ -222,10 +268,17 @@ async function memberSave(ctx, actor, data) {
       if (atual.length >= P.LIMITS.members) falha('resource-exhausted', `Até ${P.LIMITS.members} pessoas na equipe.`);
       return [...atual, novo];
     }
-    if (!atual.some((x) => x.id === m.id)) falha('not-found', 'Pessoa não encontrada na equipe.');
-    // O nome de quem tem conta vem do perfil; muda só o de quem é de fora.
-    return atual.map((x) => (x.id === m.id ? { ...x, roles: n.value.roles, contact: n.value.contact, modalities: n.value.modalities, ...(x.uid ? {} : { name: n.value.name }) } : x));
+    const antes = atual.find((x) => x.id === m.id);
+    if (!antes) falha('not-found', 'Pessoa não encontrada na equipe.');
+    cabeNasMinhas(a, antes);
+    // O nome de quem tem conta vem do perfil; muda só o de quem é de fora. O
+    // contato só quem organiza vê — quem só monta a equipe não o apaga.
+    return atual.map((x) => (x.id === m.id ? {
+      ...x, roles: n.value.roles, contact: a.org ? n.value.contact : (x.contact || ''), modalities: n.value.modalities,
+      grants: n.value.grants, ...(x.uid ? {} : { name: n.value.name }),
+    } : x));
   });
+  await refazerAreas(ctx, a.alvo);
   const w = ctx.db.batch();
   if (novo && novo.status === 'invited') {
     aviso(ctx, w, novo.uid, {
@@ -234,9 +287,9 @@ async function memberSave(ctx, actor, data) {
       link: linkDaEquipe(a.alvo),
     });
   }
-  auditoria(ctx, w, actor, novo ? 'event_team_member_added' : 'event_team_member_updated', a.alvo, { member: novo ? novo.id : m.id, roles: n.value.roles });
+  auditoria(ctx, w, actor, novo ? 'event_team_member_added' : 'event_team_member_updated', a.alvo, { member: novo ? novo.id : m.id, roles: n.value.roles, grants: n.value.grants });
   await w.commit();
-  return { ok: true, team: team.map((x) => membroParaTela(x, true)) };
+  return { ok: true, team: (await comAdmins(ctx, a.alvo, team)).map((x) => membroParaTela(x, a.org)) };
 }
 
 /** Quem sai deixa as tarefas abertas "sem responsável". */
@@ -256,24 +309,30 @@ async function soltarTarefas(ctx, a, memberId, uid) {
 
 async function memberRemove(ctx, actor, data) {
   const proprio = data.member_id === `u_${actor.uid}`;
-  const a = await acesso(ctx, actor, data, { org: !proprio, ativo: false });
+  const a = await acesso(ctx, actor, data, { org: proprio ? false : 'team', ativo: false });
   const alvoM = a.team.find((x) => x.id === data.member_id);
   if (!alvoM) falha('not-found', 'Pessoa não encontrada na equipe.');
+  if (!proprio) cabeNasMinhas(a, alvoM);
   const team = await mudarEquipe(ctx, a, (atual) => atual.filter((x) => x.id !== data.member_id));
-  const soltas = await soltarTarefas(ctx, a, alvoM.id, alvoM.uid);
+  await refazerAreas(ctx, a.alvo);
+  // Quem administra o torneio continua na equipe (pelo selo): as tarefas dele ficam.
+  const segue = a.pessoas.some((x) => x.id === alvoM.id && x.admin);
+  const soltas = segue ? 0 : await soltarTarefas(ctx, a, alvoM.id, alvoM.uid);
   const w = ctx.db.batch();
   auditoria(ctx, w, actor, proprio ? 'event_team_left' : 'event_team_member_removed', a.alvo, { member: alvoM.id, tasks_released: soltas });
   await w.commit();
-  return { ok: true, team: team.map((x) => membroParaTela(x, a.org)), released: soltas };
+  return { ok: true, team: (await comAdmins(ctx, a.alvo, team)).map((x) => membroParaTela(x, a.org)), released: soltas };
 }
 
 async function respond(ctx, actor, data) {
   const a = await acesso(ctx, actor, data, { ativo: false });
-  if (!a.me) falha('not-found', 'Não há convite para você neste evento.');
-  if (data.accept !== true) return memberRemove(ctx, actor, { ...data, member_id: a.me.id });
-  await mudarEquipe(ctx, a, (atual) => atual.map((x) => (x.id === a.me.id ? { ...x, status: 'active', since_ms: ctx.now } : x)));
+  const convite = a.team.find((m) => m.uid === actor.uid);
+  if (!convite) falha('not-found', 'Não há convite para você neste evento.');
+  if (data.accept !== true) return memberRemove(ctx, actor, { ...data, member_id: convite.id });
+  await mudarEquipe(ctx, a, (atual) => atual.map((x) => (x.id === convite.id ? { ...x, status: 'active', since_ms: ctx.now } : x)));
+  await refazerAreas(ctx, a.alvo);
   const w = ctx.db.batch();
-  auditoria(ctx, w, actor, 'event_team_joined', a.alvo, { member: a.me.id });
+  auditoria(ctx, w, actor, 'event_team_joined', a.alvo, { member: convite.id });
   await w.commit();
   return { ok: true, status: 'active' };
 }
@@ -290,12 +349,13 @@ async function rolesSave(ctx, actor, data) {
   }
   const grants = await ctx.db.runTransaction(async (t) => {
     const s = await t.get(a.ref);
-    const eq = lerEquipe(s.exists ? s.data() : {});
+    const eq = lerEquipe(s.exists ? s.data() : {}, a.alvo.kind);
     const team = eq.team.map((m) => ({ ...m, roles: (m.roles || []).filter((r) => validas.has(r)) }));
-    const g = P.normalizeRoleGrants(data.grants !== undefined ? data.grants : eq.grants, ids);
+    const g = P.normalizeRoleGrants(data.grants !== undefined ? data.grants : eq.grants, ids, a.alvo.kind);
     t.set(a.ref, { ...base(a.alvo, ctx), team_roles: n.value, team, team_role_grants: g }, { merge: true });
     return g;
   });
+  await refazerAreas(ctx, a.alvo);
   if (data.grants !== undefined) {
     const w = ctx.db.batch();
     auditoria(ctx, w, actor, 'event_team_grants_set', a.alvo, { grants });
@@ -330,13 +390,13 @@ const historico = (x, ctx, actor, what, extra = {}) => ({
 
 async function taskSave(ctx, actor, data) {
   const a = await acesso(ctx, actor, data);
-  const n = P.normalizeTask(data.task, { memberIds: a.team.map((m) => m.id), colIds: a.board.columns.map((c) => c.id) });
+  const n = P.normalizeTask(data.task, { memberIds: a.pessoas.map((m) => m.id), colIds: a.board.columns.map((c) => c.id) });
   if (n.error) falha('invalid-argument', n.error);
   podeMexerNasTarefas(a, [n.value.modality_id]);
   if (n.value.modality_id && !(await modalidadesDoEvento(ctx, a.alvo)).some((m) => m.id === n.value.modality_id)) {
     falha('invalid-argument', 'Essa modalidade não é do torneio deste evento.');
   }
-  const uidDe = (id) => (a.team.find((m) => m.id === id && m.status === 'active') || {}).uid;
+  const uidDe = (id) => (a.pessoas.find((m) => m.id === id && m.status === 'active') || {}).uid;
   const assigneeUids = n.value.assignees.map(uidDe).filter(Boolean);
   const done = n.value.col === a.board.done_col;
   const tid = data.task_id ? String(data.task_id).replace(/[^a-z0-9]/gi, '').slice(0, 20) : null;
@@ -578,11 +638,12 @@ async function cleanupTasks(ctx, key) {
  */
 async function copiarEquipe(ctx, actor, velho, novo, { team = false, board = false } = {}) {
   const s = await ctx.db.collection(OPS).doc(velho.key).get();
-  const eq = lerEquipe(s.exists ? s.data() : {});
+  const eq = lerEquipe(s.exists ? s.data() : {}, velho.kind);
   const escritas = [];
   const copiado = [];
   const equipe = team ? eq.team.map((m) => ({
     id: m.id, uid: m.uid || null, name: m.name, roles: m.roles || [], contact: m.contact || '', modalities: [],
+    ...(Array.isArray(m.grants) && m.grants.length ? { grants: m.grants } : {}),
     status: m.uid && m.uid !== actor.uid ? 'invited' : 'active', since_ms: ctx.now,
   })) : [];
   const ops = {};
@@ -660,4 +721,4 @@ const ACOES = {
   team_template_delete: templateDelete,
 };
 
-module.exports = { ACOES, daEquipe, concede, grantsDaPessoa, dueReminders, cleanupTasks, patchOps, patchTask, copiarEquipe, TASKS, MY_TPL };
+module.exports = { ACOES, daEquipe, concede, grantsDaPessoa, dueReminders, cleanupTasks, patchOps, patchTask, copiarEquipe, comAdmins, TASKS, MY_TPL };

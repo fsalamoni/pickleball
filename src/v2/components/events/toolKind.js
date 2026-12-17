@@ -7,7 +7,7 @@
  */
 import { createContext, useContext } from 'react';
 import { t } from '@/core/i18n';
-import { TEAM_GRANTS } from '@/modules/events/domain/eventTeam';
+import { grantsForKind } from '@/modules/events/domain/eventTeam';
 
 export const ToolKindContext = createContext('event');
 
@@ -26,7 +26,8 @@ export function useToolText() {
 export const useToolKind = () => useContext(ToolKindContext);
 
 /**
- * O que uma função da equipe pode liberar. No torneio só "tarefas": a presença
- * é o check-in das inscrições e o tesoureiro se nomeia no Financeiro.
+ * O que uma função (ou uma pessoa) da equipe pode liberar. No torneio, cada
+ * aba da gestão é uma atribuição (docs/65 §10.2); no evento, tarefas,
+ * presença e financeiro.
  */
-export const grantsFor = (kind) => (kind === 'tournament' ? TEAM_GRANTS.filter((g) => g === 'tasks') : TEAM_GRANTS);
+export const grantsFor = (kind) => grantsForKind(kind);

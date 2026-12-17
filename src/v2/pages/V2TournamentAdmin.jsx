@@ -81,7 +81,7 @@ export default function V2TournamentAdmin() {
 
       <V2BackLink to="/perfil/torneios" className="mb-4">{t('Meus torneios')}</V2BackLink>
 
-      <V2TournamentAdminPanel tournament={tournament} staffOnly={!isAdmin} />
+      <V2TournamentAdminPanel tournament={tournament} areas={isAdmin ? null : (equipe.data?.my_grants || [])} />
     </V2Page>
   );
 }
