@@ -9,6 +9,7 @@ import { listAllMatchesForModality } from '@/modules/tournament/services/matchSe
 import { listRegistrations } from '@/modules/tournament/services/registrationService';
 import { computeModalityRankingStructured } from '@/modules/tournament/services/rankingService';
 import { MODALITY_FORMAT_LABELS } from '@/modules/tournament/domain/constants';
+import { tournamentPeriodLabel } from '@/modules/tournament/domain/tournamentPeriod';
 import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
 import { normalizePhases } from '@/modules/tournament/domain/phases';
 import { standingsWords } from '@/modules/tournament/domain/scoring';
@@ -94,8 +95,12 @@ export default function PrintTournament() {
             <Trophy className="w-5 h-5 text-green-600" /> {tournament.name}
           </h1>
           <p className="text-xs text-gray-500">
-            {tournament.city ? `${tournament.city} · ` : ''}
-            {t('Código: {invite_code}', { invite_code: tournament.invite_code })}
+            {/* Só o que existe: sem código de convite, nada de "Código: {invite_code}" na folha. */}
+            {[
+              [tournament.city, tournament.state].filter(Boolean).join(' / '),
+              tournamentPeriodLabel(tournament),
+              tournament.invite_code ? t('Código: {invite_code}', { invite_code: tournament.invite_code }) : null,
+            ].filter(Boolean).join(' · ')}
           </p>
           {/* Os patrocinadores do evento saem na folha (docs/65 §5.3): só o nome, como a vitrine pública. */}
           {sponsorsOf(tournament).length > 0 && (
@@ -237,6 +242,10 @@ function PrintModality({ tournament, modality }) {
       </h2>
       {modalitySponsor(tournament, modality.id) && (
         <p className="-mt-1 mb-2 text-xs text-gray-500">{t('Apresentada por {nome}', { nome: modalitySponsor(tournament, modality.id).name })}</p>
+      )}
+
+      {!falhouJogos && matches.length === 0 && (
+        <p className="text-xs text-gray-500">{t('Jogos ainda não publicados.')}</p>
       )}
 
       {partesQueFalharam.length > 0 && (

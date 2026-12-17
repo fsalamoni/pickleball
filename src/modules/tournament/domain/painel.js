@@ -26,6 +26,20 @@ export const TIMELINE_STEPS = Object.freeze([
 
 const ATIVOS = new Set([MATCH_STATUS.SCHEDULED, MATCH_STATUS.IN_PROGRESS, MATCH_STATUS.FINISHED, MATCH_STATUS.WALKOVER]);
 
+/**
+ * Início e fim do torneio: o texto 'AAAA-MM-DD' é o DIA, à meia-noite local —
+ * `new Date('2027-03-10')` seria meia-noite de Greenwich, 21h do dia anterior
+ * no Brasil. `dayOnly` diz à tela para não inventar um horário.
+ */
+function diaDoTorneio(v) {
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+    const ms = new Date(`${v}T00:00:00`).getTime();
+    return Number.isFinite(ms) ? { ms, dayOnly: true } : null;
+  }
+  const ms = toTime(v);
+  return Number.isFinite(ms) ? { ms, dayOnly: false } : null;
+}
+
 function etapaAtual(tournament, temJogos, agora) {
   switch (effectiveTournamentStatus(tournament, agora)) {
     case TOURNAMENT_STATUS.PUBLISHED: return 1;
@@ -48,15 +62,17 @@ export function tournamentTimeline(tournament = {}, { matches = [], now = Date.n
   const datas = {
     open: instante(tournament.registration_opens_ms),
     closed: instante(tournament.registration_closes_ms),
-    in_progress: Number.isFinite(toTime(tournament.starts_at)) ? toTime(tournament.starts_at) : null,
-    finished: Number.isFinite(toTime(tournament.ends_at)) ? toTime(tournament.ends_at) : null,
+    in_progress: diaDoTorneio(tournament.starts_at),
+    finished: diaDoTorneio(tournament.ends_at),
   };
+  const quando = (d) => (d && typeof d === 'object' ? d : { ms: d ?? null, dayOnly: false });
   return {
     cancelled: tournament.status === TOURNAMENT_STATUS.CANCELLED,
     paymentDeadline: instante(tournament.payment_deadline_ms),
     steps: TIMELINE_STEPS.map((s, i) => ({
       ...s,
-      at: datas[s.id] ?? null,
+      at: quando(datas[s.id]).ms,
+      dayOnly: quando(datas[s.id]).dayOnly,
       state: i < atual ? 'done' : i === atual ? 'current' : 'next',
     })),
   };
@@ -169,7 +185,7 @@ export function tournamentNeeds({ tournament = {}, ops = null, day = null, money
   const out = [];
   if (belowMinimum > 0) {
     // O quadro da decisão fica logo acima do "Precisa de você" (docs/26 §21): sem botão de aba.
-    out.push({ id: 'minimum', severity: 'amber', text: tk('{n} modalidade(s) abaixo do mínimo de inscrições: decida no quadro acima'), vars: { n: belowMinimum }, secao: null });
+    out.push({ id: 'minimum', severity: 'amber', text: tk('{n} modalidades abaixo do mínimo de inscrições: decida no quadro acima'), one: tk('{n} modalidade abaixo do mínimo de inscrições: decida no quadro acima'), vars: { n: belowMinimum }, secao: null });
   }
   if (tournament.status === TOURNAMENT_STATUS.DRAFT) {
     out.push({ id: 'draft', severity: 'blue', text: tk('O torneio está em rascunho: só a equipe vê. Publique quando estiver pronto.'), secao: 'geral' });
@@ -178,13 +194,13 @@ export function tournamentNeeds({ tournament = {}, ops = null, day = null, money
     out.push({ id: 'sanction', severity: 'blue', text: tk('A chancela da federação está aguardando a resposta.'), secao: 'geral' });
   }
   if (day?.late > 0) {
-    out.push({ id: 'late', severity: 'red', text: tk('{n} jogo(s) atrasado(s) sem começar'), vars: { n: day.late }, secao: 'resultados' });
+    out.push({ id: 'late', severity: 'red', text: tk('{n} jogos atrasados sem começar'), one: tk('{n} jogo atrasado sem começar'), vars: { n: day.late }, secao: 'resultados' });
   }
   if (money?.declared > 0) {
-    out.push({ id: 'declared', severity: 'amber', text: tk('{n} pessoa(s) disseram que pagaram: confira e confirme'), vars: { n: money.declared }, secao: 'financeiro' });
+    out.push({ id: 'declared', severity: 'amber', text: tk('{n} pessoas disseram que pagaram: confira e confirme'), one: tk('{n} pessoa disse que pagou: confira e confirme'), vars: { n: money.declared }, secao: 'financeiro' });
   }
   if (money?.overdue > 0) {
-    out.push({ id: 'overdue', severity: 'amber', text: tk('{n} pagamento(s) com o prazo vencido'), vars: { n: money.overdue }, secao: 'financeiro' });
+    out.push({ id: 'overdue', severity: 'amber', text: tk('{n} pagamentos com o prazo vencido'), one: tk('{n} pagamento com o prazo vencido'), vars: { n: money.overdue }, secao: 'financeiro' });
   }
   // Com a sacola ligada (docs/64), a inscrição se confirma quando a sacola é
   // paga: quem resolve o pagamento pendente é a aba Financeiro, não a lista.
@@ -192,4 +208,50 @@ export function tournamentNeeds({ tournament = {}, ops = null, day = null, money
     ? { ...a, secao: 'financeiro', foco: null }
     : a));
   return [...out, ...alerts];
+}
+
+/**
+ * "Tudo do torneio" (docs/65 §1.1): uma linha de situação para cada aba da
+ * gestão, para o Painel dar acesso rápido a todas. `ops` é o de
+ * `computeTournamentOps`; `loaded` diz quais leituras chegaram — leitura que
+ * não chegou não vira número (a aba fica sem a linha). As ferramentas de
+ * organização têm o resumo delas à parte (`EventToolSummary`).
+ *
+ * @returns {Record<string, { text: string, vars?: object, tone?: 'amber' }>}
+ */
+export function tournamentAreas({ tournament = {}, ops = null, loaded = {}, bag = null } = {}) {
+  const out = {
+    geral: tournament.status === TOURNAMENT_STATUS.DRAFT
+      ? { text: tk('Rascunho: só a equipe vê'), tone: 'amber' }
+      : { text: tk('Nome, datas, prazos, visibilidade e equipe') },
+    listas: { text: tk('Faixas etárias, listas e perguntas da inscrição') },
+    padroes: { text: tk('Formato de cada modalidade pelo número de inscritos') },
+    financeiro: bag?.mode === 'count'
+      ? { text: tk('Sacola pelo número de inscrições, contas e prestação') }
+      : { text: tk('Sacola por modalidade, contas e prestação') },
+    // Ferramentas de organização (docs/65 §10): o que cada aba guarda.
+    equipe: { text: tk('Pessoas da organização e as funções de cada uma') },
+    tarefas: { text: tk('Quadro de tarefas: a fazer, fazendo e feito') },
+    avisos: { text: tk('Avisos e lembretes aos inscritos') },
+    parceiros: { text: tk('Patrocinadores, fornecedores e locações') },
+    local: { text: tk('Onde é, como chegar e as quadras') },
+    premiacao: { text: tk('Troféus, medalhas, prêmios e brindes') },
+  };
+  if (!ops || !loaded.modalities) return out;
+  const n = ops.perModality.length;
+  out.modalidades = n === 0 ? { text: tk('Nenhuma modalidade ainda'), tone: 'amber' } : { text: tk('{n} modalidade(s)'), vars: { n } };
+  if (loaded.registrations) {
+    const r = ops.registrations;
+    out.inscricoes = r.pendingPayment > 0
+      ? { text: tk('{confirmed} confirmada(s) · {pending} aguardando pgto.'), vars: { confirmed: r.confirmed, pending: r.pendingPayment }, tone: 'amber' }
+      : { text: tk('{confirmed} confirmada(s)'), vars: { confirmed: r.confirmed } };
+  }
+  if (loaded.matches) {
+    const sorteadas = ops.perModality.filter((m) => m.matches.total > 0).length;
+    out.sorteio = { text: tk('{sorteadas} de {n} modalidade(s) sorteada(s)'), vars: { sorteadas, n } };
+    out.resultados = ops.matches.total === 0
+      ? { text: tk('Nenhum jogo sorteado ainda') }
+      : { text: tk('{done}/{total} jogos lançados'), vars: { done: ops.matches.done, total: ops.matches.total } };
+  }
+  return out;
 }

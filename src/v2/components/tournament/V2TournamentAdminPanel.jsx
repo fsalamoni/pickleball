@@ -190,7 +190,7 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
       />
 
       <div className="mt-6 scroll-mt-4" ref={conteudoRef}>
-        {activeTab === 'resumo' && opsOn && !staffOnly && <V2TournamentOpsTab tournament={tournament} onNavigate={irDoPainel} embedded={embedded} />}
+        {activeTab === 'resumo' && opsOn && !staffOnly && <V2TournamentOpsTab tournament={tournament} onNavigate={irDoPainel} embedded={embedded} areas={abas} />}
         {activeTab === 'resumo' && orgOn && !staffOnly && (
           <section className="mt-6 space-y-3" aria-labelledby="torneio-org-resumo">
             <h2 id="torneio-org-resumo" className="text-lg font-black text-ink">{t('Organização do torneio')}</h2>

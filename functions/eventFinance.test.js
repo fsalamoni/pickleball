@@ -62,6 +62,13 @@ describe('régua do financeiro', () => {
       { extras: [{ id: 'e', name: 'E', price_cents: 10, partner_id: '  p1 ' }, { id: 'f', name: 'F', price_cents: 0, partner_id: '' }] }];
     expect(S.normalizeFinance(ajustes.at(-1)).settings.extras.map((x) => x.partner_id)).toEqual(['p1', undefined]);
     ajustes.forEach((a) => expect(S.normalizeFinance(a)).toEqual(C.normalizeFinance(a)));
+    // Imagem do QR Pix (docs/64 §5): só da pasta `uploads/{uid}/pix-qr/` do Storage.
+    const qrOk = 'https://firebasestorage.googleapis.com/v0/b/proj.firebasestorage.app/o/uploads%2Fu_1%2Fpix-qr%2F1700-qr.png?alt=media&token=ab-12';
+    const qrs = [qrOk, '', '  ', 'https://evil.com/qr.png', qrOk.replace('pix-qr', 'patrocinio'), `${qrOk}"><script>`, 'http://firebasestorage.googleapis.com/x'];
+    qrs.forEach((u) => expect(S.normalizeFinance({ ...AJUSTES, pix_qr_url: u })).toEqual(C.normalizeFinance({ ...AJUSTES, pix_qr_url: u })));
+    expect(S.normalizeFinance({ ...AJUSTES, pix_qr_url: ` ${qrOk} ` }).settings.pix_qr_url).toBe(qrOk);
+    expect(S.normalizeFinance({ ...AJUSTES }).settings.pix_qr_url).toBe('');
+    expect(S.normalizeFinance({ ...AJUSTES, pix_qr_url: 'https://evil.com/qr.png' }).error).toMatch(/QR/);
     const cfg = S.normalizeFinance(AJUSTES).settings;
     const escolhas = [
       { lines: [{ cat: 'joga', qty: 1 }, { cat: 'joga', qty: 2 }, { cat: 'crianca', qty: 1 }], extras: [{ id: 'camisa', option: 'M', qty: 2 }] },

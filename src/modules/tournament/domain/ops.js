@@ -7,7 +7,7 @@
  */
 
 import { MATCH_STATUS, REGISTRATION_STATUS, TOURNAMENT_STATUS } from './constants.js';
-import { t } from '@/core/i18n';
+import { t, tn } from '@/core/i18n';
 
 const DONE_MATCH_STATUSES = new Set([MATCH_STATUS.FINISHED, MATCH_STATUS.WALKOVER]);
 
@@ -109,17 +109,17 @@ export function computeTournamentOps({ tournament = {}, modalities = [], registr
       secao: 'inscricoes',
       // `foco`: a aba abre já filtrada no que pede ação (docs/65 §1).
       foco: 'pagamento',
-      text: t('{pendingPayment} inscrição(ões) aguardando confirmação de pagamento', { pendingPayment: totals.registrations.pendingPayment })
-        + (declared > 0 ? t(' — {declared} já declararam ter pago', { declared }) : ''),
+      text: tn(totals.registrations.pendingPayment, '{n} inscrição aguardando confirmação de pagamento', '{n} inscrições aguardando confirmação de pagamento')
+        + (declared > 0 ? tn(declared, ' — {n} já declarou ter pago', ' — {n} já declararam ter pago') : ''),
     });
   }
   if (totals.registrations.waitlist > 0) {
-    alerts.push({ id: 'waitlist', severity: 'blue', secao: 'inscricoes', foco: 'espera', text: t('{waitlist} inscrição(ões) na lista de espera', { waitlist: totals.registrations.waitlist }) });
+    alerts.push({ id: 'waitlist', severity: 'blue', secao: 'inscricoes', foco: 'espera', text: tn(totals.registrations.waitlist, '{n} inscrição na lista de espera', '{n} inscrições na lista de espera') });
   }
   // Torneio que não usa horário (comum no amador) não tem pendência nenhuma:
   // o alerta vale quando parte dos jogos tem horário ou quadra e parte não.
   if (totals.matches.unscheduled > 0 && totals.matches.withSchedule > 0) {
-    alerts.push({ id: 'unscheduled', severity: 'amber', secao: 'sorteio', text: t('{unscheduled} jogo(s) sem data/horário definido', { unscheduled: totals.matches.unscheduled }) });
+    alerts.push({ id: 'unscheduled', severity: 'amber', secao: 'sorteio', text: tn(totals.matches.unscheduled, '{n} jogo sem data e horário', '{n} jogos sem data e horário') });
   }
   // Começou sem sorteio é urgente; com as inscrições encerradas, é a hora de sortear.
   const started = tournament.status === TOURNAMENT_STATUS.IN_PROGRESS;

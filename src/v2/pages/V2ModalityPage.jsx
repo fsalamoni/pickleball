@@ -25,7 +25,7 @@ import { cn } from '@/core/lib/utils';
 import TeamModalityView from '@/v2/components/tournament/TeamModalityView';
 import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat';
 import { modalityBlockReason } from '@/modules/tournament/domain/registrationWindow';
-import { t } from '@/core/i18n';
+import { t, tn } from '@/core/i18n';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 
 const ABAS_DA_MODALIDADE = ['info', 'inscricao', 'jogos', 'ranking', 'fotos'];
@@ -130,7 +130,7 @@ export default function V2ModalityPage() {
   const facts = [
     { icon: Layers, label: t('Formato'), value: competitionLabel(modality) },
     { icon: Target, label: t('Perfil'), value: modalityLevelLabel(modality) },
-    { icon: Users, label: t('Inscrições'), value: seats.unlimited ? t('{n} inscrita(s), sem limite', { n: seats.occupied }) : t('{occupiedCount}/{max_entries} ocupadas · {livres} livre(s)', { occupiedCount: seats.occupied, max_entries: seats.max, livres: seats.free }) },
+    { icon: Users, label: t('Inscrições'), value: seats.unlimited ? tn(seats.occupied, '{n} inscrita, sem limite', '{n} inscritas, sem limite') : tn(seats.free, '{occupiedCount}/{max_entries} ocupadas · {n} livre', '{occupiedCount}/{max_entries} ocupadas · {n} livres', { occupiedCount: seats.occupied, max_entries: seats.max }) },
     { icon: Wallet, label: t('Taxa'), value: Number(modality.entry_fee_cents || 0) > 0 ? `R$ ${(Number(modality.entry_fee_cents) / 100).toFixed(2).replace('.', ',')}` : t('Gratuita') },
   ];
 

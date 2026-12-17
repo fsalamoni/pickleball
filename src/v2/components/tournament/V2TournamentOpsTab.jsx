@@ -12,12 +12,14 @@ import {
 } from '@/modules/tournament/hooks/useTournament';
 import { useEventFinance } from '@/modules/events/hooks/useEventFinance';
 import { computeTournamentOps } from '@/modules/tournament/domain/ops';
-import { tournamentTimeline, tournamentDay, tournamentMoney, tournamentNeeds, modalityResults } from '@/modules/tournament/domain/painel';
+import { tournamentTimeline, tournamentDay, tournamentMoney, tournamentNeeds, modalityResults, tournamentAreas } from '@/modules/tournament/domain/painel';
+import { bagOf } from '@/modules/tournament/domain/bag';
+import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { planMinimum } from '@/modules/tournament/domain/modalityMinimum';
 import { useRelogio } from '@/core/lib/useRelogio';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
-import { t, fmtData, fmtMoeda } from '@/core/i18n';
+import { t, tn, fmtData, fmtMoeda } from '@/core/i18n';
 
 const ALERT_TONES = {
   amber: 'border-amber-200 bg-amber-50 text-amber-900',
@@ -26,7 +28,9 @@ const ALERT_TONES = {
 };
 
 const reais = (cents) => fmtMoeda((cents || 0) / 100);
-const quando = (ms) => fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const quando = (ms, soDia = false) => fmtData(new Date(ms), soDia
+  ? { day: '2-digit', month: 'short' }
+  : { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Um número do Painel; com `onClick`, leva à aba que o explica. */
 // `pronto`: a leitura chegou. Sem ela o número é "—", nunca um zero que parece resposta.
@@ -74,7 +78,7 @@ function Timeline({ timeline }) {
           <li key={s.id} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${tom}`} aria-current={s.state === 'current' ? 'step' : undefined}>
             <Icone className="h-3.5 w-3.5 shrink-0" />
             {t(s.label)}
-            {s.at && <span className="font-medium opacity-75">· {quando(s.at)}</span>}
+            {s.at && <span className="font-medium opacity-75">· {quando(s.at, s.dayOnly)}</span>}
           </li>
         );
       })}
@@ -140,9 +144,70 @@ function ModalityResults({ res }) {
 }
 
 const MinimumBoard = lazy(() => import('./formatPatterns/MinimumBoard'));
+const TournamentOrgToolsCard = lazy(() => import('./TournamentOrgToolsCard'));
 
-export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = false }) {
+/**
+ * "Tudo do torneio" (docs/65 §1.1): um atalho para cada aba da gestão, com a
+ * situação dela em uma linha (`tournamentAreas`). `areas` são as abas que
+ * esta gestão mostra (a flag de cada uma já foi conferida por quem chama).
+ */
+function TournamentAreas({ areas, status, onNavigate }) {
+  return (
+    <V2Surface className="p-5 sm:p-6" data-dica="torneio-painel-tudo">
+      <h4 className="font-display text-lg font-bold text-ink">{t('Tudo do torneio')}</h4>
+      <p className="mt-1 text-sm text-gray-500">{t('Um atalho para cada parte da gestão, com a situação de agora.')}</p>
+      <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {areas.map(({ value, label, icon: Icone }) => {
+          const s = status[value];
+          return (
+            <li key={value}>
+              <button type="button"
+                onClick={() => onNavigate(value)}
+                className="flex h-full w-full items-start gap-3 rounded-2xl border border-gray-100 bg-paper p-3 text-left transition hover:border-gray-200 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink coarse:min-h-11"
+              >
+                {Icone && <Icone className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />}
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-ink">{label}</span>
+                  {s && (
+                    <span className={`mt-0.5 block text-xs ${s.tone === 'amber' ? 'font-medium text-amber-800' : 'text-gray-500'}`}>
+                      {s.vars ? t(s.text, s.vars) : t(s.text)}
+                    </span>
+                  )}
+                </span>
+                <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </V2Surface>
+  );
+}
+
+/**
+ * Onde estão o quadro de tarefas e as outras ferramentas de organização
+ * (docs/65 §10) quando o torneio ainda não as usa: com a flag ligada, o
+ * interruptor do torneio aqui mesmo; com a flag desligada, só o admin da
+ * plataforma vê onde ligar.
+ */
+function OrgToolsHint({ tournament, flagOn, platformAdmin }) {
+  if (tournament.org_tools === true || tournament.origin === 'club_event') return null;
+  if (flagOn) {
+    return <Suspense fallback={null}><TournamentOrgToolsCard tournament={tournament} /></Suspense>;
+  }
+  if (!platformAdmin) return null;
+  return (
+    <p className="rounded-2xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+      {t('Equipe, quadro de tarefas, avisos, patrocínio, local e premiação ficam nas ferramentas de organização, desligadas na plataforma.')}{' '}
+      <Link className="font-semibold underline underline-offset-2" to="/admin/painel?tab=flags">{t('Ligar em Funcionalidades')}</Link>
+    </p>
+  );
+}
+
+export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = false, areas = [] }) {
   const agora = useRelogio().ms;
+  const { isPlatformAdmin } = useAuth();
+  const orgFlag = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_ORG_TOOLS);
   const modQ = useModalities(tournament.id);
   const regQ = useRegistrationsByTournament(tournament.id);
   const jogQ = useMatchesByTournament(tournament.id);
@@ -206,7 +271,7 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
             {needs.map((a) => (
               <li key={a.id} className={`flex flex-wrap items-center gap-2 rounded-2xl border p-3 text-sm ${ALERT_TONES[a.severity] || ALERT_TONES.amber}`}>
                 <AlertTriangle className="h-4 w-4 shrink-0" />
-                <span className="min-w-0 flex-1">{a.vars ? t(a.text, a.vars) : t(a.text)}</span>
+                <span className="min-w-0 flex-1">{a.vars ? t(a.one && a.vars.n === 1 ? a.one : a.text, a.vars) : t(a.text)}</span>
                 {onNavigate && a.secao && (a.secao !== 'financeiro' || bagOn) && (
                   <V2Button size="sm" variant="ghost" onClick={ir(a.secao, a.foco)}>
                     {t('Resolver')} <ArrowRight className="h-4 w-4" />
@@ -238,8 +303,22 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
         </V2Surface>
       )}
 
+      {onNavigate && areas.length > 0 && (
+        <TournamentAreas
+          areas={areas}
+          status={tournamentAreas({
+            tournament,
+            ops,
+            bag: bagOn ? bagOf(tournament) : null,
+            loaded: { modalities: modQ.isSuccess, registrations: regQ.isSuccess, matches: jogQ.isSuccess },
+          })}
+          onNavigate={onNavigate}
+        />
+      )}
+      {!embedded && <OrgToolsHint tournament={tournament} flagOn={orgFlag} platformAdmin={isPlatformAdmin} />}
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-        <OpsTile icon={Users} label={t('Inscrições')} pronto={regQ.isSuccess} value={ops.registrations.total} hint={t('{cancelled} cancelada(s)', { cancelled: ops.registrations.cancelled })} onClick={onNavigate && ir('inscricoes')} />
+        <OpsTile icon={Users} label={t('Inscrições')} pronto={regQ.isSuccess} value={ops.registrations.total} hint={tn(ops.registrations.cancelled, '{n} cancelada', '{n} canceladas')} onClick={onNavigate && ir('inscricoes')} />
         <OpsTile
           icon={CheckCircle2}
           label={t('Confirmadas')}
@@ -298,7 +377,7 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
               </dl>
               {money.missingToCover > 0 && (
                 <p className="mt-3 text-sm font-medium text-amber-800">
-                  {t('Faltam cerca de {n} inscrição(ões) no valor médio para cobrir as despesas.', { n: money.missingToCover })}
+                  {tn(money.missingToCover, 'Falta cerca de {n} inscrição no valor médio para cobrir as despesas.', 'Faltam cerca de {n} inscrições no valor médio para cobrir as despesas.')}
                 </p>
               )}
               {porModalidade?.rows.length > 0 && <ModalityResults res={porModalidade} />}
@@ -326,7 +405,7 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-ink">{entry.name}</span>
                   <span className="text-xs font-medium text-gray-500">
-                    {t('{confirmed} confirmada(s)', { confirmed: entry.registrations.confirmed })}
+                    {tn(entry.registrations.confirmed, '{n} confirmada', '{n} confirmadas')}
                     {entry.registrations.pendingPayment > 0 ? t('· {pendingPayment} aguardando pgto.', { pendingPayment: entry.registrations.pendingPayment }) : ''}
                     {entry.registrations.waitlist > 0 ? t('· {waitlist} em espera', { waitlist: entry.registrations.waitlist }) : ''}
                   </span>

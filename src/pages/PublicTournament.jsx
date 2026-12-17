@@ -10,6 +10,7 @@ import { AvatarGroup } from '@/components/ui/user-avatar';
 import { Trophy, MapPin, Calendar, Hash, Eye, Printer, Share2, Copy, Check } from 'lucide-react';
 import { getTournament } from '@/modules/tournament/services/tournamentService';
 import { effectiveTournamentStatus } from '@/modules/tournament/domain/registrationWindow';
+import { tournamentPeriodLabel } from '@/modules/tournament/domain/tournamentPeriod';
 import { listModalities } from '@/modules/tournament/services/modalityService';
 import { listAllMatchesForModality } from '@/modules/tournament/services/matchService';
 import { listRegistrations } from '@/modules/tournament/services/registrationService';
@@ -41,6 +42,7 @@ import ClubTournamentBadge from '@/v2/components/clubs/ClubTournamentBadge';
 import { ExpandableCompetitionText } from '@/v2/components/competition/CompetitionText';
 import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
 import TournamentAwardsShowcase from '@/v2/components/tournament/awards/TournamentAwardsShowcase';
+import VenueInfo from '@/v2/components/events/venue/VenueInfo';
 import { plainTextExcerpt } from '@/core/domain/richText';
 import TournamentIntegrityNotice from '@/v2/components/federations/integrity/TournamentIntegrityNotice';
 import ModalityRegistrants from '@/v2/components/tournament/ModalityRegistrants';
@@ -216,8 +218,13 @@ export default function PublicTournament() {
                   <Hash className="w-3 h-3" /> {t('Código:')} <strong className="text-ink">{tournament.invite_code}</strong>
                 </span>
               )}
+              {tournamentPeriodLabel(tournament) && (
+                <span className="inline-flex items-center gap-1">
+                  <Calendar className="w-3 h-3" /> {tournamentPeriodLabel(tournament)}
+                </span>
+              )}
               <span className="inline-flex items-center gap-1">
-                <Calendar className="w-3 h-3" />{' '}
+                <Trophy className="w-3 h-3" />{' '}
                 {TOURNAMENT_STATUS_LABELS[effectiveTournamentStatus(tournament)] || tournament.status}
               </span>
               <Link
@@ -227,12 +234,24 @@ export default function PublicTournament() {
                 <Printer className="w-3 h-3" /> {t('Versão para impressão')}
               </Link>
             </div>
+            {/* Quem chega pelo link compartilhado (muitas vezes sem conta) precisa
+                de um caminho para se inscrever: /torneios/:id leva ao login com
+                a volta (`?next=`) e lá está a inscrição. */}
+            {effectiveTournamentStatus(tournament) === 'registrations_open' && (
+              <Link
+                to={`/torneios/${tournament.id}`}
+                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-ink px-5 text-sm font-bold text-white hover:opacity-90"
+              >
+                {t('Inscrever-se no torneio')}
+              </Link>
+            )}
           </CardContent>
         </Card>
 
         <TournamentIntegrityNotice tournament={tournament} />
 
         <SponsorsStrip doc={tournament} />
+        <VenueInfo doc={tournament} />
         <TournamentAwardsShowcase tournament={tournament} modalities={modalities} />
 
         {falhouModalidades && (

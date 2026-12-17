@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { tournamentTimeline, tournamentDay, tournamentMoney, tournamentNeeds, modalityResults } from './painel.js';
+import { tournamentTimeline, tournamentDay, tournamentMoney, tournamentNeeds, modalityResults, tournamentAreas } from './painel.js';
 import { computeTournamentOps } from './ops.js';
 
 const H = 3600000;
@@ -12,6 +12,14 @@ describe('linha do tempo do torneio', () => {
     expect(atual(tl)).toBe('open'); // a abertura venceu entre uma passada do servidor e outra
     expect(tl.steps.find((s) => s.id === 'closed').at).toBe(AGORA + 48 * H);
     expect(tl.steps.slice(0, 2).every((s) => s.state === 'done')).toBe(true);
+  });
+
+  it('início e fim só com o dia: meia-noite LOCAL e sem horário inventado', () => {
+    const tl = tournamentTimeline({ status: 'published', starts_at: '2027-03-10', ends_at: '2027-03-11' }, { now: AGORA });
+    const inicio = tl.steps.find((s) => s.id === 'in_progress');
+    expect(inicio.at).toBe(new Date(2027, 2, 10).getTime());
+    expect(inicio.dayOnly).toBe(true);
+    expect(tl.steps.find((s) => s.id === 'closed').dayOnly).toBe(false);
   });
 
   it('encerradas com jogos = sorteio feito; sem jogos, ainda encerradas', () => {
@@ -139,5 +147,36 @@ describe('resultado por modalidade', () => {
     expect(r.rows).toEqual([
       { id: 'm1', name: 'Mista', expected: 0, received: 0, income: 0, expense: 0, planned_income: 20000, planned_expense: 8000, realized: 0, result: 12000 },
     ]);
+  });
+});
+
+describe('tudo do torneio (acesso rápido a cada aba)', () => {
+  const modalities = [{ id: 'm1', name: 'Mista' }, { id: 'm2', name: 'Masculina' }];
+  const registrations = [
+    { id: 'r1', modality_id: 'm1', status: 'confirmed' },
+    { id: 'r2', modality_id: 'm1', status: 'pending_payment' },
+  ];
+  const matches = [{ id: 'j1', modality_id: 'm1', status: 'finished', winner_side: 'a' }, { id: 'j2', modality_id: 'm1', status: 'scheduled' }];
+  const ops = computeTournamentOps({ tournament: {}, modalities, registrations, matches });
+
+  it('dá a situação de cada aba com o que já foi lido', () => {
+    const a = tournamentAreas({ tournament: { status: 'published' }, ops, loaded: { modalities: true, registrations: true, matches: true } });
+    expect(a.modalidades.vars).toEqual({ n: 2 });
+    expect(a.inscricoes.tone).toBe('amber');
+    expect(a.inscricoes.vars).toEqual({ confirmed: 1, pending: 1 });
+    expect(a.sorteio.vars).toEqual({ sorteadas: 1, n: 2 });
+    expect(a.resultados.vars.total).toBe(2);
+  });
+
+  it('leitura que não chegou não vira número', () => {
+    const a = tournamentAreas({ tournament: { status: 'draft' }, ops, loaded: { modalities: true, registrations: false, matches: false } });
+    expect(a.geral.tone).toBe('amber');
+    expect(a.inscricoes).toBeUndefined();
+    expect(a.sorteio).toBeUndefined();
+    expect(tournamentAreas({ ops: null }).modalidades).toBeUndefined();
+  });
+
+  it('a sacola diz como cobra', () => {
+    expect(tournamentAreas({ bag: { mode: 'count' } }).financeiro.text).toMatch(/número de inscrições/);
   });
 });

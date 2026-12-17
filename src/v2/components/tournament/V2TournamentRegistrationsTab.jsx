@@ -16,7 +16,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { AvatarGroup } from '@/components/ui/user-avatar';
-import { Plus, Check, X, Trash2, ArrowUp, Pencil, UserCheck, Undo2, Download } from 'lucide-react';
+import { Plus, Check, X, Trash2, ArrowUp, Pencil, UserCheck, Undo2, Download, ArrowRightLeft } from 'lucide-react';
 import {
   useModalities,
   useRegistrationsByTournament,
@@ -35,6 +35,10 @@ import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { bagOf } from '@/modules/tournament/domain/bag';
 import { playerLevelOptions } from '@/modules/tournament/domain/modalityLevel';
+import { registrationLevelGaps } from '@/modules/tournament/domain/eligibility';
+
+// Transferir para outra modalidade (docs/26 §23): só baixa ao abrir.
+const TransferRegistrationDialog = React.lazy(() => import('@/v2/components/tournament/TransferRegistrationDialog'));
 import {
   REGISTRATION_STATUS,
   REGISTRATION_STATUS_LABELS,
@@ -67,7 +71,7 @@ import { hasCheckedIn, isActiveRegistration } from '@/modules/tournament/domain/
 import { registrationSlotsWithoutAccount } from '@/modules/tournament/domain/registrationAccounts';
 import { isTournamentRankingEligible } from '@/modules/tournament/domain/rankingEligibility';
 import { isPaymentOpen, modalityBlockReason } from '@/modules/tournament/domain/registrationWindow';
-import { t, tk, fmtLista } from '@/core/i18n';
+import { t, tk, tn, fmtLista } from '@/core/i18n';
 
 /**
  * `foco` (só a organização): a lista abre filtrada no que pede ação — é para
@@ -182,6 +186,8 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin, foco: 
             forceOpen={Boolean(foco)}
             modality={modality}
             registrations={registrations.filter((r) => r.modality_id === modality.id)}
+            allModalities={modalities}
+            allRegistrations={registrations}
             foco={foco}
             tournament={tournament}
             isAdmin={isAdmin}
@@ -202,7 +208,8 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin, foco: 
   );
 }
 
-function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdmin, currentUserId, onJoin, contacts, foco = null, forceOpen = false }) {
+function ModalityRegistrationsBlock({ tournament, modality, registrations, allModalities = [], allRegistrations = [], isAdmin, currentUserId, onJoin, contacts, foco = null, forceOpen = false }) {
+  const [transferTarget, setTransferTarget] = useState(null);
   // As contas (vagas, confirmados) usam todas; a tabela mostra só as do foco.
   const listadas = focusRegistrations(registrations, foco);
   const pendentes = isAdmin ? focusCounts(registrations).pagamento : 0;
@@ -273,8 +280,8 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdm
       persistId={`insc:${modality.id}`}
       title={modality.name}
       subtitle={`${MODALITY_FORMAT_LABELS[modality.format]} · ${hasUnlimitedEntries(modality.max_entries)
-        ? t('{confirmed} confirmados · vagas abertas', { confirmed })
-        : t('{confirmed}/{max_entries} confirmados', { confirmed, max_entries: modality.max_entries })}${checkinOn && checkedInCount > 0 ? t(' · {checkedInCount} com check-in', { checkedInCount }) : ''}`}
+        ? tn(confirmed, '{n} confirmado · vagas abertas', '{n} confirmados · vagas abertas')
+        : tn(confirmed, '{n}/{max_entries} confirmado', '{n}/{max_entries} confirmados', { max_entries: modality.max_entries })}${checkinOn && checkedInCount > 0 ? t(' · {checkedInCount} com check-in', { checkedInCount }) : ''}`}
     >
       <div className="mb-3 flex flex-wrap justify-end gap-2">
         <ModalityPairsSuggest tournament={tournament} modality={modality} registrations={registrations} isAdmin={isAdmin} />
@@ -356,6 +363,18 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdm
                               <div className="text-xs text-gray-500">{t('DUPR:')} {duprs.join(' / ')}</div>
                             ) : null;
                           })()}
+                          {/* Nível registrado × categoria (tabela de padronização,
+                              docs/13 §9): abaixo é exceção da organização. */}
+                          {isAdmin && registrationLevelGaps(modality, r).map((g) => {
+                            const nome = g.name || t('Jogador {lado}', { lado: g.slot.toUpperCase() });
+                            return (
+                              <div key={g.slot} className={`mt-0.5 text-2xs font-medium ${g.side === 'down' ? 'text-amber-700' : 'text-gray-500'}`}>
+                                {g.side === 'down'
+                                  ? t('Exceção à regra: {nome} joga abaixo do nível registrado ({nivel}).', { nome, nivel: g.player })
+                                  : t('{nome} joga acima do nível registrado ({nivel}) — é permitido.', { nome, nivel: g.player })}
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     </td>
@@ -383,6 +402,11 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdm
                         <V2Button size="icon" variant="ghost" title={r.kind === 'team' ? t('Editar nome e elenco da equipe') : t('Editar dados do(s) jogador(es)')} aria-label={t('Editar inscrição')} onClick={() => setEditTarget(r)}>
                           <Pencil className="w-4 h-4 text-gray-500" />
                         </V2Button>
+                        {allModalities.length > 1 && r.status !== REGISTRATION_STATUS.CANCELLED && r.status !== REGISTRATION_STATUS.WITHDRAWN && (
+                          <V2Button size="icon" variant="ghost" title={t('Transferir para outra modalidade')} aria-label={t('Transferir para outra modalidade')} onClick={() => setTransferTarget(r)}>
+                            <ArrowRightLeft className="w-4 h-4 text-gray-500" />
+                          </V2Button>
+                        )}
                         {/* Com a sacola, quem confirma é o pagamento registrado no Financeiro (docs/64):
                             confirmar aqui deixaria a inscrição confirmada com a sacola em aberto. */}
                         {r.status === REGISTRATION_STATUS.PENDING_PAYMENT && !sacola && (
@@ -469,6 +493,20 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdm
           contact={contacts?.get?.(editTarget.id) || null}
           onClose={() => setEditTarget(null)}
         />
+      )}
+
+      {transferTarget && (
+        <React.Suspense fallback={null}>
+          <TransferRegistrationDialog
+            registration={transferTarget}
+            modality={modality}
+            modalities={allModalities}
+            registrations={allRegistrations}
+            tournament={tournament}
+            bagOn={Boolean(sacola)}
+            onClose={() => setTransferTarget(null)}
+          />
+        </React.Suspense>
       )}
 
       {ownPendingPayment && payOpen && (

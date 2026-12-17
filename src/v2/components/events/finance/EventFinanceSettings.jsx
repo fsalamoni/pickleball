@@ -16,6 +16,7 @@ import { localInputToMs, msToLocalInput } from '@/modules/events/domain/seats';
 import { parseBrlCents } from '@/modules/federations/domain/charges';
 import { V2Button, V2Field, V2Input, V2Select, V2Textarea, V2Toggle } from '@/v2/ui/primitives';
 import PersonPicker from '@/v2/components/people/PersonPicker';
+import { ImageUpload } from '@/components/ui/image-upload';
 import { t } from '@/core/i18n';
 import TournamentBagPricing, { pricingForm, pricingPayload } from '@/v2/components/tournament/bag/TournamentBagPricing';
 
@@ -36,6 +37,7 @@ function formDe(s = {}, treasurers = []) {
     instructions: s.instructions || '',
     pay_link_url: s.pay_link_url || '',
     pay_link_label: s.pay_link_label || '',
+    pix_qr_url: s.pix_qr_url || '',
     pricing: pricingForm(s.pricing || {}),
     categories: (s.categories || []).length ? s.categories.map((c) => ({ ...c, price: reais(c.price_cents) })) : PADRAO(),
     extras: (s.extras || []).map((x) => ({ ...x, price: reais(x.price_cents), options: (x.options || []).join(', ') })),
@@ -74,6 +76,7 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
           instructions: form.instructions,
           pay_link_url: form.pay_link_url.trim(),
           pay_link_label: form.pay_link_label,
+          pix_qr_url: form.pix_qr_url,
           ...(torneio ? { pricing: pr.pricing } : {}),
           categories: torneio ? [] : form.categories.map((c) => ({ id: c.id, name: c.name, price_cents: parseBrlCents(c.price), kind: c.kind, plays: c.plays })),
           extras: form.extras.map((x) => ({ id: x.id, name: x.name, price_cents: parseBrlCents(x.price), options: String(x.options || '').split(',').map((o) => o.trim()).filter(Boolean), partner_id: x.partner_id || '' })),
@@ -161,6 +164,13 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
           <V2Field label={t('Nome de quem recebe')} htmlFor={`fin-rec-${alvo.id}`} hint={t('Como aparece no banco (até 25 letras).')}><V2Input id={`fin-rec-${alvo.id}`} maxLength={25} value={form.receiver_name} onChange={set('receiver_name')} /></V2Field>
           <V2Field label={t('Cidade de quem recebe')} htmlFor={`fin-cid-${alvo.id}`}><V2Input id={`fin-cid-${alvo.id}`} maxLength={15} value={form.city} onChange={set('city')} /></V2Field>
         </div>
+        <ImageUpload
+          value={form.pix_qr_url}
+          onChange={(url) => setForm((f) => ({ ...f, pix_qr_url: url || '' }))}
+          folder="pix-qr"
+          label={t('Enviar imagem do QR Pix (opcional)')}
+          hint={t('Sem imagem, a plataforma gera o QR de cada pessoa com o valor certo — é o recomendado. Com imagem, ela aparece no lugar e o "Pix copia e cola" segue com o valor.')}
+        />
         <V2Field label={t('Pagar até')} htmlFor={`fin-prazo-${alvo.id}`} hint={t('Em branco, sem prazo. Depois dele, quem não pagou aparece como atrasado.')}>
           <V2Input id={`fin-prazo-${alvo.id}`} type="datetime-local" value={form.pay_by} onChange={set('pay_by')} />
         </V2Field>
@@ -179,7 +189,7 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
 
       <section className="space-y-3">
         <h3 className="text-sm font-bold text-ink">{t('Tesoureiros')}</h3>
-        <p className="text-xs text-gray-500">{t('Confirmam pagamentos e montam participações, sem mexer no resto do evento.')}</p>
+        <p className="text-xs text-gray-500">{torneio ? t('Confirmam os pagamentos das sacolas, sem mexer no resto do torneio.') : t('Confirmam pagamentos e montam participações, sem mexer no resto do evento.')}</p>
         <PersonPicker id={`fin-tes-${alvo.id}`} multiple max={TREASURERS_MAX} rotulo={t('Tesoureiros')} selecionados={form.treasurers} onChange={(l) => setForm((f) => ({ ...f, treasurers: l }))} diretorio="todos" />
       </section>
 
@@ -188,7 +198,7 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
         {TRANSPARENCY.map((v) => (
           <label key={v} className="flex items-center gap-2 text-sm text-ink">
             <input type="radio" name={`fin-transp-${alvo.id}`} value={v} checked={form.transparency === v} onChange={() => setForm((f) => ({ ...f, transparency: v }))} className="h-4 w-4" />
-            {t(TRANSPARENCY_LABELS[v])}
+            {torneio && v === 'participants' ? t('Os inscritos também veem o resumo (nunca quem pagou o quê)') : t(TRANSPARENCY_LABELS[v])}
           </label>
         ))}
       </fieldset>
