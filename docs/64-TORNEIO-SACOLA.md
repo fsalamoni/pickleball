@@ -96,7 +96,7 @@ torneio (comentário `ponytail:` no código).
 | Atleta | Diálogo de inscrição | `BagRegistrationPreview`: "Esta será sua 2ª inscrição: R$ 75. Sua sacola passa de R$ 100 para R$ 175", ou o aviso do máximo |
 | Atleta | Cartão da modalidade | "Pela tabela: 1ª R$ 100 · …" e "Ver sacola" no lugar do Pix por inscrição |
 | Atleta | Minha área → "Precisa de você" | `torneios:pagar` ("1 torneio esperando o seu pagamento") |
-| Organização | Console do torneio → aba **Financeiro** (`?secao=financeiro`, só com a flag e fora do torneio do evento) | o MESMO `EventFinancePanel view="staff"`: Configurar (`TournamentBagPricing` + Pix + link), Caixa (`EventDuesBoard`: sacola de cada atleta, "Registrar devolução", "Ajustar valor"), Contas, Prestação de contas |
+| Organização | Console do torneio → aba **Financeiro** (`?secao=financeiro`, só com a flag; aparece em todo torneio, também no que abre dentro de um evento de pessoa — 🐞 até 2026-12-17 sumia ali, e com ela o valor por número de inscrições; só o torneio do evento de CLUBE, `origin: 'club_event'`, cobra pelo financeiro do evento) | o MESMO `EventFinancePanel view="staff"`: Configurar (`TournamentBagPricing` + Pix + link), Caixa (`EventDuesBoard`: sacola de cada atleta, "Registrar devolução", "Ajustar valor"), Contas, Prestação de contas |
 | Organização | Inscrições → cancelar | confirmação dizendo o que acontece com a sacola (último degrau, valor da modalidade ou prazo de devolução passado) |
 
 Com a flag desligada, ou com a sacola desligada no torneio, tudo volta ao
