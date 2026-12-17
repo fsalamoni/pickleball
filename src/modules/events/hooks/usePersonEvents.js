@@ -97,7 +97,8 @@ export async function collectPersonEventsExport() {
   try {
     const [mine, going] = await Promise.all([manageAction('pe_list', { scope: 'mine' }), manageAction('pe_list', { scope: 'going' })]);
     // As tarefas abertas e os convites de equipe (docs/65 §4): falhando, o resto sai e a falha é dita.
-    const equipe = await manageAction('team_mine').catch(() => null);
+    const [r] = await Promise.allSettled([manageAction('team_mine')]);
+    const equipe = r.status === 'fulfilled' ? r.value : null;
     return {
       personEvents: {
         organized: mine.events || [], answered: going.events || [],
