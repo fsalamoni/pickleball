@@ -415,7 +415,9 @@ consulta só ele), `hidden`, `hidden_reason`, `hidden_by`, `hidden_ms`,
 servidor lê), `cancel_reason`, `cancelled_ms`, `published_ms`, `created_ms`,
 `updated_ms`, `created_at`. Opcionais (parte 2b, docs/65 §2.4): `wall_on`
 (mural ligado, gravado por `eventWall`) e `finance_on` (financeiro salvo,
-gravado por `eventFinance`). O mural (`walls`/`wall_posts`), o financeiro
+gravado por `eventFinance`) e, da parte 3a (docs/65 §3), `tournament_id` (o
+torneio do evento, um só; gravado por `pe_tournament`/`pe_attach_tournament`,
+apagado por `pe_detach_tournament`). O mural (`walls`/`wall_posts`), o financeiro
 (`event_finance`/`event_dues`/`event_ledger`) e os links
 (`event_invite_links`) usam a chave `person_event_{id}`.
 
@@ -722,6 +724,13 @@ participantes do evento) com a visibilidade do evento. O torneio do evento é o 
 `club_event_id` **e** `club_id` do evento. Consulta: `club_event_id ==` + `status in` (visíveis),
 sem índice. `listPublicTournaments` não o lista. Em `tournament_admins`, a equipe que vem do evento
 leva `source: 'club_event'` (o servidor a acerta com quem organiza o evento; sem `source` = posta à mão).
+
+### `tournaments/{id}` (torneio de um EVENTO DE PESSOA — docs/65 §3)
+Campos extras opcionais, gravados **só pelo servidor** (`eventManage`, ações `pe_tournament` e
+`pe_attach_tournament`; nenhuma regra nova): `event_id` (o `person_events`) e `event_title` (cópia do
+nome, refeita quando o evento é renomeado). O criado pelo evento leva ainda `origin: 'person_event'`.
+"Voltar a torneio básico" (`pe_detach_tournament`) apaga os dois campos e nada mais. Em
+`tournament_admins`, a equipe que vem do evento leva `source: 'person_event'`. Ausente = torneio comum.
 
 ### `arena_courts/{id}` (Sprint 1 ARE-01)
 Quadras nomeadas da arena (substitui o `court_count: int` legado).

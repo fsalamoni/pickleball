@@ -72,6 +72,8 @@ import { FEATURE_FLAG } from '@/core/featureFlags';
 import { AGE_REF, AGE_REF_HINTS, AGE_REF_LABELS, ageRefOf, isOpenAge, normalizeAgeRef } from '@/modules/tournament/domain/tournamentLists';
 import { CompetitionTextField } from '@/v2/components/competition/CompetitionText';
 
+const TournamentAsEventCard = React.lazy(() => import('@/v2/components/events/person/TournamentAsEventCard'));
+
 function buildFormState(tournament) {
   return {
     name: tournament?.name || '',
@@ -155,6 +157,10 @@ export default function TournamentAdminTab({ tournament }) {
   const cancelActionOn = true;
   const paymentOn = true;
   const announcementsOn = true;
+  // "Gerir como evento" (docs/65 §3): só no torneio básico, para quem o criou.
+  const eventosOn = useFeatureFlag(FEATURE_FLAG.EVENTS_FOR_ALL);
+  const comoEventoOn = eventosOn && !tournament.event_id && !tournament.club_event_id
+    && (tournament.creator_uid === user?.uid || isPlatformAdmin);
   const listsOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_LISTS);
   const modalidadesComIdade = modalities.filter((m) => !isOpenAge(m)).length;
   const lockMutation = useSetResultsLocked(tournament.id);
@@ -810,6 +816,10 @@ export default function TournamentAdminTab({ tournament }) {
       </div>
 
       {announcementsOn && <TournamentAnnouncementsCard tournament={tournament} />}
+
+      {comoEventoOn && (
+        <React.Suspense fallback={null}><TournamentAsEventCard tournament={tournament} /></React.Suspense>
+      )}
 
       {duplicationOn && duplicateOpen && (
         <DuplicateTournamentDialog

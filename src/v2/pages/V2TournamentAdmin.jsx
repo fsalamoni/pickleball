@@ -47,9 +47,9 @@ export default function V2TournamentAdmin() {
   // Não é criador/admin: volta para a visão pública (sem vazar a gestão).
   if (!tournament || !isAdmin) return <Navigate to={`/torneios/${tournamentId}`} replace />;
 
-  // Torneio de um EVENTO de clube (docs/59 §12): as modalidades se gerem na
-  // aba Jogos de "Gerir evento", com os participantes do evento.
-  const doEvento = tournament.origin === 'club_event' ? eventTournamentLinks(tournament) : null;
+  // Torneio de um EVENTO (de clube, docs/59 §12; de pessoa, docs/65 §3): as
+  // modalidades se gerem em "Gerir evento" (aba Jogos / Competições).
+  const doEvento = eventTournamentLinks(tournament);
   if (doEvento) return <Navigate to={doEvento.manage} replace />;
 
   return (

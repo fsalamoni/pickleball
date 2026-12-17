@@ -1,6 +1,7 @@
 /**
  * /eventos/:id/gerir — a gestão do EVENTO DE PESSOA (docs/65 §2), fora da
- * página pública. Abas `?aba=geral|participantes|financeiro|pagina` (contrato de link):
+ * página pública. Abas `?aba=geral|participantes|competicoes|financeiro|pagina` (contrato de link;
+ * `competicoes` = o torneio do evento com o console dele, docs/65 §3):
  * dados e situação (publicar, voltar a rascunho, cancelar, excluir), quem foi
  * convidado e quem respondeu (convidar, tirar da lista) e o jeito da página
  * (cor, mostrar quem vai). "O que este evento usa" liga o mural e o financeiro, e o
@@ -10,7 +11,7 @@
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Eye, Palette, Settings, Users, Wallet } from 'lucide-react';
+import { Eye, Palette, Settings, Trophy, Users, Wallet } from 'lucide-react';
 import { t, tk } from '@/core/i18n';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -27,10 +28,13 @@ import { PersonEventStatusBadge } from '@/v2/components/events/person/personEven
 const EventToolsCard = lazy(() => import('@/v2/components/events/EventToolsCard'));
 const EventInviteLinkPanel = lazy(() => import('@/v2/components/events/EventInviteLinkPanel'));
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
+// O torneio do evento (docs/65 §3): o MESMO console do torneio, dentro da aba.
+const PersonEventCompetitions = lazy(() => import('@/v2/components/events/person/PersonEventCompetitions'));
 
 const ABAS = {
   geral: { label: tk('Geral'), icon: Settings, dica: 'evento-gerir-geral' },
   participantes: { label: tk('Participantes'), icon: Users, dica: 'evento-gerir-participantes' },
+  competicoes: { label: tk('Competições'), icon: Trophy, dica: 'evento-gerir-competicoes' },
   financeiro: { label: tk('Financeiro'), icon: Wallet, dica: 'evento-gerir-financeiro' },
   pagina: { label: tk('Página'), icon: Palette, dica: 'evento-gerir-pagina' },
 };
@@ -43,9 +47,13 @@ export default function V2PersonEventManage() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const financeOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
-  const abas = Object.keys(ABAS).filter((a) => a !== 'financeiro' || financeOn);
-  const aba = abas.includes(params.get('aba')) ? params.get('aba') : 'geral';
+  const eventosOn = useFeatureFlag(FEATURE_FLAG.EVENTS_FOR_ALL);
   const q = usePersonEvent(id);
+  // Competições: com a flag (para criar) ou quando o evento já tem torneio —
+  // a flag barra criar, nunca esconde o que já existe.
+  const temTorneio = Boolean(q.data?.event?.tournament_id);
+  const abas = Object.keys(ABAS).filter((a) => (a !== 'financeiro' || financeOn) && (a !== 'competicoes' || eventosOn || temTorneio));
+  const aba = abas.includes(params.get('aba')) ? params.get('aba') : 'geral';
 
   if (q.isLoading) return <V2Page className="space-y-4"><V2Skeleton className="h-24" /><V2Skeleton className="h-64" /></V2Page>;
   if (q.isError) {
@@ -75,6 +83,11 @@ export default function V2PersonEventManage() {
       />
       {aba === 'geral' && <Geral ev={ev} abas={abas} onGo={(a) => setParams({ aba: a }, { replace: true })} />}
       {aba === 'participantes' && <Participantes ev={ev} />}
+      {aba === 'competicoes' && (
+        <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
+          <PersonEventCompetitions ev={ev} />
+        </Suspense>
+      )}
       {aba === 'financeiro' && (
         <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
           <EventFinancePanel alvo={{ kind: 'person_event', id: ev.id }} title={ev.title} view="staff" />

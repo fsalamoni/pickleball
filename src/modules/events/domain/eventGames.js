@@ -146,9 +146,18 @@ export function pickEventTournament(tournaments, event) {
   return doEvento[0] || null;
 }
 
-/** Onde se gere e onde se vê o torneio de um evento (`null` se ele não é de evento). */
+/**
+ * Onde se gere e onde se vê o torneio de um evento (`null` se ele não é de
+ * evento). Evento de PESSOA (`event_id`, só o servidor grava — docs/65 §3):
+ * a gestão mora na aba Competições de "Gerir evento". Evento de CLUBE
+ * (`club_event_id` com `origin: 'club_event'`, docs/59 §12): na aba Jogos.
+ */
 export function eventTournamentLinks(tournament) {
-  if (!tournament?.club_event_id || !tournament?.club_id) return null;
+  if (tournament?.event_id) {
+    const base = `/eventos/${tournament.event_id}`;
+    return { manage: `${base}/gerir?aba=competicoes`, page: base, telao: null, title: tournament.event_title || '' };
+  }
+  if (tournament?.origin !== 'club_event' || !tournament?.club_event_id || !tournament?.club_id) return null;
   const base = `/clubes/${tournament.club_id}/eventos/${tournament.club_event_id}`;
   return { manage: `${base}/gerir?aba=jogos`, page: base, telao: `${base}/telao` };
 }

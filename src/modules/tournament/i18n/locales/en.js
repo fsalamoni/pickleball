@@ -2451,4 +2451,12 @@ export default {
   "já existe": "already exists",
   "Criando {feitas} de {total}…": "Creating {feitas} of {total}…",
   "Criar {n} modalidades": "Create {n} divisions",
+  "Torneio básico": "Basic tournament",
+  "Modalidades, inscrições, jogos e resultados. O de sempre.": "Divisions, registrations, matches and results. The usual.",
+  "Com ferramentas de evento": "With event tools",
+  "O torneio dentro de um evento seu: página, convites, mural e financeiro do evento. Dá para ligar e desligar cada ferramenta depois.": "The tournament inside an event of yours: the event's page, invitations, wall and finances. You can turn each tool on and off later.",
+  "Torneio criado dentro de um evento. Publique os dois quando estiverem prontos.": "Tournament created inside an event. Publish both when they're ready.",
+  "Torneio criado, mas o evento não foi criado: {erro}. Use \"Gerir como evento\" na aba Geral.": "Tournament created, but the event wasn't: {erro}. Use \"Manage as an event\" in the General tab.",
+  "Como você quer organizar?": "How do you want to organize it?",
+  "Parte do evento {nome}": "Part of the event {nome}",
 };

@@ -177,8 +177,9 @@ export default function V2Tournament() {
   // Console dedicado ligado: a gestão sai da página pública. Um /admin direto
   // redireciona para a página de gestão.
   // Torneio de um EVENTO de clube (docs/59 §12): a gestão mora na aba Jogos
-  // de "Gerir evento", junto dos dias de jogo do evento.
-  const doEvento = tournament?.origin === 'club_event' ? eventTournamentLinks(tournament) : null;
+  // de "Gerir evento", junto dos dias de jogo do evento; de um evento de
+  // PESSOA (docs/65 §3), na aba Competições.
+  const doEvento = eventTournamentLinks(tournament);
   const gerirTo = doEvento?.manage || `/torneios/${tournamentId}/gerenciar`;
   if (adminConsoleOn && isAdmin && tab === 'admin') {
     return <Navigate to={gerirTo} replace />;
@@ -252,7 +253,7 @@ export default function V2Tournament() {
             )}
             {doEvento && (
               <Link to={doEvento.page} className={HERO_ACTION}>
-                <CalendarClock className="h-4 w-4" /> {t('Ver o evento do clube')}
+                <CalendarClock className="h-4 w-4" /> {tournament.event_id ? t('Parte do evento {nome}', { nome: doEvento.title || '' }).trim() : t('Ver o evento do clube')}
               </Link>
             )}
             {tournament.invite_code && (

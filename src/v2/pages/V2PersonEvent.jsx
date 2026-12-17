@@ -8,7 +8,8 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { CalendarDays, Flag, Link2, MapPin, Settings, Users } from 'lucide-react';
+import { CalendarDays, Flag, Link2, MapPin, Settings, Trophy, Users } from 'lucide-react';
+import { TOURNAMENT_STATUS_LABELS } from '@/modules/tournament/domain/constants';
 import { fmtData, t } from '@/core/i18n';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -48,7 +49,7 @@ export default function V2PersonEvent() {
 }
 
 function Pagina({ dados }) {
-  const { event: ev, role, me, people, reported } = dados;
+  const { event: ev, role, me, people, reported, tournament } = dados;
   const acao = usePersonEventAction();
   const { copy } = useClipboard();
   const muralOn = useFeatureFlag(FEATURE_FLAG.EVENT_WALL);
@@ -111,6 +112,19 @@ function Pagina({ dados }) {
         <V2Surface>
           <h2 className="mb-3 text-lg font-black text-ink">{t('Sobre o evento')}</h2>
           <CompetitionText text={ev.description} />
+        </V2Surface>
+      )}
+
+      {tournament && (
+        <V2Surface data-dica="evento-torneio">
+          <h2 className="mb-3 text-lg font-black text-ink">{t('Torneio do evento')}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="flex flex-wrap items-center gap-2 font-bold text-ink">
+              <Trophy className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" /> {tournament.name}
+              <V2Badge tone={tournament.status === 'draft' ? 'neutral' : 'green'}>{TOURNAMENT_STATUS_LABELS[tournament.status] || tournament.status}</V2Badge>
+            </p>
+            <V2Button asChild variant="secondary"><Link to={`/torneios/${tournament.id}`}>{t('Modalidades, inscrições e jogos')}</Link></V2Button>
+          </div>
         </V2Surface>
       )}
 

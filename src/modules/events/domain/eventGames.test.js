@@ -104,10 +104,16 @@ describe('o torneio do evento', () => {
   });
 
   it('os links levam ao evento (gestão na aba Jogos)', () => {
-    expect(eventTournamentLinks({ club_event_id: 'e1', club_id: 'c1' })).toEqual({
+    expect(eventTournamentLinks({ origin: 'club_event', club_event_id: 'e1', club_id: 'c1' })).toEqual({
       manage: '/clubes/c1/eventos/e1/gerir?aba=jogos', page: '/clubes/c1/eventos/e1', telao: '/clubes/c1/eventos/e1/telao',
     });
+    // Sem a origem gravada pelo servidor, não é torneio de evento de clube.
+    expect(eventTournamentLinks({ club_event_id: 'e1', club_id: 'c1' })).toBeNull();
     expect(eventTournamentLinks({ club_id: 'c1' })).toBeNull();
+    // Evento de pessoa (docs/65 §3): a gestão na aba Competições.
+    expect(eventTournamentLinks({ event_id: 'p1', event_title: 'Festival' })).toEqual({
+      manage: '/eventos/p1/gerir?aba=competicoes', page: '/eventos/p1', telao: null, title: 'Festival',
+    });
   });
 });
 

@@ -91,6 +91,14 @@ describe('V2PersonEvent', () => {
     expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Vou')).toBe(false);
   });
 
+  it('o torneio do evento aparece com link para a página dele (docs/65 §3)', async () => {
+    estado.q = { isLoading: false, isError: false, data: { event: evento({ tournament_id: 't9' }), role: { organizer: false }, me: null, tournament: { id: 't9', name: 'Open do Evento', status: 'registrations_open' } } };
+    await render();
+    expect(texto()).toContain('Torneio do evento');
+    expect(texto()).toContain('Open do Evento');
+    expect(container.querySelector('a[href="/torneios/t9"]')).not.toBeNull();
+  });
+
   it('lotado mostra vagas esgotadas', async () => {
     estado.q = { isLoading: false, isError: false, data: { event: evento({ capacity: 1, going_count: 1 }), role: { organizer: false }, me: null, reported: true } };
     await render();

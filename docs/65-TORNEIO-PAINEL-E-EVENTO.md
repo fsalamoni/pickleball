@@ -11,7 +11,7 @@
 |---|---|---|
 | 1 | Painel do torneio (também no básico) | ✅ no código |
 | 2 | Evento de pessoa (`person_events`, flag `events_for_all`) | ✅ no código: 2a (o evento, §2) e 2b (mural, convite por link e financeiro nele, §2.4); operação do dia e equipe vêm na parte 4 |
-| 3 | Torneio básico ou com ferramentas de evento | ⏳ |
+| 3 | Torneio básico ou com ferramentas de evento | 🟡 3a no código (o torneio dentro do evento, §3); 3b (programação, dias de jogo, Minha área) a seguir |
 | 4 | Equipe, funções e tarefas (quadro ou lista) | ⏳ |
 | 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | ⏳ |
 | 6 | Local e reservas na arena | ⏳ |
@@ -133,3 +133,42 @@ tarefas (parte 4).
 
 **Testes**: `functions/personEventTools.test.js` (mural, financeiro,
 exclusão, convite por link) e `EventToolsCard.runtime.test.jsx`.
+
+## 3. Torneio básico ou com ferramentas de evento (parte 3a)
+
+Todo torneio continua nascendo **básico** (modalidades, inscrições, jogos e
+resultados, como sempre). Com a flag `events_for_all` ligada, ele pode viver
+**dentro de um evento de pessoa**, que traz a página do evento, convites,
+mural e financeiro (§2.4), cada um ligado só se a pessoa quiser. Um evento tem
+no máximo **um** torneio; a ligação é `person_events.tournament_id` (a verdade)
+com o espelho `tournaments.event_id`/`event_title` (para a página do torneio
+achar o evento). Só o servidor grava os dois lados (`eventManage`,
+`functions/personEventGames.js`); nenhuma regra nova.
+
+| Caminho | Onde | O que acontece |
+|---|---|---|
+| Criar já com evento | `/torneios/criar`, etapa Identidade: "Como você quer organizar?" → **Torneio básico** (padrão) ou **Com ferramentas de evento** (só com a flag e fora dos caminhos `?federacao=`/`?clube=`) | o torneio é criado como sempre e `pe_attach_tournament` cria o evento em rascunho com os dados dele; vai para `/eventos/:id/gerir?aba=competicoes`. Falhando o evento, o torneio segue básico e o toast aponta "Gerir como evento" |
+| Torneio que já existe | Gestão do torneio → Geral → **Gerir como evento** (`TournamentAsEventCard`; só quem criou o torneio ou o admin da plataforma, só no básico) | o mesmo `pe_attach_tournament`; recusa torneio arquivado ou de evento de clube, e o que já tem evento devolve o mesmo evento |
+| Evento que já existe | Gerir evento → **Competições** (`?aba=competicoes`, `PersonEventCompetitions`) → "Criar o torneio do evento" | `pe_tournament` com `create`: torneio em rascunho com `event_id`, `origin: 'person_event'`, as datas do evento (dia de Brasília) e privado quando o evento é só para convidados |
+| Gerir | Gerir evento → Competições | o MESMO console do torneio (`V2TournamentAdminPanel` com `embedded`, abrindo no Painel); na inscrição as pessoas do evento aparecem primeiro (`RegistrationPeopleContext`, quem disse que não vai fica de fora). `/torneios/:id/gerenciar` de um torneio de evento leva para lá (`eventTournamentLinks`) |
+| Voltar a básico | Competições → "Voltar a torneio básico" (pede confirmação) | `pe_detach_tournament` tira os dois lados da ligação; **nada é apagado** (modalidades, inscrições, jogos, resultados e equipe ficam) |
+| Ver | página do torneio: "Parte do evento {nome}"; página do evento: cartão "Torneio do evento" | o cartão só mostra o torneio em rascunho para quem organiza |
+
+A aba Competições aparece com a flag **ou** quando o evento já tem torneio: a
+flag barra criar, nunca esconde o que existe. Quem organiza o evento entra na
+equipe do torneio (`tournament_admins` com `source: 'person_event'`, a mesma
+`sincronizarEquipe` do evento de clube, que só mexe nas linhas da própria
+fonte). Renomear o evento renomeia o espelho; excluir o evento solta o torneio
+antes (ele segue básico).
+
+Não pode regredir: um torneio por evento; o torneio do evento de clube
+(`club_event_id`, docs/59 §12) não passa por aqui e só é lido como do clube
+com `origin: 'club_event'`; desfazer nunca apaga nada.
+
+**Testes**: `functions/personEventGames.test.js`,
+`src/modules/events/domain/eventGames.test.js`,
+`PersonEventCompetitions.runtime.test.jsx` e
+`src/v2/pages/V2PersonEvent.runtime.test.jsx`.
+
+**Ainda não (parte 3b)**: programação/atividades do evento, dias de jogo
+ligados ao evento de pessoa e o "Organizar" na Minha área.
