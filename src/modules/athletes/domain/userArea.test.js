@@ -97,6 +97,17 @@ describe('userAreaPending', () => {
     expect(dois[0].detalhe).toBeUndefined();
   });
 
+  it('sacola do torneio: fica até a organização confirmar e diz em que pé está (docs/64 §9)', () => {
+    const sac = (x) => ({ kind: 'tournament', title: 'Aberto', link: '/torneios/t1?sacola=1', balance_cents: 10000, checking_cents: 0, pay_window: 'open', ...x });
+    const [hoje] = userAreaPending({ eventosAPagar: [sac({ pay_window: 'last_day' })] });
+    expect(hoje).toMatchObject({ id: 'torneios:pagar', to: '/torneios/t1?sacola=1', label: '1 torneio com pagamento a confirmar', detalhe: 'Aberto · hoje é o último dia para pagar' });
+    expect(userAreaPending({ eventosAPagar: [sac({ checking_cents: 10000, pay_window: 'last_day' })] })[0].detalhe).toBe('Aberto · comprovante em conferência');
+    expect(userAreaPending({ eventosAPagar: [sac({ pay_window: 'closed' })] })[0].detalhe).toBe('Aberto · prazo encerrado: fale com a organização');
+    // Vários: o do último dia vai à frente.
+    const varios = userAreaPending({ eventosAPagar: [sac({ link: '/torneios/a?sacola=1' }), sac({ link: '/torneios/b?sacola=1', pay_window: 'last_day' })] });
+    expect(varios[0]).toMatchObject({ count: 2, to: '/torneios/b?sacola=1', detalhe: 'Hoje é o último dia em 1 deles' });
+  });
+
   it('equipes de evento: tarefas atrasadas/de hoje e convites; desconhecido some', () => {
     expect(userAreaPending({ eventosEquipe: undefined })).toEqual([]);
     expect(userAreaPending({ eventosEquipe: { atrasadas: 0, hoje: 0, link: null, evento: null, convites: [] } })).toEqual([]);

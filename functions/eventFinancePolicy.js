@@ -249,6 +249,19 @@ function dueCredit(due = {}) {
   return dueStatus(due) === DUE_STATUS.CREDIT ? paidCents(due) - dueAmount(due) : 0;
 }
 
+/**
+ * O prazo de pagamento em relação a hoje, no horário de Brasília (docs/64 §9):
+ * 'none' sem prazo; 'open' antes do dia; 'last_day' no dia do prazo, até a hora;
+ * 'closed' depois dele (só a organização registra pagamento).
+ */
+function payWindow(payByMs, now) {
+  const prazo = Number(payByMs);
+  if (!Number.isFinite(prazo) || prazo <= 0) return 'none';
+  if (now > prazo) return 'closed';
+  const dia = (ms) => new Date(ms - 3 * 3600000).toISOString().slice(0, 10);
+  return dia(now) === dia(prazo) ? 'last_day' : 'open';
+}
+
 /** Passou do prazo de pagamento e ainda falta? */
 function dueOverdue(due, settings, now) {
   return Boolean(settings && settings.pay_by_ms && now > settings.pay_by_ms && dueBalance(due) > 0);
@@ -394,6 +407,6 @@ function normalizeClosing(input = {}, summary = {}) {
 module.exports = {
   CATEGORIES_MAX, EXTRAS_MAX, OPTIONS_MAX, TREASURERS_MAX, QTY_MAX, PRICE_MAX_CENTS,
   CATEGORY_KINDS, PAY_METHODS, TRANSPARENCY, DUE_STATUS, STATUS_ORDER, CLOSE_DESTINATIONS, SPLIT_WEIGHT_MAX, CLOSE_NOTE_MAX, PAY_LINK_MAX, PIX_QR_URL_RE, PROOF_MODES, PROOF_STATUS, PROOFS_MAX,
-  normalizeFinance, normalizeSelection, normalizeExtras, normalizePeople, coveredUids, dueAmount, paidCents, pendingProofs, pendingProofCents, dueStatus, dueBalance, dueCredit, dueOverdue, financeSummary, sortDues,
+  normalizeFinance, normalizeSelection, normalizeExtras, normalizePeople, coveredUids, dueAmount, paidCents, pendingProofs, pendingProofCents, dueStatus, dueBalance, dueCredit, dueOverdue, payWindow, financeSummary, sortDues,
   ledgerTotals, accountsSummary, normalizeWeights, splitBase, splitShares, normalizeClosing,
 };

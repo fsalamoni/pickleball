@@ -18,11 +18,11 @@
 | Coleções raiz no `firestore.rules` | 243 |
 | Blocos `match` (raiz + subcoleções) | 272 |
 | Índices compostos (`firestore.indexes.json`) | 38 |
-| Cloud Functions exportadas | 149 |
+| Cloud Functions exportadas | 150 |
 | Feature flags ligáveis (`FEATURE_FLAG`) | 41 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1186 |
+| Arquivos de teste (`*.test.js(x)`) | 1187 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 72 |
 
@@ -489,6 +489,7 @@ Cada coleção raiz tem um bloco `match`; a linha leva à regra exata. Campos e 
 | `eventAdminsGameDay` | gatilho Firestore | `game_days/{gameDayId}` |
 | `eventEmailInviteOnUserCreated` | gatilho Firestore | `users/{uid}` |
 | `eventReminders` | agendada | `20 * * * *` |
+| `tournamentBagDaily` | agendada | `0 8 * * *` |
 | `eventInvite` | chamável (callable) |  |
 | `eventInviteSeats` | gatilho Firestore | `event_invites/{inviteId}` |
 | `eventWallCleanupClubEvent` | gatilho Firestore | `club_events/{eventId}` |

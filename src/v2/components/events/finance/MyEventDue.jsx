@@ -11,7 +11,7 @@ import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useEventFinanceAction } from '@/modules/events/hooks/useEventFinance';
 import { uploadProof } from '@/modules/events/services/eventFinanceService';
 import {
-  DUE_STATUS, DUE_STATUS_TONES, PROOFS_MAX, DUE_STATUS_LABELS, PAY_METHOD_LABELS, duePixPayload, dueStatusLabel, newFinanceId, peoplePayload, suggestPeople, suggestSelection,
+  DUE_STATUS, DUE_STATUS_TONES, PROOFS_MAX, DUE_STATUS_LABELS, PAY_METHOD_LABELS, duePixPayload, payWindow, dueStatusLabel, newFinanceId, peoplePayload, suggestPeople, suggestSelection,
 } from '@/modules/events/domain/finance';
 import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { V2Badge, V2Button, V2Field, V2Input, V2Surface, V2Textarea } from '@/v2/ui/primitives';
@@ -75,8 +75,10 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
   // O que falta pagar e ainda não tem comprovante a verificar (docs/64 §8).
   const semComprovante = my ? Math.max(0, (my.balance_cents || 0) - (my.proof_pending_cents || 0)) : 0;
   const obrigatorio = settings.proof_mode === 'required';
+  // O prazo no torneio (docs/64 §9): no último dia, o aviso; depois dele, só a organização registra.
+  const janela = torneio ? (settings.pay_window || payWindow(settings.pay_by_ms, Date.now())) : 'none';
   const podeInformar = my && [DUE_STATUS.OPEN, DUE_STATUS.PARTIAL, DUE_STATUS.DECLARED].includes(my.status) && semComprovante > 0
-    && (my.proofs || []).length < PROOFS_MAX;
+    && (my.proofs || []).length < PROOFS_MAX && janela !== 'closed';
   const vagas = my ? PROOFS_MAX - (my.proofs || []).length : 0;
   const mudarLinha = (key, patch) => setLinhas((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const escolherArquivo = (key, file) => setLinhas((ls) => {
@@ -209,6 +211,17 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
             <dd className="font-display text-2xl font-bold text-acid">{formatBrlCents(Math.max(0, my.balance_cents || 0))}</dd>
           </div>
         </dl>
+      )}
+
+      {my && !editando && !fechada && semComprovante > 0 && janela === 'last_day' && (
+        <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
+          {t('Hoje é o último dia para pagar: o prazo termina às {hora}. Depois, só a organização registra o pagamento.', { hora: fmtData(new Date(settings.pay_by_ms), { hour: '2-digit', minute: '2-digit' }) })}
+        </p>
+      )}
+      {my && !editando && !fechada && semComprovante > 0 && janela === 'closed' && (
+        <p role="status" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {t('O prazo para pagar terminou em {data}. Agora só a organização registra o pagamento: fale com ela para combinar.', { data: dataHora(settings.pay_by_ms) })}
+        </p>
       )}
 
       {my && !editando && !fechada && my.balance_cents > 0 && (

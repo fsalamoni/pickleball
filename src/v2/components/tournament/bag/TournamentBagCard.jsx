@@ -28,8 +28,12 @@ import { t } from '@/core/i18n';
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
 
 /** O selo do cabeçalho: o que a pessoa precisa saber sem abrir a sacola (ou nada, enquanto não se sabe). */
-export function bagBadge(my) {
+export function bagBadge(my, janela = 'none') {
   if (!my || my.status === 'cancelled' || my.status === 'waived') return null;
+  // O que falta e ainda não tem comprovante: no último dia e depois do prazo, o selo diz (docs/64 §9).
+  const semComprovante = (my.balance_cents || 0) - (my.proof_pending_cents || 0);
+  if (semComprovante > 0 && janela === 'last_day') return { tone: 'red', text: t('Último dia: falta {valor}', { valor: formatBrlCents(semComprovante) }) };
+  if (semComprovante > 0 && janela === 'closed') return { tone: 'red', text: t('Prazo encerrado: falta {valor}', { valor: formatBrlCents(semComprovante) }) };
   if (my.balance_cents > 0 && my.proof_pending_cents > 0) return { tone: 'blue', text: t('Comprovante a verificar') };
   if (my.balance_cents > 0) return { tone: 'amber', text: t('Falta {valor}', { valor: formatBrlCents(my.balance_cents) }) };
   if (my.credit_cents > 0) return { tone: 'amber', text: t('Pago a mais {valor}', { valor: formatBrlCents(my.credit_cents) }) };
@@ -48,7 +52,7 @@ export default function TournamentBagCard({ tournament }) {
   // A mesma consulta do painel (cache compartilhado): o selo do cabeçalho sai dela.
   const fin = useEventFinance(alvo, { enabled: Boolean(regra && user) });
   const my = fin.data?.my || null;
-  const selo = bagBadge(my);
+  const selo = bagBadge(my, fin.data?.settings?.pay_window);
   useEffect(() => {
     if (!pedir || !regra || !ref.current) return undefined;
     // Um quadro depois: o layout volta o conteúdo ao topo antes (docs: rolarAte).
