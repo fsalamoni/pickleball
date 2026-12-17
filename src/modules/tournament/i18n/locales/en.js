@@ -2764,4 +2764,6 @@ export default {
   "{n} pagamentos com o prazo vencido": "{n} payments past the deadline",
   "{n} pagamento com o prazo vencido": "{n} payment past the deadline",
   "Acompanhe as modalidades, os jogos e o ranking do torneio.": "Follow the tournament's divisions, matches and ranking.",
+  "{inicio} a {fim}": "{inicio} to {fim}",
+  "Inscrever-se no torneio": "Sign up for the tournament",
 };

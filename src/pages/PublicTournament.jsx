@@ -56,6 +56,20 @@ function formatPublicMatchTime(iso) {
   return fmtData(d, { hour: '2-digit', minute: '2-digit' });
 }
 
+/** Data do torneio (texto 'AAAA-MM-DD', Timestamp ou Date) → rótulo curto, ou null. */
+function dataDoTorneio(v) {
+  if (!v) return null;
+  const d = typeof v === 'string' ? new Date(`${v.slice(0, 10)}T00:00:00`) : v?.toDate ? v.toDate() : new Date(v);
+  return Number.isNaN(d.getTime()) ? null : fmtData(d, { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function periodoDoTorneio(t0) {
+  const ini = dataDoTorneio(t0.starts_at);
+  const fim = dataDoTorneio(t0.ends_at);
+  if (ini && fim && ini !== fim) return t('{inicio} a {fim}', { inicio: ini, fim });
+  return ini || fim;
+}
+
 function roundLabel(m) {
   if (m.third_place) return t('3º lugar');
   if (m.bracket === 'cons') return t('Consol. R{round}', { round: m.round });
@@ -216,8 +230,13 @@ export default function PublicTournament() {
                   <Hash className="w-3 h-3" /> {t('Código:')} <strong className="text-ink">{tournament.invite_code}</strong>
                 </span>
               )}
+              {periodoDoTorneio(tournament) && (
+                <span className="inline-flex items-center gap-1">
+                  <Calendar className="w-3 h-3" /> {periodoDoTorneio(tournament)}
+                </span>
+              )}
               <span className="inline-flex items-center gap-1">
-                <Calendar className="w-3 h-3" />{' '}
+                <Trophy className="w-3 h-3" />{' '}
                 {TOURNAMENT_STATUS_LABELS[effectiveTournamentStatus(tournament)] || tournament.status}
               </span>
               <Link
@@ -227,6 +246,17 @@ export default function PublicTournament() {
                 <Printer className="w-3 h-3" /> {t('Versão para impressão')}
               </Link>
             </div>
+            {/* Quem chega pelo link compartilhado (muitas vezes sem conta) precisa
+                de um caminho para se inscrever: /torneios/:id leva ao login com
+                a volta (`?next=`) e lá está a inscrição. */}
+            {effectiveTournamentStatus(tournament) === 'registrations_open' && (
+              <Link
+                to={`/torneios/${tournament.id}`}
+                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-ink px-5 text-sm font-bold text-white hover:opacity-90"
+              >
+                {t('Inscrever-se no torneio')}
+              </Link>
+            )}
           </CardContent>
         </Card>
 

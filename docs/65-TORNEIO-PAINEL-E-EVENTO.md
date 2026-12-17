@@ -98,6 +98,16 @@ Painel mostram "—" enquanto a leitura não chegou ou falhou, nunca um zero.
 - Um link `?secao=financeiro` com a sacola desligada (ou no torneio de evento
   de clube) abre a aba Geral, como toda aba que não existe naquele torneio —
   antes abria uma aba em branco.
+- Textos com número dizem singular e plural de verdade ("1 inscrição
+  aguardando…", "1 confirmado") em vez de "inscrição(ões)"; as contas do
+  torneio (Financeiro) falam em sacolas e inscritos, nunca em "participações".
+
+### 1.2 Página pública `/p/:id`
+
+Mostra as datas do torneio (`starts_at`/`ends_at`) e, com as inscrições
+abertas, o botão **Inscrever-se no torneio**, que leva a `/torneios/:id` —
+sem conta, o login abre e volta para lá (`?next=`). Antes quem chegava pelo
+link compartilhado não via quando era o torneio nem por onde se inscrever.
 
 ## 2. Evento de pessoa (flag `events_for_all`, default OFF)
 
