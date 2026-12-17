@@ -869,6 +869,31 @@ apagam os links do evento ou do dia (`cleanupLinks`), o financeiro
 (`cleanupSettings`), os administradores (`cleanupAdmins`) e a operação (`cleanupOps`). A exclusão de conta apaga
 os links que a pessoa gerou (`DELETE_BY_QUERY`, `created_by`).
 
+## 8f. Evento de pessoa (flag `events_for_all`)
+
+Lógica em `functions/personEvents.js`, régua dos campos em
+`functions/personEventPolicy.js` (paridade com
+`src/modules/events/domain/personEvent.js`). As ações entram na função
+`eventManage` (prefixo `pe_`); quem vê e quem organiza sai de
+`resolveTarget` (`eventTargets.js`, tipo `person_event`, só para as ações
+`pe_*`). Doc: [`65-TORNEIO-PAINEL-E-EVENTO.md`](./65-TORNEIO-PAINEL-E-EVENTO.md) §2.
+
+| Ação | O que faz |
+|---|---|
+| `pe_create` | com a flag (ou admin da plataforma): grava o RASCUNHO; o "Organizado por" é conferido (clube que administra, arena que gere, o próprio perfil de professor, federação com permissão); auditoria |
+| `pe_update` | quem organiza; edição parcial pela régua |
+| `pe_publish` / `pe_unpublish` | publicar avisa os convidados; voltar a rascunho só sem ninguém confirmado |
+| `pe_cancel` | com motivo (≥ 5), avisa quem ia e quem foi convidado |
+| `pe_delete` | só sem ninguém confirmado; apaga as fichas |
+| `pe_get` / `pe_list` / `pe_people` | a página (o que quem pergunta pode ver), as listas `mine`/`going`/`region` e a lista de quem vai |
+| `pe_attend` | "Vou"/"Não vou" numa transação com as vagas |
+| `pe_invite` / `pe_remove` | até 50 contas por vez (aviso só com o evento publicado); tirar da lista |
+| `pe_report` | denúncia (uma por pessoa) |
+| `pe_admin_list` / `pe_admin_hide` | admin da plataforma: lista com motivos (sem uid) e ocultar/mostrar com motivo, avisando o dono |
+
+Exclusão de conta: `person_events` (sem o nome do dono) e
+`person_event_people` (sem o nome) em `accountDeletion.js`.
+
 ## 9. Motores duplicados e testes de paridade
 
 O pacote de Functions não importa `src/`, então estas regras existem **duas

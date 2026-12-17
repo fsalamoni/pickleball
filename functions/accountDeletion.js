@@ -821,6 +821,16 @@ const campos = (idField, name, clear = [], label = REMOVED_ATHLETE) => (d, uid) 
   patchFlatFields(d, uid, [{ idField, name, clear }], label)
 );
 
+/** Evento de pessoa (docs/65 §2): o evento fica para quem vai; sai o nome de quem organiza. */
+function patchPersonEvent(d, uid) {
+  if (d.owner_uid !== uid) return null;
+  const patch = {};
+  if (d.owner_name && d.owner_name !== REMOVED_USER) patch.owner_name = REMOVED_USER;
+  const o = d.organizer;
+  if (o && o.type === 'athlete' && o.id === uid && o.name !== REMOVED_USER) patch.organizer = { ...o, name: REMOVED_USER };
+  return Object.keys(patch).length ? patch : null;
+}
+
 /** Chapa eleitoral de federação: o nome da pessoa sai da composição, de quem registrou e das impugnações que fez. */
 function patchCandidacy(d, uid) {
   const patch = {};
@@ -1653,6 +1663,8 @@ const PSEUDO_SPECS = Object.freeze([
   { label: 'Vagas de jogo aberto que criou', col: 'arena_open_slots', wheres: [['created_by', '==']], patch: campos('created_by', ['created_by_name']) },
   { label: 'Clínicas que oferece', col: 'coach_clinics', wheres: [['coach_id', '==']], patch: campos('coach_id', ['coach_name']) },
   // Financeiro de evento (docs/59 §6): o que pagou fica nas contas do evento, sem o nome, a observação nem o comprovante.
+  { label: 'Eventos que organiza (ficam, sem o nome)', col: 'person_events', wheres: [['owner_uid', '==']], patch: patchPersonEvent },
+  { label: 'Respostas a eventos (ficam na contagem, sem o nome)', col: 'person_event_people', wheres: [['user_id', '==']], patch: campos('user_id', ['name'], ['photo'], REMOVED_USER) },
   { label: 'Participações pagas em eventos (ficam nas contas, sem o nome)', col: 'event_dues', wheres: [['payer_uid', '==']], patch: campos('payer_uid', ['payer_name'], ['declared_proof', 'declared_note'], REMOVED_USER) },
   // Quem estava na participação de outra pessoa (docs/59 §6.1): a pessoa fica na conta, sem o nome.
   { label: 'Participações de outras pessoas em eventos (ficam, sem o nome)', col: 'event_dues', wheres: [['covered_uids', 'array-contains']], patch: (d, uid) => { const people = patchArrayItems(d.people, uid, { idKeys: ['uid'], name: ['name'], label: REMOVED_USER }); return people ? { people } : null; } },
