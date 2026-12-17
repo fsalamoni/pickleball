@@ -1543,6 +1543,10 @@ exports.tournamentScheduleNotify = onDocumentUpdated(
     try {
       // Data ou status novo baixa a sentinela da passada (docs/60 §5.5).
       await tournamentSchedule.marcarProximaVirada(fedCtx(), a, d);
+      // Ligar ou desligar as ferramentas de organização refaz as áreas da equipe (docs/65 §10.2).
+      if ((a.org_tools === true) !== (d.org_tools === true)) {
+        await require('./tournamentStaff').syncStaff(fedCtx(), event.params.tournamentId);
+      }
       // O resto só interessa à virada de status (quase toda escrita sai daqui sem ler nada).
       if (a.status === d.status) return;
       await tournamentSchedule.onTournamentUpdated(fedCtx(), a, d, event.params.tournamentId);
@@ -2432,6 +2436,7 @@ exports.tournamentBagCleanup = onDocumentDeleted(
       await require('./eventTeam').cleanupTasks(ctx, chave);
       await require('./eventPartners').cleanupPartners(ctx, chave);
       await require('./eventVenue').cleanupVenue(ctx, chave);
+      await require('./tournamentStaff').cleanupStaff(ctx, event.params.tournamentId);
     } catch (err) {
       logger.error('limpeza da organização do torneio falhou', { tournamentId: event.params.tournamentId, err });
     }

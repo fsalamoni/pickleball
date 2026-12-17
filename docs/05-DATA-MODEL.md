@@ -310,6 +310,14 @@ Opcional `source: 'club_event'`: gravado pelo servidor para quem organiza o even
 **Sem e-mail** (P1-01: a coleção é legível por qualquer conta logada). O primeiro
 admin (`owner`) só é gravado por quem consta como `creator_uid` do torneio.
 
+### `tournament_staff/{tournamentId_uid}`
+As **áreas** da gestão do torneio que uma pessoa da equipe (não administradora) pode mexer
+(docs/65 §10.4): `tournament_id`, `uid`, `areas[]` (ids de `TOURNAMENT_GRANTS`), `updated_ms`.
+**Só o servidor grava e ninguém lê pelo cliente** (`allow read, write: if false`); a regra o lê
+por `tA()` para liberar inscrições, modalidades, jogos, grupos e o documento do torneio por área.
+Derivado da equipe (`event_ops/tournament_{id}`) por `syncStaff`; existe só com a flag
+`tournament_org_tools` e `org_tools`; entra na exclusão de conta.
+
 ### `tournament_registrations/{id}`
 Inscrição: `tournament_id`, `modality_id`, jogador(es) (`player_a_*`,
 `player_b_*` em duplas), `player_a_level`, check-in, status, taxa.

@@ -61,6 +61,18 @@ service cloud.firestore {
       return isAuthed()
         && ex('tournament_admins/' + (tid + '_' + me()));
     }
+    // A EQUIPE do torneio, PARTE A PARTE (docs/65 §10.2): quem administra, ou
+    // quem tem a área `a` na cópia `tournament_staff/{tid}_{uid}` — só o
+    // servidor a grava (`functions/tournamentStaff.js`), a partir das funções
+    // e das atribuições da pessoa na equipe. Sem o documento o `get` falha e
+    // a condição nega (num OU, o outro lado ainda decide).
+    function tA(t, a) {
+      return isTournamentAdmin(t)
+        || gdc('tournament_staff', t + '_' + me()).areas.hasAny(a);
+    }
+    // Sorteio e resultados: jogos, grupos e classificação.
+    function tD(d) { return tA(d.tournament_id, ['draw', 'results']); }
+    function tR(d) { return tA(d.tournament_id, ['registrations']); }
     // Criador do torneio (dono do recurso).
     function isTournamentCreator(tid) {
       return isAuthed()
@@ -398,7 +410,7 @@ service cloud.firestore {
     }
     function isRegistrationOrganizer(rid) {
       return isAuthed() && registrationExists(rid)
-        && isTournamentAdmin(registrationData(rid).get('tournament_id', ''));
+        && tA(registrationData(rid).get('tournament_id', ''), ['registrations']);
     }
     // E-mail do TOKEN, minúsculo. Nunca campo gravável. Provedor sem e-mail
     // (telefone, anônimo) devolve '' — e '' não casa com nada, porque
@@ -644,9 +656,9 @@ service cloud.firestore {
     // admin do torneio (ou admin master).
     match /tournament_photos/{id} {
       allow read: if true;
-      allow create: if isTournamentAdmin(nd().tournament_id) || adm();
+      allow create: if tA(nd().tournament_id, ['general']) || adm();
       allow delete: if (od().tournament_id != null
-        && isTournamentAdmin(od().tournament_id)) || adm();
+        && tA(od().tournament_id, ['general'])) || adm();
     }
 
     // ---- Seguir atletas --------------------------------------------------
@@ -1542,6 +1554,7 @@ service cloud.firestore {
       allow get: if adm()
         || og('creator_uid', '') == me()
         || isTournamentAdmin(tid)
+        || exc('tournament_staff', tid + '_' + me())
         || (og('archived', false) != true && og('status', '') != 'draft');
       // ⚠️ Campo DIRETO, nunca `og()`: numa consulta o `.get(campo, padrão)`
       // de um campo que a consulta não filtra vale o PADRÃO — `'' != 'draft'`
@@ -1562,8 +1575,9 @@ service cloud.firestore {
       //  - só platform_admin ou criador podem alterá-lo (NÃO tournament_admin);
       //  - arquivar (archived: true) só é permitido se o status atual for
       //    'cancelled' (validação servidor — o service valida cliente-side).
-      allow update: if (adm() || isTournamentAdmin(tid)
-        || (isOwner(od().creator_uid)))
+      allow update: if (adm() || isOwner(od().creator_uid)
+        || tA(tid, ['general', 'lists', 'patterns', 'results']))
+        && (!chg().hasAny(['org_tools']) || adm() || isTournamentAdmin(tid))
         && (
           !chg().hasAny(['archived'])
           || (
@@ -1750,11 +1764,11 @@ service cloud.firestore {
       // o limite de lookups do Firestore (4 lookups × N docs/query)
       // e causa permission-denied pra todo mundo.
       allow read: if true;
-      allow create: if adm() || isTournamentAdmin(nd().tournament_id);
+      allow create: if adm() || tA(nd().tournament_id, ['modalities']);
       allow update: if adm()
-        || (isTournamentAdmin(od().tournament_id)
+        || (tA(od().tournament_id, ['modalities', 'draw', 'results'])
             && nd().tournament_id == od().tournament_id);
-      allow delete: if adm() || isTournamentAdmin(od().tournament_id);
+      allow delete: if adm() || tA(od().tournament_id, ['modalities']);
     }
 
     match /tournament_registrations/{rid} {
@@ -1773,7 +1787,7 @@ service cloud.firestore {
       // O inscrito não se dá vaga: nasce na fila, aguardando pagamento ou —
       // só em modalidade sem taxa — confirmado, e sem cabeça de chave.
       allow create: if isAuthed()
-        && (isTournamentAdmin(nd().tournament_id)
+        && (tR(nd())
             || adm()
             || (nd().created_by == me()
                 && ng('seed', null) == null
@@ -1786,7 +1800,7 @@ service cloud.firestore {
       // desiste — mas não confirma a si mesmo (pagamento e lista de espera são
       // da organização), não muda de torneio/modalidade nem de cabeça de chave.
       allow update: if adm()
-        || isTournamentAdmin(od().tournament_id)
+        || tR(od())
         || (isOwner(od().created_by)
             && nd().tournament_id == od().tournament_id
             && ng('modality_id', null) == og('modality_id', null)
@@ -1805,7 +1819,7 @@ service cloud.firestore {
             'partner_invite_responded_at',
             'updated_at',
           ]));
-      allow delete: if adm() || isTournamentAdmin(od().tournament_id);
+      allow delete: if adm() || tR(od());
 
       // ---- P0-02 · contato do inscrito (NÃO público) ----------------------
       // O e-mail do inscrito vive AQUI, não no documento acima. Quem lê:
@@ -1863,9 +1877,9 @@ service cloud.firestore {
       // legível por autenticados; escrita apenas por admins do torneio.
       allow read: if isAuthed();
       allow create: if adm()
-        || isTournamentAdmin(nd().tournament_id);
+        || tA(nd().tournament_id, ['general', 'notices']);
       allow update, delete: if adm()
-        || isTournamentAdmin(od().tournament_id);
+        || tA(od().tournament_id, ['general', 'notices']);
     }
 
     match /tournament_matches/{mid} {
@@ -1877,14 +1891,14 @@ service cloud.firestore {
       allow read: if true;
       // Null-safe: create usa request.resource (doc novo); update/delete usam
       // resource (doc existente) — evita desreferenciar null no delete do re-sorteio.
-      allow create: if adm() || isTournamentAdmin(nd().tournament_id);
+      allow create: if adm() || tD(nd());
       // Quem manda é o torneio do documento ATUAL, e ele não muda: conferir o
       // `tournament_id` NOVO deixava o dono de um torneio qualquer reescrever
       // o placar de um jogo alheio gravando o id do próprio torneio.
       allow update: if adm()
-        || (isTournamentAdmin(od().tournament_id)
+        || (tD(od())
             && nd().tournament_id == od().tournament_id);
-      allow delete: if adm() || isTournamentAdmin(od().tournament_id);
+      allow delete: if adm() || tD(od());
     }
 
     match /tournament_groups/{gid} {
@@ -1898,24 +1912,24 @@ service cloud.firestore {
       allow read: if true;
       // Null-safe: create usa request.resource (doc novo); update/delete usam
       // resource (doc existente) — evita desreferenciar null no delete do re-sorteio.
-      allow create: if adm() || isTournamentAdmin(nd().tournament_id);
+      allow create: if adm() || tD(nd());
       // Quem manda é o torneio do documento ATUAL, e ele não muda: conferir o
       // `tournament_id` NOVO deixava o dono de um torneio qualquer reescrever
       // o placar de um jogo alheio gravando o id do próprio torneio.
       allow update: if adm()
-        || (isTournamentAdmin(od().tournament_id)
+        || (tD(od())
             && nd().tournament_id == od().tournament_id);
-      allow delete: if adm() || isTournamentAdmin(od().tournament_id);
+      allow delete: if adm() || tD(od());
     }
 
     match /tournament_rankings/{rid} {
       // Ranking materializado: leitura respeita o flag 'archived' do torneio-pai.
       allow read: if isTournamentVisibleByTid(od().tournament_id);
-      allow create: if adm() || isTournamentAdmin(nd().tournament_id);
+      allow create: if adm() || tD(nd());
       allow update: if adm()
-        || (isTournamentAdmin(od().tournament_id)
+        || (tD(od())
             && nd().tournament_id == od().tournament_id);
-      allow delete: if adm() || isTournamentAdmin(od().tournament_id);
+      allow delete: if adm() || tD(od());
     }
 
     match /tournament_courts/{cid} {
@@ -1924,8 +1938,8 @@ service cloud.firestore {
       // /tournaments/{tid} — público não chega num torneio arquivado.
       allow read: if true;
       allow create, update, delete: if adm()
-        || isTournamentAdmin(nd().tournament_id)
-        || isTournamentAdmin(od().tournament_id);
+        || tA(nd().tournament_id, ['general', 'draw'])
+        || tA(od().tournament_id, ['general', 'draw']);
     }
 
     // ---- Notifications ---------------------------------------------------
@@ -2405,7 +2419,7 @@ service cloud.firestore {
         // Espelho de CONFRONTO DE EQUIPES: o admin do torneio grava os
         // resultados das etapas no ranking individual (flag team_tournaments).
         || (nd().source == 'team_confrontation'
-            && isTournamentAdmin(nd().tournament_id))
+            && tD(nd()))
       ) && nd().keys().hasAll([
         'event_id', 'date_id', 'club_id', 'side_a_ids', 'side_b_ids',
         'score_a', 'score_b', 'winner_side', 'status'
@@ -2425,7 +2439,7 @@ service cloud.firestore {
         || isClubEventCreator(nd().event_id)
         || isClubAdmin(nd().club_id)
         || (nd().source == 'team_confrontation'
-            && isTournamentAdmin(nd().tournament_id))
+            && tD(nd()))
       ) && nd().event_id == od().event_id
         && nd().date_id == od().date_id
         && nd().club_id == od().club_id;
@@ -2438,7 +2452,7 @@ service cloud.firestore {
         || isClubEventCreator(od().event_id)
         || clubOd()
         || (od().source == 'team_confrontation'
-            && isTournamentAdmin(od().tournament_id))
+            && tD(od()))
       );
     }
     // Helper: criador do evento `club_events/{id}`.

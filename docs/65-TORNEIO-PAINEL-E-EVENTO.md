@@ -958,23 +958,58 @@ traduções dessas variantes estão no catálogo de eventos e o teste
 ganha a seção "Organização do torneio" com os cartões de tarefas, equipe e
 parceiros (`EventToolSummary`).
 
-### 10.3 Quem entra
+### 10.3 Quem entra (equipe com atribuições por área)
 
 - **Quem organiza**: o criador, os administradores do torneio
-  (`tournament_admins`) e o admin da plataforma — veem tudo.
+  (`tournament_admins`) e o admin da plataforma — veem tudo. Eles aparecem
+  **na própria aba Equipe**, com o selo "Criou o torneio" / "Administra o
+  torneio" (o servidor os junta à lista em `comAdmins`, sem gravar nada), e
+  podem ser responsáveis por tarefas. Dar ou tirar a administração segue na
+  aba Geral → Admins do torneio.
 - **A equipe** (aceitou o convite e não administra o torneio): abre
-  `/torneios/:id/gerenciar` e vê só **Tarefas** e **Equipe**
-  (`staffOnly`), com o aviso "Você está na equipe do torneio". Quem decide é o
-  servidor (`team_get`, `useEventTeam`). No torneio a única função extra que se
-  dá a alguém da equipe é **tarefas**: a presença é o check-in das inscrições e
-  quem recebe pagamentos é nomeado no Financeiro (`grantsFor('tournament')`).
+  `/torneios/:id/gerenciar` e vê **Tarefas**, **Equipe** e cada aba da gestão
+  cuja **atribuição** tem. As atribuições são as abas do torneio, todas
+  (`TOURNAMENT_GRANTS`: `general`, `lists`, `modalities`, `patterns`,
+  `registrations`, `draw`, `results`, `finance`, `team`, `tasks`, `notices`,
+  `partners`, `venue`, `awards` — ids gravados), **sem limite**: vêm da função
+  (tabela "O que cada função libera") e da própria pessoa ("Atribuições só
+  desta pessoa"). A tela recebe `areas` (`my_grants` de `team_get`) e
+  `V2TournamentAdminPanel` mostra só as abas delas (`TAB_GRANT`); o Painel é
+  só de quem administra. Na aba Geral, a equipe edita os dados e o status, mas
+  não vê Admins do torneio, chancela, ferramentas de organização, arquivar nem
+  duplicar (`fullAdmin`).
+- **"Montar a equipe"** (`team`): quem a tem chama, edita e tira pessoas,
+  mas só dá **as atribuições que ele mesmo tem** (`cabeNasMinhas` no
+  servidor); funções próprias e a tabela de funções seguem de quem organiza, e
+  o contato só quem organiza vê.
+- No evento (clube e pessoa) nada mudou: `tasks`, `checkin` e `finance`
+  (`EVENT_GRANTS`), agora também por pessoa.
 
-### 10.4 Servidor
+### 10.4 Servidor (e a trava no banco, parte a parte)
 
-Nenhuma regra, coleção ou índice novo. O alvo `tournament` entrou em
-`resolveTarget` (`functions/eventTargets.js`, `alvoTorneio`): os dados ficam
-nas mesmas coleções das ferramentas do evento, com a chave
-`tournament_{id}`, e só as callables `eventManage`/`eventFinance` escrevem.
+O alvo `tournament` entrou em `resolveTarget` (`functions/eventTargets.js`,
+`alvoTorneio`): os dados ficam nas mesmas coleções das ferramentas do evento,
+com a chave `tournament_{id}`, e só as callables `eventManage`/`eventFinance`
+escrevem.
+
+**As atribuições valem no BANCO**, não só na tela. O servidor deriva da
+equipe (`event_ops/tournament_{id}`: funções + atribuições da pessoa) uma
+coleção **só do servidor**, `tournament_staff/{torneio}_{uid}`
+(`{ tournament_id, uid, areas[], updated_ms }`, `functions/tournamentStaff.js`,
+`syncStaff`), refeita a cada mudança da equipe e quando `org_tools` muda;
+existe só com a flag, `org_tools` e origem diferente de `club_event`, e some
+com o torneio (`cleanupStaff`). A regra lê esse documento por `tA(torneio,
+[áreas])` (`firestore.rules`): inscrições `registrations`; modalidades
+`modalities` (e `draw`/`results` para atualizar as fases); jogos, grupos e
+classificação `draw`/`results`; quadras `general`/`draw`; anúncios
+`general`/`notices`; o documento do torneio `general`/`lists`/`patterns`/`results`
+(mas `org_tools` só quem administra); e a equipe lê o torneio em rascunho. As
+ferramentas do servidor conferem a mesma área (`podeArea`): parceiros
+`partners`, local `venue`, premiação `awards`, avisos `notices`, sacola
+`finance`, troca de conta da inscrição `registrations` (`temArea`) e o mínimo
+de inscritos `modalities`. Admins do torneio, controle de linhas e resultado de
+federação seguem só de quem administra. Provas: `tests/rules/tournamentStaff.rules.test.js`
+e `functions/tournamentStaff.test.js`.
 
 - A flag `tournament_org_tools` libera todas as ferramentas do torneio no
   servidor (`toolsOn`); `org_tools` é só a escolha de mostrar as abas.
@@ -983,8 +1018,8 @@ nas mesmas coleções das ferramentas do evento, com a chave
   amanhã" e "pagar" (não há "responder"); presença e "duplicar" são recusados
   no torneio.
 - Contas: a parcela recebida de um parceiro entra nas contas do torneio como
-  linha automática, como no evento. A equipe do torneio não ganha a função de
-  financeiro pelo `eventFinance`.
+  linha automática, como no evento. Na sacola, a equipe com a atribuição
+  `finance` age como tesoureira (`eventFinance`).
 - Testes: `functions/tournamentOrgTools.test.js`.
 
 ### 10.5 O que mudou no evento de pessoa

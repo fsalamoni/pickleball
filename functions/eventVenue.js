@@ -18,7 +18,7 @@
  * Flag: `event_venue` (no evento de pessoa, também `events_for_all`).
  */
 const {
-  resolveTarget, colDoAlvo, organizerUids, TOOL_KINDS, toolKind, toolsOn, linkDaGestao,
+  resolveTarget, colDoAlvo, organizerUids, TOOL_KINDS, toolKind, toolsOn, linkDaGestao, podeArea,
 } = require('./eventTargets.js');
 const { FederationError } = require('./federations.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
@@ -58,7 +58,7 @@ async function acesso(ctx, actor, data) {
   const f = await flags(ctx);
   if (!ligada(f, kind)) falha('failed-precondition', 'O local do evento não está disponível.');
   const alvo = await resolveTarget(ctx, actor, { kind, id: data.id }, TOOL_KINDS);
-  if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento cuida do local.');
+  if (!podeArea(alvo, 'venue')) falha('permission-denied', 'Só quem organiza o evento cuida do local.');
   return { alvo, f };
 }
 

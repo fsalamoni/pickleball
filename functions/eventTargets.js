@@ -19,6 +19,7 @@
  * novas não têm regra (o `firestore.rules` está no teto) e tudo passa por aqui.
  */
 const { FederationError } = require('./federations.js');
+const { TOURNAMENT_GRANTS } = require('./eventTeamPolicy.js');
 
 const falha = (code, msg) => { throw new FederationError(code, msg); };
 const KINDS = ['club_event', 'game_day', 'person_event'];
@@ -152,13 +153,17 @@ async function alvoTorneio(ctx, actor, id) {
   // torneio (`tournament_admins`) organizam igual.
   const dono = Boolean(actor && actor.isPlatformAdmin) || Boolean(uid && t.creator_uid === uid);
   const organiza = dono || Boolean(uid && (await ler(ctx, 'tournament_admins', `${id}_${uid}`)));
-  const ve = organiza || (Boolean(uid) && t.status !== 'draft');
+  // As ÁREAS de quem é da equipe (docs/65 §10.2): a cópia que o servidor
+  // mantém em `tournament_staff` — a mesma que as regras do Firestore leem.
+  const staff = !organiza && uid ? await ler(ctx, 'tournament_staff', `${id}_${uid}`) : null;
+  const areas = organiza ? [...TOURNAMENT_GRANTS] : (staff && Array.isArray(staff.areas) ? staff.areas.map(String) : []);
+  const ve = organiza || areas.length > 0 || (Boolean(uid) && t.status !== 'draft');
   return {
     kind: 'tournament', id: String(id), key: `tournament_${id}`, doc: t,
     title: String(t.name || 'Torneio').slice(0, 80),
     clubId: null,
     link: `/torneios/${id}`,
-    canSee: ve, participates: ve, canModerate: organiza, owner: dono,
+    canSee: ve, participates: ve, canModerate: organiza, owner: dono, areas,
   };
 }
 
@@ -219,9 +224,16 @@ async function organizerUids(ctx, alvo) {
   return [...uids].slice(0, 30);
 }
 
+/**
+ * Quem chama pode mexer nesta parte? Quem organiza, sempre; no torneio, quem
+ * é da equipe com a área liberada (docs/65 §10.2). Nos outros alvos, só quem
+ * organiza (a equipe do evento tem as suas concessões em `eventTeam.js`).
+ */
+const podeArea = (alvo, area) => Boolean(alvo && (alvo.canModerate || (alvo.kind === 'tournament' && (alvo.areas || []).includes(area))));
+
 /** A coleção do documento do alvo, onde vão os sinais públicos (`wall_on`, `finance_on`). */
 const colDoAlvo = (alvo) => ({ club_event: 'club_events', person_event: 'person_events', tournament: 'tournaments' }[alvo.kind] || 'game_days');
 
 module.exports = {
-  resolveTarget, organizerUids, colDoAlvo, KINDS, FINANCE_KINDS, TOOL_KINDS, toolKind, toolsOn, linkDaGestao, torneioDoAlvo, inscritosDoTorneio,
+  resolveTarget, organizerUids, colDoAlvo, podeArea, KINDS, FINANCE_KINDS, TOOL_KINDS, toolKind, toolsOn, linkDaGestao, torneioDoAlvo, inscritosDoTorneio,
 };

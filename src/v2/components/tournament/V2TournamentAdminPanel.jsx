@@ -88,8 +88,17 @@ const ORG_TABS = [
   { value: 'premiacao', label: tk('Premiação e brindes'), icon: Trophy, dica: 'torneio-aba-premiacao' },
 ];
 const ORG_IDS = ORG_TABS.map((a) => a.value);
-// Quem é só da EQUIPE (não administra o torneio) vê as tarefas e a equipe.
+// Quem é só da EQUIPE (não administra o torneio) vê sempre as tarefas e a
+// equipe, e cada outra aba pela ATRIBUIÇÃO que tem (docs/65 §10.2). A regra do
+// banco e o servidor conferem a mesma atribuição (`tournament_staff`).
 const STAFF_IDS = ['tarefas', 'equipe'];
+const TAB_GRANT = Object.freeze({
+  geral: 'general', listas: 'lists', modalidades: 'modalities', padroes: 'patterns', inscricoes: 'registrations',
+  sorteio: 'draw', resultados: 'results', financeiro: 'finance', avisos: 'notices', parceiros: 'partners',
+  local: 'venue', premiacao: 'awards',
+});
+/** A equipe abre a aba? (`areas`: as atribuições dela; `null` = administra) */
+const staffSees = (areas, aba) => !areas || STAFF_IDS.includes(aba) || areas.includes(TAB_GRANT[aba]);
 const PATTERNS_TAB = ADMIN_TABS.find((a) => a.value === 'padroes');
 const TAB_IDS = ['resumo', ...ADMIN_TABS.map((a) => a.value), TAB_FINANCEIRO.value, ...ORG_IDS];
 
@@ -101,7 +110,12 @@ export const orgToolsOn = (flag, tournament) => Boolean(flag && tournament?.org_
  * painel, com o texto do evento. `novaModalidade`: um número que muda a cada
  * "Novo jogo → Modalidade de torneio"; abre a aba e o formulário de criar.
  */
-export default function V2TournamentAdminPanel({ tournament, initialTab = 'resumo', embedded = false, novaModalidade = 0, staffOnly = false }) {
+/**
+ * `areas`: quem é só da EQUIPE (não administra) manda as atribuições que tem;
+ * ausente, é quem administra e vê tudo.
+ */
+export default function V2TournamentAdminPanel({ tournament, initialTab = 'resumo', embedded = false, novaModalidade = 0, areas = null }) {
+  const staffOnly = Array.isArray(areas);
   // Fora do evento a aba mora no endereço (`?secao=`, como na gestão da liga):
   // recarregar ou mandar o link não volta para a primeira aba. Dentro do
   // evento o `?aba=` já é da página do evento, então ela fica só na memória.
@@ -117,8 +131,8 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   // evento: lá a organização inscreve quem já pagou a participação.
   const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && tournament?.origin !== 'club_event';
   // 🐞 `?secao=financeiro` com a sacola desligada abria uma aba em branco.
-  const flagLigada = (aba) => (staffOnly ? STAFF_IDS.includes(aba)
-    : aba === 'listas' ? listasOn : aba === PATTERNS_TAB.value ? padroesOn : aba === TAB_FINANCEIRO.value ? bagOn
+  const flagLigada = (aba) => (aba === 'resumo' ? !staffOnly : staffSees(areas, aba)) && (
+    aba === 'listas' ? listasOn : aba === PATTERNS_TAB.value ? padroesOn : aba === TAB_FINANCEIRO.value ? bagOn
       : ORG_IDS.includes(aba) ? orgOn : true);
   const pedida = embedded ? abaLocal : (TAB_IDS.includes(daUrl) ? daUrl : (staffOnly ? 'tarefas' : initialTab));
   // Link para uma aba com a flag desligada cai na primeira aba.
@@ -152,9 +166,7 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   const { data: modalidades = [] } = useModalities(tournament.id);
   const alvo = { kind: 'tournament', id: tournament.id };
 
-  const abas = staffOnly
-    ? ORG_TABS.filter((a) => STAFF_IDS.includes(a.value)).map((a) => ({ ...a, label: t(a.label) }))
-    : [...ADMIN_TABS.filter((a) => !a.flag || flagLigada(a.value)), ...(bagOn ? [TAB_FINANCEIRO] : []), ...(orgOn ? ORG_TABS : [])].map((a) => ({ ...a, label: t(a.label) }));
+  const abas = [...ADMIN_TABS, TAB_FINANCEIRO, ...ORG_TABS].filter((a) => flagLigada(a.value)).map((a) => ({ ...a, label: t(a.label) }));
   const tabs = opsOn && !staffOnly
     ? [{ value: 'resumo', label: t('Painel'), icon: LayoutDashboard, dica: 'torneio-aba-painel' }, ...abas]
     : abas;
@@ -170,7 +182,9 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
       ) : staffOnly ? (
         <CompetitionAdminHub
           title={t('Você está na equipe do torneio.')}
-          description={t('Aqui ficam as tarefas e a equipe. O resto da gestão é de quem organiza.')}
+          description={areas.length
+            ? t('Aqui ficam as tarefas, a equipe e as partes da gestão que a organização deu a você.')
+            : t('Aqui ficam as tarefas e a equipe. O resto da gestão é de quem organiza.')}
         />
       ) : (
         <CompetitionAdminHub
@@ -197,7 +211,7 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
             <Suspense fallback={carregando}><EventToolSummary alvo={alvo} onGo={setActiveTab} /></Suspense>
           </section>
         )}
-        {activeTab === 'geral' && <TournamentAdminTab tournament={tournament} />}
+        {activeTab === 'geral' && <TournamentAdminTab tournament={tournament} fullAdmin={!staffOnly} />}
         {activeTab === 'listas' && listasOn && (
           <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}><V2TournamentListsTab tournament={tournament} /></Suspense>
         )}

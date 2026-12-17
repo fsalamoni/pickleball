@@ -337,10 +337,13 @@ atribuição e não dá poder). "Convidado" = quem tem ficha no evento.
 | Ação | Inscrito | Equipe do torneio (aceitou o convite) | Quem administra o torneio (criador, `tournament_admins`) | Admin da plataforma | Onde é imposta |
 |---|---|---|---|---|---|
 | Ligar/desligar as ferramentas (`tournaments.org_tools`) | ✖ | ✖ | ✔ | ✔ | **Regra** de sempre de `tournaments` |
-| Ver e mover tarefas, ver a equipe | ✖ | ✔ (a tarefa dela; criar/mover todas só com a função "tarefas") | ✔ | ✔ | **Cloud Function** (`eventManage`, `team_*`/`task_*`, alvo `tournament`) |
-| Avisos aos inscritos, lembretes, parceiros e contratos, local e pedido de quadras | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`eventManage`, alvo `tournament`, com a flag) |
+| Ver e mover tarefas, ver a equipe | ✖ | ✔ (a tarefa dela; criar/mover todas só com a atribuição "tarefas") | ✔ (aparece na equipe com o selo) | ✔ | **Cloud Function** (`eventManage`, `team_*`/`task_*`, alvo `tournament`) |
+| Chamar, editar e tirar gente da equipe | ✖ | só com "Montar a equipe", e só dando as atribuições que tem | ✔ | ✔ | **Cloud Function** (`team_member_*`, `cabeNasMinhas`) |
+| Cada aba da gestão (Geral, Listas, Modalidades, Padrões, Inscrições, Sorteio, Resultados, Financeiro, Avisos, Patrocínio, Local, Premiação) | ✖ | ✔ só a aba cuja **atribuição** tem (pela função ou pela pessoa, sem limite) | ✔ | ✔ | **Regra** `tA(torneio, áreas)` sobre `tournament_staff` (só o servidor grava) + **Cloud Function** (`podeArea`/`temArea`) — docs/65 §10.4 |
+| Admins do torneio, `org_tools`, chancela, arquivar, controle de linhas | ✖ | ✖ | ✔ | ✔ | **Regra** de sempre (`isTournamentAdmin`) |
+| Avisos aos inscritos, lembretes, parceiros e contratos, local e pedido de quadras | ✖ | com a atribuição da aba | ✔ | ✔ | **Cloud Function** (`eventManage`, alvo `tournament`, com a flag) |
 | Receber o aviso | ✔ (pelo grupo escolhido: inscritos, lista de espera, quem não pagou, de uma modalidade) | — | — | — | **Cloud Function** (`notice` em `eventOps.js`) |
-| Premiação e brindes: ver, criar, editar, excluir (custo, quem paga, anotações) | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`eventManage`, `awards_*`/`award_*`, com a flag) |
+| Premiação e brindes: ver, criar, editar, excluir (custo, quem paga, anotações) | ✖ | com "Premiação e brindes" | ✔ | ✔ | **Cloud Function** (`eventManage`, `awards_*`/`award_*`, com a flag) |
 | Ver a premiação marcada para a página (sem custo) | ✔ (quem lê o torneio) | ✔ | ✔ | ✔ | **Regra** de leitura de sempre de `tournaments` (`awards_public`, gravado pelo servidor e lido só por `awardsOf`, que confere o formato) |
 
 ### 4.5c Gerir evento e administradores do evento (flag `event_admins`) — detalhe em [`59`](./59-EVENTOS.md) §8

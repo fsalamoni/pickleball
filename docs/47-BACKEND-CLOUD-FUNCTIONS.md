@@ -883,7 +883,7 @@ Lógica em `functions/personEvents.js`, régua dos campos em
 `tournament`, `alvoTorneio`: quem organiza é o criador e `tournament_admins`, a chave é
 `tournament_{id}` e a flag `tournament_org_tools` libera equipe, tarefas, avisos, parceiros e
 local; os avisos vão às inscrições, com `modality_id` opcional, e presença e duplicar são
-recusados — testes em `functions/tournamentOrgTools.test.js`; a premiação do torneio são as
+recusados — testes em `functions/tournamentOrgTools.test.js`; a equipe do torneio tem atribuições por aba, que o servidor espelha em `tournament_staff/{torneio}_{uid}` (`functions/tournamentStaff.js`: `syncStaff` a cada mudança da equipe e quando `org_tools` muda em `tournamentScheduleNotify`, `cleanupStaff` em `tournamentBagCleanup`) para a regra conferir, e as ferramentas conferem a mesma área por `podeArea` — testes em `functions/tournamentStaff.test.js`, docs/65 §10.4; a premiação do torneio são as
 ações `awards_list`/`award_save`/`award_delete`/`awards_add` de `functions/tournamentAwards.js`,
 docs/65 §11, que gravam `event_ops/tournament_{id}.awards` e a vitrine `tournaments.awards_public` e
 juntam a previsão do que falta comprar às contas pela leitura do financeiro — testes em

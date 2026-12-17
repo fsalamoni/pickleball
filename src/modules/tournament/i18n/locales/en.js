@@ -2835,4 +2835,5 @@ export default {
   "A organização mostra só os números: {n} inscrições sem os nomes.": ["The organizers show only the numbers: {n} entry without names.", "The organizers show only the numbers: {n} entries without names."],
   "{n} inscritas, sem limite": ["{n} signed up, no limit", "{n} signed up, no limit"],
   "{occupiedCount}/{max_entries} ocupadas · {n} livres": ["{occupiedCount}/{max_entries} taken · {n} free", "{occupiedCount}/{max_entries} taken · {n} free"],
+  "Aqui ficam as tarefas, a equipe e as partes da gestão que a organização deu a você.": "Here are the tasks, the team and the parts of management the organizers gave you.",
 };
