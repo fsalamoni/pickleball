@@ -5841,4 +5841,7 @@ export default {
   "O ranking oficial da federação é de pickleball: esta categoria é de outro esporte.": "The federation's official ranking is for pickleball: this category belongs to another sport.",
   "A federação e a confederação são de esportes diferentes.": "The federation and the confederation are of different sports.",
   "O ranking oficial da federação é de {esporte}: esta categoria é de outro esporte.": "The federation's official ranking is for {esporte}: this category is of another sport.",
+  "Esta categoria usa a faixa \"{faixa}\", criada pelo torneio. Ela não existe no ranking oficial da federação, então o resultado não é enviado.": "This category uses the bracket \"{faixa}\", created by the tournament. It doesn't exist in the federation's official ranking, so the result is not sent.",
+  "faixa etária própria": "custom age bracket",
+  "Esta categoria usa a faixa \"{faixa}\", criada pelo torneio. Ela não existe no ranking oficial da {sigla}, então o resultado não é enviado.": "This category uses the bracket \"{faixa}\", created by the tournament. It doesn't exist in {sigla}'s official ranking, so the result is not sent.",
 };

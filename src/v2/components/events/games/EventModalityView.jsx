@@ -12,8 +12,9 @@ import { V2ModalityRanking } from '@/v2/components/tournament/V2RankingBlock';
 import TeamModalityView from '@/v2/components/tournament/TeamModalityView';
 import { V2Surface } from '@/v2/ui/primitives';
 import {
-  MODALITY_FORMAT_LABELS, GENDER_CATEGORY_LABELS, AGE_CATEGORY_LABELS,
+  MODALITY_FORMAT_LABELS, GENDER_CATEGORY_LABELS,
 } from '@/modules/tournament/domain/constants';
+import { ageCategoryText } from '@/modules/tournament/domain/tournamentLists';
 import { cn } from '@/core/lib/utils';
 import { t } from '@/core/i18n';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
@@ -26,7 +27,7 @@ export default function EventModalityView({ tournament, modality }) {
     isTeam ? t('Equipes') : MODALITY_FORMAT_LABELS[modality.format],
     modalityLevelLabel(modality),
     GENDER_CATEGORY_LABELS[modality.gender_category],
-    AGE_CATEGORY_LABELS[modality.age_category],
+    ageCategoryText(modality),
   ].filter(Boolean);
   const abas = [
     { value: 'classificacao', label: t('Classificação') },

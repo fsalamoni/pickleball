@@ -13,7 +13,8 @@
  */
 import { t } from '@/core/i18n';
 import { isISODate, todayLocal } from '@/modules/training/domain/dates.js';
-import { AGE_CATEGORY_LABELS, GENDER_CATEGORY_LABELS, MODALITY_FORMAT_LABELS } from '@/modules/tournament/domain/constants.js';
+import { GENDER_CATEGORY_LABELS, MODALITY_FORMAT_LABELS } from '@/modules/tournament/domain/constants.js';
+import { ageCategoryLabel } from '@/modules/tournament/domain/tournamentLists';
 
 export const CAREER_RANK = 'career_rank';
 export const CAREER_RANK_LIMITS = Object.freeze({ federation: 120, label: 80, position: 100000, points: 10000000, perRanking: 60 });
@@ -47,7 +48,7 @@ export function normalizeCareerRank(raw = {}, { uid = null, today = todayLocal()
 /** "Geral" ou "Masculina · 40+ · Duplas" — a classe do ranking oficial. */
 export function officialClassLabel(c) {
   if (!c) return t('Geral');
-  return [GENDER_CATEGORY_LABELS[c.gender_category], AGE_CATEGORY_LABELS[c.age_category], MODALITY_FORMAT_LABELS[c.format]]
+  return [GENDER_CATEGORY_LABELS[c.gender_category], ageCategoryLabel(c.age_category), MODALITY_FORMAT_LABELS[c.format]]
     .filter(Boolean).join(' · ') || String(c.key || '');
 }
 

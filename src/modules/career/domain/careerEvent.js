@@ -22,8 +22,9 @@ import { LEVEL_BRACKETS, LEGACY_LEVEL_BRACKETS, LEVEL_BRACKET_LABEL, levelBracke
 import { instanteDoDiaEmMs } from '@/core/domain/instant.js';
 import { addDays, isISODate, toISODate, todayLocal } from '@/modules/training/domain/dates.js';
 import {
-  AGE_CATEGORY, AGE_CATEGORY_LABELS, GENDER_CATEGORY, TOURNAMENT_STATUS, TOURNAMENT_VISIBILITY,
+  AGE_CATEGORY, GENDER_CATEGORY, TOURNAMENT_STATUS, TOURNAMENT_VISIBILITY,
 } from '@/modules/tournament/domain/constants.js';
+import { ageCategoryLabel } from '@/modules/tournament/domain/tournamentLists';
 
 export const CAREER_EVENTS = 'career_events';
 
@@ -304,7 +305,7 @@ export function entryLabel(entry) {
   if (!entry) return '';
   const partes = [t(CAREER_FORMAT_LABEL[entry.format] || CAREER_FORMAT_LABEL.doubles)];
   if (entry.gender) partes[0] += ` ${t(CAREER_GENDER_LABEL[entry.gender])}`;
-  if (entry.age && entry.age !== 'open') partes.push(entry.age === 'other' ? entry.age_label : AGE_CATEGORY_LABELS[entry.age]);
+  if (entry.age && entry.age !== 'open') partes.push(entry.age === 'other' ? entry.age_label : ageCategoryLabel(entry.age));
   if (entry.level_bracket) partes.push(levelBracketText(entry.level_bracket, entry.level_label));
   return partes.filter(Boolean).join(' · ');
 }

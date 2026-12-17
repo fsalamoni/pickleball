@@ -218,6 +218,16 @@ export const FEATURE_FLAG = Object.freeze({
   TOURNAMENT_BAG: 'tournament_bag',
 
   /**
+   * LISTAS DO TORNEIO (docs/26 §22): a organização escolhe as listas do
+   * próprio torneio a partir das listas padrão da plataforma. Hoje: na aba
+   * Geral, como a idade é contada nas faixas etárias (na inscrição ou no ano,
+   * em 31/12), valendo para todas as modalidades. Grava só
+   * `tournaments.age_ref`; zero coleção, zero índice, zero regra. Desligada,
+   * a escolha some e o que foi gravado continua valendo.
+   */
+  TOURNAMENT_LISTS: 'tournament_lists',
+
+  /**
    * LIGAS (`docs/57-LIGAS.md`) — a competição de longa duração: temporada com
    * rodadas no calendário, divisões, classificação acumulada e playoff
    * opcional, nos formatos do DUPR (duplas fixas, flexível, escadas, equipes
@@ -763,6 +773,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.FORMAT_PLANNER]: {
     label: tk('Evento — sugerir modalidades'),
     description: tk('Em "Gerir evento" → Jogos aparece "Sugerir modalidades": quem organiza informa os turnos, as quadras, o ritmo de jogo, quem joga em cada turno e o que importa (mais jogos, separar por nível ou categoria, ter campeão…), e a plataforma monta até três cenários com as modalidades, os formatos, as quadras e quantos jogos cada pessoa faz. Só sugere: nada é criado. Desligada, o botão some.'),
+  },
+  [FEATURE_FLAG.TOURNAMENT_LISTS]: {
+    label: tk('Torneio — listas do torneio'),
+    description: tk('O torneio ganha a aba Listas: para a faixa etária, o nível, o gênero e o formato, a organização usa o padrão da plataforma ou monta uma lista própria (faixas como Sub-10, Sub-12, 40+, 75+ ou criadas com nome e idade; categorias de nível com nome próprio) e monta até 10 perguntas da inscrição (como o tamanho da camiseta), com as respostas na planilha da aba Inscrições. Na aba Geral escolhe como a idade é contada: na inscrição ou no ano (até 31/12, regra da USA Pickleball); o torneio novo já nasce com a idade no ano. O padrão da plataforma fica em Painel admin → Torneios → Listas padrão. Desligada, a aba e a escolha somem, os seletores voltam às listas de sempre e o que foi gravado nas modalidades continua valendo.'),
   },
   [FEATURE_FLAG.TOURNAMENT_BAG]: {
     label: tk('Torneio — sacola e valor por número de inscrições'),

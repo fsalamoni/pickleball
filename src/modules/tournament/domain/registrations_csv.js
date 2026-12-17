@@ -6,6 +6,7 @@
  * Sem I/O — o download é responsabilidade da UI.
  */
 import { resolveRegistrationContact } from './registrationContact.js';
+import { answerColumns, answerText, normalizeAnswers } from './registrationQuestions.js';
 import { t, tk } from '@/core/i18n';
 
 const BOM = String.fromCharCode(0xFEFF);
@@ -40,12 +41,21 @@ const HEADERS = [
  * @param {Map<string,object>} [opts.contacts] P0-02 — contato por id da
  *   inscrição, vindo da subcoleção privada. Ausente, cai no campo público
  *   (inscrições legadas), então o CSV do organizador nunca fica sem e-mail.
+ * @param {Array} [opts.questions] perguntas da inscrição (docs/26 §22.5)
+ * @param {Map<string,object>} [opts.answers] respostas por id da inscrição
  * @returns {string} CSV (com BOM)
  */
 export function buildRegistrationsCsv(registrations = [], opts = {}) {
   const {
     modalities = [], statusLabels = {}, paymentLabels = {}, contacts = null,
+    questions = [], answers = null,
   } = opts;
+  const extras = answerColumns(questions);
+  const respostas = (r) => {
+    if (!extras.length) return [];
+    const a = normalizeAnswers(questions, answers?.get?.(r.id));
+    return extras.map(({ q, slot }) => answerText(q, a[slot]?.[q.id]));
+  };
   const modalityName = new Map(modalities.map((m) => [m.id, m.name]));
   const contatoDe = (r) => resolveRegistrationContact(r, contacts?.get?.(r.id) || null);
 
@@ -61,9 +71,10 @@ export function buildRegistrationsCsv(registrations = [], opts = {}) {
     statusLabels[r.status] || r.status || '',
     r.is_provisional ? t('Sim') : '',
     r.payment_status ? (paymentLabels[r.payment_status] || r.payment_status) : '',
+    ...respostas(r),
   ]));
 
-  return BOM + [csvRow(HEADERS.map((h) => t(h))), ...rows].join('\r\n');
+  return BOM + [csvRow([...HEADERS.map((h) => t(h)), ...extras.map((c) => c.header)]), ...rows].join('\r\n');
 }
 
 /** Nome de arquivo do CSV a partir do nome do torneio. */

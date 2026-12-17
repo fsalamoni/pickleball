@@ -36,6 +36,7 @@ import {
   markClaimsClaimed, deleteProvisionalClaim,
 } from './registrationContactService.js';
 import { hasLegacyPublicEmail } from '../domain/registrationContact.js';
+import { saveRegistrationAnswers } from './registrationAnswersService.js';
 import { registrationBlockReason } from '../domain/registrationWindow.js';
 import { buildPlaceholderRegistrationFields, neededPlaceholderCount } from '../domain/placeholders.js';
 import {
@@ -205,6 +206,15 @@ export async function createRegistration(input, actor) {
     });
   } catch (e) {
     logger.error('falha ao gravar o contato da inscrição', { id, erro: e?.code || e?.message });
+  }
+  // Respostas às perguntas do torneio (docs/26 §22.5): a mesma subcoleção
+  // privada, conferidas pelas perguntas LIDAS DO BANCO, não pelas da tela.
+  if (input.answers && Array.isArray(tournament.registration_questions)) {
+    try {
+      await saveRegistrationAnswers(id, tournament.registration_questions, input.answers);
+    } catch (e) {
+      logger.error('falha ao gravar as respostas da inscrição', { id, erro: e?.code || e?.message });
+    }
   }
   await createAuditLog({
     action: 'registration_created',

@@ -47,6 +47,8 @@ import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { bagOf } from '@/modules/tournament/domain/bag';
 import BagRegistrationPreview from '@/v2/components/tournament/bag/BagRegistrationPreview';
+import RegistrationQuestionFields from '@/modules/tournament/components/RegistrationQuestionFields';
+import { missingAnswers, normalizeQuestions } from '@/modules/tournament/domain/registrationQuestions';
 
 /**
  * Dialog reutilizável de inscrição em uma modalidade.
@@ -139,6 +141,13 @@ export default function ModalityRegistrationDialog({
     player_b_user_id: null,
     player_b_photo: null,
   });
+  // Perguntas da inscrição (docs/26 §22.5): só com a flag e com perguntas.
+  const listasOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_LISTS);
+  const perguntas = useMemo(
+    () => (listasOn ? normalizeQuestions(tournament?.registration_questions) : []),
+    [listasOn, tournament?.registration_questions],
+  );
+  const [respostas, setRespostas] = useState({ a: {}, b: {} });
 
   // O meu nível no ESPORTE da modalidade (docs/62 §5I).
   const meuNivel = declaredLevelIn(userProfile, modality, userProfile?.leveling_level || '') || '';
@@ -146,6 +155,7 @@ export default function ModalityRegistrationDialog({
   useEffect(() => {
     if (!open) return;
     setPaymentRegId(null);
+    setRespostas({ a: {}, b: {} });
     setForm({
       // Com o seletor de atletas ativo, o formulário começa vazio para o admin
       // escolher o atleta na lista. Caso contrário, mantém o autopreenchimento
@@ -197,21 +207,22 @@ export default function ModalityRegistrationDialog({
             dupr_rating: selB.dupr_rating ?? null,
           }
         : undefined;
-      const r = evaluateRegistrationEligibility(modality, profileA, profileB);
+      const r = evaluateRegistrationEligibility(modality, profileA, profileB, { tournament });
       return { errors: [], warnings: [...r.errors, ...r.warnings] };
     }
     if (isAdmin) {
       // Admin pode sobrescrever — apresentamos os apontamentos como aviso.
-      const r = evaluateRegistrationEligibility(modality, userProfile, undefined);
+      const r = evaluateRegistrationEligibility(modality, userProfile, undefined, { tournament });
       return { errors: [], warnings: [...r.errors, ...r.warnings] };
     }
     // O perfil do jogador B só é conhecido quando ele já tem conta na
     // plataforma (caso comum: convite por e-mail, perfil ainda não criado).
     // Passamos `undefined` para sinalizar "desconhecido" e a engine emite
     // aviso quando precisar.
-    return evaluateRegistrationEligibility(modality, userProfile, undefined);
+    return evaluateRegistrationEligibility(modality, userProfile, undefined, { tournament });
   }, [
     modality,
+    tournament,
     userProfile,
     isAdmin,
     canPickAthletes,
@@ -289,12 +300,18 @@ export default function ModalityRegistrationDialog({
     if (blocked) {
       return toast.error(t('Não é possível enviar a inscrição: você não atende aos critérios desta modalidade.'));
     }
+    // Quem organiza pode inscrever sem as respostas (nem sempre as sabe).
+    const faltando = isAdmin ? [] : missingAnswers(perguntas, respostas, 'a');
+    if (faltando.length > 0) {
+      return toast.error(t('Responda: {pergunta}', { pergunta: faltando[0].label }));
+    }
     try {
       const registrationId = await createMutation.mutateAsync({
         tournament_id: tournament.id,
         modality_id: modality.id,
         allow_waitlist: asWaitlist,
         partner_invite: Boolean(canPickPartner && form.player_b_user_id),
+        answers: perguntas.length ? respostas : undefined,
         invite_code:
           typeof window !== 'undefined'
             ? sessionStorage.getItem(`tournament_access_${tournament.id}`) || ''
@@ -547,6 +564,26 @@ export default function ModalityRegistrationDialog({
                 </p>
               )}
             </>
+          )}
+          {perguntas.length > 0 && (
+            <RegistrationQuestionFields
+              questions={perguntas}
+              prefix="resp-a"
+              title={modality.format === MODALITY_FORMAT.DOUBLES ? t('Perguntas da organização · jogador A') : t('Perguntas da organização')}
+              showRequired={!isAdmin}
+              value={respostas.a}
+              onChange={(a) => setRespostas((x) => ({ ...x, a }))}
+            />
+          )}
+          {perguntas.length > 0 && modality.format === MODALITY_FORMAT.DOUBLES && (
+            <RegistrationQuestionFields
+              questions={perguntas}
+              prefix="resp-b"
+              title={t('Perguntas da organização · jogador B (se souber)')}
+              showRequired={false}
+              value={respostas.b}
+              onChange={(b) => setRespostas((x) => ({ ...x, b }))}
+            />
           )}
           {sacola && !isAdmin && !asWaitlist && (
             <BagRegistrationPreview tournament={tournament} modality={modality} pricing={sacola} isDoubles={modality.format === MODALITY_FORMAT.DOUBLES} />
