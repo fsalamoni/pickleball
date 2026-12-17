@@ -9,12 +9,19 @@ describe('abas de "Gerir evento"', () => {
   it('a organização vê as ligadas; o tesoureiro só o financeiro; quem participa, nada', () => {
     expect(eventManageTabs({ organizer: true }, { adminsOn: true, financeOn: true, opsOn: true })).toEqual(EVENT_MANAGE_TABS);
     expect(eventManageTabs({ organizer: true })).toEqual(['geral', 'datas', 'participantes']);
-    expect(eventManageTabs({ organizer: true }, { opsOn: true })).toEqual(['geral', 'datas', 'participantes', 'presenca', 'avisos', 'tarefas']);
+    expect(eventManageTabs({ organizer: true }, { opsOn: true })).toEqual(['geral', 'datas', 'participantes', 'equipe', 'presenca', 'avisos', 'tarefas']);
     expect(eventManageTabs({ treasurer: true }, { financeOn: true, opsOn: true })).toEqual(['financeiro']);
     expect(eventManageTabs({ treasurer: true }, { financeOn: true })).toEqual(['financeiro']);
     expect(eventManageTabs({ treasurer: true }, { financeOn: false })).toEqual([]);
     expect(eventManageTabs({ organizer: false }, { adminsOn: true, financeOn: true })).toEqual([]);
     expect(eventManageTabs(undefined)).toEqual([]);
+  });
+
+  it('quem é da equipe vê Equipe e Tarefas; o convidado, só a Equipe; nada sem a operação do dia', () => {
+    expect(eventManageTabs({ staff: 'active' }, { opsOn: true })).toEqual(['equipe', 'tarefas']);
+    expect(eventManageTabs({ staff: 'invited' }, { opsOn: true })).toEqual(['equipe']);
+    expect(eventManageTabs({ staff: 'active' }, { opsOn: false })).toEqual([]);
+    expect(eventManageTabs({ staff: 'active', treasurer: true }, { opsOn: true, financeOn: true })).toEqual(['equipe', 'tarefas', 'financeiro']);
   });
 
   it('com `event_games`, "Datas" vira "Jogos" no mesmo lugar; os links antigos seguem chegando', () => {

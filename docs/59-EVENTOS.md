@@ -794,7 +794,11 @@ inclusive) e só com a flag.
 - **Tarefas** (`?aba=tarefas`, `EventTasksPanel`): "quem leva o quê", até 60,
   com responsável em texto livre e feito/não feito. Cada mudança é uma
   transação (`task_add`, `task_toggle`, `task_remove`): duas pessoas da
-  organização não se atropelam. Só a organização vê.
+  organização não se atropelam. Só a organização vê. Desde 2026-12-17 a aba
+  Tarefas é o **quadro de tarefas** da equipe (`EventTasksBoard`, docs/65 §4):
+  esta lista simples não foi migrada e segue no fim da aba, em "Tarefas
+  simples (de antes)", só quando o evento já tinha alguma. Ao lado, a aba
+  **Equipe** (`?aba=equipe`) — quem é da equipe entra só nessas duas.
 - **Duplicar** (aba Geral, `EventDuplicateDialog`): o evento novo nasce como
   qualquer evento (`createClubEvent`, quem duplica é quem cria) e o servidor
   copia os ajustes (`copy_from`, só do mesmo clube, de um evento que a pessoa

@@ -1,6 +1,6 @@
 /**
  * /eventos/:id/gerir — a gestão do EVENTO DE PESSOA (docs/65 §2), fora da
- * página pública. Abas `?aba=geral|programacao|participantes|competicoes|financeiro|pagina` (contrato de link;
+ * página pública. Abas `?aba=geral|programacao|participantes|equipe|tarefas|competicoes|financeiro|pagina` (contrato de link;
  * `programacao` = as atividades, `competicoes` = o torneio do evento com o
  * console dele e os dias de jogo do evento, docs/65 §3):
  * dados e situação (publicar, voltar a rascunho, cancelar, excluir), quem foi
@@ -8,11 +8,13 @@
  * (cor, mostrar quem vai). "O que este evento usa" liga o mural e o financeiro, e o
  * convite por link mora em Participantes (docs/65 §2.4). Quem pode gerir decide o
  * servidor (`pe_get` → `role.organizer`); cada ação é conferida de novo lá.
+ * Quem é da EQUIPE (docs/65 §4, `role.staff`) entra só em Equipe e Tarefas;
+ * o convidado, só em Equipe, onde aceita ou recusa.
  */
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { CalendarDays, Eye, Palette, Settings, Trophy, Users, Wallet } from 'lucide-react';
+import { CalendarDays, Eye, ListChecks, Palette, Settings, Trophy, Users, UsersRound, Wallet } from 'lucide-react';
 import { t, tk } from '@/core/i18n';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -34,11 +36,16 @@ const PersonEventCompetitions = lazy(() => import('@/v2/components/events/person
 // A programação (atividades) e os dias de jogo do evento (docs/65 §3.4–3.5).
 const PersonEventProgram = lazy(() => import('@/v2/components/events/person/PersonEventProgram'));
 const PersonEventGameDays = lazy(() => import('@/v2/components/events/person/PersonEventGameDays'));
+// A equipe e o quadro de tarefas (docs/65 §4).
+const EventTeamPanel = lazy(() => import('@/v2/components/events/team/EventTeamPanel'));
+const EventTasksBoard = lazy(() => import('@/v2/components/events/team/EventTasksBoard'));
 
 const ABAS = {
   geral: { label: tk('Geral'), icon: Settings, dica: 'evento-gerir-geral' },
   programacao: { label: tk('Programação'), icon: CalendarDays, dica: 'evento-gerir-programacao' },
   participantes: { label: tk('Participantes'), icon: Users, dica: 'evento-gerir-participantes' },
+  equipe: { label: tk('Equipe'), icon: UsersRound, dica: 'evento-gerir-equipe' },
+  tarefas: { label: tk('Tarefas'), icon: ListChecks, dica: 'evento-gerir-tarefas' },
   competicoes: { label: tk('Competições'), icon: Trophy, dica: 'evento-gerir-competicoes' },
   financeiro: { label: tk('Financeiro'), icon: Wallet, dica: 'evento-gerir-financeiro' },
   pagina: { label: tk('Página'), icon: Palette, dica: 'evento-gerir-pagina' },
@@ -47,6 +54,9 @@ const SITUACAO = { going: tk('Vai'), not_going: tk('Não vai'), invited: tk('Con
 const MAX_CONVITE = 50;
 
 const erro = (e, padrao) => toast.error(e?.message || padrao);
+
+/** Quem é da equipe e não organiza: a ativa vê Equipe e Tarefas; a convidada, só Equipe. */
+const staffTabs = (staff, on) => (!on ? [] : staff === 'active' ? ['equipe', 'tarefas'] : staff === 'invited' ? ['equipe'] : []);
 
 export default function V2PersonEventManage() {
   const { id } = useParams();
@@ -58,8 +68,12 @@ export default function V2PersonEventManage() {
   // dia de jogo — a flag barra criar, nunca esconde o que já existe.
   const temTorneio = Boolean(q.data?.event?.tournament_id);
   const temDia = (q.data?.event?.game_day_count || 0) > 0;
-  const abas = Object.keys(ABAS).filter((a) => (a !== 'financeiro' || financeOn) && (a !== 'competicoes' || eventosOn || temTorneio || temDia));
-  const aba = abas.includes(params.get('aba')) ? params.get('aba') : 'geral';
+  const papel = q.data?.role || {};
+  // A equipe do evento de pessoa vive atrás de `events_for_all` (o servidor confere de novo).
+  const abas = papel.organizer
+    ? Object.keys(ABAS).filter((a) => (a !== 'financeiro' || financeOn) && (a !== 'competicoes' || eventosOn || temTorneio || temDia) && (!['equipe', 'tarefas'].includes(a) || eventosOn))
+    : staffTabs(papel.staff, eventosOn);
+  const aba = abas.includes(params.get('aba')) ? params.get('aba') : abas[0];
 
   if (q.isLoading) return <V2Page className="space-y-4"><V2Skeleton className="h-24" /><V2Skeleton className="h-64" /></V2Page>;
   if (q.isError) {
@@ -70,7 +84,7 @@ export default function V2PersonEventManage() {
       </V2Page>
     );
   }
-  if (!q.data?.role?.organizer) return <Navigate to={`/eventos/${id}`} replace />;
+  if (abas.length === 0) return <Navigate to={`/eventos/${id}`} replace />;
   const ev = q.data.event;
 
   return (
@@ -85,8 +99,14 @@ export default function V2PersonEventManage() {
       <V2SubTabs
         tabs={abas.map((v) => ({ value: v, label: t(ABAS[v].label), icon: ABAS[v].icon, dica: ABAS[v].dica }))}
         activeValue={aba}
-        onSelect={(x) => setParams(x.value === 'geral' ? {} : { aba: x.value }, { replace: true })}
+        onSelect={(x) => setParams(x.value === abas[0] ? {} : { aba: x.value }, { replace: true })}
       />
+      {['equipe', 'tarefas'].includes(aba) && (
+        <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
+          {aba === 'equipe' && <EventTeamPanel alvo={{ kind: 'person_event', id: ev.id }} />}
+          {aba === 'tarefas' && <EventTasksBoard alvo={{ kind: 'person_event', id: ev.id }} />}
+        </Suspense>
+      )}
       {aba === 'geral' && <Geral ev={ev} abas={abas} onGo={(a) => setParams({ aba: a }, { replace: true })} />}
       {aba === 'participantes' && <Participantes ev={ev} />}
       {aba === 'programacao' && (

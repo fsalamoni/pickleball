@@ -356,6 +356,18 @@ Operação do dia (flag `event_operations`, docs/59 §9), `event_ops` sem regra:
 | Marcar chegada, mandar aviso a um grupo, ligar lembretes, tarefas | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`eventManage`: `checkin`, `notify`, `reminders_set`, `task_*`) |
 | Duplicar o evento (copiar os ajustes para o evento novo) | ✖ | ✖ | ✔ (de um evento que organiza; vira dono do novo) | ✔ | ✔ | **Cloud Function** (`copy_from`) |
 
+Equipe e tarefas (docs/65 §4; evento de clube com `event_operations`, evento de
+pessoa com `events_for_all`), `event_ops.team*` e `event_tasks` sem regra. "Equipe" =
+quem foi chamado para a equipe do evento (status `active`); o convidado só vê o convite:
+
+| Ação | Participante | Equipe | Adm/organiza | Dono | Plat | Onde |
+|---|---|---|---|---|---|---|
+| Entrar em "Gerir evento" (só abas Equipe e Tarefas), mesmo sem ser do clube ou com o evento em rascunho | ✖ | ✔ | ✔ (todas) | ✔ | ✔ | **Cloud Function** (`role`/`pe_get` → `staff`) + tela |
+| Chamar, editar e tirar pessoas da equipe; funções próprias; configurar o quadro; criar, editar e apagar tarefas; usar modelos | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`team_member_save`/`_remove`, `team_roles_save`, `team_board_save`, `team_task_save`/`_delete`, `team_template_apply`) |
+| Aceitar/recusar o convite; sair da equipe | ✖ | ✔ (só por si) | — | — | — | **Cloud Function** (`team_respond`, `team_member_remove`) |
+| Ver a equipe (sem o contato) e as tarefas | ✖ | ✔ | ✔ (com o contato) | ✔ | ✔ | **Cloud Function** (`team_get`) |
+| Mover a tarefa e marcar os itens | ✖ | ✔ só nas que é responsável | ✔ | ✔ | ✔ | **Cloud Function** (`team_task_move`, `team_task_check`) |
+
 Planejamento do evento (flag `format_planner`, docs/61 §12.5), `event_planner` sem regra:
 
 | Ação | Participante | Tesoureiro | Adm | Dono | Plat | Onde |

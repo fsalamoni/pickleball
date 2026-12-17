@@ -1,0 +1,133 @@
+/**
+ * EQUIPE E TAREFAS do evento (docs/65 §4): quem organiza monta a equipe e o
+ * quadro; quem é da equipe aceita o convite, vê as tarefas e move as suas;
+ * quem sai deixa as tarefas sem responsável; a véspera do prazo avisa uma vez.
+ */
+import { describe, it, expect } from 'vitest';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const M = require('./eventManage.js');
+const T = require('./eventTeam.js');
+const { createFakeDb, FakeFieldValue } = require('../tests/fakes/fakeFirestore.cjs');
+
+const NOW = Date.UTC(2026, 11, 17, 15, 0, 0);
+
+function cenario(flags = { events_for_all: true, event_operations: true }) {
+  return createFakeDb({
+    'platform_settings/global': { feature_flags: flags },
+    'users/dono': { full_name: 'Dona Ana' },
+    'athlete_profiles/bia': { name: 'Bia Souza' },
+    'athlete_profiles/caio': { name: 'Caio' },
+    'club_members/c1_org': { club_id: 'c1', user_id: 'org', role: 'admin' },
+    'club_events/ev1': { club_id: 'c1', created_by: 'org', title: 'Churrasco', visibility: 'public' },
+    'club_events/ev1/dates/d1': { date_time: '2027-02-10T09:00' },
+  });
+}
+const ctx = (db, now = NOW) => ({ db, now, FieldValue: FakeFieldValue, Timestamp: { fromMillis: (ms) => ({ ms }) }, logger: { info() {}, warn() {}, error() {} } });
+const call = (db, uid, data) => M.manage(ctx(db), { uid }, data);
+
+async function eventoDePessoa(db) {
+  const { id } = await call(db, 'dono', { action: 'pe_create', event: { title: 'Festival', starts_ms: Date.UTC(2027, 0, 30, 15) } });
+  return id;
+}
+
+describe('equipe do evento', () => {
+  it('convida quem tem conta (nome do perfil), a pessoa aceita e passa a ver as tarefas', async () => {
+    const db = cenario();
+    const id = await eventoDePessoa(db);
+    const k = { kind: 'person_event', id };
+    const r = await call(db, 'dono', { action: 'team_member_save', ...k, member: { uid: 'bia', name: 'qualquer', roles: ['finance'] } });
+    expect(r.team[0]).toMatchObject({ id: 'u_bia', name: 'Bia Souza', status: 'invited' });
+    const avisos = [...db.store.docs.entries()].filter(([p, d]) => p.startsWith('notifications/') && d.user_id === 'bia');
+    expect(avisos).toHaveLength(1);
+    // Convidada: abre o evento em rascunho e vê só o convite.
+    expect((await call(db, 'bia', { action: 'pe_get', id })).role.staff).toBe('invited');
+    expect((await call(db, 'bia', { action: 'team_get', ...k })).invite).toBeTruthy();
+    await call(db, 'bia', { action: 'team_respond', ...k, accept: true });
+    const g = await call(db, 'bia', { action: 'team_get', ...k });
+    expect(g.me).toBe('u_bia');
+    expect(g.team[0].contact).toBeUndefined();
+    // Quem é da equipe não mexe na equipe.
+    await expect(call(db, 'bia', { action: 'team_member_save', ...k, member: { name: 'Zé', roles: ['volunteer'] } })).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('pessoa de fora só com nome, contato visto só por quem organiza; funções próprias', async () => {
+    const db = cenario();
+    const id = await eventoDePessoa(db);
+    const k = { kind: 'person_event', id };
+    await call(db, 'dono', { action: 'team_roles_save', ...k, roles: [{ id: 'c_dj', name: 'DJ' }] });
+    const r = await call(db, 'dono', { action: 'team_member_save', ...k, member: { name: 'Zé do som', roles: ['c_dj'], contact: '51 9999' } });
+    expect(r.team[0]).toMatchObject({ uid: null, status: 'active', contact: '51 9999', roles: ['c_dj'] });
+    await expect(call(db, 'dono', { action: 'team_member_save', ...k, member: { name: 'X', roles: ['inventada'] } })).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it('sem a flag do tipo de evento, nada', async () => {
+    const db = cenario({ events_for_all: true, event_operations: false });
+    await expect(call(db, 'org', { action: 'team_get', kind: 'club_event', id: 'ev1' })).rejects.toMatchObject({ code: 'failed-precondition' });
+  });
+});
+
+describe('tarefas do evento', () => {
+  it('modelo com prazos contados da data, responsável avisado, só o responsável move a sua', async () => {
+    const db = cenario();
+    const k = { kind: 'club_event', id: 'ev1' };
+    await call(db, 'org', { action: 'team_member_save', ...k, member: { uid: 'bia', name: 'Bia', roles: ['volunteer'] } });
+    await call(db, 'org', { action: 'team_member_save', ...k, member: { uid: 'caio', name: 'Caio', roles: ['courts'] } });
+    await call(db, 'bia', { action: 'team_respond', ...k, accept: true });
+    await call(db, 'caio', { action: 'team_respond', ...k, accept: true });
+    const m = await call(db, 'org', { action: 'team_template_apply', ...k, template: 'evento' });
+    expect(m.count).toBe(10);
+    let g = await call(db, 'org', { action: 'team_get', ...k });
+    expect(g.event_day).toBe('2027-02-10');
+    expect(g.tasks.find((x) => x.title === 'Fechar as contas').due).toBe('2027-02-13');
+
+    await call(db, 'org', { action: 'team_task_save', ...k, task: { title: 'Levar as bolas', assignees: ['u_bia'], due: '2027-02-09' } });
+    g = await call(db, 'org', { action: 'team_get', ...k });
+    const bolas = g.tasks.find((x) => x.title === 'Levar as bolas');
+    expect(bolas.col).toBe('todo');
+    const aviso = [...db.store.docs.values()].find((d) => d.user_id === 'bia' && /Levar as bolas/.test(d.title || ''));
+    expect(aviso).toBeTruthy();
+    await expect(call(db, 'caio', { action: 'team_task_move', ...k, task_id: bolas.id, col: 'done' })).rejects.toMatchObject({ code: 'permission-denied' });
+    await call(db, 'bia', { action: 'team_task_move', ...k, task_id: bolas.id, col: 'done' });
+    g = await call(db, 'caio', { action: 'team_get', ...k });
+    expect(g.tasks.find((x) => x.id === bolas.id)).toMatchObject({ col: 'done' });
+    expect(g.tasks.find((x) => x.id === bolas.id).history[0]).toMatchObject({ what: 'moved', by: 'u_bia' });
+  });
+
+  it('quem sai deixa a tarefa sem responsável; coluna apagada manda as tarefas para a primeira', async () => {
+    const db = cenario();
+    const k = { kind: 'club_event', id: 'ev1' };
+    await call(db, 'org', { action: 'team_member_save', ...k, member: { uid: 'bia', name: 'Bia', roles: ['volunteer'] } });
+    await call(db, 'bia', { action: 'team_respond', ...k, accept: true });
+    await call(db, 'org', { action: 'team_task_save', ...k, task: { title: 'Som', assignees: ['u_bia'], col: 'doing' } });
+    await call(db, 'bia', { action: 'team_member_remove', ...k, member_id: 'u_bia' });
+    let g = await call(db, 'org', { action: 'team_get', ...k });
+    expect(g.team).toHaveLength(0);
+    expect(g.tasks[0].assignees).toEqual([]);
+    await call(db, 'org', { action: 'team_board_save', ...k, board: { mode: 'list', columns: [{ id: 'a', name: 'Pendente' }, { id: 'b', name: 'Pronto' }], done_col: 'b' } });
+    g = await call(db, 'org', { action: 'team_get', ...k });
+    expect(g.board.mode).toBe('list');
+    expect(g.tasks[0].col).toBe('a');
+  });
+
+  it('a véspera do prazo avisa o responsável uma vez só', async () => {
+    const db = cenario();
+    const k = { kind: 'club_event', id: 'ev1' };
+    await call(db, 'org', { action: 'team_member_save', ...k, member: { uid: 'bia', name: 'Bia', roles: ['volunteer'] } });
+    await call(db, 'bia', { action: 'team_respond', ...k, accept: true });
+    await call(db, 'org', { action: 'team_task_save', ...k, task: { title: 'Gelo', assignees: ['u_bia'], due: '2026-12-18' } });
+    await call(db, 'org', { action: 'team_task_save', ...k, task: { title: 'Feita', assignees: ['u_bia'], due: '2026-12-18', col: 'done' } });
+    expect((await T.dueReminders(ctx(db))).avisos).toBe(1);
+    expect((await T.dueReminders(ctx(db))).avisos).toBe(0);
+  });
+
+  it('exclusão de conta tira a pessoa da equipe e das tarefas', () => {
+    expect(T.patchOps({ team_uids: ['bia'], team: [{ id: 'u_bia', uid: 'bia' }, { id: 'x1', uid: null }] }, 'bia'))
+      .toEqual({ team: [{ id: 'x1', uid: null }], team_uids: [] });
+    expect(T.patchTask({ assignees: ['u_bia'], assignee_uids: ['bia'], history: [{ by: 'u_bia' }], history_uids: ['bia'] }, 'bia'))
+      .toEqual({ assignees: [], assignee_uids: [], history: [{ by: null }], history_uids: [] });
+    expect(T.patchTask({ assignee_uids: [], history_uids: [] }, 'bia')).toBeNull();
+  });
+});
+

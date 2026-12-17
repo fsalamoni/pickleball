@@ -1,0 +1,442 @@
+/**
+ * EQUIPE E TAREFAS do evento — de clube e de pessoa (docs/65 §4), pela
+ * callable `eventManage`. Tudo só do servidor (as regras estão no teto):
+ *   - a equipe, as funções próprias e o quadro moram em `event_ops/{chave}`
+ *     (`team[]`, `team_uids[]`, `team_roles[]`, `board`), o documento de
+ *     operação que o evento já tem;
+ *   - as tarefas, em `event_tasks/{chave}__{id}` (sem regra), uma por
+ *     documento, para o quadro grande não estourar o documento.
+ * A chave é a do alvo (`club_event_{id}` ou `person_event_{id}`). Quem
+ * organiza faz tudo; quem é da equipe e tem conta (situação `active`) vê a
+ * equipe e as tarefas e move as SUAS. Flag: `event_operations` no evento de
+ * clube e `events_for_all` no evento de pessoa.
+ */
+const { resolveTarget } = require('./eventTargets.js');
+const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
+const { FederationError } = require('./federations.js');
+const P = require('./eventTeamPolicy.js');
+
+const OPS = 'event_ops';
+const TASKS = 'event_tasks';
+const FLAG = { club_event: 'event_operations', person_event: 'events_for_all' };
+
+const falha = (code, msg) => { throw new FederationError(code, msg); };
+const novoId = (ctx, p) => `${p}${ctx.now.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+
+async function flagLigada(ctx, kind) {
+  const s = await ctx.db.collection('platform_settings').doc('global').get();
+  return Boolean(s.exists && (s.data().feature_flags || {})[FLAG[kind]] === true);
+}
+
+/** A pessoa na equipe do evento (convidada ou ativa), ou `null`. */
+async function daEquipe(ctx, key, uid) {
+  if (!uid) return null;
+  const s = await ctx.db.collection(OPS).doc(key).get();
+  const team = s.exists && Array.isArray(s.data().team) ? s.data().team : [];
+  return team.find((m) => m.uid === uid) || null;
+}
+
+function lerEquipe(d) {
+  return {
+    team: Array.isArray(d.team) ? d.team : [],
+    roles: Array.isArray(d.team_roles) ? d.team_roles : [],
+    board: d.board && Array.isArray(d.board.columns) ? d.board : P.DEFAULT_BOARD,
+  };
+}
+
+const linkDasTarefas = (alvo) => (alvo.kind === 'person_event'
+  ? `/eventos/${alvo.id}/gerir?aba=tarefas`
+  : `/clubes/${alvo.clubId}/eventos/${alvo.id}/gerir?aba=tarefas`);
+const linkDaEquipe = (alvo) => linkDasTarefas(alvo).replace('aba=tarefas', 'aba=equipe');
+
+/**
+ * Quem chama e o que pode: `org` (organiza) ou `me` (a pessoa da equipe).
+ * `{ org: true }` exige quem organiza; `{ ativo: false }` aceita a convidada.
+ */
+async function acesso(ctx, actor, data, { org = false, ativo = true } = {}) {
+  if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
+  const kind = data.kind === 'person_event' ? 'person_event' : 'club_event';
+  if (!(await flagLigada(ctx, kind))) falha('failed-precondition', 'A equipe e as tarefas não estão disponíveis.');
+  const alvo = await resolveTarget(ctx, actor, { kind, id: data.id });
+  const ref = ctx.db.collection(OPS).doc(alvo.key);
+  const s = await ref.get();
+  const d = s.exists ? s.data() : {};
+  const eq = lerEquipe(d);
+  const me = eq.team.find((m) => m.uid === actor.uid) || null;
+  const pode = alvo.canModerate || (!org && me && (me.status === 'active' || !ativo));
+  if (!pode) falha('permission-denied', org ? 'Só quem organiza o evento faz isso.' : 'Você não está na equipe deste evento.');
+  return { alvo, ref, d, ...eq, me, org: Boolean(alvo.canModerate) };
+}
+
+function base(alvo, ctx) {
+  return { kind: alvo.kind, event_id: alvo.id, ...(alvo.clubId ? { club_id: alvo.clubId } : {}), updated_ms: ctx.now };
+}
+
+function auditoria(ctx, w, actor, action, alvo, details) {
+  w.set(ctx.db.collection('audit_logs').doc(), {
+    log_number: Number(`${ctx.now}${Math.floor(Math.random() * 900 + 100)}`),
+    action, entity_type: alvo.kind, entity_id: alvo.id, actor_uid: actor.uid, details, created_at: ctx.Timestamp.fromMillis(ctx.now),
+  });
+}
+
+function aviso(ctx, w, uid, { title, message, link }) {
+  const i18n = i18nDoAviso({ title, message });
+  w.set(ctx.db.collection('notifications').doc(), {
+    user_id: uid, title: textoDoAviso(title), message: textoDoAviso(message), ...(i18n ? { i18n } : {}),
+    type: 'generic', link, read: false, archived: false, origin: 'server', created_at: ctx.Timestamp.fromMillis(ctx.now),
+  });
+}
+
+/** A pessoa como a tela vê: o contato só para quem organiza. */
+const membroParaTela = (m, org) => ({
+  id: m.id, uid: m.uid || null, name: m.name, roles: m.roles || [], status: m.status,
+  ...(org && m.contact ? { contact: m.contact } : {}),
+});
+
+const tarefaParaTela = (id, x) => ({
+  id, title: x.title, desc: x.desc || '', assignees: x.assignees || [], due: x.due || null,
+  priority: x.priority || 'normal', labels: x.labels || [], checklist: x.checklist || [], col: x.col,
+  history: (x.history || []).map((h) => ({ ms: h.ms, by: h.by, what: h.what, col: h.col || null })),
+  created_ms: x.created_ms || 0, updated_ms: x.updated_ms || 0,
+});
+
+async function tarefasDo(ctx, key) {
+  const snap = await ctx.db.collection(TASKS).where('target_key', '==', key).get();
+  return snap.docs;
+}
+
+/** O 1º dia do evento (`AAAA-MM-DD`, horário de Brasília) para contar os prazos dos modelos. */
+async function diaDoEvento(ctx, alvo) {
+  if (alvo.kind === 'person_event') {
+    const ms = Number(alvo.doc.starts_ms);
+    return ms > 0 ? new Date(ms - 3 * 3600000).toISOString().slice(0, 10) : null;
+  }
+  const snap = await ctx.db.collection('club_events').doc(alvo.id).collection('dates').get();
+  const dias = snap.docs.map((d) => String(d.data().date_time || '').slice(0, 10)).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
+  return dias[0] || null;
+}
+
+async function get(ctx, actor, data) {
+  const a = await acesso(ctx, actor, data, { ativo: false });
+  if (!a.org && a.me.status === 'invited') {
+    // Convidada: só o convite, para aceitar ou recusar.
+    return { ok: true, org: false, invite: { roles: a.me.roles, title: a.alvo.title }, me: a.me.id, roles: a.roles };
+  }
+  const docs = await tarefasDo(ctx, a.alvo.key);
+  return {
+    ok: true,
+    org: a.org,
+    me: a.me ? a.me.id : null,
+    team: a.team.map((m) => membroParaTela(m, a.org)),
+    roles: a.roles,
+    board: a.board,
+    tasks: docs.map((d) => tarefaParaTela(d.id.split('__')[1], d.data())),
+    // As tarefas simples de antes (só do evento de clube) seguem como estão, sem migração.
+    legacy_tasks: a.org && Array.isArray(a.d.tasks) && a.d.tasks.length > 0,
+    event_day: a.org ? await diaDoEvento(ctx, a.alvo) : null,
+  };
+}
+
+/** Muda a equipe numa transação (duas pessoas da organização não se atropelam). */
+async function mudarEquipe(ctx, a, fn) {
+  return ctx.db.runTransaction(async (t) => {
+    const s = await t.get(a.ref);
+    const team = lerEquipe(s.exists ? s.data() : {}).team;
+    const nova = fn(team);
+    t.set(a.ref, { ...base(a.alvo, ctx), team: nova, team_uids: nova.map((m) => m.uid).filter(Boolean) }, { merge: true });
+    return nova;
+  });
+}
+
+async function memberSave(ctx, actor, data) {
+  const a = await acesso(ctx, actor, data, { org: true });
+  const m = data.member || {};
+  const n = P.normalizeMember(m, { customRoleIds: a.roles.map((r) => r.id) });
+  if (n.error) falha('invalid-argument', n.error);
+  let novo = null;
+  if (!m.id) {
+    const uid = m.uid ? String(m.uid).slice(0, 128) : null;
+    let name = n.value.name;
+    if (uid) {
+      const perfil = await ctx.db.collection('athlete_profiles').doc(uid).get();
+      if (!perfil.exists) falha('not-found', 'Pessoa não encontrada.');
+      name = String(perfil.data().name || perfil.data().display_name || name).slice(0, P.LIMITS.name);
+    }
+    novo = { id: uid ? `u_${uid}` : novoId(ctx, 'x'), uid, name, roles: n.value.roles, contact: n.value.contact, status: uid && uid !== actor.uid ? 'invited' : 'active', since_ms: ctx.now };
+  }
+  const team = await mudarEquipe(ctx, a, (atual) => {
+    if (novo) {
+      if (atual.some((x) => x.id === novo.id)) falha('already-exists', 'Esta pessoa já está na equipe.');
+      if (atual.length >= P.LIMITS.members) falha('resource-exhausted', `Até ${P.LIMITS.members} pessoas na equipe.`);
+      return [...atual, novo];
+    }
+    if (!atual.some((x) => x.id === m.id)) falha('not-found', 'Pessoa não encontrada na equipe.');
+    // O nome de quem tem conta vem do perfil; muda só o de quem é de fora.
+    return atual.map((x) => (x.id === m.id ? { ...x, roles: n.value.roles, contact: n.value.contact, ...(x.uid ? {} : { name: n.value.name }) } : x));
+  });
+  const w = ctx.db.batch();
+  if (novo && novo.status === 'invited') {
+    aviso(ctx, w, novo.uid, {
+      title: tx('Convite para a equipe: {evento}', { evento: a.alvo.title }),
+      message: tx('Você foi chamado para a equipe do evento. Abra para aceitar ou recusar.'),
+      link: linkDaEquipe(a.alvo),
+    });
+  }
+  auditoria(ctx, w, actor, novo ? 'event_team_member_added' : 'event_team_member_updated', a.alvo, { member: novo ? novo.id : m.id, roles: n.value.roles });
+  await w.commit();
+  return { ok: true, team: team.map((x) => membroParaTela(x, true)) };
+}
+
+/** Quem sai deixa as tarefas abertas "sem responsável". */
+async function soltarTarefas(ctx, a, memberId, uid) {
+  const docs = await tarefasDo(ctx, a.alvo.key);
+  const w = ctx.db.batch();
+  let n = 0;
+  docs.forEach((d) => {
+    const x = d.data();
+    if (!(x.assignees || []).includes(memberId)) return;
+    w.update(d.ref, { assignees: x.assignees.filter((y) => y !== memberId), assignee_uids: (x.assignee_uids || []).filter((y) => y !== uid), updated_ms: ctx.now });
+    n += 1;
+  });
+  if (n) await w.commit();
+  return n;
+}
+
+async function memberRemove(ctx, actor, data) {
+  const proprio = data.member_id === `u_${actor.uid}`;
+  const a = await acesso(ctx, actor, data, { org: !proprio, ativo: false });
+  const alvoM = a.team.find((x) => x.id === data.member_id);
+  if (!alvoM) falha('not-found', 'Pessoa não encontrada na equipe.');
+  const team = await mudarEquipe(ctx, a, (atual) => atual.filter((x) => x.id !== data.member_id));
+  const soltas = await soltarTarefas(ctx, a, alvoM.id, alvoM.uid);
+  const w = ctx.db.batch();
+  auditoria(ctx, w, actor, proprio ? 'event_team_left' : 'event_team_member_removed', a.alvo, { member: alvoM.id, tasks_released: soltas });
+  await w.commit();
+  return { ok: true, team: team.map((x) => membroParaTela(x, a.org)), released: soltas };
+}
+
+async function respond(ctx, actor, data) {
+  const a = await acesso(ctx, actor, data, { ativo: false });
+  if (!a.me) falha('not-found', 'Não há convite para você neste evento.');
+  if (data.accept !== true) return memberRemove(ctx, actor, { ...data, member_id: a.me.id });
+  await mudarEquipe(ctx, a, (atual) => atual.map((x) => (x.id === a.me.id ? { ...x, status: 'active', since_ms: ctx.now } : x)));
+  const w = ctx.db.batch();
+  auditoria(ctx, w, actor, 'event_team_joined', a.alvo, { member: a.me.id });
+  await w.commit();
+  return { ok: true, status: 'active' };
+}
+
+async function rolesSave(ctx, actor, data) {
+  const a = await acesso(ctx, actor, data, { org: true });
+  const n = P.normalizeRoles(data.roles);
+  if (n.error) falha('invalid-argument', n.error);
+  const validas = new Set([...P.ROLES, ...n.value.map((r) => r.id)]);
+  await ctx.db.runTransaction(async (t) => {
+    const s = await t.get(a.ref);
+    const team = lerEquipe(s.exists ? s.data() : {}).team.map((m) => ({ ...m, roles: (m.roles || []).filter((r) => validas.has(r)) }));
+    t.set(a.ref, { ...base(a.alvo, ctx), team_roles: n.value, team }, { merge: true });
+  });
+  return { ok: true, roles: n.value };
+}
+
+async function boardSave(ctx, actor, data) {
+  const a = await acesso(ctx, actor, data, { org: true });
+  const n = P.normalizeBoard(data.board);
+  if (n.error) falha('invalid-argument', n.error);
+  const ids = n.value.columns.map((c) => c.id);
+  // Tarefa numa coluna que saiu vai para a primeira.
+  const docs = await tarefasDo(ctx, a.alvo.key);
+  const w = ctx.db.batch();
+  docs.forEach((d) => {
+    const x = d.data();
+    const col = ids.includes(x.col) ? x.col : ids[0];
+    const done = col === n.value.done_col;
+    if (col !== x.col || done !== (x.done === true)) w.update(d.ref, { col, done });
+  });
+  w.set(a.ref, { ...base(a.alvo, ctx), board: n.value }, { merge: true });
+  await w.commit();
+  return { ok: true, board: n.value };
+}
+
+const historico = (x, ctx, actor, what, extra = {}) => ({
+  history: [{ ms: ctx.now, by: `u_${actor.uid}`, what, ...extra }, ...(x.history || [])].slice(0, P.LIMITS.history),
+  history_uids: [...new Set([actor.uid, ...(x.history_uids || [])])].slice(0, 30),
+});
+
+async function taskSave(ctx, actor, data) {
+  const a = await acesso(ctx, actor, data, { org: true });
+  const n = P.normalizeTask(data.task, { memberIds: a.team.map((m) => m.id), colIds: a.board.columns.map((c) => c.id) });
+  if (n.error) falha('invalid-argument', n.error);
+  const uidDe = (id) => (a.team.find((m) => m.id === id && m.status === 'active') || {}).uid;
+  const assigneeUids = n.value.assignees.map(uidDe).filter(Boolean);
+  const done = n.value.col === a.board.done_col;
+  const tid = data.task_id ? String(data.task_id).replace(/[^a-z0-9]/gi, '').slice(0, 20) : null;
+  let antes = [];
+  if (tid) {
+    const ref = ctx.db.collection(TASKS).doc(`${a.alvo.key}__${tid}`);
+    antes = await ctx.db.runTransaction(async (t) => {
+      const s = await t.get(ref);
+      if (!s.exists) falha('not-found', 'Tarefa não encontrada.');
+      const x = s.data();
+      t.update(ref, { ...n.value, assignee_uids: assigneeUids, done, updated_ms: ctx.now, ...historico(x, ctx, actor, 'edited') });
+      return x.assignee_uids || [];
+    });
+  } else {
+    const docs = await tarefasDo(ctx, a.alvo.key);
+    if (docs.length >= P.LIMITS.tasks) falha('resource-exhausted', `Até ${P.LIMITS.tasks} tarefas por evento.`);
+    await ctx.db.collection(TASKS).doc(`${a.alvo.key}__${novoId(ctx, 't')}`).set({
+      target_key: a.alvo.key, kind: a.alvo.kind, event_id: a.alvo.id, title_event: a.alvo.title, link: linkDasTarefas(a.alvo),
+      ...n.value, assignee_uids: assigneeUids, done, created_ms: ctx.now, updated_ms: ctx.now,
+      history: [], history_uids: [], ...historico({}, ctx, actor, 'created'),
+    });
+  }
+  // Quem passou a ser responsável é avisado (quem fez a mudança, não).
+  const novos = assigneeUids.filter((u) => !antes.includes(u) && u !== actor.uid);
+  if (novos.length) {
+    const w = ctx.db.batch();
+    novos.forEach((u) => aviso(ctx, w, u, {
+      title: tx('Nova tarefa: {tarefa}', { tarefa: n.value.title }),
+      message: tx('Você é responsável por uma tarefa do evento "{evento}".', { evento: a.alvo.title }),
+      link: linkDasTarefas(a.alvo),
+    }));
+    await w.commit();
+  }
+  return { ok: true };
+}
+
+/** Mover e marcar item: quem organiza ou quem é responsável pela tarefa. */
+async function mudarTarefa(ctx, actor, data, fn) {
+  const a = await acesso(ctx, actor, data);
+  const tid = String(data.task_id || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
+  const ref = ctx.db.collection(TASKS).doc(`${a.alvo.key}__${tid}`);
+  await ctx.db.runTransaction(async (t) => {
+    const s = await t.get(ref);
+    if (!s.exists) falha('not-found', 'Tarefa não encontrada.');
+    const x = s.data();
+    if (!a.org && !(x.assignees || []).includes(a.me.id)) falha('permission-denied', 'Só quem organiza ou quem é responsável mexe nesta tarefa.');
+    t.update(ref, { ...fn(x, a), updated_ms: ctx.now });
+  });
+  return { ok: true };
+}
+
+const taskMove = (ctx, actor, data) => mudarTarefa(ctx, actor, data, (x, a) => {
+  if (!a.board.columns.some((c) => c.id === data.col)) falha('invalid-argument', 'Coluna inválida.');
+  return { col: data.col, done: data.col === a.board.done_col, ...historico(x, ctx, actor, 'moved', { col: data.col }) };
+});
+
+const taskCheck = (ctx, actor, data) => mudarTarefa(ctx, actor, data, (x) => {
+  const itens = x.checklist || [];
+  if (!itens.some((i) => i.id === data.item_id)) falha('not-found', 'Item não encontrado.');
+  return { checklist: itens.map((i) => (i.id === data.item_id ? { ...i, done: data.done === true } : i)), ...historico(x, ctx, actor, 'checked') };
+});
+
+async function taskDelete(ctx, actor, data) {
+  const a = await acesso(ctx, actor, data, { org: true });
+  const tid = String(data.task_id || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
+  await ctx.db.collection(TASKS).doc(`${a.alvo.key}__${tid}`).delete();
+  return { ok: true };
+}
+
+/** "Aplicar modelo": ACRESCENTA as tarefas do modelo, com prazo contado do 1º dia do evento. */
+async function templateApply(ctx, actor, data) {
+  const a = await acesso(ctx, actor, data, { org: true });
+  const lista = P.templateTasks(data.template, await diaDoEvento(ctx, a.alvo));
+  if (!lista) falha('invalid-argument', 'Modelo desconhecido.');
+  const docs = await tarefasDo(ctx, a.alvo.key);
+  if (docs.length + lista.length > P.LIMITS.tasks) falha('resource-exhausted', `Até ${P.LIMITS.tasks} tarefas por evento.`);
+  const col = a.board.columns[0].id;
+  const w = ctx.db.batch();
+  lista.forEach((x, i) => {
+    w.set(ctx.db.collection(TASKS).doc(`${a.alvo.key}__t${ctx.now.toString(36)}${i.toString(36)}`), {
+      target_key: a.alvo.key, kind: a.alvo.kind, event_id: a.alvo.id, title_event: a.alvo.title, link: linkDasTarefas(a.alvo),
+      title: x.title, desc: '', assignees: [], assignee_uids: [], due: x.due, priority: 'normal', labels: [], checklist: [],
+      col, done: col === a.board.done_col, created_ms: ctx.now, updated_ms: ctx.now, ...historico({}, ctx, actor, 'created'),
+    });
+  });
+  auditoria(ctx, w, actor, 'event_tasks_template', a.alvo, { template: data.template, count: lista.length });
+  await w.commit();
+  return { ok: true, count: lista.length };
+}
+
+/**
+ * Varredura (de hora em hora, junto dos lembretes do evento): a véspera do
+ * prazo, para cada responsável com conta. Uma consulta de igualdade (o prazo
+ * é amanhã); id determinístico, nunca repete.
+ */
+async function dueReminders(ctx) {
+  const [clube, pessoa] = await Promise.all([flagLigada(ctx, 'club_event'), flagLigada(ctx, 'person_event')]);
+  if (!clube && !pessoa) return { avisos: 0, desligada: true };
+  const hoje = new Date(ctx.now - 3 * 3600000).toISOString().slice(0, 10);
+  const amanha = P.addDays(hoje, 1);
+  const snap = await ctx.db.collection(TASKS).where('due', '==', amanha).get();
+  const fila = [];
+  snap.docs.forEach((d) => {
+    const x = d.data();
+    if (x.done === true || !(x.kind === 'person_event' ? pessoa : clube)) return;
+    (x.assignee_uids || []).forEach((u) => fila.push({ id: `evt_${d.id}_${u}_${amanha}`.replace(/\//g, '_').slice(0, 300), uid: u, x }));
+  });
+  let avisos = 0;
+  for (let i = 0; i < fila.length; i += 200) {
+    const lote = fila.slice(i, i + 200);
+    const existe = await Promise.allSettled(lote.map((f) => ctx.db.collection('notifications').doc(f.id).get()));
+    const w = ctx.db.batch();
+    let n = 0;
+    lote.forEach((f, j) => {
+      if (existe[j].status !== 'fulfilled' || existe[j].value.exists) return;
+      const title = tx('Prazo amanhã: {tarefa}', { tarefa: f.x.title });
+      const message = tx('A tarefa do evento "{evento}" vence amanhã.', { evento: f.x.title_event || '' });
+      const i18n = i18nDoAviso({ title, message });
+      w.set(ctx.db.collection('notifications').doc(f.id), {
+        user_id: f.uid, title: textoDoAviso(title), message: textoDoAviso(message), ...(i18n ? { i18n } : {}),
+        type: 'generic', link: f.x.link, read: false, archived: false, origin: 'server', created_at: ctx.Timestamp.fromMillis(ctx.now),
+      });
+      n += 1;
+    });
+    if (n) await w.commit();
+    avisos += n;
+  }
+  return { avisos, tarefas: snap.size };
+}
+
+/** O evento foi APAGADO: as tarefas saem junto (a equipe mora no `event_ops`, que sai com ele). */
+async function cleanupTasks(ctx, key) {
+  const docs = await tarefasDo(ctx, key);
+  for (let i = 0; i < docs.length; i += 400) {
+    const w = ctx.db.batch();
+    docs.slice(i, i + 400).forEach((d) => w.delete(d.ref));
+    await w.commit();
+  }
+}
+
+/** Exclusão de conta: a pessoa sai da equipe (com o contato) e das tarefas. */
+function patchOps(d, uid) {
+  if (!Array.isArray(d.team_uids) || !d.team_uids.includes(uid)) return null;
+  const team = (d.team || []).filter((m) => m.uid !== uid);
+  return { team, team_uids: team.map((m) => m.uid).filter(Boolean) };
+}
+function patchTask(d, uid) {
+  const mexe = (d.assignee_uids || []).includes(uid) || (d.history_uids || []).includes(uid);
+  if (!mexe) return null;
+  return {
+    assignees: (d.assignees || []).filter((a) => a !== `u_${uid}`),
+    assignee_uids: (d.assignee_uids || []).filter((u) => u !== uid),
+    history: (d.history || []).map((h) => (h.by === `u_${uid}` ? { ...h, by: null } : h)),
+    history_uids: (d.history_uids || []).filter((u) => u !== uid),
+  };
+}
+
+const ACOES = {
+  team_get: get,
+  team_member_save: memberSave,
+  team_member_remove: memberRemove,
+  team_respond: respond,
+  team_roles_save: rolesSave,
+  team_board_save: boardSave,
+  team_task_save: taskSave,
+  team_task_move: taskMove,
+  team_task_check: taskCheck,
+  team_task_delete: taskDelete,
+  team_template_apply: templateApply,
+};
+
+module.exports = { ACOES, daEquipe, dueReminders, cleanupTasks, patchOps, patchTask, TASKS };

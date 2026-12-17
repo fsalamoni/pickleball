@@ -608,6 +608,28 @@ texto), `last_notice_ms`, `reminders_on`, `updated_ms`. Apagado com o evento; a
 exclusão de conta tira a pessoa de `checkins`/`checkin_uids`. Os lembretes
 usam ids determinísticos em `notifications` (`evr_{evento}_…`).
 
+Desde 2026-12-17 (docs/65 §4, ações `team_*` de `functions/eventTeam.js`) o mesmo
+documento existe também como `event_ops/person_event_{id}` e ganha, opcionais:
+`team[]` (`id` = `u_{uid}` ou `x…` para quem não tem conta, `uid`, `name`,
+`roles[]` de `TEAM_ROLES` ou das próprias, `contact` ≤ 80 — só quem organiza
+recebe —, `status` `invited|active`, `added_ms`; até 60), `team_uids` (as
+contas da equipe), `team_roles[]` (`{ id: 'c_…', name }`, até 10) e `board`
+(`{ mode: 'board'|'list', columns: [{ id, name }] (2–8), done_col }`; ausente =
+A fazer · Fazendo · Feito). Nada antigo foi migrado: `tasks[]` segue lido como
+"Tarefas simples (de antes)".
+
+### `event_tasks/{alvo}__{id}` (2026-12-17, docs/65 §4)
+**Sem regra**: só a `eventManage` (ações `team_*`) lê e grava. Uma tarefa do
+quadro do evento: `target_key` (`club_event_{id}`/`person_event_{id}`), `kind`,
+`event_id`, `title_event`, `link`, `title` ≤ 120, `desc` ≤ 1.000, `assignees[]`
+(ids da equipe, até 5), `assignee_uids`, `due` (`AAAA-MM-DD` ou nulo),
+`priority` `low|normal|high`, `labels[]` (até 5), `checklist[]` (`{ id, text,
+done }`, até 20), `col`, `done`, `created_ms`, `updated_ms`, `history[]` (as 20
+últimas: `{ ms, by: 'u_{uid}', what, col }`) e `history_uids`. Até 300 por
+evento; uma consulta só por `target_key` e outra por `due` (a varredura da
+véspera) — igualdades, zero índice composto. Apagado com o evento; a exclusão
+de conta tira a pessoa dos responsáveis e do histórico.
+
 ### `event_planner/club_event_{id}` (2026-12-09, flag `format_planner`)
 **Sem regra**: só a função `eventManage` (ações de `functions/eventPlanner.js`)
 lê e grava (docs/61 §12.5). O planejamento do "Sugerir modalidades": `kind`,
