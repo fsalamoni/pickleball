@@ -520,7 +520,7 @@ export function categoryLabel(kind, id) {
   return c ? t(c.label) : String(id || '');
 }
 
-export const AUTO_LABELS = Object.freeze({ event_due: tk('Participação paga'), charge: tk('Cobrança paga'), referees: tk('Diária de arbitragem'), sponsor: tk('Parcela de patrocínio'), incentive: tk('Aporte da Lei de Incentivo'), dues: tk('Anuidade da confederação'), derived: tk('Automático') });
+export const AUTO_LABELS = Object.freeze({ event_due: tk('Participação paga'), charge: tk('Cobrança paga'), referees: tk('Diária de arbitragem'), sponsor: tk('Parcela de patrocínio'), incentive: tk('Aporte da Lei de Incentivo'), dues: tk('Anuidade da confederação'), partner: tk('Parcela de parceiro'), partner_planned: tk('Parcela prevista de parceiro'), derived: tk('Automático') });
 
 /** A planilha dos lançamentos (manuais, estornados marcados, e os automáticos). */
 export function ledgerCsv(rows = []) {

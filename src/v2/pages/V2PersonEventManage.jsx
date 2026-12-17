@@ -17,7 +17,7 @@
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Bell, CalendarDays, Copy, Eye, LayoutDashboard, ListChecks, Palette, Settings, ShieldCheck, Trophy, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
+import { Bell, CalendarDays, Copy, Eye, Handshake, LayoutDashboard, ListChecks, Palette, Settings, ShieldCheck, Trophy, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
 import { t, tk } from '@/core/i18n';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -46,6 +46,7 @@ const EventTasksBoard = lazy(() => import('@/v2/components/events/team/EventTask
 // A operação do dia, os administradores e duplicar (docs/65 §4.3).
 const EventCheckinPanel = lazy(() => import('@/v2/components/events/ops/EventCheckinPanel'));
 const EventNoticesPanel = lazy(() => import('@/v2/components/events/ops/EventNoticesPanel'));
+const EventPartnersPanel = lazy(() => import('@/v2/components/events/partners/EventPartnersPanel'));
 const PersonEventAdmins = lazy(() => import('@/v2/components/events/person/PersonEventAdmins'));
 const PersonEventDuplicateDialog = lazy(() => import('@/v2/components/events/person/PersonEventDuplicateDialog'));
 
@@ -61,12 +62,13 @@ const ABAS = {
   administradores: { label: tk('Administradores'), icon: ShieldCheck, dica: 'evento-gerir-administradores' },
   competicoes: { label: tk('Competições'), icon: Trophy, dica: 'evento-gerir-competicoes' },
   financeiro: { label: tk('Financeiro'), icon: Wallet, dica: 'evento-gerir-financeiro' },
+  parceiros: { label: tk('Parceiros'), icon: Handshake, dica: 'evento-gerir-parceiros' },
   pagina: { label: tk('Página'), icon: Palette, dica: 'evento-gerir-pagina' },
 };
 const SITUACAO = { going: tk('Vai'), not_going: tk('Não vai'), invited: tk('Convidado, sem resposta') };
 const MAX_CONVITE = 50;
 /** As abas que vivem atrás de `events_for_all` (o servidor confere de novo). */
-const SO_COM_FLAG = ['painel', 'presenca', 'avisos', 'equipe', 'tarefas', 'administradores'];
+const SO_COM_FLAG = ['painel', 'presenca', 'avisos', 'equipe', 'tarefas', 'administradores', 'parceiros'];
 
 const erro = (e, padrao) => toast.error(e?.message || padrao);
 
@@ -78,6 +80,7 @@ export default function V2PersonEventManage() {
   const [params, setParams] = useSearchParams();
   const financeOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
   const eventosOn = useFeatureFlag(FEATURE_FLAG.EVENTS_FOR_ALL);
+  const partnersOn = useFeatureFlag(FEATURE_FLAG.EVENT_PARTNERS);
   const q = usePersonEvent(id);
   // Competições: com a flag (para criar) ou quando o evento já tem torneio ou
   // dia de jogo — a flag barra criar, nunca esconde o que já existe.
@@ -86,7 +89,7 @@ export default function V2PersonEventManage() {
   const papel = q.data?.role || {};
   // A equipe do evento de pessoa vive atrás de `events_for_all` (o servidor confere de novo).
   const abas = papel.organizer
-    ? Object.keys(ABAS).filter((a) => (a !== 'financeiro' || financeOn) && (a !== 'competicoes' || eventosOn || temTorneio || temDia) && (!SO_COM_FLAG.includes(a) || eventosOn))
+    ? Object.keys(ABAS).filter((a) => (a !== 'financeiro' || financeOn) && (a !== 'parceiros' || partnersOn) && (a !== 'competicoes' || eventosOn || temTorneio || temDia) && (!SO_COM_FLAG.includes(a) || eventosOn))
     : staffTabs(papel.staff, eventosOn);
   const aba = abas.includes(params.get('aba')) ? params.get('aba') : abas[0];
 
@@ -152,6 +155,11 @@ export default function V2PersonEventManage() {
       {aba === 'financeiro' && (
         <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
           <EventFinancePanel alvo={{ kind: 'person_event', id: ev.id }} title={ev.title} view="staff" />
+        </Suspense>
+      )}
+      {aba === 'parceiros' && (
+        <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
+          <EventPartnersPanel alvo={{ kind: 'person_event', id: ev.id }} financeOn={financeOn} onGo={(a) => setParams({ aba: a }, { replace: true })} />
         </Suspense>
       )}
       {aba === 'pagina' && <Pagina ev={ev} />}

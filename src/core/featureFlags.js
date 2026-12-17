@@ -321,6 +321,15 @@ export const FEATURE_FLAG = Object.freeze({
   EVENTS_FOR_ALL: 'events_for_all',
 
   /**
+   * PARCEIROS E CONTRATOS DO EVENTO (docs/65 §5): patrocinadores, apoiadores,
+   * fornecedores, prestadores e locações, com parcelas que entram sozinhas
+   * nas contas do evento e contrapartidas. `event_partners` (sem regra),
+   * pela função `eventManage` (`partner*`). Desligada, a aba some e nada é
+   * apagado.
+   */
+  EVENT_PARTNERS: 'event_partners',
+
+  /**
    * ESPORTES (docs/62): a plataforma recebe outros esportes de raquete além
    * do pickleball — uma conta, um banco, o esporte como informação a mais em
    * quadra, jogo, torneio e ranking. UMA flag por esporte (decisão do dono,
@@ -851,6 +860,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.EVENTS_FOR_ALL]: {
     label: tk('Eventos — qualquer pessoa cria'),
     description: tk('Liga o menu "Eventos": qualquer pessoa cria o próprio evento (sem precisar de clube, arena ou professor), começa em rascunho e publica quando quiser. O evento tem página, "Vou" com vagas, convites, a lista de quem vai e denúncia; quem organiza diz em nome de quem organiza (você, um clube, uma arena…). Desligada, ninguém cria evento novo e o que já existe continua no ar.'),
+  },
+  [FEATURE_FLAG.EVENT_PARTNERS]: {
+    label: tk('Eventos — parceiros e contratos'),
+    description: tk('Na área "Gerir evento" (de clube ou de qualquer pessoa), a aba "Parceiros": patrocinadores, apoiadores, mídia, fornecedores, prestadores de serviço e locações, com contato, responsável, situação da conversa, parcelas e contrapartidas. Cada parcela paga entra sozinha nas contas do evento e a que falta aparece como prevista. Desligada, a aba some e nada é apagado.'),
   },
   [FEATURE_FLAG.DUPR_OFFICIAL_SYNC]: {
     label: tk('DUPR oficial (conexão da conta e rating)'),

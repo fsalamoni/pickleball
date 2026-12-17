@@ -9,7 +9,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowDown, ArrowUp, CalendarDays, EyeOff, ListChecks, Settings2, Trophy, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarDays, EyeOff, Handshake, ListChecks, Settings2, Trophy, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
 import { fmtData, t } from '@/core/i18n';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { readViewPreference, writeViewPreference } from '@/core/lib/viewPreference';
@@ -18,6 +18,7 @@ import { usePersonEventPeople } from '@/modules/events/hooks/usePersonEvents';
 import { useEventOps, useEventOpsAction } from '@/modules/events/hooks/useEventManage';
 import { useEventTeam } from '@/modules/events/hooks/useEventTeam';
 import { useEventFinance } from '@/modules/events/hooks/useEventFinance';
+import { useEventPartners } from '@/modules/events/hooks/useEventPartners';
 import { checkinSummary } from '@/modules/events/domain/ops';
 import {
   PANEL_CARD_META, nextActivity, panelCards, panelChoices, parseHidden, responseCounts, taskCounts,
@@ -25,7 +26,7 @@ import {
 import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { V2Button, V2ErrorState, V2Skeleton, V2Surface, V2Toggle } from '@/v2/ui/primitives';
 
-const ICONES = { participantes: Users, presenca: UserCheck, tarefas: ListChecks, equipe: UsersRound, financeiro: Wallet, programacao: CalendarDays, competicoes: Trophy };
+const ICONES = { participantes: Users, presenca: UserCheck, tarefas: ListChecks, equipe: UsersRound, financeiro: Wallet, parceiros: Handshake, programacao: CalendarDays, competicoes: Trophy };
 
 const hojeISO = () => {
   const d = new Date();
@@ -134,6 +135,8 @@ function Conteudo({ id, alvo, event, ops }) {
       return <Equipe alvo={alvo} tarefas={id === 'tarefas'} />;
     case 'financeiro':
       return <Financeiro alvo={alvo} />;
+    case 'parceiros':
+      return <Parceiros alvo={alvo} />;
     case 'programacao':
       return <Programacao event={event} />;
     case 'competicoes':
@@ -228,6 +231,24 @@ function Financeiro({ alvo }) {
         <Numero valor={formatBrlCents(s.received_cents || 0)} rotulo={t('recebido')} />
         <Numero valor={formatBrlCents(s.to_receive_cents || 0)} rotulo={t('a receber')} />
         {s.overdue > 0 && <Numero valor={s.overdue} rotulo={t('pagamentos atrasados')} tom="alerta" />}
+      </div>
+    </Estado>
+  );
+}
+
+function Parceiros({ alvo }) {
+  const q = useEventPartners(alvo);
+  const s = q.data?.summary || {};
+  const fechados = (s.by_status?.closed || 0) + (s.by_status?.delivered || 0) + (s.by_status?.finished || 0);
+  return (
+    <Estado q={q}>
+      <div className="grid grid-cols-2 gap-2">
+        <Numero valor={s.count || 0} rotulo={t('parceiros')} />
+        <Numero valor={fechados} rotulo={t('com acordo fechado')} />
+        {s.to_receive_cents > 0 && <Numero valor={formatBrlCents(s.to_receive_cents)} rotulo={t('a receber de parceiros')} />}
+        {s.to_pay_cents > 0 && <Numero valor={formatBrlCents(s.to_pay_cents)} rotulo={t('a pagar a parceiros')} />}
+        {s.overdue_installments > 0 && <Numero valor={s.overdue_installments} rotulo={t('parcelas atrasadas')} tom="alerta" />}
+        {s.late_counterparts > 0 && <Numero valor={s.late_counterparts} rotulo={t('contrapartidas atrasadas')} tom="alerta" />}
       </div>
     </Estado>
   );

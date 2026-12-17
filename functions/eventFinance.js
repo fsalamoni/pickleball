@@ -18,6 +18,7 @@ const B = require('./tournamentBagPolicy.js');
 const bag = require('./tournamentBag.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
+const Partners = require('./eventPartners.js');
 
 const SETTINGS = 'event_finance';
 const DUES = 'event_dues';
@@ -264,7 +265,10 @@ async function get(ctx, actor, data, { alvo, cfg, staff }) {
     ctx.db.collection(LEDGER).where('target_key', '==', alvo.key).get(),
   ]);
   const dues = P.sortDues(todos.docs.map((d) => ({ id: d.id, ...d.data() })));
-  const ledger = lanc.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const manuais = lanc.docs.map((d) => ({ id: d.id, ...d.data() }));
+  // As parcelas dos parceiros (docs/65 §5) entram sozinhas, no formato da tela (`auto`).
+  const contratos = await Partners.entradasDasContas(ctx, alvo.key);
+  const ledger = [...manuais.map(lancamentoParaTela), ...contratos];
   const tesoureiros = await Promise.all(cfg.treasurers.map(async (uid) => ({ uid, name: await nomeDe(ctx, uid) })));
   return {
     ...base,
@@ -272,7 +276,7 @@ async function get(ctx, actor, data, { alvo, cfg, staff }) {
     treasurers: tesoureiros,
     dues: dues.map((d) => paraTela(d, cfg, ctx.now)),
     summary: P.financeSummary(dues, cfg, ctx.now),
-    ledger: ledger.sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.created_at_ms || 0) - (a.created_at_ms || 0)).map(lancamentoParaTela),
+    ledger: ledger.sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.created_at_ms || 0) - (a.created_at_ms || 0)),
     accounts: P.accountsSummary(dues, ledger, cfg, ctx.now),
     split: cfg.split,
     closing: cfg.closing,
@@ -793,7 +797,9 @@ async function lerTudo(ctx, alvo) {
     ctx.db.collection(DUES).where('target_key', '==', alvo.key).get(),
     ctx.db.collection(LEDGER).where('target_key', '==', alvo.key).get(),
   ]);
-  return { dues: ds.docs.map((d) => ({ id: d.id, ...d.data() })), ledger: ls.docs.map((d) => ({ id: d.id, ...d.data() })) };
+  // O rateio e o fechamento somam as parcelas dos parceiros (docs/65 §5), a mesma conta da tela.
+  const contratos = await Partners.entradasDasContas(ctx, alvo.key);
+  return { dues: ds.docs.map((d) => ({ id: d.id, ...d.data() })), ledger: [...ls.docs.map((d) => ({ id: d.id, ...d.data() })), ...contratos] };
 }
 
 /** Grava a parte de cada um (só onde mudou) e avisa quem tem conta. Em lotes. */

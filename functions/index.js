@@ -2460,6 +2460,7 @@ const limparMural = (prefixo, param) => async (event) => {
     try {
       await require('./eventOps').cleanupOps(fedCtx(), id);
       await require('./eventTeam').cleanupTasks(fedCtx(), `club_event_${id}`);
+      await require('./eventPartners').cleanupPartners(fedCtx(), `club_event_${id}`);
     } catch (err) {
       logger.error('limpeza da operação do evento falhou', { id, err });
     }

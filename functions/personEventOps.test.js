@@ -141,7 +141,7 @@ describe('painel do evento e "Precisa de você" (docs/65 §4.4)', () => {
     expect(doc(db, `event_ops/person_event_${novo}`).panel).toEqual(['tarefas', 'participantes']);
     await chamar(db, 'dono', { action: 'panel_set', kind: PE, id, panel: null });
     expect((await chamar(db, 'dono', { action: 'ops', kind: PE, id })).panel).toBeNull();
-    expect(O.PANEL_CARDS).toEqual(['participantes', 'presenca', 'tarefas', 'equipe', 'financeiro', 'programacao', 'competicoes']);
+    expect(O.PANEL_CARDS).toEqual(['participantes', 'presenca', 'tarefas', 'equipe', 'financeiro', 'parceiros', 'programacao', 'competicoes']);
   });
 
   it('team_mine: só as minhas tarefas abertas (do prazo mais perto) e os convites de equipe sem resposta', async () => {

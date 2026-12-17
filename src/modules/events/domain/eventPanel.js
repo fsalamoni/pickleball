@@ -10,7 +10,7 @@
 import { tk } from '@/core/i18n';
 
 /** Os cartões, na ordem padrão. Gravados: nunca renomeie (cópia em `functions/eventOps.js`). */
-export const PANEL_CARDS = Object.freeze(['participantes', 'presenca', 'tarefas', 'equipe', 'financeiro', 'programacao', 'competicoes']);
+export const PANEL_CARDS = Object.freeze(['participantes', 'presenca', 'tarefas', 'equipe', 'financeiro', 'parceiros', 'programacao', 'competicoes']);
 
 /** Cada cartão vale só se a aba dele existe para quem vê. */
 export const PANEL_CARD_META = Object.freeze({
@@ -19,6 +19,7 @@ export const PANEL_CARD_META = Object.freeze({
   tarefas: { label: tk('Tarefas'), aba: 'tarefas' },
   equipe: { label: tk('Equipe'), aba: 'equipe' },
   financeiro: { label: tk('Financeiro'), aba: 'financeiro' },
+  parceiros: { label: tk('Parceiros'), aba: 'parceiros' },
   programacao: { label: tk('Programação'), aba: 'programacao' },
   competicoes: { label: tk('Competições'), aba: 'competicoes' },
 });
