@@ -71,7 +71,7 @@ import { hasCheckedIn, isActiveRegistration } from '@/modules/tournament/domain/
 import { registrationSlotsWithoutAccount } from '@/modules/tournament/domain/registrationAccounts';
 import { isTournamentRankingEligible } from '@/modules/tournament/domain/rankingEligibility';
 import { isPaymentOpen, modalityBlockReason } from '@/modules/tournament/domain/registrationWindow';
-import { t, tk, fmtLista } from '@/core/i18n';
+import { t, tk, tn, fmtLista } from '@/core/i18n';
 
 /**
  * `foco` (só a organização): a lista abre filtrada no que pede ação — é para
@@ -280,8 +280,8 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, allMo
       persistId={`insc:${modality.id}`}
       title={modality.name}
       subtitle={`${MODALITY_FORMAT_LABELS[modality.format]} · ${hasUnlimitedEntries(modality.max_entries)
-        ? t('{confirmed} confirmados · vagas abertas', { confirmed })
-        : t('{confirmed}/{max_entries} confirmados', { confirmed, max_entries: modality.max_entries })}${checkinOn && checkedInCount > 0 ? t(' · {checkedInCount} com check-in', { checkedInCount }) : ''}`}
+        ? tn(confirmed, '{n} confirmado · vagas abertas', '{n} confirmados · vagas abertas')
+        : tn(confirmed, '{n}/{max_entries} confirmado', '{n}/{max_entries} confirmados', { max_entries: modality.max_entries })}${checkinOn && checkedInCount > 0 ? t(' · {checkedInCount} com check-in', { checkedInCount }) : ''}`}
     >
       <div className="mb-3 flex flex-wrap justify-end gap-2">
         <ModalityPairsSuggest tournament={tournament} modality={modality} registrations={registrations} isAdmin={isAdmin} />

@@ -13,7 +13,7 @@ import { AvatarGroup } from '@/components/ui/user-avatar';
 import { V2Badge, V2ErrorState, V2Input, V2Skeleton } from '@/v2/ui/primitives';
 import { MODALITY_FORMAT } from '@/modules/tournament/domain/constants';
 import { modalitySeats, registrantsFor, REGISTRANTS_VISIBILITY } from '@/modules/tournament/domain/registrantsView';
-import { t, tk } from '@/core/i18n';
+import { t, tk, tn } from '@/core/i18n';
 
 const SITUACAO = {
   confirmed: { tone: 'green', label: tk('Confirmada') },
@@ -37,7 +37,7 @@ function unidade(modality, n) {
  */
 export function ModalitySeatsSummary({ seats, modality, className }) {
   const detalhe = [
-    t('{n} confirmada(s)', { n: seats.confirmed }),
+    tn(seats.confirmed, '{n} confirmada', '{n} confirmadas'),
     seats.pending > 0 && t('{n} aguardando pagamento ou confirmação', { n: seats.pending }),
     seats.waitlist > 0 && t('{n} na lista de espera', { n: seats.waitlist }),
   ].filter(Boolean).join(' · ');
@@ -45,8 +45,8 @@ export function ModalitySeatsSummary({ seats, modality, className }) {
     <div className={className} data-dica="modalidade-vagas">
       <p className="text-sm font-semibold text-ink">
         {seats.unlimited
-          ? t('{n} {unidade} inscrita(s) · sem limite de vagas', { n: seats.occupied, unidade: unidade(modality, seats.occupied) })
-          : t('{ocupadas} de {max} vagas ocupadas · {livres} livre(s)', { ocupadas: seats.occupied, max: seats.max, livres: seats.free })}
+          ? t('Inscritos: {n} {unidade} · sem limite de vagas', { n: seats.occupied, unidade: unidade(modality, seats.occupied) })
+          : tn(seats.free, '{ocupadas} de {max} vagas ocupadas · {n} livre', '{ocupadas} de {max} vagas ocupadas · {n} livres', { ocupadas: seats.occupied, max: seats.max })}
       </p>
       <p className="mt-0.5 text-xs text-gray-500">{detalhe}</p>
     </div>
@@ -88,8 +88,8 @@ export default function ModalityRegistrants({ tournament, modality, query, visib
     })
     : hidden > 0
       ? (showsNames
-        ? t('Mais {n} inscrição(ões) aguardando pagamento ou na lista de espera.', { n: hidden })
-        : t('A organização mostra só os números: {n} inscrição(ões) sem os nomes.', { n: hidden }))
+        ? tn(hidden, 'Mais {n} inscrição aguardando pagamento ou na lista de espera.', 'Mais {n} inscrições aguardando pagamento ou na lista de espera.')
+        : tn(hidden, 'A organização mostra só os números: {n} inscrição sem os nomes.', 'A organização mostra só os números: {n} inscrições sem os nomes.'))
       : null;
 
   return (

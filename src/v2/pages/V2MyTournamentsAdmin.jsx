@@ -13,11 +13,14 @@ import { TOURNAMENT_STATUS_LABELS } from '@/modules/tournament/domain/constants'
 
 import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Skeleton, V2Surface, V2Page, PAGE_TITLE } from '@/v2/ui/primitives';
 import { t, fmtData } from '@/core/i18n';
+import { instanteDoDiaEmMs } from '@/core/domain/instant';
 
 function whenText(tt) {
   const raw = tt?.starts_at || tt?.start_date || tt?.created_at;
-  const d = raw?.toDate ? raw.toDate() : (raw ? new Date(raw) : null);
-  if (!d || Number.isNaN(d.getTime())) return null;
+  // 'AAAA-MM-DD' é o dia LOCAL: new Date() o leria em Greenwich (véspera no Brasil).
+  const ms = raw ? instanteDoDiaEmMs(raw) : NaN;
+  const d = Number.isFinite(ms) ? new Date(ms) : null;
+  if (!d) return null;
   return fmtData(d, { day: '2-digit', month: 'short', year: 'numeric' });
 }
 

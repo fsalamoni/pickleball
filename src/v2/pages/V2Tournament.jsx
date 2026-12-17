@@ -227,7 +227,7 @@ export default function V2Tournament() {
       <CompetitionHero
         icon={Trophy}
         title={tournament.name}
-        description={capa.summary || t('Acompanhe modalidades, jogos, ranking e operação do evento.')}
+        description={capa.summary || t('Acompanhe as modalidades, os jogos e o ranking do torneio.')}
         moreTo={capa.more ? `/torneios/${tournament.id}/visao-geral#torneio-sobre` : undefined}
         chips={(
           <>

@@ -19,7 +19,7 @@ import { planMinimum } from '@/modules/tournament/domain/modalityMinimum';
 import { useRelogio } from '@/core/lib/useRelogio';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
-import { t, fmtData, fmtMoeda } from '@/core/i18n';
+import { t, tn, fmtData, fmtMoeda } from '@/core/i18n';
 
 const ALERT_TONES = {
   amber: 'border-amber-200 bg-amber-50 text-amber-900',
@@ -28,7 +28,9 @@ const ALERT_TONES = {
 };
 
 const reais = (cents) => fmtMoeda((cents || 0) / 100);
-const quando = (ms) => fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const quando = (ms, soDia = false) => fmtData(new Date(ms), soDia
+  ? { day: '2-digit', month: 'short' }
+  : { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Um número do Painel; com `onClick`, leva à aba que o explica. */
 // `pronto`: a leitura chegou. Sem ela o número é "—", nunca um zero que parece resposta.
@@ -76,7 +78,7 @@ function Timeline({ timeline }) {
           <li key={s.id} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${tom}`} aria-current={s.state === 'current' ? 'step' : undefined}>
             <Icone className="h-3.5 w-3.5 shrink-0" />
             {t(s.label)}
-            {s.at && <span className="font-medium opacity-75">· {quando(s.at)}</span>}
+            {s.at && <span className="font-medium opacity-75">· {quando(s.at, s.dayOnly)}</span>}
           </li>
         );
       })}
@@ -269,7 +271,7 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
             {needs.map((a) => (
               <li key={a.id} className={`flex flex-wrap items-center gap-2 rounded-2xl border p-3 text-sm ${ALERT_TONES[a.severity] || ALERT_TONES.amber}`}>
                 <AlertTriangle className="h-4 w-4 shrink-0" />
-                <span className="min-w-0 flex-1">{a.vars ? t(a.text, a.vars) : t(a.text)}</span>
+                <span className="min-w-0 flex-1">{a.vars ? t(a.one && a.vars.n === 1 ? a.one : a.text, a.vars) : t(a.text)}</span>
                 {onNavigate && a.secao && (a.secao !== 'financeiro' || bagOn) && (
                   <V2Button size="sm" variant="ghost" onClick={ir(a.secao, a.foco)}>
                     {t('Resolver')} <ArrowRight className="h-4 w-4" />
@@ -316,7 +318,7 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
       {!embedded && <OrgToolsHint tournament={tournament} flagOn={orgFlag} platformAdmin={isPlatformAdmin} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-        <OpsTile icon={Users} label={t('Inscrições')} pronto={regQ.isSuccess} value={ops.registrations.total} hint={t('{cancelled} cancelada(s)', { cancelled: ops.registrations.cancelled })} onClick={onNavigate && ir('inscricoes')} />
+        <OpsTile icon={Users} label={t('Inscrições')} pronto={regQ.isSuccess} value={ops.registrations.total} hint={tn(ops.registrations.cancelled, '{n} cancelada', '{n} canceladas')} onClick={onNavigate && ir('inscricoes')} />
         <OpsTile
           icon={CheckCircle2}
           label={t('Confirmadas')}
@@ -375,7 +377,7 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
               </dl>
               {money.missingToCover > 0 && (
                 <p className="mt-3 text-sm font-medium text-amber-800">
-                  {t('Faltam cerca de {n} inscrição(ões) no valor médio para cobrir as despesas.', { n: money.missingToCover })}
+                  {tn(money.missingToCover, 'Falta cerca de {n} inscrição no valor médio para cobrir as despesas.', 'Faltam cerca de {n} inscrições no valor médio para cobrir as despesas.')}
                 </p>
               )}
               {porModalidade?.rows.length > 0 && <ModalityResults res={porModalidade} />}
@@ -403,7 +405,7 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-ink">{entry.name}</span>
                   <span className="text-xs font-medium text-gray-500">
-                    {t('{confirmed} confirmada(s)', { confirmed: entry.registrations.confirmed })}
+                    {tn(entry.registrations.confirmed, '{n} confirmada', '{n} confirmadas')}
                     {entry.registrations.pendingPayment > 0 ? t('· {pendingPayment} aguardando pgto.', { pendingPayment: entry.registrations.pendingPayment }) : ''}
                     {entry.registrations.waitlist > 0 ? t('· {waitlist} em espera', { waitlist: entry.registrations.waitlist }) : ''}
                   </span>
