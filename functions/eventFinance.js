@@ -80,7 +80,7 @@ async function lerAjustes(ctx, alvo) {
   const cfg = !s.exists
     ? {
       enabled: false, categories: [], extras: [], treasurers: [], transparency: 'staff', pay_by_ms: null, pix_key: '', receiver_name: '', city: '', instructions: '',
-      pay_link_url: '', pay_link_label: '', closing: null, closing_history: [], split: null,
+      pay_link_url: '', pay_link_label: '', pix_qr_url: '', closing: null, closing_history: [], split: null,
     }
     : (() => {
       const raw = s.data();
@@ -252,7 +252,7 @@ async function get(ctx, actor, data, { alvo, cfg, staff }) {
   const publico = {
     enabled: cfg.enabled, pix_key: cfg.pix_key, receiver_name: cfg.receiver_name || texto(alvo.title, 25), city: cfg.city,
     instructions: cfg.instructions, categories: cfg.categories, extras: cfg.extras, pay_by_ms: cfg.pay_by_ms, transparency: cfg.transparency,
-    pay_link_url: cfg.pay_link_url || '', pay_link_label: cfg.pay_link_label || '',
+    pay_link_url: cfg.pay_link_url || '', pay_link_label: cfg.pay_link_label || '', pix_qr_url: cfg.pix_qr_url || '',
     ...(alvo.kind === 'tournament' ? { pricing: cfg.pricing } : {}),
   };
   if (!staff) {

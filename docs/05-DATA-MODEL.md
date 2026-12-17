@@ -580,7 +580,8 @@ sacola de inscrições, com a chave `tournament_{id}`. `event_finance` ganha
 `pricing` (`mode` modality|count, `tiers[]` em centavos, `modality_kinds`
 {modalidade: count|own|free}, `max_per_athlete`, `refund` refund|credit,
 `no_refund_after_ms`) e, em todo alvo, `pay_link_url`/`pay_link_label` (link de
-pagamento, só `https://`). A sacola é `event_dues/tournament_{id}__{uid|e…|r…}`:
+pagamento, só `https://`) e `pix_qr_url` (imagem do QR Pix enviada pela
+organização, só da pasta `uploads/{uid}/pix-qr/` do Storage). A sacola é `event_dues/tournament_{id}__{uid|e…|r…}`:
 uma linha por inscrição (`cat` = id da inscrição, `tier`, `modality_id`,
 `with`, `outside`), `slot_refs` (`inscrição:lado`), `merged_into`, e
 `payments[].kind` payment|refund (a devolução desconta do recebido; o status
