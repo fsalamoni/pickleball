@@ -52,6 +52,11 @@
 > `tournament_registrations/{rid}/private/answers` (`services/registrationAnswersService.js`,
 > gravadas por `createRegistration` contra as perguntas do banco), resumo e
 > colunas na planilha (`buildRegistrationsCsv({ questions, answers })`). docs/26 §22.5.
+>
+> **Gerar modalidades** (mesma flag): `domain/modalityGenerator.js` monta as
+> combinações das listas (formato × gênero × faixa × nível, sem simples misto,
+> nome repetido desmarcado) e `GenerateModalitiesDialog` cria pelo
+> `createModality` de sempre, uma por vez. docs/26 §22.6.
 
 
 > **Pilar principal da plataforma.** Torneios de ponta a ponta: criação,

@@ -1072,3 +1072,29 @@ Não faz (ainda): a inscrição por **equipes** não tem as perguntas, e o atlet
 não edita as respostas depois de enviar (quem organiza vê o que foi enviado).
 Duplicar o torneio copia as perguntas, nunca as respostas. Zero regra, índice
 ou coleção novos.
+
+### 22.6 Gerar modalidades a partir das listas
+
+Com a flag ligada, a aba Modalidades ganha **Gerar modalidades** (só quem
+organiza, e só com a lista de modalidades carregada — sem ela a prévia diria
+que nenhuma existe). O diálogo (`GenerateModalitiesDialog`, carregado sob
+demanda) mostra as listas do torneio como caixas de marcar — formato (sem
+equipes, que seguem uma a uma em "Nova modalidade"), gênero, faixa etária e
+nível do esporte escolhido — com o primeiro item de cada uma já marcado, mais
+vagas e valor da inscrição comuns a todas (opcionais).
+
+A prévia é a conta pura `generateModalities` (`domain/modalityGenerator.js`):
+uma linha por combinação, com o nome montado das partes ("Duplas Masculino
+50+ 3.5"; a faixa "Open" não entra no nome) e editável, e uma caixa para
+desmarcar. Simples misto não existe e fica de fora (a prévia diz quantas);
+nome igual ao de uma modalidade que já existe, ou repetido no lote (sem
+diferença de maiúscula e espaço), aparece "já existe" e nasce desmarcado; acima
+de 60 combinações a prévia corta e avisa. Os campos de idade e de
+nível saem de `ageChoiceFields`/`levelChoiceFields` — os mesmos de "Nova
+modalidade", então a faixa própria e a categoria própria valem igual.
+
+**Criar** chama o mesmo `createModality` de "Nova modalidade", uma por vez,
+com a fase padrão do formato (`defaultPhase`) e o esporte escolhido; o botão
+diz "Criando X de N". Se uma falhar, para ali e diz quantas já foram criadas
+(as criadas ficam; nada é desfeito). Depois cada modalidade se edita como
+qualquer outra. Zero regra, índice ou campo novos.

@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2, BookOpen, CalendarClock, Layers, Settings2, Sparkles, Ticket } from 'lucide-react';
+import { Pencil, Plus, Trash2, BookOpen, CalendarClock, Layers, Settings2, Sparkles, Ticket, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
@@ -59,6 +59,8 @@ import { SportBadges, SportPicker } from '@/v2/components/sports/SportChips';
 import { CompetitionTextField, MODALITY_NOTES_MAX } from '@/v2/components/competition/CompetitionText';
 
 const TournamentPlannerDialog = lazy(() => import('@/v2/components/planner/TournamentPlannerDialog'));
+// "Gerar modalidades" a partir das listas do torneio (docs/26 §22.6).
+const GenerateModalitiesDialog = lazy(() => import('@/v2/components/tournament/lists/GenerateModalitiesDialog'));
 
 const PREVIEW_PLAYER_COUNT = 8;
 
@@ -160,7 +162,10 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   const [editingModality, setEditingModality] = useState(null);
   const [form, setForm] = useState(emptyForm);
   // As listas do torneio (aba Listas, docs/26 §22.4): o que os seletores oferecem.
-  const { lists } = useTournamentLists(tournament);
+  const { lists, on: listasOn } = useTournamentLists(tournament);
+  const [gerar, setGerar] = useState(false);
+  // Sem a lista de modalidades na mão não se gera nada: a prévia diria que nenhuma existe.
+  const podeGerar = listasOn && isAdmin && !isLoading && !falhouModalidades;
   const formNovo = () => {
     const f = { ...emptyForm };
     const idade = lists.age[0];
@@ -637,10 +642,20 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
                 <Sparkles className="h-4 w-4" aria-hidden="true" /> {t('Sugerir modalidades')}
               </V2Button>
             )}
+            {podeGerar && (
+              <V2Button type="button" size="sm" variant="secondary" onClick={() => setGerar(true)} data-dica="torneio-gerar-modalidades">
+                <Wand2 className="h-4 w-4" aria-hidden="true" /> {t('Gerar modalidades')}
+              </V2Button>
+            )}
             <V2Button type="button" size="sm" onClick={openCreate}><Plus className="h-4 w-4" /> {t('Nova modalidade')}</V2Button>
           </div>
         )}
       </div>
+      {podeGerar && gerar && (
+        <Suspense fallback={null}>
+          <GenerateModalitiesDialog tournament={tournament} lists={lists} modalities={modalities} open={gerar} onOpenChange={setGerar} />
+        </Suspense>
+      )}
       {podeSugerir && planner && (
         <Suspense fallback={null}>
           <TournamentPlannerDialog tournament={tournament} open={planner} onOpenChange={setPlanner} />
