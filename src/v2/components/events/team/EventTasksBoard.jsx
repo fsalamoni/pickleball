@@ -230,7 +230,7 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
       )}
 
       <Suspense fallback={null}>
-        {aberta !== null && <TaskDialog d={d} acao={acao} tarefa={aberta === 'nova' ? null : aberta} onClose={() => setAberta(null)} />}
+        {aberta !== null && <TaskDialog d={d} acao={acao} alvo={alvo} tarefa={aberta === 'nova' ? null : aberta} onClose={() => setAberta(null)} />}
         {config && <BoardSettingsDialog board={d.board} acao={acao} onClose={() => setConfig(false)} />}
         {modelos && <TaskTemplatesDialog d={d} acao={acao} onClose={() => setModelos(false)} />}
       </Suspense>

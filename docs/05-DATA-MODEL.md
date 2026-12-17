@@ -545,7 +545,8 @@ própria pessoa grava `null`, docs/59 §5.2).
 **Sem regra**: só a função `eventFinance` lê e grava (docs/59 §6).
 `event_finance`: `enabled`, `pix_key`, `receiver_name`, `city`, `instructions`,
 `categories[]` (`id`, `name`, `price_cents`, `kind` adult|child, `plays`),
-`extras[]` (`id`, `name`, `price_cents`, `options[]`), `pay_by_ms`,
+`extras[]` (`id`, `name`, `price_cents`, `options[]`, `partner_id?` — o parceiro do evento que
+fornece o item, só rótulo para quem organiza, docs/65 §8.7), `pay_by_ms`,
 `treasurers[]` (uids), `transparency` (staff|participants), `target_kind`,
 `target_id`, `updated_ms`, `updated_by`; das contas (docs/59 §7): `split`
 (`weights`, `include_planned`, `base_cents`, `units`, `applied_ms`,

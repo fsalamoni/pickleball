@@ -12,6 +12,7 @@ const mutate = vi.fn();
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/core/lib/FirebaseAuthContext', () => ({ useAuth: () => ({ user: { uid: 'org' } }) }));
+vi.mock('@/core/lib/FeatureFlagsContext', () => ({ useFeatureFlag: (k) => (estado.flags || []).includes(k) }));
 vi.mock('@/modules/events/hooks/useEventTeam', () => ({
   useEventTeam: () => ({
     isLoading: false, isError: false,
@@ -37,6 +38,7 @@ let container, root;
 beforeEach(() => {
   estado.modelosErro = false;
   estado.quem = {};
+  estado.flags = [];
   mutate.mockClear();
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
 });
@@ -80,6 +82,25 @@ describe('quadro de tarefas', () => {
     estado.quem = { ...estado.quem, my_grants: ['tasks'] };
     await montar();
     expect(botao('Nova tarefa')).toBeTruthy();
+  });
+
+  it('tarefa com valor: "Lançar nas contas" só com o financeiro ligado e para quem lança nas contas (docs/65 §8.7)', async () => {
+    const abrirBolas = async () => {
+      await montar();
+      await act(async () => { botao('Bolas').click(); });
+      await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeTruthy());
+    };
+    await abrirBolas();
+    expect(botao('Lançar nas contas')).toBeFalsy();
+    estado.flags = ['event_finance'];
+    await abrirBolas();
+    expect(botao('Lançar nas contas')).toBeTruthy();
+    estado.quem = { org: false, me: 'u_bia', my_grants: [], team: [{ id: 'u_bia', uid: 'bia', name: 'Bia', roles: ['referee'], status: 'active', modalities: [] }] };
+    await abrirBolas();
+    expect(botao('Lançar nas contas')).toBeFalsy();
+    estado.quem = { ...estado.quem, my_grants: ['finance'] };
+    await abrirBolas();
+    expect(botao('Lançar nas contas')).toBeTruthy();
   });
 
   it('modelos que não carregaram: a falha é dita, nunca "nenhum modelo"', async () => {

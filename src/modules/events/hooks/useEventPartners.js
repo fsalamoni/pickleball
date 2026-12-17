@@ -17,6 +17,18 @@ export function useEventPartners(alvo, { enabled = true } = {}) {
   });
 }
 
+/**
+ * Os parceiros que podem FORNECER um item extra (docs/65 §8.7): só no evento
+ * (de clube ou de pessoa), com a flag `event_partners`; só quem organiza lê a
+ * lista, então quem não pode recebe vazio, sem erro na tela. → `{ lista, nomes }`.
+ */
+export function useEventSuppliers(alvo, on) {
+  const evento = alvo?.kind === 'club_event' || alvo?.kind === 'person_event';
+  const q = useEventPartners(alvo, { enabled: Boolean(on && evento) });
+  const lista = (q.data?.partners || []).filter((p) => p.status !== 'declined');
+  return { lista, nomes: Object.fromEntries(lista.map((p) => [p.id, p.name])) };
+}
+
 /** Uma ação (`partner_save`, `partner_pay`, …); as contas do evento recarregam junto (a parcela paga entra lá). */
 export function useEventPartnersAction(alvo) {
   const qc = useQueryClient();

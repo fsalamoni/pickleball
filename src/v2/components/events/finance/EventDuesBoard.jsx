@@ -10,6 +10,9 @@ import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Download, Paperclip, Plus, Search } from 'lucide-react';
 import { useEventFinanceAction } from '@/modules/events/hooks/useEventFinance';
+import { useEventSuppliers } from '@/modules/events/hooks/useEventPartners';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
 import { DUE_STATUS, DUE_STATUS_TONES, PAY_METHODS, PAY_METHOD_LABELS, dueStatusLabel, duesCsv, newFinanceId, peoplePayload } from '@/modules/events/domain/finance';
 import { parseBrlCents } from '@/modules/federations/domain/charges';
 import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
@@ -33,10 +36,14 @@ function pedirMotivo(pergunta) {
   return m == null ? null : m.trim();
 }
 
-function Resumo({ summary, settings, torneio }) {
+function Resumo({ summary, settings, torneio, fornecedores = {} }) {
   const s = summary || {};
   const cats = (settings.categories || []).filter((c) => s.categories?.[c.id]);
-  const exts = (settings.extras || []).flatMap((x) => (x.options.length ? x.options : ['']).map((op) => ({ k: `${x.id}|${op}`, nome: op ? `${x.name} ${op}` : x.name }))).filter((x) => s.extras?.[x.k]);
+  // A contagem de cada item, com quem fornece (a lista de tamanhos para a gráfica — docs/65 §8.7).
+  const exts = (settings.extras || []).flatMap((x) => (x.options.length ? x.options : ['']).map((op) => ({
+    k: `${x.id}|${op}`,
+    nome: `${op ? `${x.name} ${op}` : x.name}${fornecedores[x.partner_id] ? ` · ${fornecedores[x.partner_id]}` : ''}`,
+  }))).filter((x) => s.extras?.[x.k]);
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-4">
@@ -288,6 +295,7 @@ export default function EventDuesBoard({ alvo, settings, dues = [], summary, tit
   const [filtro, setFiltro] = useState('todos');
   const [novo, setNovo] = useState(false);
   const torneio = alvo.kind === 'tournament';
+  const fornecedores = useEventSuppliers(alvo, useFeatureFlag(FEATURE_FLAG.EVENT_PARTNERS)).nomes;
   const lista = useMemo(() => dues.filter((d) => {
     if (busca && ![d.payer_name, ...(d.people || []).map((x) => x.name)].some((n) => normaliza(n).includes(normaliza(busca)))) return false;
     if (filtro === 'pendentes') return d.balance_cents > 0 && ![DUE_STATUS.WAIVED, DUE_STATUS.CANCELLED].includes(d.status);
@@ -299,7 +307,7 @@ export default function EventDuesBoard({ alvo, settings, dues = [], summary, tit
 
   return (
     <div className="space-y-5" data-dica="evento-financeiro-caixa">
-      <Resumo summary={summary} settings={settings} torneio={torneio} />
+      <Resumo summary={summary} settings={settings} torneio={torneio} fornecedores={fornecedores} />
       <V2Surface variant="compacto" className="space-y-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <V2SearchInput icon={Search} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={t('Buscar pelo nome')} aria-label={t('Buscar pelo nome')} wrapperClassName="min-w-[12rem] flex-1" />
