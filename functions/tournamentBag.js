@@ -13,7 +13,8 @@
  * conta, os pagamentos da participação antiga passam para a da conta.
  *
  * E acerta a SITUAÇÃO das inscrições: coberta pelo que foi pago ⇒ confirmada;
- * acabou de entrar sem estar paga ⇒ aguardando pagamento (`nextRegStatus`).
+ * acabou de entrar sem estar paga ⇒ aguardando pagamento; coberta só pelo
+ * comprovante a verificar ⇒ confirmada provisória, `bag_provisional` (`nextRegPatch`).
  */
 const crypto = require('crypto');
 const B = require('./tournamentBagPolicy.js');
@@ -163,13 +164,15 @@ async function sincronizar(ctx, tid, { entering = [], dryRun = false, raw: rawTe
   const fusoes = [];
   atuais.forEach((d) => {
     if (novos.has(d.id) || d.merged_into) return;
-    const pago = (d.payments || []).length;
+    const pago = (d.payments || []).length + (d.proofs || []).length;
     const destino = pago ? (d.slot_refs || []).map((s) => lugarDono.get(s)).find(Boolean) : null;
     if (destino) {
       const alvo = novos.get(destino);
       alvo.payments = [...(alvo.payments || []), ...d.payments];
+      // Os comprovantes (docs/64 §8) acompanham o pagamento.
+      if ((d.proofs || []).length) alvo.proofs = [...(alvo.proofs || []), ...d.proofs];
       if (!alvo.declared_ms && d.declared_ms) Object.assign(alvo, { declared_ms: d.declared_ms, declared_note: d.declared_note || '' });
-      novos.set(d.id, { ...d, lines: [], payments: [], merged_into: destino, cancelled: true, cancelled_reason: 'Unificada com a conta do atleta' });
+      novos.set(d.id, { ...d, lines: [], payments: [], proofs: [], merged_into: destino, cancelled: true, cancelled_reason: 'Unificada com a conta do atleta' });
       fusoes.push({ de: d.id, para: destino });
     } else {
       novos.set(d.id, { ...d, lines: [], slot_refs: [] });
@@ -186,17 +189,20 @@ async function sincronizar(ctx, tid, { entering = [], dryRun = false, raw: rawTe
     return { changes };
   }
 
-  // A cobertura de cada inscrição: TODOS os lugares dela cobertos pelo que cada um pagou.
+  // A cobertura de cada inscrição: TODOS os lugares dela cobertos pelo que cada um pagou —
+  // e a provisória, contando também os comprovantes a verificar (docs/64 §8).
   const coberta = new Map();
+  const provisoria = new Map();
+  const somar = (mapa, d, ok) => (d.lines || []).forEach((l) => mapa.set(l.cat, (mapa.has(l.cat) ? mapa.get(l.cat) : true) && ok.has(l.cat)));
   novos.forEach((d) => {
-    const ok = B.coveredRegs(d, P.paidCents(d));
-    (d.lines || []).forEach((l) => coberta.set(l.cat, (coberta.has(l.cat) ? coberta.get(l.cat) : true) && ok.has(l.cat)));
+    somar(coberta, d, B.coveredRegs(d, P.paidCents(d)));
+    somar(provisoria, d, B.coveredRegs(d, P.paidCents(d) + P.pendingProofCents(d)));
   });
 
   const escritas = [];
   novos.forEach((d) => {
     const atual = atuais.get(d.id);
-    const campos = ['lines', 'payer_uid', 'payer_name', 'slot_refs', 'payments', 'merged_into', 'cancelled'];
+    const campos = ['lines', 'payer_uid', 'payer_name', 'slot_refs', 'payments', 'proofs', 'merged_into', 'cancelled'];
     if (atual && campos.every((k) => mesmo(atual[k] || null, d[k] || null))) return;
     const { id, ...resto } = d;
     escritas.push({ ref: ctx.db.collection(DUES).doc(id), data: { ...resto, status: P.dueStatus(resto), amount_cents: P.dueAmount(resto), paid_cents: P.paidCents(resto), updated_ms: ctx.now } });
@@ -207,9 +213,12 @@ async function sincronizar(ctx, tid, { entering = [], dryRun = false, raw: rawTe
       mudancas.push({ r, patch: { status: 'cancelled', bag_over_max: true, updated_at: ctx.Timestamp.fromMillis(ctx.now) } });
       return;
     }
-    const prox = B.nextRegStatus(r, coberta.get(r.id) === true, entram.has(r.id));
+    const cob = coberta.get(r.id) === true;
+    const prox = B.nextRegPatch(r, { covered: cob, provisional: provisoria.get(r.id) === true, entering: entram.has(r.id) });
     if (!prox) return;
-    mudancas.push({ r, patch: { status: prox, ...(prox === 'confirmed' ? { bag_paid_ms: ctx.now } : {}), updated_at: ctx.Timestamp.fromMillis(ctx.now) } });
+    // O dinheiro registrado confirma (ou tira o selo da provisória): a data fica.
+    const pago = cob && (prox.status === 'confirmed' || r.bag_provisional === true);
+    mudancas.push({ r, patch: { ...prox, ...(pago ? { bag_paid_ms: ctx.now } : {}), updated_at: ctx.Timestamp.fromMillis(ctx.now) } });
   });
 
   const nomeDoTorneio = recusadas.length

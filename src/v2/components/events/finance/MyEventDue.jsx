@@ -6,19 +6,21 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { CheckCircle2, Clock, ExternalLink } from 'lucide-react';
+import { CheckCircle2, Clock, ExternalLink, Plus, X } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useEventFinanceAction } from '@/modules/events/hooks/useEventFinance';
 import { uploadProof } from '@/modules/events/services/eventFinanceService';
 import {
-  DUE_STATUS, DUE_STATUS_TONES, DUE_STATUS_LABELS, PAY_METHOD_LABELS, duePixPayload, dueStatusLabel, newFinanceId, peoplePayload, suggestPeople, suggestSelection,
+  DUE_STATUS, DUE_STATUS_TONES, PROOFS_MAX, DUE_STATUS_LABELS, PAY_METHOD_LABELS, duePixPayload, dueStatusLabel, newFinanceId, peoplePayload, suggestPeople, suggestSelection,
 } from '@/modules/events/domain/finance';
 import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
-import { V2Badge, V2Button, V2Surface, V2Textarea } from '@/v2/ui/primitives';
+import { V2Badge, V2Button, V2Field, V2Input, V2Surface, V2Textarea } from '@/v2/ui/primitives';
+import { parseBrlCents } from '@/modules/federations/domain/charges';
 import { ChargeProofField } from '@/v2/components/federations/ChargeProof';
 import { t, fmtData } from '@/core/i18n';
 import DueSelection, { selectionPayload, selectionState, selectionTotal } from './DueSelection';
 import { abrirComprovanteDoEvento } from './dueProof';
+import DueProofs from './DueProofs';
 import DuePeople, { peopleLine } from './DuePeople';
 import BagLines from '@/v2/components/tournament/bag/BagLines';
 import { coveredRegs } from '@/modules/tournament/domain/bag';
@@ -26,7 +28,9 @@ import PixPayBox from './PixPayBox';
 import { safeHttpUrl } from '@/core/domain/externalUrl';
 
 const extrasCents = (xs) => (xs || []).reduce((s, x) => s + (Number(x.qty) || 0) * (Number(x.price_cents) || 0), 0);
-const dataHora = (ms) => (ms ? fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+const reais = (c) => (c > 0 ? (c / 100).toFixed(2).replace('.', ',') : '');
+const novaLinha = (c = 0) => ({ key: newFinanceId('cp'), file: null, valor: reais(c) });
+const dataHora =(ms) => (ms ? fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
 export default function MyEventDue({ alvo, settings, my, party, self = null, title, coveredBy = null, contasFechadas = false }) {
   const { user } = useAuth();
@@ -43,7 +47,8 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
   const [escolha, setEscolha] = useState(inicial);
   const [editando, setEditando] = useState(!my && !torneio);
   const [nota, setNota] = useState('');
-  const [arquivo, setArquivo] = useState(null);
+  // Um ou mais comprovantes, cada um com o valor pago (docs/64 §8).
+  const [linhas, setLinhas] = useState(() => [novaLinha()]);
   const [enviando, setEnviando] = useState(false);
   useEffect(() => { setEscolha(inicial); }, [inicial]);
   const eu = useMemo(() => (user?.uid ? { ...JSON.parse(minha), uid: user.uid, name: t('Você') } : null), [user?.uid, minha]);
@@ -67,7 +72,18 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
   const temEscolha = torneio || selectionPayload(escolha).lines.length > 0;
   const temExtras = (settings.extras || []).length > 0;
   const fechada = my && (my.status === DUE_STATUS.WAIVED || my.status === DUE_STATUS.CANCELLED);
-  const podeInformar = my && [DUE_STATUS.OPEN, DUE_STATUS.PARTIAL].includes(my.status) && my.balance_cents > 0;
+  // O que falta pagar e ainda não tem comprovante a verificar (docs/64 §8).
+  const semComprovante = my ? Math.max(0, (my.balance_cents || 0) - (my.proof_pending_cents || 0)) : 0;
+  const obrigatorio = settings.proof_mode === 'required';
+  const podeInformar = my && [DUE_STATUS.OPEN, DUE_STATUS.PARTIAL, DUE_STATUS.DECLARED].includes(my.status) && semComprovante > 0
+    && (my.proofs || []).length < PROOFS_MAX;
+  const vagas = my ? PROOFS_MAX - (my.proofs || []).length : 0;
+  const mudarLinha = (key, patch) => setLinhas((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const escolherArquivo = (key, file) => setLinhas((ls) => {
+    // O primeiro arquivo já sugere o valor que falta; a pessoa corrige se pagou em partes.
+    const resto = semComprovante - ls.reduce((s, l) => s + (l.key !== key && parseBrlCents(l.valor) > 0 ? parseBrlCents(l.valor) : 0), 0);
+    return ls.map((l) => (l.key === key ? { ...l, file, valor: l.valor || (file ? reais(resto) : '') } : l));
+  });
 
   async function salvarEscolha() {
     try {
@@ -80,13 +96,22 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
 
   async function informar(e) {
     e.preventDefault();
+    const comArquivo = linhas.filter((l) => l.file);
+    if (obrigatorio && !comArquivo.length) { toast.error(t('A organização pede o comprovante do pagamento. Anexe o arquivo.')); return; }
+    if (comArquivo.some((l) => !(parseBrlCents(l.valor) > 0))) { toast.error(t('Diga o valor de cada comprovante.')); return; }
     setEnviando(true);
     try {
-      const proof = arquivo ? await uploadProof(user?.uid, arquivo) : undefined;
-      await acao.mutateAsync({ action: 'declare', note: nota, proof });
-      setArquivo(null);
+      const proofs = [];
+      for (const l of comArquivo) {
+        const up = await uploadProof(user?.uid, l.file);
+        proofs.push({ ...up, amount_cents: parseBrlCents(l.valor) });
+      }
+      await acao.mutateAsync({ action: 'declare', note: nota, proofs });
+      setLinhas([novaLinha()]);
       setNota('');
-      toast.success(t('Pagamento informado. A organização confere e confirma.'));
+      toast.success(proofs.length
+        ? (torneio ? t('Comprovante enviado. Sua inscrição fica confirmada enquanto a organização confere.') : t('Comprovante enviado. A organização confere e confirma.'))
+        : t('Pagamento informado. A organização confere e confirma.'));
     } catch (er) { toast.error(er.message); } finally { setEnviando(false); }
   }
 
@@ -216,12 +241,36 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
       {my?.status === DUE_STATUS.DECLARED && (
         <p className="flex items-center gap-2 text-sm text-blue-700"><Clock className="h-4 w-4" aria-hidden="true" />{t('Você informou o pagamento em {data}. Falta a organização confirmar.', { data: dataHora(my.declared_ms) })}</p>
       )}
+      {torneio && my?.proof_pending_cents > 0 && (
+        <p className="text-sm text-blue-700">{t('Comprovante a verificar: {valor}. Sua inscrição já vale; a organização confere e registra o pagamento.', { valor: formatBrlCents(my.proof_pending_cents) })}</p>
+      )}
       {my?.has_proof && <V2Button type="button" size="sm" variant="ghost" onClick={() => abrirComprovanteDoEvento(alvo, my).catch((e) => toast.error(e.message))}>{t('Ver meu comprovante')}</V2Button>}
+      {my && <DueProofs alvo={alvo} due={my} mode="owner" />}
 
       {podeInformar && !editando && (
-        <form className="space-y-2" onSubmit={informar}>
+        <form className="space-y-3" onSubmit={informar} aria-labelledby={`ja-paguei-${alvo.id}`}>
+          <h3 id={`ja-paguei-${alvo.id}`} className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Já pagou? Envie o comprovante')}</h3>
+          {obrigatorio && <p className="text-xs text-gray-600">{t('A organização pede o comprovante de cada pagamento.')}</p>}
+          {linhas.map((l, i) => (
+            <div key={l.key} className="grid gap-2 rounded-2xl bg-paper p-3 sm:grid-cols-[1fr_9rem_auto] sm:items-end">
+              <ChargeProofField
+                file={l.file}
+                onChange={(f) => escolherArquivo(l.key, f)}
+                id={`comprovante-${alvo.id}-${l.key}`}
+                label={linhas.length > 1 ? t('Comprovante {n}', { n: i + 1 }) : obrigatorio ? t('Comprovante (obrigatório)') : t('Comprovante (opcional)')}
+              />
+              <V2Field label={t('Valor pago (R$)')} htmlFor={`valor-${alvo.id}-${l.key}`}>
+                <V2Input id={`valor-${alvo.id}-${l.key}`} inputMode="decimal" value={l.valor} onChange={(e) => mudarLinha(l.key, { valor: e.target.value })} placeholder={reais(semComprovante)} />
+              </V2Field>
+              {linhas.length > 1 && (
+                <V2Button type="button" size="sm" variant="ghost" aria-label={t('Tirar o comprovante {n}', { n: i + 1 })} onClick={() => setLinhas((ls) => ls.filter((x) => x.key !== l.key))}><X className="h-4 w-4" aria-hidden="true" /></V2Button>
+              )}
+            </div>
+          ))}
+          {linhas.length < vagas && (
+            <V2Button type="button" size="sm" variant="ghost" onClick={() => setLinhas((ls) => [...ls, novaLinha()])}><Plus className="h-4 w-4" aria-hidden="true" />{t('Adicionar outro comprovante')}</V2Button>
+          )}
           <V2Textarea rows={2} maxLength={300} value={nota} onChange={(e) => setNota(e.target.value)} placeholder={t('Opcional: nome de quem pagou, se for diferente do seu, ou o horário.')} aria-label={t('Observação do pagamento')} />
-          <ChargeProofField file={arquivo} onChange={setArquivo} id={`comprovante-evento-${alvo.id}`} />
           <V2Button type="submit" size="sm" disabled={enviando}><CheckCircle2 className="h-4 w-4" />{enviando ? t('Enviando…') : t('Já paguei')}</V2Button>
         </form>
       )}

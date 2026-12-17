@@ -35,11 +35,11 @@ export function ChargeProofButton({ charge, size = 'sm' }) {
 }
 
 /** Campo de arquivo do comprovante: PDF ou imagem até 5 MB; o erro aparece na hora. */
-export function ChargeProofField({ file, onChange, id = 'comprovante-pagamento' }) {
+export function ChargeProofField({ file, onChange, id = 'comprovante-pagamento', label = null }) {
   const [erro, setErro] = useState('');
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="text-sm font-semibold text-ink">{t('Comprovante (opcional)')}</label>
+      <label htmlFor={id} className="text-sm font-semibold text-ink">{label || t('Comprovante (opcional)')}</label>
       <input
         id={id}
         type="file"

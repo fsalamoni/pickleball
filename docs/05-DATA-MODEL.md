@@ -566,7 +566,7 @@ pix|cash|card|transfer, `note`, `at_ms`, `by`, `by_name`, `reverted_ms`,
 `reverted_reason`, `edits[]` — as correções, docs/59 §6: `at_ms`, `by`,
 `by_name`, `reason`, `before` {`amount_cents`, `method`, `note`}),
 `editor_uids` (quem corrigiu pagamento, para a exclusão de conta), `declared_ms`, `declared_note`, `declared_proof`
-(`path` em `uploads/{uid}/private/evento/`, `name`), `waived*`, `cancelled*`
+(`path` em `uploads/{uid}/private/evento/`, `name`; o envio antigo, um arquivo só), `proofs[]` (os comprovantes, docs/64 §8: `id`, `path` na mesma pasta, `name`, `amount_cents`, `sent_ms`, `status` pending|accepted|rejected, `hash` MD5 do Storage, `reviewed_ms`/`reviewed_by`/`reviewed_by_name`, `reason` da recusa, `payment_id`/`accepted_cents` do aceite; até 10), `proof_hashes[]` (as impressões, consulta `array-contains` para recusar o mesmo arquivo em outra sacola), `waived*`, `cancelled*`
 e os derivados `status`, `amount_cents`, `paid_cents`. Consultas de uma
 igualdade (`target_key`, `payer_uid`), zero índice. Apagados com o evento ou o
 dia; na exclusão de conta a participação fica sem o nome, a observação e o
@@ -580,7 +580,7 @@ sacola de inscrições, com a chave `tournament_{id}`. `event_finance` ganha
 `pricing` (`mode` modality|count, `tiers[]` em centavos, `modality_kinds`
 {modalidade: count|own|free}, `max_per_athlete`, `refund` refund|credit,
 `no_refund_after_ms`) e, em todo alvo, `pay_link_url`/`pay_link_label` (link de
-pagamento, só `https://`) e `pix_qr_url` (imagem do QR Pix enviada pela
+pagamento, só `https://`), `proof_mode` (optional|required, padrão optional — docs/64 §8) e `pix_qr_url` (imagem do QR Pix enviada pela
 organização, só da pasta `uploads/{uid}/pix-qr/` do Storage). A sacola é `event_dues/tournament_{id}__{uid|e…|r…}`:
 uma linha por inscrição (`cat` = id da inscrição, `tier`, `modality_id`,
 `with`, `outside`), `slot_refs` (`inscrição:lado`), `merged_into`, e
@@ -588,7 +588,7 @@ uma linha por inscrição (`cat` = id da inscrição, `tier`, `modality_id`,
 `credit` = pago a mais). Espelho público `tournaments/{id}.bag` (`on`, `mode`,
 `tiers`, `max_per_athlete`, `refund`, `no_refund_after_ms`, `modality_kinds`),
 só o servidor grava e só a tela lê. Em `tournament_registrations`, opcionais do
-servidor: `bag_paid_ms`, `bag_kept`, `bag_over_max`. Nada migrado.
+servidor: `bag_paid_ms`, `bag_kept`, `bag_over_max` e `bag_provisional` (confirmada com comprovante a verificar, docs/64 §8 — só o booleano, a inscrição é pública). Nada migrado.
 
 ### `event_ledger/{id}` (2026-11-30, flag `event_finance`)
 **Sem regra**: só a função `eventFinance` lê e grava (docs/59 §7). As receitas e

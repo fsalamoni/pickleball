@@ -1981,8 +1981,9 @@ const ATLETA = {
         steps(
           tk('Inscreva-se em todas as modalidades que quiser.'),
           tk('Na sacola, pague o total pelo Pix (QR ou "copia e cola") ou pelo link de pagamento da organização, o que ela tiver liberado.'),
-          tk('Toque em "Já paguei" e junte o comprovante. Quando a organização confirma, as inscrições ficam confirmadas e você é avisado.'),
+          tk('Toque em "Já paguei" e junte o comprovante (pode ser mais de um, cada um com o valor pago). Com o comprovante a inscrição já vale e aparece "Comprovante a verificar"; a organização confere cada um e você é avisado se ela aceitar ou recusar.'),
         ),
+        tip(tk('Para quem organiza: em Financeiro → Configurar escolha se o comprovante é obrigatório ou opcional. Os comprovantes chegam em Inscrições → "Comprovante a verificar" e no Caixa do Financeiro; aceite com o valor que caiu na conta ou recuse com o motivo.')),
         tip(tk('Pagou só uma parte? As inscrições mais antigas são confirmadas primeiro. O que falta aparece em Minha área → "Precisa de você".')),
         warn(tk('Cancelou uma inscrição já paga? A sacola baixa o último valor da contagem e a diferença é devolvida ou vira crédito no torneio, como a organização escolheu.')),
       ],

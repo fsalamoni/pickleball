@@ -92,11 +92,12 @@ torneio (comentário `ponytail:` no código).
 
 | Quem | Onde | Peça |
 |---|---|---|
-| Atleta | Visão geral do torneio → "Sacola de inscrições" (`#torneio-sacola`, `?sacola=1` rola até ela) | `TournamentBagCard` → `EventFinancePanel view="participant"` → `MyEventDue`: as linhas (`BagLines`, cada uma com o selo **Paga** / **A pagar** de `coveredRegs`), a faixa Total · Pago · Falta pagar e o bloco **Como pagar** (`PixPayBox`: QR com o valor que falta, o "Pix copia e cola" inteiro numa caixa que quebra em linhas e o botão "Copiar código Pix"; o link de pagamento; o prazo), depois "Já paguei" com comprovante, crédito ou devolução |
+| Atleta | Visão geral do torneio → "Sacola de inscrições" (`#torneio-sacola`, `?sacola=1` abre e rola até ela) | `TournamentBagCard`, um cartão que **abre e fecha** (`V2CollapsibleCard`, `sectionId` `torneio:sacola`, nasce fechado; a escolha de cada pessoa fica no navegador, zero banco). Fechado, o cabeçalho diz o número de inscrições, a tabela e a situação (`bagBadge`: **Comprovante a verificar**, **Falta R$ X**, **Pago a mais R$ X** ou **Paga**); o painel de pagamento só é baixado ao abrir. Aberto: `EventFinancePanel view="participant"` → `MyEventDue`: as linhas (`BagLines`, cada uma com o selo **Paga** / **A pagar** de `coveredRegs`), a faixa Total · Pago · Falta pagar e o bloco **Como pagar** (`PixPayBox`: QR com o valor que falta, o "Pix copia e cola" inteiro numa caixa que quebra em linhas e o botão "Copiar código Pix"; o link de pagamento; o prazo), depois "Já paguei" com um ou mais comprovantes (§8), crédito ou devolução |
 | Atleta | Diálogo de inscrição | `BagRegistrationPreview`: "Esta será sua 2ª inscrição: R$ 75. Sua sacola passa de R$ 100 para R$ 175", ou o aviso do máximo |
 | Atleta | Cartão da modalidade | "Cobrada na sacola de inscrições do torneio" e "Ver sacola" no lugar do Pix por inscrição — nenhum valor na modalidade |
 | Atleta | Minha área → "Precisa de você" | `torneios:pagar` ("1 torneio esperando o seu pagamento") |
 | Organização | Console do torneio → aba **Financeiro** (`?secao=financeiro`, só com a flag; aparece em todo torneio, também no que abre dentro de um evento de pessoa — 🐞 até 2026-12-17 sumia ali, e com ela o valor por número de inscrições; só o torneio do evento de CLUBE, `origin: 'club_event'`, cobra pelo financeiro do evento) | o MESMO `EventFinancePanel view="staff"`: Configurar (`TournamentBagPricing` + Pix + link), Caixa (`EventDuesBoard`: sacola de cada atleta, "Registrar devolução", "Ajustar valor"), Contas, Prestação de contas |
+| Organização | Inscrições → filtro **Comprovante a verificar** e o selo de mesmo nome na linha da inscrição | `BagProofsDialog`: os comprovantes das sacolas que contêm a inscrição, cada um com Ver, Aceitar (valor que caiu na conta) e Recusar (motivo) — o MESMO `DueProofs` do Caixa (§8) |
 | Organização | Inscrições → cancelar | confirmação dizendo o que acontece com a sacola (último degrau, valor da modalidade ou prazo de devolução passado) |
 
 **Como a sacola conta e cobre (2026-12-17, pedido do Flavio):** cada PESSOA
@@ -181,7 +182,51 @@ sacola como grupo de aviso. O torneio ligado a um evento de pessoa voltou a
 usar a sacola (PR #532); só o torneio de evento de CLUBE usa o financeiro do
 evento.
 
-## 8. Fora do escopo
+## 8. Comprovantes (pedido de 2026-12-17, plano aprovado com as recomendações)
+
+Quem paga anexa **um ou mais comprovantes**, cada um com o valor pago (até 10
+por pessoa, `PROOFS_MAX`). O comprovante enviado **confirma a inscrição na
+hora, provisoriamente**: o servidor soma os comprovantes a verificar ao que já
+foi pago (`pendingProofCents`) e, se a inscrição fica coberta, ela passa de
+`pending_payment` a `confirmed` com `bag_provisional: true` (só esse
+booleano vai para a inscrição, que é pública; valor e arquivo ficam na sacola).
+A régua é `nextRegPatch` (`tournamentBagPolicy.js` ↔ `tournament/domain/bag.js`,
+paridade em `functions/tournamentBag.test.js`): coberta por pagamento ⇒ sai do
+provisório; o comprovante recusado ou retirado sem pagamento ⇒ volta a
+`pending_payment`; inscrição confirmada pela organização à mão
+(`payment_confirmed_at`) nunca volta.
+
+- **Enviar** (`declare` com `proofs[]`): o arquivo é da pasta
+  `uploads/{uid}/private/evento/` de quem chama, existe, tem até 5 MB e
+  **nunca foi enviado antes** — nem nesta sacola nem em outra da plataforma
+  (a impressão MD5 do Storage vai para `proof_hashes`, consultada por
+  `array-contains`). Quem organiza recebe "Comprovante a verificar", com o
+  link para Inscrições → Comprovante a verificar.
+- **Obrigatório ou opcional**: cada torneio escolhe em Financeiro →
+  Configurar → "Comprovante do pagamento" (`event_finance.proof_mode`
+  optional|required, padrão opcional). Obrigatório: "Já paguei" sem arquivo é
+  recusado na tela e no servidor.
+- **Conferir** (`proof_review`, organização e tesoureiros, contas abertas):
+  cada comprovante sozinho. Aceitar registra o pagamento Pix com o valor que
+  caiu na conta (corrigível; o pagamento leva `proof_id`) e avisa quem pagou;
+  recusar exige o motivo, avisa e a pessoa pode enviar outro. Os dois ficam na
+  auditoria (`event_finance_proof_accepted`/`_rejected`), e abrir o arquivo
+  também (`event_finance_proof_view`).
+- **Retirar** (`proof_remove`): só quem enviou, só o que ninguém conferiu; o
+  arquivo é apagado.
+- **Onde aparece**: na sacola do atleta (`DueProofs` com a situação de cada
+  um), no Caixa do Financeiro (selo, filtro "Comprovantes a verificar" e a
+  contagem `proofs_pending` no resumo) e na aba Inscrições (§5).
+- **Exclusão de conta**: `proofs` e `proof_hashes` saem junto com o nome.
+- O `declared_proof` antigo (um arquivo, sem valor) segue como está: "Ver meu
+  comprovante" e o botão "Comprovante" do Caixa continuam abrindo. Nada migrado.
+
+Ainda não feito (entregas seguintes do mesmo plano): os avisos "falta
+confirmar o pagamento" e "último dia", o prazo que tira o "Já paguei" do atleta
+depois do vencimento, a limpeza dos arquivos 90 dias depois do torneio e o
+robô conferidor (flag `payment_proof_check`, depois da revisão do advogado).
+
+## 9. Fora do escopo
 
 Ligas (não usam a sacola). Pix com baixa automática (a federação tem, docs/50
 §43; o torneio usa o "Já paguei" + confirmação). Lotes de preço por data (D5).

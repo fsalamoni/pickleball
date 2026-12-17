@@ -3425,7 +3425,7 @@ const GUIAS_BASE = [
         awayText: tk('Abra o torneio em que você se inscreveu. A sacola aparece na Visão geral quando a organização a liga.'),
         target: 'torneio-sacola',
         title: tk('Sua sacola'),
-        body: tk('Aqui estão as suas inscrições com o valor de cada uma e o total. Pague pelo Pix ou pelo link e toque em "Já paguei" com o comprovante. Quem confirma é a organização.'),
+        body: tk('Toque na sacola para abrir ou fechar; o selo diz o que falta. Dentro, as suas inscrições com o valor de cada uma e o total. Pague pelo Pix ou pelo link e toque em "Já paguei" com um ou mais comprovantes: com o comprovante a inscrição já vale, e a organização confere cada um.'),
       },
     ],
   },

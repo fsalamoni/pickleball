@@ -32,6 +32,11 @@ const CLOSE_NOTE_MAX = 500;
 const PAY_LINK_MAX = 500;
 // A imagem do QR Pix enviada pela organização (docs/64 §5): só da pasta `uploads/{uid}/pix-qr/` do Storage (o mesmo desenho do logo de patrocínio).
 const PIX_QR_URL_RE = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[\w.-]+\/o\/uploads%2F[\w-]+%2Fpix-qr%2F[\w.-]+\?alt=media(&token=[\w-]+)?$/;
+/** O comprovante do "Já paguei" (docs/64 §8): cada evento ou torneio escolhe se é obrigatório. */
+const PROOF_MODES = Object.freeze(['optional', 'required']);
+/** Situação de cada comprovante: a verificar, aceito (virou pagamento) ou recusado (com o motivo). */
+const PROOF_STATUS = Object.freeze({ PENDING: 'pending', ACCEPTED: 'accepted', REJECTED: 'rejected' });
+const PROOFS_MAX = 10;
 
 const ID_RE = /^[a-z0-9_-]{1,24}$/;
 const EMAIL_RE = /^[^\s@/]+@[^\s@/]+\.[^\s@/]{2,}$/;
@@ -101,6 +106,7 @@ function normalizeFinance(s = {}, opts = {}) {
       pay_link_url: link,
       pay_link_label: link ? texto(s.pay_link_label, 40) : '',
       pix_qr_url: qr,
+      proof_mode: PROOF_MODES.includes(s.proof_mode) ? s.proof_mode : 'optional',
     },
   };
 }
@@ -208,6 +214,16 @@ function paidCents(due = {}) {
     .reduce((t, p) => t + (p.kind === 'refund' ? -1 : 1) * Math.max(0, inteiro(p.amount_cents) || 0), 0);
 }
 
+/** Os comprovantes ainda A VERIFICAR (cada um com o valor que a pessoa disse). */
+function pendingProofs(due = {}) {
+  return (Array.isArray(due.proofs) ? due.proofs : []).filter((p) => p && p.status === PROOF_STATUS.PENDING);
+}
+
+/** Quanto os comprovantes a verificar dizem que foi pago: cobre a inscrição PROVISORIAMENTE até alguém conferir. */
+function pendingProofCents(due = {}) {
+  return pendingProofs(due).reduce((t, p) => t + Math.max(0, inteiro(p.amount_cents) || 0), 0);
+}
+
 /** A situação, derivada do que está gravado (nunca digitada). */
 function dueStatus(due = {}) {
   if (due.cancelled) return DUE_STATUS.CANCELLED;
@@ -245,7 +261,7 @@ function dueOverdue(due, settings, now) {
 function financeSummary(dues = [], settings = {}, now = 0) {
   const out = {
     people: 0, expected_cents: 0, received_cents: 0, to_receive_cents: 0, to_refund_cents: 0, overdue: 0,
-    by_status: { open: 0, declared: 0, partial: 0, paid: 0, credit: 0, waived: 0, cancelled: 0 },
+    by_status: { open: 0, declared: 0, partial: 0, paid: 0, credit: 0, waived: 0, cancelled: 0 }, proofs_pending: 0,
     categories: {}, extras: {},
   };
   dues.forEach((d) => {
@@ -258,6 +274,7 @@ function financeSummary(dues = [], settings = {}, now = 0) {
     out.to_receive_cents += dueBalance(d);
     out.to_refund_cents += dueCredit(d);
     if (dueOverdue(d, settings, now)) out.overdue += 1;
+    out.proofs_pending += pendingProofs(d).length;
     (d.lines || []).forEach((l) => { out.categories[l.cat] = (out.categories[l.cat] || 0) + (inteiro(l.qty) || 0); });
     (d.extras || []).forEach((e) => { const k = `${e.id}|${e.option || ''}`; out.extras[k] = (out.extras[k] || 0) + (inteiro(e.qty) || 0); });
   });
@@ -376,7 +393,7 @@ function normalizeClosing(input = {}, summary = {}) {
 
 module.exports = {
   CATEGORIES_MAX, EXTRAS_MAX, OPTIONS_MAX, TREASURERS_MAX, QTY_MAX, PRICE_MAX_CENTS,
-  CATEGORY_KINDS, PAY_METHODS, TRANSPARENCY, DUE_STATUS, STATUS_ORDER, CLOSE_DESTINATIONS, SPLIT_WEIGHT_MAX, CLOSE_NOTE_MAX, PAY_LINK_MAX, PIX_QR_URL_RE,
-  normalizeFinance, normalizeSelection, normalizeExtras, normalizePeople, coveredUids, dueAmount, paidCents, dueStatus, dueBalance, dueCredit, dueOverdue, financeSummary, sortDues,
+  CATEGORY_KINDS, PAY_METHODS, TRANSPARENCY, DUE_STATUS, STATUS_ORDER, CLOSE_DESTINATIONS, SPLIT_WEIGHT_MAX, CLOSE_NOTE_MAX, PAY_LINK_MAX, PIX_QR_URL_RE, PROOF_MODES, PROOF_STATUS, PROOFS_MAX,
+  normalizeFinance, normalizeSelection, normalizeExtras, normalizePeople, coveredUids, dueAmount, paidCents, pendingProofs, pendingProofCents, dueStatus, dueBalance, dueCredit, dueOverdue, financeSummary, sortDues,
   ledgerTotals, accountsSummary, normalizeWeights, splitBase, splitShares, normalizeClosing,
 };

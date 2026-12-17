@@ -184,16 +184,33 @@ export function coveredRegs(due = {}, paid = 0) {
 }
 
 /**
- * A situação que a inscrição deve ter (ou `null` = fica como está):
+ * O que a inscrição deve mudar (ou `null` = fica como está). `covered`: o
+ * PAGO cobre; `provisional`: o pago MAIS os comprovantes a verificar cobrem
+ * (docs/64 §8).
  *   - aguardando pagamento e coberta ⇒ confirmada;
+ *   - aguardando pagamento coberta só pelo comprovante ⇒ confirmada com
+ *     `bag_provisional` (o selo "Comprovante a verificar");
+ *   - provisória e o pagamento chegou (ou a organização confirmou) ⇒ só sai o selo;
+ *   - provisória e o comprovante foi recusado ⇒ volta a aguardar pagamento;
  *   - acabou de ENTRAR confirmada (criada ou chamada da lista de espera) sem
- *     estar coberta e sem confirmação manual ⇒ aguardando pagamento.
- * Confirmada nunca volta a pendente por dinheiro depois disso.
+ *     estar coberta e sem confirmação manual ⇒ aguardando pagamento (ou
+ *     provisória, se um comprovante a verificar a cobre).
+ * Confirmada com o dinheiro registrado nunca volta a pendente.
  */
-export function nextRegStatus(reg, covered, entering) {
+export function nextRegPatch(reg, { covered = false, provisional = false, entering = false } = {}) {
   if (!reg) return null;
-  if (reg.status === 'pending_payment' && covered) return 'confirmed';
-  if (entering && reg.status === 'confirmed' && !covered && !reg.payment_confirmed_at) return 'pending_payment';
+  const prov = reg.bag_provisional === true;
+  if (reg.status === 'pending_payment') {
+    if (covered) return { status: 'confirmed', bag_provisional: false };
+    if (provisional) return { status: 'confirmed', bag_provisional: true };
+    return null;
+  }
+  if (reg.status !== 'confirmed') return prov ? { bag_provisional: false } : null;
+  if (prov) {
+    if (covered || reg.payment_confirmed_at) return { bag_provisional: false };
+    return provisional ? null : { status: 'pending_payment', bag_provisional: false };
+  }
+  if (entering && !covered && !reg.payment_confirmed_at) return provisional ? { bag_provisional: true } : { status: 'pending_payment' };
   return null;
 }
 
