@@ -49,8 +49,7 @@ import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat'
 import { finderStatsFrom } from '@/modules/tournament/domain/modalityFinder';
 import { useRespondPartnerInvite, useSelfCheckIn } from '@/modules/tournament/hooks/useTournament';
 import { toast } from 'sonner';
-import { bagOf, modalityKind, tiersText } from '@/modules/tournament/domain/bag';
-import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
+import { bagOf, modalityKind } from '@/modules/tournament/domain/bag';
 import { rolarAte } from '@/v2/ui/rolarAte';
 import { V2Badge, V2Button, V2ErrorState, V2Surface } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
@@ -157,6 +156,7 @@ function TiebreakCard({ tournament, modalities, modalitiesFailed }) {
 export function V2TournamentOverview({ tournament, isAdmin }) {
   const { user, userProfile } = useAuth();
   const finderOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_MODALITY_FINDER);
+  const sacolaDoTorneio = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) ? bagOf(tournament) : null;
   // "Ler a descrição completa" da capa chega com #torneio-sobre.
   useHashScroll();
   const { data: modalities = [], isError: modalitiesFailed, refetch: refetchModalities } = useModalities(tournament.id);
@@ -208,7 +208,7 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.1fr,0.9fr]">
         <V2Surface className="bg-mesh shadow-glow">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs font-bold text-acid">
-            <Sparkles className="h-3.5 w-3.5" /> {t('Visão geral do evento')}
+            <Sparkles className="h-3.5 w-3.5" /> {t('Visão geral do torneio')}
           </div>
           <h3 className="mt-5 font-display text-3xl font-bold text-white">{t('Tudo o que atletas e organização precisam ler primeiro')}</h3>
           <p className="mt-3 max-w-2xl text-sm leading-7 text-white/70 sm:text-base">
@@ -217,7 +217,7 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
 
           <div className="mt-8 grid gap-3 sm:grid-cols-3">
             <SummaryTile icon={Trophy} label={t('Modalidades')} value={modalities.length} description={t('frentes esportivas ativas neste torneio')} />
-            <SummaryTile icon={Users} label={t('Inscrições confirmadas')} value={confirmedRegistrations} description={t('confirmadas no panorama atual do evento')} />
+            <SummaryTile icon={Users} label={t('Inscrições confirmadas')} value={confirmedRegistrations} description={t('confirmadas até agora neste torneio')} />
             <SummaryTile
               icon={isPublic ? Globe : ShieldCheck}
               label={t('Acesso')}
@@ -233,7 +233,9 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
             <InfoSurface
               icon={Trophy}
               title={t('Regras-base do torneio')}
-              description={t('{v1} · a pontuação é definida dentro de cada modalidade e fase', { v1: RULESET_LABELS[tournament.scoring?.ruleset || tournament.ruleset] || '—' })}
+              description={RULESET_LABELS[tournament.scoring?.ruleset || tournament.ruleset]
+                ? t('{v1} · a pontuação é definida dentro de cada modalidade e fase', { v1: RULESET_LABELS[tournament.scoring?.ruleset || tournament.ruleset] })
+                : t('A pontuação é definida dentro de cada modalidade e fase')}
             />
           </div>
 
@@ -299,6 +301,7 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
         modality={infoModality}
         tournament={tournament}
         registrationsCount={infoModality ? confirmedByModality(infoModality.id) : 0}
+        sacola={sacolaDoTorneio}
         open={Boolean(infoModality)}
         onClose={() => setInfoModalityId(null)}
       />
@@ -476,7 +479,7 @@ function ModalityCard({ modality, tournament, currentUserId, allRegistrations, i
           <div className="mt-2 flex items-center gap-2 text-sm font-medium text-ink">
             <Wallet className="h-4 w-4 text-ink" />
             {tipoNaSacola === 'count'
-              ? t('Pela tabela: {tabela}', { tabela: tiersText(sacola.tiers, formatBrlCents) })
+              ? t('Cobrada na sacola de inscrições do torneio')
               : tipoNaSacola === 'free' || !(fee > 0) ? t('Gratuita') : formatBRL(fee)}
           </div>
           <p className="mt-3 text-xs leading-5 text-gray-500">
