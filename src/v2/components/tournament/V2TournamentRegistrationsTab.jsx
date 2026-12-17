@@ -20,6 +20,7 @@ import {
   useModalities,
   useRegistrationsByTournament,
   useRegistrationContacts,
+  useRegistrationAnswers,
   useConfirmRegistrationPayment,
   usePromoteFromWaitlist,
   useCancelRegistration,
@@ -43,6 +44,8 @@ import {
   REGISTRATION_PROVISIONAL_LABEL,
 } from '@/modules/tournament/domain/constants';
 import { buildRegistrationsCsv, registrationsCsvFilename } from '@/modules/tournament/domain/registrations_csv';
+import { normalizeQuestions } from '@/modules/tournament/domain/registrationQuestions';
+import RegistrationAnswersSummary from '@/v2/components/tournament/RegistrationAnswersSummary';
 import {
   countOccupiedRegistrations,
   hasUnlimitedEntries,
@@ -74,14 +77,27 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin }) {
   // quem tem direito. Espectador não busca nada.
   const { data: contacts } = useRegistrationContacts(registrations, isAdmin);
   const csvOn = true;
+  // Perguntas da inscrição (docs/26 §22.5): as respostas só quem organiza lê.
+  const listasOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_LISTS);
+  const perguntas = listasOn ? normalizeQuestions(tournament.registration_questions) : [];
+  const respostasQ = useRegistrationAnswers(registrations, Boolean(isAdmin && perguntas.length));
   const [openModalityId, setOpenModalityId] = useState(null);
   const openModality = modalities.find((m) => m.id === openModalityId) || null;
 
   function exportCsv() {
+    if (perguntas.length && !respostasQ.isSuccess) {
+      toast.error(t('As respostas das perguntas ainda não carregaram. Tente de novo em instantes.'));
+      return;
+    }
+    if (respostasQ.data?.failed > 0) {
+      toast.warning(t('Não deu para ler as respostas de {n} inscrições; elas saem em branco na planilha.', { n: respostasQ.data.failed }));
+    }
     const content = buildRegistrationsCsv(registrations, {
       modalities,
       statusLabels: REGISTRATION_STATUS_LABELS,
       contacts,
+      questions: perguntas,
+      answers: respostasQ.data?.answers,
     });
     try {
       const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
@@ -106,6 +122,9 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin }) {
             <Download className="h-4 w-4" /> {t('Exportar inscrições (CSV)')}
           </V2Button>
         </div>
+      )}
+      {isAdmin && perguntas.length > 0 && registrations.length > 0 && (
+        <RegistrationAnswersSummary questions={perguntas} registrations={registrations} query={respostasQ} />
       )}
       {modalities.length === 0 ? (
         <V2Surface>

@@ -1037,3 +1037,38 @@ sempre; com ele falhando a aba Listas avisa e usa o de sempre.
 Zero coleção, índice ou regra novos: `tournaments.lists`,
 `tournament_modalities.level_label` e o documento
 `platform_settings/tournament_lists`, todos opcionais. Nada migrado.
+
+### 22.5 Perguntas da inscrição e a planilha das respostas
+
+Na mesma aba Listas (mesma flag), o cartão **Perguntas da inscrição**
+(`QuestionsEditor`) monta até 10 perguntas: escolher uma opção (até 12
+opções, separadas por vírgula), sim ou não, ou resposta curta (até 200
+caracteres), cada uma obrigatória ou não. O cartão avisa que a LGPD trata
+saúde, religião e documentos como dados sensíveis e aponta a pergunta que
+parece pedir um deles (`sensitiveQuestions`; avisa, não bloqueia). Salvar
+grava `tournaments.registration_questions` (`normalizeQuestions`, ids `q1…`
+estáveis: o id é a chave das respostas já gravadas, então mudar o texto de
+uma pergunta não perde respostas).
+
+**Quem se inscreve** responde no formulário da modalidade
+(`ModalityRegistrationDialog` → `RegistrationQuestionFields`): as perguntas do
+jogador A e, na dupla, as do jogador B "se souber". As obrigatórias só valem
+para o jogador A e só para o atleta — quem organiza pode inscrever sem as
+respostas. O serviço (`createRegistration`) confere as respostas pelas
+perguntas LIDAS DO BANCO e grava `{ a, b }` em
+`tournament_registrations/{rid}/private/answers` (`registrationAnswersService`),
+a mesma subcoleção privada do contato: lê e grava quem organiza e quem é da
+inscrição; o documento público da inscrição não muda. Falhou a gravação das
+respostas, a inscrição fica (como o contato).
+
+**Quem organiza** vê na aba Inscrições o resumo "Respostas das perguntas"
+(`RegistrationAnswersSummary`: quantas pessoas pediram cada opção, contando os
+dois lados das inscrições confirmadas) e baixa as respostas na planilha de
+sempre ("Exportar inscrições"), com uma coluna por pergunta e jogador. Resposta
+que não deu para ler é dita no resumo e no aviso da planilha — nunca vira
+"ninguém respondeu".
+
+Não faz (ainda): a inscrição por **equipes** não tem as perguntas, e o atleta
+não edita as respostas depois de enviar (quem organiza vê o que foi enviado).
+Duplicar o torneio copia as perguntas, nunca as respostas. Zero regra, índice
+ou coleção novos.

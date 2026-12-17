@@ -46,6 +46,12 @@
 > da modalidade monta as opções por `ageCategoryChoices`/`modalityLevelChoices`/
 > `genderChoices`/`formatChoices` e mantém sempre o valor já gravado. Nível
 > próprio = `skill_level: 'other'` + `level_label`. docs/26 §22.4.
+>
+> **Perguntas da inscrição** (mesma flag): `tournaments.registration_questions`
+> (`domain/registrationQuestions.js`), respostas em
+> `tournament_registrations/{rid}/private/answers` (`services/registrationAnswersService.js`,
+> gravadas por `createRegistration` contra as perguntas do banco), resumo e
+> colunas na planilha (`buildRegistrationsCsv({ questions, answers })`). docs/26 §22.5.
 
 
 > **Pilar principal da plataforma.** Torneios de ponta a ponta: criação,

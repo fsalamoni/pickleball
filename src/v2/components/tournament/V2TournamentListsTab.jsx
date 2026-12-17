@@ -2,12 +2,17 @@
  * Aba LISTAS da gestão do torneio (`?secao=listas`, flag `tournament_lists`,
  * docs/26 §22.4): o organizador escolhe o que os seletores da modalidade
  * oferecem — faixa etária, nível (por esporte), gênero e formato — e cria
- * faixas e categorias próprias. Grava só `tournaments.lists`; nenhuma
+ * faixas e categorias próprias, e as perguntas da inscrição (§22.5). Grava
+ * `tournaments.lists` e `tournaments.registration_questions`; nenhuma
  * modalidade muda (cada uma guarda a sua escolha).
  */
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Cake, Layers, ListChecks, Users2 } from 'lucide-react';
+import { Cake, Layers, ListChecks, MessageSquareText, Users2 } from 'lucide-react';
+import QuestionsEditor from '@/v2/components/tournament/lists/QuestionsEditor';
+import {
+  MAX_QUESTIONS, draftToQuestions, questionsError, questionsToDraft,
+} from '@/modules/tournament/domain/registrationQuestions';
 import { V2Button, V2ErrorState, V2Surface } from '@/v2/ui/primitives';
 import { SportPicker } from '@/v2/components/sports/SportChips';
 import { AgeListEditor, LevelListEditor, SubsetEditor } from '@/v2/components/tournament/lists/ListEditors';
@@ -30,16 +35,20 @@ function rascunhoDe(tournament) {
     level: Object.fromEntries(Object.entries(n.level || {}).map(([k, v]) => [k, v.items])),
     gender: n.gender?.items || null,
     format: n.format?.items || null,
+    questions: questionsToDraft(tournament?.registration_questions),
   };
 }
 
 function paraGravar(r) {
-  return normalizeTournamentLists({
-    age: r.age ? { items: r.age } : null,
-    level: Object.fromEntries(Object.entries(r.level).filter(([, v]) => v).map(([k, v]) => [k, { items: v }])),
-    gender: r.gender ? { items: r.gender } : null,
-    format: r.format ? { items: r.format } : null,
-  });
+  return {
+    lists: normalizeTournamentLists({
+      age: r.age ? { items: r.age } : null,
+      level: Object.fromEntries(Object.entries(r.level).filter(([, v]) => v).map(([k, v]) => [k, { items: v }])),
+      gender: r.gender ? { items: r.gender } : null,
+      format: r.format ? { items: r.format } : null,
+    }),
+    registration_questions: draftToQuestions(r.questions),
+  };
 }
 
 /** "Padrão" × "Lista própria", com o editor só na própria. */
@@ -92,9 +101,12 @@ export default function V2TournamentListsTab({ tournament }) {
   const temFaixaPropria = (r.age || []).some((x) => typeof x !== 'string') || (modQ.data || []).some(isCustomAge);
   const chancelado = Boolean(tournament.federation_id);
 
+  const erroPerguntas = questionsError(draftToQuestions(r.questions));
+
   const salvar = async () => {
+    if (erroPerguntas) { toast.error(erroPerguntas); return; }
     try {
-      await update.mutateAsync({ lists: paraGravar(r) });
+      await update.mutateAsync(paraGravar(r));
       toast.success(t('Listas salvas. As próximas modalidades já usam estas listas.'));
     } catch (err) {
       toast.error(err?.message || t('Não foi possível salvar as listas.'));
@@ -177,7 +189,14 @@ export default function V2TournamentListsTab({ tournament }) {
         </Card>
       </div>
 
+      <Card icon={MessageSquareText} title={t('Perguntas da inscrição')} dica="torneio-listas-perguntas"
+        description={t('Até {n} perguntas que aparecem no formulário de inscrição. As respostas saem na planilha da aba Inscrições.', { n: MAX_QUESTIONS })}
+      >
+        <QuestionsEditor draft={r.questions} onChange={(questions) => setR((x) => ({ ...x, questions }))} />
+      </Card>
+
       <div className="flex flex-wrap items-center justify-end gap-3">
+        {mudou && erroPerguntas && <span className="text-xs font-medium text-red-500">{erroPerguntas}</span>}
         {mudou && <span className="text-xs text-gray-500">{t('Há mudanças não salvas.')}</span>}
         {mudou && <V2Button type="button" variant="ghost" onClick={() => setR(rascunhoDe(tournament))}>{t('Desfazer')}</V2Button>}
         <V2Button type="button" onClick={salvar} disabled={!mudou || update.isPending} data-dica="torneio-listas-salvar">

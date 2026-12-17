@@ -53,6 +53,7 @@ import {
   clearPlaceholderRegistrations,
 } from '../services/registrationService';
 import { fetchRegistrationContacts } from '../services/registrationContactService.js';
+import { fetchRegistrationAnswers } from '../services/registrationAnswersService.js';
 import {
   listMatches,
   listMatchesByTournament,
@@ -413,6 +414,17 @@ export function useRegistrationContacts(registrations, enabled = true) {
   return useQuery({
     queryKey: ['registration-contacts', ids.join(',')],
     queryFn: () => fetchRegistrationContacts(registrations),
+    enabled: Boolean(enabled) && ids.length > 0,
+    staleTime: 60_000,
+  });
+}
+
+/** Respostas às perguntas da inscrição (docs/26 §22.5): `{ answers, failed }`. */
+export function useRegistrationAnswers(registrations, enabled = true) {
+  const ids = (registrations || []).map((r) => r?.id).filter(Boolean);
+  return useQuery({
+    queryKey: ['registration-answers', ids.join(',')],
+    queryFn: () => fetchRegistrationAnswers(registrations),
     enabled: Boolean(enabled) && ids.length > 0,
     staleTime: 60_000,
   });

@@ -64,6 +64,8 @@ export function duplicatedTournamentFields(source = {}, options = {}) {
     // Como a idade é contada (docs/26 §22): ausente = na inscrição.
     age_ref: source.age_ref || null,
     lists: source.lists || null,
+    // As perguntas da inscrição (§22.5); as respostas não vão (são das inscrições).
+    registration_questions: Array.isArray(source.registration_questions) ? source.registration_questions : null,
     tiebreak_order: options.tiebreakOrder === undefined
       ? (Array.isArray(source.tiebreak_order) && source.tiebreak_order.length ? [...source.tiebreak_order] : null)
       : options.tiebreakOrder,

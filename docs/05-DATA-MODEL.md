@@ -37,6 +37,7 @@
 |---|---|
 | `game_days/{id}/participants/{pid}` · `game_days/{id}/games/{gid}` | dia de jogo (ver `game_days`) |
 | `tournament_registrations/{rid}/private/contact` | e-mail/contato da inscrição (nunca no doc público) |
+| `tournament_registrations/{rid}/private/answers` | respostas às perguntas do torneio `{ a, b }` (docs/26 §22.5; mesma regra do contato) |
 | `club_events/{id}/dates/{dateId}` · `…/date_rsvps/{docId}` · `…/messages/{mid}` · `…/participants/{pid}` · `…/games/{gid}` | evento de clube; `participants`/`games` são o dia de jogo LEGADO |
 | `club_forum_threads/{id}/comments/{cid}` · `…/poll_votes/{uid}` | respostas e votos do fórum (o id do voto é o uid de quem votou) |
 | `conversations/{id}/messages/{mid}` | mensagens do chat |
@@ -199,6 +200,11 @@ Registro auditável de aceites legais (LGPD).
   catálogo ou linha própria `{ key, label, min, max }`. Ausente = o padrão
   (`platform_settings/tournament_lists`, depois o de sempre). Ler só por
   `resolveTournamentLists`. Ver `docs/26` §22.4.
+- **Perguntas da inscrição** (2026-12-16, opcional, mesma flag):
+  `registration_questions = [{ id: 'q1', label, kind: 'choice'|'yesno'|'text',
+  options?, required }]` (até 10; `normalizeQuestions`). Só as perguntas — as
+  respostas ficam em `tournament_registrations/{rid}/private/answers`. Ver
+  `docs/26` §22.5.
 
 ### `tournament_modalities/{id}`
 Modalidade dentro de um torneio: `tournament_id`, formato

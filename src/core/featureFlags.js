@@ -768,7 +768,7 @@ export const FEATURE_FLAG_META = Object.freeze({
   },
   [FEATURE_FLAG.TOURNAMENT_LISTS]: {
     label: tk('Torneio — listas do torneio'),
-    description: tk('O torneio ganha a aba Listas: para a faixa etária, o nível, o gênero e o formato, a organização usa o padrão da plataforma ou monta uma lista própria (faixas como Sub-10, Sub-12, 40+, 75+ ou criadas com nome e idade; categorias de nível com nome próprio). Na aba Geral escolhe como a idade é contada: na inscrição ou no ano (até 31/12, regra da USA Pickleball); o torneio novo já nasce com a idade no ano. O padrão da plataforma fica em Painel admin → Torneios → Listas padrão. Desligada, a aba e a escolha somem, os seletores voltam às listas de sempre e o que foi gravado nas modalidades continua valendo.'),
+    description: tk('O torneio ganha a aba Listas: para a faixa etária, o nível, o gênero e o formato, a organização usa o padrão da plataforma ou monta uma lista própria (faixas como Sub-10, Sub-12, 40+, 75+ ou criadas com nome e idade; categorias de nível com nome próprio) e monta até 10 perguntas da inscrição (como o tamanho da camiseta), com as respostas na planilha da aba Inscrições. Na aba Geral escolhe como a idade é contada: na inscrição ou no ano (até 31/12, regra da USA Pickleball); o torneio novo já nasce com a idade no ano. O padrão da plataforma fica em Painel admin → Torneios → Listas padrão. Desligada, a aba e a escolha somem, os seletores voltam às listas de sempre e o que foi gravado nas modalidades continua valendo.'),
   },
   [FEATURE_FLAG.TOURNAMENT_BAG]: {
     label: tk('Torneio — sacola e valor por número de inscrições'),

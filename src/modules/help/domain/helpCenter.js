@@ -2136,6 +2136,7 @@ const ATLETA = {
           tk('FAIXA ETÁRIA — escolha do catálogo (Sub-10 a Sub-19, 35+ a 90+), use um pacote pronto (juniores, seniores de 5 em 5 anos) ou crie uma faixa própria com nome e idade mínima e/ou máxima. A ordem da lista é a ordem do seletor.'),
           tk('NÍVEL — escolha e ordene as categorias de cada esporte, ou crie uma categoria própria só com o nome (por exemplo, "Série A"). A plataforma não confere o nível de quem se inscreve numa categoria própria.'),
           tk('GÊNERO E FORMATO — marque só os que o torneio vai usar.'),
+          tk('PERGUNTAS DA INSCRIÇÃO — até 10 perguntas (tamanho da camiseta, almoço, transporte), respondidas no formulário de inscrição. Só a organização e quem é da inscrição veem as respostas; o resumo e a planilha ficam na aba Inscrições. Não pergunte dados de saúde, religião ou documentos.'),
         ),
         tip(tk('Tirar um item da lista não muda as modalidades que já o usam: cada modalidade guarda a sua escolha, e a tela mostra quantas modalidades usam cada item.')),
         tip(tk('Num torneio com chancela de federação, a faixa etária própria aparece como "Exceção à regra": a modalidade acontece normalmente, mas não pontua no ranking oficial da federação.')),
