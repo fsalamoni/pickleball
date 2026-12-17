@@ -69,7 +69,7 @@ Ver `cheatsheet.md` § 4 ("Onde está X") + `06-MODULES.md` § do módulo.
 ### Como adiciono uma feature?
 
 1. Ler `CLAUDE.md` (raiz) + `02-STANDARDS.md` (como codar)
-2. Adicionar flag em `featureFlags.js` (default OFF) + `FEATURE_FLAG_META`
+2. Adicionar flag em `featureFlags.js` (default OFF) + `FEATURE_FLAG_META` (`featureFlagMeta.js`)
 3. Adicionar ao grupo em `featureFlagGroups.js`
 4. Implementar: domain → service → hook → UI (sem migração: ausente no banco ⇒ desligada)
 5. Adicionar teste
@@ -222,7 +222,7 @@ if (!ativo) return <V2EmptyState title={t('Esta funcionalidade não está dispon
 
 ### Por que minha flag não aparece no admin?
 
-Provavelmente falta em `featureFlagGroups.js` ou em `FEATURE_FLAG_META`. Chave
+Provavelmente falta em `featureFlagGroups.js` ou em `FEATURE_FLAG_META` (`featureFlagMeta.js`). Chave
 em `PERMANENT_FEATURE` não aparece no painel, de propósito (sempre ligada).
 
 ---

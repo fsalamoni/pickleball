@@ -76,7 +76,8 @@ import {
 import { AuditLogTable } from '@/components/AuditLogTable';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useFeatureFlags, usePlatformHome } from '@/core/lib/FeatureFlagsContext';
-import { FEATURE_FLAG_META, countFlags } from '@/core/featureFlags';
+import { countFlags } from '@/core/featureFlags';
+import { FEATURE_FLAG_META } from '@/core/featureFlagMeta';
 import { setFeatureFlag, setHomePromosEnabled } from '@/core/services/platformSettingsService';
 import { db, firebaseDisabledReason, firebaseServicesEnabled } from '@/core/config/firebase';
 import RankingAutomatico from '@/modules/admin/components/RankingAutomatico';
