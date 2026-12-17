@@ -18,7 +18,18 @@ export const PARTNER_DEFAULT_CATEGORY = Object.freeze({
   sponsor: 'sponsorship', supporter: 'sponsorship', institutional: 'other_income', media: 'other_income', supplier: 'balls', service: 'fees', rental: 'court',
 });
 export const PARTNER_LIMITS = Object.freeze({
-  partners: 200, installments: 24, counterparts: 30, name: 120, notes: 2000, tier: 40, text: 200, contact: 80, amount_max: 100000000,
+  partners: 200, installments: 24, counterparts: 30, name: 120, notes: 2000, tier: 40, text: 200, contact: 80, amount_max: 100000000, public: 40,
+});
+/** Quem pode aparecer na página, no telão e nos cartões (docs/65 §5.6). */
+export const PARTNER_PUBLIC_TYPES = Object.freeze(['sponsor', 'supporter', 'institutional', 'media']);
+/** O que o parceiro apresenta: nada, o evento, uma modalidade ou uma quadra (gravados). */
+export const PARTNER_PRESENTS = Object.freeze(['', 'event', 'modality', 'court']);
+/** Só o acordo fechado vai a público (conversa e proposta não). */
+export const PARTNER_PUBLIC_STATUS = Object.freeze(['closed', 'delivered', 'finished']);
+/** A logo só pode ser uma imagem enviada à pasta `uploads/{uid}/patrocinio/` deste projeto. */
+export const PARTNER_LOGO_RE = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[^/?#]+\/o\/uploads%2F[A-Za-z0-9_-]+%2Fpatrocinio%2F[^\s]+$/;
+export const PARTNER_PRESENTS_LABELS = Object.freeze({
+  '': tk('Só na lista de parceiros'), event: tk('Apresenta o evento'), modality: tk('Apresenta uma modalidade'), court: tk('Dá nome a uma quadra'),
 });
 
 export const PARTNER_TYPE_LABELS = Object.freeze({
@@ -89,6 +100,14 @@ export function normalizePartner(input = {}, { responsaveis = [] } = {}) {
   const site = str(c.site, 200);
   if (site && !/^https:\/\/[^\s]+\.[^\s]+/.test(site)) return { error: t('O site precisa começar com https://.') };
   const resp = String(input.responsible_uid || '');
+  const vitrine = PARTNER_PUBLIC_TYPES.includes(type);
+  const presents = vitrine && PARTNER_PRESENTS.includes(input.presents) ? input.presents : '';
+  const logo = vitrine ? String(input.logo_url || '').trim().slice(0, 600) : '';
+  if (logo && !PARTNER_LOGO_RE.test(logo)) return { error: t('A logo precisa ser uma imagem enviada por aqui.') };
+  const modalityId = presents === 'modality' ? str(input.modality_id, 60) : '';
+  if (presents === 'modality' && !modalityId) return { error: t('Escolha a modalidade que o parceiro apresenta.') };
+  const court = presents === 'court' ? str(input.court, 30) : '';
+  if (presents === 'court' && !court) return { error: t('Diga qual quadra leva o nome do parceiro.') };
   const parcelasIn = partnerHasCash(money) ? lista(input.installments) : [];
   if (parcelasIn.length > PARTNER_LIMITS.installments) return { error: t('No máximo {n} parcelas.', { n: PARTNER_LIMITS.installments }) };
   const idsP = comIds(parcelasIn, 'p');
@@ -120,6 +139,8 @@ export function normalizePartner(input = {}, { responsaveis = [] } = {}) {
       in_kind_cents: money === 'in_kind' ? cents(input.in_kind_cents) : 0,
       counterparts,
       notes: txt(input.notes, PARTNER_LIMITS.notes),
+      show_public: vitrine && input.show_public === true,
+      logo_url: logo, presents, modality_id: modalityId, court,
     },
   };
 }
@@ -210,6 +231,28 @@ export function partnerAccountEntries(partners = []) {
 }
 
 /** Divide um total em `n` parcelas mensais a partir de `first` (o resto dos centavos vai na primeira). */
+/**
+ * A vitrine pública: só quem a organização marcou para mostrar, com o acordo
+ * fechado, sem contato, valor nem anotação. O servidor grava a mesma conta no
+ * evento e no torneio dele (`sponsors`). Quem apresenta o evento vem
+ * primeiro; depois por tipo e nome. Paridade com `eventPartnersPolicy.js`.
+ */
+export function publicSponsors(partners = []) {
+  const ordem = (p) => (p.presents === 'event' ? 0 : 10) + PARTNER_PUBLIC_TYPES.indexOf(p.type);
+  return lista(partners)
+    .filter((p) => p && p.show_public === true && PARTNER_PUBLIC_TYPES.includes(p.type) && PARTNER_PUBLIC_STATUS.includes(p.status))
+    .sort((a, b) => ordem(a) - ordem(b) || String(a.name).localeCompare(String(b.name), 'pt-BR') || String(a.id).localeCompare(String(b.id)))
+    .slice(0, PARTNER_LIMITS.public)
+    .map((p) => ({
+      id: String(p.id), name: str(p.name, 80), type: p.type, tier: str(p.tier, PARTNER_LIMITS.tier),
+      logo_url: PARTNER_LOGO_RE.test(String(p.logo_url || '')) ? p.logo_url : '',
+      link: /^https:\/\//.test(String((p.contact && p.contact.site) || '')) ? p.contact.site : '',
+      presents: PARTNER_PRESENTS.includes(p.presents) ? p.presents : '',
+      modality_id: p.presents === 'modality' ? str(p.modality_id, 60) : '',
+      court: p.presents === 'court' ? str(p.court, 30) : '',
+    }));
+}
+
 export function splitPartnerInstallments(totalCents, n, first) {
   const total = cents(totalCents);
   const qtd = Math.min(PARTNER_LIMITS.installments, Math.max(1, Math.trunc(Number(n)) || 1));

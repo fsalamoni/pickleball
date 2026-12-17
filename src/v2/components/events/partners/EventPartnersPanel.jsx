@@ -122,6 +122,7 @@ export default function EventPartnersPanel({ alvo, financeOn = false, onGo }) {
                       </p>
                     </div>
                     <div className="flex items-center gap-1">
+                      {p.show_public && <V2Badge tone="cyan">{t('Na página')}</V2Badge>}
                       <V2Badge tone={TOM[p.status]}>{t(PARTNER_STATUS_LABELS[p.status])}</V2Badge>
                       <V2Button type="button" variant="ghost" size="sm" aria-label={t('Editar {nome}', { nome: p.name })} onClick={() => setAberto(p)}><Pencil className="h-4 w-4" aria-hidden="true" /></V2Button>
                     </div>
@@ -187,6 +188,7 @@ export default function EventPartnersPanel({ alvo, financeOn = false, onGo }) {
           responsaveis={responsaveis}
           acao={acao}
           fechadas={fechadas}
+          tournamentId={q.data?.tournament_id || null}
           onClose={() => setAberto(null)}
         />
       )}

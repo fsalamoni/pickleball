@@ -119,4 +119,27 @@ describe('parceiros do evento', () => {
     await chamar(db, 'dono', { action: 'pe_delete', id });
     expect(db.store.docs.get(`event_partners/person_event_${id}__${pid}`)).toBeUndefined();
   });
+
+  it('a vitrine: só o patrocínio fechado e marcado vai ao evento e ao torneio', async () => {
+    const db = cenario();
+    const id = await evento(db);
+    const LOGO = 'https://firebasestorage.googleapis.com/v0/b/x.appspot.com/o/uploads%2Fdono%2Fpatrocinio%2Flogo.png?alt=media';
+    await chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner: { ...PATROCINIO, show_public: true, logo_url: LOGO, presents: 'event' } });
+    await chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner: { name: 'Em conversa', type: 'sponsor', status: 'talking', show_public: true } });
+    await chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner: { name: 'Fornecedor', type: 'supplier', status: 'closed', show_public: true } });
+    const ev = db.store.docs.get(`person_events/${id}`);
+    expect(ev.sponsors).toHaveLength(1);
+    expect(ev.sponsors[0]).toMatchObject({ name: 'Loja do Saque', presents: 'event', logo_url: LOGO, link: 'https://loja.com', tier: 'Ouro' });
+    expect(ev.sponsors[0]).not.toHaveProperty('contact');
+    expect(ev.sponsors[0]).not.toHaveProperty('installments');
+    // O torneio criado depois já nasce com a vitrine; solto do evento, perde.
+    const { tournament_id: tid } = await chamar(db, 'dono', { action: 'pe_tournament', id, create: true });
+    expect(db.store.docs.get(`tournaments/${tid}`).sponsors).toHaveLength(1);
+    const g = await chamar(db, 'dono', { action: 'pe_get', id });
+    expect(g.event.sponsors).toHaveLength(1);
+    await chamar(db, 'dono', { action: 'pe_detach_tournament', id });
+    expect(db.store.docs.get(`tournaments/${tid}`).sponsors).toBeUndefined();
+    // Logo de fora da pasta de patrocínio é recusada.
+    await expect(chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner: { name: 'Marca X', type: 'sponsor', logo_url: 'https://exemplo.com/a.png' } })).rejects.toThrow(/logo/);
+  });
 });

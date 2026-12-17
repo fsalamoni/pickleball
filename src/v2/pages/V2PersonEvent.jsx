@@ -17,6 +17,7 @@ import { useClipboard } from '@/core/lib/useClipboard';
 import { PAGE_TITLE } from '@/v2/ui/pageFrame';
 import { V2Avatar, V2BackLink, V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Field, V2Page, V2Select, V2Skeleton, V2Surface, V2Textarea } from '@/v2/ui/primitives';
 import { CompetitionText } from '@/v2/components/competition/CompetitionText';
+import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
 import { usePersonEvent, usePersonEventAction } from '@/modules/events/hooks/usePersonEvents';
 import { PERSON_EVENT_REPORT_LABELS, attendState } from '@/modules/events/domain/personEvent';
 import { activityKindLabel } from '@/modules/events/domain/eventSchedule';
@@ -125,6 +126,8 @@ function Pagina({ dados }) {
           <CompetitionText text={ev.description} />
         </V2Surface>
       )}
+
+      <SponsorsStrip doc={ev} />
 
       {tournament && (
         <V2Surface data-dica="evento-torneio">

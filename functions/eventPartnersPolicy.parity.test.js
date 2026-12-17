@@ -10,7 +10,17 @@ import * as c from '@/modules/events/domain/partners.js';
 const require = createRequire(import.meta.url);
 const s = require('./eventPartnersPolicy.js');
 
+const LOGO = 'https://firebasestorage.googleapis.com/v0/b/proj.appspot.com/o/uploads%2Fdono%2Fpatrocinio%2Flogo.png?alt=media&token=1';
+
 const ENTRADAS = [
+  { name: 'Banco', type: 'sponsor', status: 'closed', show_public: true, presents: 'event', logo_url: LOGO, contact: { site: 'https://banco.com' } },
+  { name: 'Loja Nova', type: 'sponsor', status: 'proposal', show_public: true },
+  { name: 'Rede', type: 'supporter', status: 'finished', show_public: true, presents: 'modality', modality_id: 'm1' },
+  { name: 'Rede', type: 'supporter', presents: 'modality' },
+  { name: 'Rádio Q', type: 'media', status: 'delivered', show_public: true, presents: 'court', court: 'Quadra 1' },
+  { name: 'Q', type: 'sponsor', presents: 'court' },
+  { name: 'L', type: 'sponsor', logo_url: 'https://evil.com/x.png' },
+  { name: 'Fornece', type: 'supplier', status: 'closed', show_public: true, presents: 'event', logo_url: LOGO },
   {},
   { name: '  ' },
   { name: 'Loja', type: 'xpto' },
@@ -41,6 +51,10 @@ describe('paridade: parceiros do evento', () => {
     expect(Object.keys(c.PARTNER_TYPE_LABELS)).toEqual(s.TYPES);
     expect(Object.keys(c.PARTNER_STATUS_LABELS)).toEqual(s.STATUS);
     expect(Object.keys(c.PARTNER_MONEY_LABELS)).toEqual(s.MONEY);
+    expect(c.PARTNER_PUBLIC_TYPES).toEqual(s.PUBLIC_TYPES);
+    expect(c.PARTNER_PRESENTS).toEqual(s.PRESENTS);
+    expect(c.PARTNER_PUBLIC_STATUS).toEqual(s.PUBLIC_STATUS);
+    expect(Object.keys(c.PARTNER_PRESENTS_LABELS)).toEqual(s.PRESENTS);
   });
 
   it('mesma normalização, edição, situação, resumo e lançamentos', () => {
@@ -64,5 +78,12 @@ describe('paridade: parceiros do evento', () => {
     expect(c.partnersSummary(lista, '2026-12-16')).toEqual(s.partnersSummary(lista, '2026-12-16'));
     expect(c.partnerAccountEntries(lista)).toEqual(s.accountEntries(lista));
     expect(s.accountEntries([pago]).map((x) => x.auto)).toEqual(['partner', 'partner_planned']);
+    expect(c.publicSponsors(lista)).toEqual(s.publicSponsors(lista));
+    // Só o acordo fechado, marcado e do tipo de vitrine; quem apresenta o evento vem primeiro.
+    expect(s.publicSponsors(lista).map((x) => [x.name, x.presents, x.modality_id, x.court])).toEqual([
+      ['Banco', 'event', '', ''], ['Rede', 'modality', 'm1', ''], ['Rádio Q', 'court', '', 'Quadra 1'],
+    ]);
+    expect(s.publicSponsors(lista)[0]).toMatchObject({ logo_url: LOGO, link: 'https://banco.com' });
+    expect(Object.keys(s.publicSponsors(lista)[0])).not.toContain('contact');
   });
 });

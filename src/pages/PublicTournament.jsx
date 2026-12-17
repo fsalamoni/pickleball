@@ -39,6 +39,7 @@ import { t, fmtData } from '@/core/i18n';
 import { TournamentSanctionBadge } from '@/v2/components/federations/FedTags';
 import ClubTournamentBadge from '@/v2/components/clubs/ClubTournamentBadge';
 import { ExpandableCompetitionText } from '@/v2/components/competition/CompetitionText';
+import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
 import { plainTextExcerpt } from '@/core/domain/richText';
 import TournamentIntegrityNotice from '@/v2/components/federations/integrity/TournamentIntegrityNotice';
 
@@ -224,6 +225,8 @@ export default function PublicTournament() {
         </Card>
 
         <TournamentIntegrityNotice tournament={tournament} />
+
+        <SponsorsStrip doc={tournament} />
 
         {falhouModalidades && (
           <V2ErrorState

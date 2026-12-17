@@ -36,6 +36,8 @@ import { useTelaoRotation } from '@/v2/components/telao/useTelaoRotation';
 import { courtLabel, scoreText, timeText, telaoSlideLabel } from '@/v2/components/telao/telaoFormat';
 import { t, tn } from '@/core/i18n';
 import ExceptionBadge from '@/modules/tournament/components/ExceptionBadge';
+import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
+import { courtSponsor } from '@/core/domain/sponsors';
 
 /** O telão de um torneio só não tem dia de jogo para rodar. */
 const KINDS_DO_TORNEIO = TELAO_SLIDE_KINDS.filter((k) => k !== 'dia_de_jogo');
@@ -65,6 +67,8 @@ export default function Telao({ tournamentId: idDoEvento } = {}) {
     [rodando, data, settings.kinds, settings.window, agoraMs],
   );
   const { suportado: podeManterAcesa, ativo: telaAcesa } = useWakeLock(true);
+  // A quadra que leva o nome de um patrocinador (docs/65 §5.3).
+  const quadraDe = (m) => courtSponsor(data?.tournament, m.court_index || m.court);
 
   // ⚠️ A decisão sai do domínio, não de `isError` cru: com o quadro em mãos a
   // falha de um ciclo NÃO apaga o telão — ela só passa a ser dita.
@@ -194,7 +198,7 @@ export default function Telao({ tournamentId: idDoEvento } = {}) {
                           {m.group && <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold text-acid">{m.group}</span>}
                           <ExceptionBadge match={m} />
                         </span>
-                        {m.court && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" /> {courtLabel(m)}</span>}
+                        {m.court && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" /> {courtLabel(m)}{quadraDe(m) ? ` · ${quadraDe(m).name}` : ''}</span>}
                       </div>
                       <div className="space-y-1 text-2xl font-bold">
                         <div className="truncate">{m.side_a_label}</div>
@@ -264,6 +268,8 @@ export default function Telao({ tournamentId: idDoEvento } = {}) {
               </section>
             </aside>
         </div>
+        {/* Os patrocinadores do evento (docs/65 §5.3); sem nenhum, nada aparece. */}
+        <SponsorsStrip doc={data.tournament} variant="telao" className="mt-6 border-t border-white/10 pt-4" />
       </div>
       {/* O último lance das câmeras de cada quadra (flag `line_control`). */}
       <TournamentTelaoLines tournamentId={tournamentId} />
