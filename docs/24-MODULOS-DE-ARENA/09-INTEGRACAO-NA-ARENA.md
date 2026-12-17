@@ -753,7 +753,8 @@ Agora há um índice **"Nesta página"** logo abaixo do cabeçalho
 Ids: `arena-dia-de-jogo`, `arena-jogos-abertos`, `arena-reservar`,
 `arena-regras`, `arena-contato`, `arena-torneios-da-casa`, `arena-torneios`,
 `arena-aulas`, `arena-precos`, `arena-promocoes`, `arena-planos`, `arena-loja`,
-`arena-fotos`, `arena-avaliacoes`, `arena-quadras`. **Um id publicado em
+`arena-fotos`, `arena-avaliacoes`, `arena-quadras`, `arena-como-chegar` (mapa do
+endereço, docs/66). **Um id publicado em
 link é contrato**: renomear quebra o link sem erro nenhum. Há guarda de fonte
 em `ArenaPageIndex.runtime.test.jsx`.
 
