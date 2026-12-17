@@ -478,6 +478,8 @@ describe('⭐ a varredura na plataforma inteira', () => {
    * Se leva, a tela não se isenta.
    */
   const ISENTOS_NA_PLATAFORMA = new Map([
+    ['src/v2/components/events/person/PersonEventProgram.jsx',
+      '"Nenhuma atividade ainda" sai de `ev.schedule`, que chega por props do `V2PersonEventManage` só depois que a consulta do evento deu certo (com falha a página inteira mostra o V2ErrorState); o único hook é a mutação de salvar'],
     ['src/v2/components/linecall/CameraStation.jsx',
       '"nenhuma câmera encontrada" é o erro do navegador (NotFoundError) ao abrir a câmera do aparelho, não o resultado de uma consulta ao banco'],
     ['src/v2/components/arenas/V2ArenaEditors.jsx',

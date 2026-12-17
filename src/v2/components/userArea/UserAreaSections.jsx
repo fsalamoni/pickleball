@@ -74,7 +74,9 @@ import { MiniStat } from './ProfileShowcase';
 import MyRefereeAssignments from '@/v2/components/federations/referees/MyRefereeAssignments';
 import { MyCoachingFed } from '@/v2/components/federations/coaching/MyCoaching';
 import { useInsuranceTermGate } from '@/v2/components/federations/insurance/InsuranceTerm';
-import { t, tn } from '@/core/i18n';
+import { t, tn, fmtData } from '@/core/i18n';
+import { usePersonEventList } from '@/modules/events/hooks/usePersonEvents';
+import { PERSON_EVENT_STATUS_LABELS, organizerEventsView } from '@/modules/events/domain/personEvent';
 
 /* ------------------------------- peças ------------------------------- */
 
@@ -887,6 +889,52 @@ function CobrancaComFederacao({ charge }) {
   return <PixChargeBlock charge={charge} federation={fq.data} />;
 }
 
+/**
+ * Organizar (flag `events_for_all`, docs/65 §3.6): os eventos que a pessoa
+ * organiza — o que vem, do mais perto ao mais longe, e o rascunho que espera
+ * por ela. Os torneios que ela organiza seguem na seção Torneios.
+ */
+function OrganizarSecao() {
+  const q = usePersonEventList('mine');
+  const v = useMemo(() => organizerEventsView(q.data), [q.data]);
+  return (
+    <Bloco id="organizar" icon={ClipboardList} title={t('Eventos que organizo')} action={{ to: '/eventos/criar', label: t('Criar evento') }}>
+      {q.isPending ? (
+        <V2Skeleton lines={3} />
+      ) : q.isError ? (
+        <V2ErrorState inline title={t('Não carregou os seus eventos')} description={t('Os seus eventos continuam lá.')} onRetry={() => q.refetch()} />
+      ) : v.proximos.length === 0 ? (
+        <HomeEmpty icon={CalendarDays} actions={<HomeAction to="/eventos/criar" primary>{t('Criar evento')}</HomeAction>}>
+          {t('Nenhum evento seu por vir. Um encontro, um festival, um torneio com programação: qualquer pessoa pode organizar.')}
+        </HomeEmpty>
+      ) : (
+        <ul className="space-y-1">
+          {v.proximos.map((e) => (
+            <li key={e.id}>
+              <HomeRow
+                to={`/eventos/${e.id}/gerir`}
+                icon={CalendarDays}
+                title={e.title}
+                subtitle={[
+                  e.starts_ms ? fmtData(e.starts_ms, { dateStyle: 'medium', timeStyle: 'short' }) : '',
+                  e.status === 'draft' ? t('Em rascunho: publique quando estiver pronto') : t('{n} vão', { n: e.going_count || 0 }),
+                ].filter(Boolean).join(' · ')}
+                badge={t(PERSON_EVENT_STATUS_LABELS[e.status] || PERSON_EVENT_STATUS_LABELS.draft)}
+                badgeTone={e.status === 'draft' ? 'amber' : 'green'}
+                highlight={e.status === 'draft'}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        {q.isSuccess && v.passados > 0 && <Link to="/eventos?aba=meus" className="font-semibold text-gray-500 hover:text-ink">{t('{n} eventos que já passaram', { n: v.passados })}</Link>}
+        <Link to="/perfil?secao=torneios" className="font-semibold text-gray-500 hover:text-ink">{t('Torneios que organizo')}</Link>
+      </div>
+    </Bloco>
+  );
+}
+
 export const SECOES = Object.freeze({
   [S.RESUMO]: ResumoSecao,
   [S.PERFIL]: PerfilSecao,
@@ -898,6 +946,7 @@ export const SECOES = Object.freeze({
   [S.MERCADO]: MercadoSecao,
   [S.FEDERACOES]: FederacoesSecao,
   [S.CLUBES]: ClubesSecao,
+  [S.ORGANIZAR]: OrganizarSecao,
   [S.PROFESSOR]: ProfessorSecao,
   [S.ARENAS]: ArenasSecao,
   [S.ADMIN]: AdminSecao,

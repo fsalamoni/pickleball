@@ -11,7 +11,7 @@
 |---|---|---|
 | 1 | Painel do torneio (também no básico) | ✅ no código |
 | 2 | Evento de pessoa (`person_events`, flag `events_for_all`) | ✅ no código: 2a (o evento, §2) e 2b (mural, convite por link e financeiro nele, §2.4); operação do dia e equipe vêm na parte 4 |
-| 3 | Torneio básico ou com ferramentas de evento | 🟡 3a no código (o torneio dentro do evento, §3); 3b (programação, dias de jogo, Minha área) a seguir |
+| 3 | Torneio básico ou com ferramentas de evento | ✅ no código: 3a (o torneio dentro do evento, §3) e 3b (programação §3.4, dias de jogo §3.5, "Organizar" na Minha área §3.6) |
 | 4 | Equipe, funções e tarefas (quadro ou lista) | ⏳ |
 | 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | ⏳ |
 | 6 | Local e reservas na arena | ⏳ |
@@ -170,5 +170,50 @@ com `origin: 'club_event'`; desfazer nunca apaga nada.
 `PersonEventCompetitions.runtime.test.jsx` e
 `src/v2/pages/V2PersonEvent.runtime.test.jsx`.
 
-**Ainda não (parte 3b)**: programação/atividades do evento, dias de jogo
-ligados ao evento de pessoa e o "Organizar" na Minha área.
+### 3.4 Programação (parte 3b)
+
+Gerir evento → **Programação** (`?aba=programacao`, `PersonEventProgram`):
+o que acontece além dos jogos — abertura, credenciamento, congresso técnico,
+clínica, palestra, festa, premiação, confraternização ou "outro" com o nome
+que a pessoa der (os nomes já usados voltam como sugestão). Cada atividade tem
+nome, dia e hora de início (fim opcional), local, observações e **"Aparece na
+página do evento"** (desligado = só a organização vê, ex.: reunião da equipe).
+
+Mora em `person_events.schedule[]` (até 40), gravada inteira pela ação
+`pe_schedule` (só quem organiza). A régua é UMA: `normalizeSchedule` em
+`functions/personEventPolicy.js` com a cópia em
+`src/modules/events/domain/eventSchedule.js` (paridade em
+`personEventPolicy.parity.test.js`): ordena por horário, recusa atividade sem
+nome, sem hora ou que termina antes de começar, e os ids de tipo são gravados
+(nunca renomeie). A página do evento mostra o cartão "Programação" com as
+públicas; quem organiza vê também as privadas, marcadas "Só a organização vê"
+(o servidor só entrega as privadas a quem organiza, `publicSchedule`).
+
+### 3.5 Dias de jogo do evento (parte 3b)
+
+Na aba Competições, o cartão **"Dias de jogo do evento"**
+(`PersonEventGameDays`): "Criar dia de jogo" (o mesmo `CreateGameDayDialog`, e
+o dia criado entra no evento) ou "Pôr no evento" um dia de jogo que a pessoa já
+criou. A ligação é só `person_events.game_day_ids[]` (até 10) — **nada é
+gravado no `game_days`**: o dia segue sendo gerido na página dele, com as
+regras dele. Ações `pe_game_day_link`/`pe_game_day_unlink`
+(`functions/personEventProgram.js`): só quem organiza o evento, só dia de jogo
+que ELE criou (ou o admin da plataforma), nunca dia arquivado nem de clube.
+"Tirar do evento" só solta a ligação. A página do evento lista os dias: quem
+organiza vê todos (o que foi apagado aparece como "Dia de jogo que não existe
+mais", para tirar); os outros veem só os públicos e não arquivados. A aba
+Competições aparece com a flag, com torneio **ou** com dia de jogo ligado.
+
+### 3.6 "Organizar" na Minha área (parte 3b)
+
+Com a flag `events_for_all`, a Minha área (`/perfil?secao=organizar`) ganha a
+seção **Organizar** (grupo Gestão): os eventos que a pessoa organiza ainda por
+vir, do mais perto ao mais longe (`organizerEventsView`), o rascunho em
+destaque ("publique quando estiver pronto"), a quantidade dos que já passaram
+(link para `/eventos?aba=meus`), "Criar evento" e o atalho para os torneios que
+organiza (seção Torneios). Zero banco novo: a mesma lista `pe_list` `mine`.
+Falha da lista é dita ("Não carregou os seus eventos"), nunca "nenhum evento".
+
+**Testes (3b)**: `functions/personEventProgram.test.js`,
+`functions/personEventPolicy.parity.test.js`,
+`src/modules/events/domain/personEvent.test.js` (`organizerEventsView`).

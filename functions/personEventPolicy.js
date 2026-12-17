@@ -70,7 +70,53 @@ function isOver(ev, now) {
 /** Ainda cabe mais um "Vou"? (0 = sem limite) */
 const hasSeat = (ev) => !(Number(ev && ev.capacity) > 0) || (Number(ev.going_count) || 0) < Number(ev.capacity);
 
+/**
+ * A PROGRAMAÇÃO do evento (docs/65 §3.4): as atividades fora das competições.
+ * Os ids de tipo são GRAVADOS: nunca renomeie. Tipo próprio = `other` com o
+ * nome em `kind_label` (a tela oferece os nomes já usados).
+ */
+const SCHEDULE_KINDS = Object.freeze(['opening', 'accreditation', 'technical_meeting', 'clinic', 'talk', 'party', 'awards', 'social', 'other']);
+const SCHEDULE_LIMITS = Object.freeze({ max: 40, title: 100, kindLabel: 40, place: 120, notes: 300 });
+const ID_ATIV = /^[a-z0-9]{1,12}$/;
+
+/** A lista inteira (quem organiza salva tudo de uma vez). `{ value }` ou `{ error }`; sai ordenada pelo começo. */
+function normalizeSchedule(raw) {
+  const lista = Array.isArray(raw) ? raw : [];
+  if (lista.length > SCHEDULE_LIMITS.max) return { error: 'No máximo 40 atividades na programação.' };
+  const out = [];
+  const ids = new Set();
+  for (let i = 0; i < lista.length; i += 1) {
+    const x = lista[i] && typeof lista[i] === 'object' ? lista[i] : {};
+    const title = texto(x.title, SCHEDULE_LIMITS.title);
+    if (title.length < 2) return { error: 'Toda atividade precisa de um nome.' };
+    const starts = Number(x.starts_ms);
+    if (!Number.isFinite(starts) || starts <= 0) return { error: 'Toda atividade precisa de dia e hora.' };
+    const fim = Number(x.ends_ms);
+    const ends = Number.isFinite(fim) && fim > 0 ? Math.floor(fim) : null;
+    if (ends && ends < starts) return { error: 'Uma atividade termina antes de começar.' };
+    const kind = SCHEDULE_KINDS.includes(x.kind) ? x.kind : 'other';
+    let id = ID_ATIV.test(String(x.id || '')) ? String(x.id) : '';
+    for (let n = i; !id || ids.has(id); n += 1) id = `a${n}`;
+    ids.add(id);
+    out.push({
+      id, kind, title,
+      kind_label: kind === 'other' ? texto(x.kind_label, SCHEDULE_LIMITS.kindLabel) : '',
+      starts_ms: Math.floor(starts),
+      ends_ms: ends,
+      place: texto(x.place, SCHEDULE_LIMITS.place),
+      notes: texto(x.notes, SCHEDULE_LIMITS.notes),
+      public: x.public !== false,
+    });
+  }
+  out.sort((a, b) => a.starts_ms - b.starts_ms || a.title.localeCompare(b.title));
+  return { value: out };
+}
+
+/** O que quem não organiza vê: só o que vai para a página. */
+const publicSchedule = (lista) => (Array.isArray(lista) ? lista.filter((a) => a && a.public !== false) : []);
+
 module.exports = {
   STATUS, VISIBILITY, ORGANIZER_TYPES, REPORT_REASONS, PERSON_STATUS, LIMITS, DIA,
   normalizeEventInput, isListed, isOver, hasSeat,
+  SCHEDULE_KINDS, SCHEDULE_LIMITS, normalizeSchedule, publicSchedule,
 };

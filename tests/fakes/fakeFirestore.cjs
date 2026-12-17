@@ -57,6 +57,11 @@ function aplicarUpdate(store, ref, data) {
       alvo[ult] = lista;
       return;
     }
+    if (v && typeof v === 'object' && v.__arrayRemove) {
+      const fora = v.__arrayRemove.map((x) => JSON.stringify(x));
+      alvo[ult] = (Array.isArray(antes?.[ult]) ? antes[ult] : []).filter((y) => !fora.includes(JSON.stringify(y)));
+      return;
+    }
     alvo[ult] = v && typeof v === 'object' && '__increment' in v ? (Number(antes?.[ult]) || 0) + v.__increment : v;
   });
   store.docs.set(ref.path, novo);
@@ -111,6 +116,7 @@ const FakeFieldValue = {
   serverTimestamp: () => ({ __serverTimestamp: true }),
   delete: () => ({ __delete: true }),
   arrayUnion: (...itens) => ({ __arrayUnion: itens }),
+  arrayRemove: (...itens) => ({ __arrayRemove: itens }),
 };
 
 function createFakeDb(seed = {}) {

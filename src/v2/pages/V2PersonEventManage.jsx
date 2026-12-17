@@ -1,7 +1,8 @@
 /**
  * /eventos/:id/gerir — a gestão do EVENTO DE PESSOA (docs/65 §2), fora da
- * página pública. Abas `?aba=geral|participantes|competicoes|financeiro|pagina` (contrato de link;
- * `competicoes` = o torneio do evento com o console dele, docs/65 §3):
+ * página pública. Abas `?aba=geral|programacao|participantes|competicoes|financeiro|pagina` (contrato de link;
+ * `programacao` = as atividades, `competicoes` = o torneio do evento com o
+ * console dele e os dias de jogo do evento, docs/65 §3):
  * dados e situação (publicar, voltar a rascunho, cancelar, excluir), quem foi
  * convidado e quem respondeu (convidar, tirar da lista) e o jeito da página
  * (cor, mostrar quem vai). "O que este evento usa" liga o mural e o financeiro, e o
@@ -11,7 +12,7 @@
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Eye, Palette, Settings, Trophy, Users, Wallet } from 'lucide-react';
+import { CalendarDays, Eye, Palette, Settings, Trophy, Users, Wallet } from 'lucide-react';
 import { t, tk } from '@/core/i18n';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -30,9 +31,13 @@ const EventInviteLinkPanel = lazy(() => import('@/v2/components/events/EventInvi
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
 // O torneio do evento (docs/65 §3): o MESMO console do torneio, dentro da aba.
 const PersonEventCompetitions = lazy(() => import('@/v2/components/events/person/PersonEventCompetitions'));
+// A programação (atividades) e os dias de jogo do evento (docs/65 §3.4–3.5).
+const PersonEventProgram = lazy(() => import('@/v2/components/events/person/PersonEventProgram'));
+const PersonEventGameDays = lazy(() => import('@/v2/components/events/person/PersonEventGameDays'));
 
 const ABAS = {
   geral: { label: tk('Geral'), icon: Settings, dica: 'evento-gerir-geral' },
+  programacao: { label: tk('Programação'), icon: CalendarDays, dica: 'evento-gerir-programacao' },
   participantes: { label: tk('Participantes'), icon: Users, dica: 'evento-gerir-participantes' },
   competicoes: { label: tk('Competições'), icon: Trophy, dica: 'evento-gerir-competicoes' },
   financeiro: { label: tk('Financeiro'), icon: Wallet, dica: 'evento-gerir-financeiro' },
@@ -49,10 +54,11 @@ export default function V2PersonEventManage() {
   const financeOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
   const eventosOn = useFeatureFlag(FEATURE_FLAG.EVENTS_FOR_ALL);
   const q = usePersonEvent(id);
-  // Competições: com a flag (para criar) ou quando o evento já tem torneio —
-  // a flag barra criar, nunca esconde o que já existe.
+  // Competições: com a flag (para criar) ou quando o evento já tem torneio ou
+  // dia de jogo — a flag barra criar, nunca esconde o que já existe.
   const temTorneio = Boolean(q.data?.event?.tournament_id);
-  const abas = Object.keys(ABAS).filter((a) => (a !== 'financeiro' || financeOn) && (a !== 'competicoes' || eventosOn || temTorneio));
+  const temDia = (q.data?.event?.game_day_count || 0) > 0;
+  const abas = Object.keys(ABAS).filter((a) => (a !== 'financeiro' || financeOn) && (a !== 'competicoes' || eventosOn || temTorneio || temDia));
   const aba = abas.includes(params.get('aba')) ? params.get('aba') : 'geral';
 
   if (q.isLoading) return <V2Page className="space-y-4"><V2Skeleton className="h-24" /><V2Skeleton className="h-64" /></V2Page>;
@@ -83,9 +89,17 @@ export default function V2PersonEventManage() {
       />
       {aba === 'geral' && <Geral ev={ev} abas={abas} onGo={(a) => setParams({ aba: a }, { replace: true })} />}
       {aba === 'participantes' && <Participantes ev={ev} />}
+      {aba === 'programacao' && (
+        <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
+          <PersonEventProgram ev={ev} />
+        </Suspense>
+      )}
       {aba === 'competicoes' && (
         <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
-          <PersonEventCompetitions ev={ev} />
+          <div className="space-y-6">
+            {(eventosOn || temTorneio) && <PersonEventCompetitions ev={ev} />}
+            <PersonEventGameDays ev={ev} dias={q.data.game_days || []} />
+          </div>
         </Suspense>
       )}
       {aba === 'financeiro' && (

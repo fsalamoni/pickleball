@@ -326,6 +326,8 @@ atribuição e não dá poder). "Convidado" = quem tem ficha no evento.
 | Abrir o convite por link e responder | ✔ (com o evento publicado; o link dá a passagem ao "só para convidados") | ✔ | — | — | **Cloud Function** (`eventInvite` → `pe_attend`) |
 | Criar o torneio do evento, voltar o torneio a básico | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`pe_tournament` com a flag / `pe_detach_tournament`; docs/65 §3) |
 | "Gerir como evento" um torneio que já existe | só quem criou o torneio, com a flag | — | — | ✔ | **Cloud Function** (`pe_attach_tournament`) |
+| Editar a programação do evento; ver as atividades "só da organização" | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`pe_schedule`; `pe_get` filtra; docs/65 §3.4) |
+| Pôr/tirar um dia de jogo no evento | ✖ | ✖ | ✔ (só dia que ela criou) | ✔ | **Cloud Function** (`pe_game_day_link`/`pe_game_day_unlink`; docs/65 §3.5) |
 | Gerir o torneio do evento (modalidades, inscrições, sorteio) | ✖ | ✖ | ✔ (entra em `tournament_admins` com `source: 'person_event'`) | ✔ | **Regra** de sempre do torneio (`tournament_admins`) |
 
 ### 4.5c Gerir evento e administradores do evento (flag `event_admins`) — detalhe em [`59`](./59-EVENTOS.md) §8

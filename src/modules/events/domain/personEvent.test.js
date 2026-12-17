@@ -1,8 +1,23 @@
 import { describe, it, expect } from 'vitest';
 import {
   normalizePersonEventInput, isListedPersonEvent, isPersonEventOver, personEventHasSeat, attendState,
-  toLocalInput, fromLocalInput,
+  toLocalInput, fromLocalInput, organizerEventsView,
 } from './personEvent.js';
+
+describe('organizerEventsView', () => {
+  it('próximos em ordem, cancelado de fora, passados contados e rascunhos esperando', () => {
+    const DIA = 24 * 60 * 60 * 1000;
+    const v = organizerEventsView([
+      { id: 'b', status: 'published', starts_ms: 5 * DIA },
+      { id: 'a', status: 'draft', starts_ms: 3 * DIA },
+      { id: 'velho', status: 'published', starts_ms: 1 },
+      { id: 'x', status: 'cancelled', starts_ms: 4 * DIA },
+    ], 2 * DIA);
+    expect(v.proximos.map((e) => e.id)).toEqual(['a', 'b']);
+    expect(v).toMatchObject({ passados: 1, rascunhos: 1 });
+    expect(organizerEventsView(undefined)).toEqual({ proximos: [], passados: 0, rascunhos: 0 });
+  });
+});
 
 const AGORA = Date.UTC(2026, 11, 17, 12);
 const HORA = 3600e3;
