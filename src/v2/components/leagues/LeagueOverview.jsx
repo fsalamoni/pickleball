@@ -26,6 +26,8 @@ import LeagueRegisterDialog, { LeaveLeagueButton, selfRegistrationOpen } from '.
 import { divisionSummary, entryNoun, shortDate } from './leagueUi';
 import { CompetitionAbout } from '@/v2/components/competition/CompetitionText';
 import { useHashScroll } from '@/v2/ui/useHashScroll';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 
 export default function LeagueOverview({ league, divisions, entries, matches, onGo }) {
   const { user } = useAuth();
@@ -101,7 +103,10 @@ export default function LeagueOverview({ league, divisions, entries, matches, on
                 </ol>
               )}
             </InfoSurface>
-            <InfoSurface icon={MapPin} title={t('Local dos jogos')} description={local || t('Quadra ou clube ainda não informado.')} />
+            <InfoSurface icon={MapPin} title={t('Local dos jogos')} description={local || t('Quadra ou clube ainda não informado.')}>
+              {/* "Como chegar" ao local (docs/66); só a cidade não vira mapa. */}
+              <PlaceMap compact onDark className="mt-2 text-sm" query={placeQuery(placeOf(league.location, league.city, league.state))} />
+            </InfoSurface>
             <InfoSurface icon={Info} title={t('Como se joga')} description={meta ? t(meta.how) : '—'} />
             <InfoSurface icon={Trophy} title={t('Pontuação')} description={pontuacao} />
           </div>

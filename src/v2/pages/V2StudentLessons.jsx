@@ -33,6 +33,8 @@ import {
   PAGE_TITLE,
 } from '@/v2/ui/primitives';
 import { t, tk } from '@/core/i18n';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 
 const WEEKDAY_SHORT = [tk('Dom'), tk('Seg'), tk('Ter'), tk('Qua'), tk('Qui'), tk('Sex'), tk('Sáb')];
 
@@ -60,6 +62,8 @@ function StudentLessonCard({ lesson, onCancel, isPending }) {
         {slots.length > 1 && <span className="ml-1">+{slots.length - 1} data(s)</span>}
       </div>
       {lesson.location && <p className="mt-1 text-xs text-gray-500">📍 {lesson.location}</p>}
+      {/* "Como chegar" à aula (docs/66). */}
+      {lesson.location && <PlaceMap compact className="mt-1 text-xs" query={placeQuery(placeOf(lesson.location))} />}
       {lesson.coupon?.code && (
         <p className={`mt-1.5 inline-flex items-start gap-1 rounded-xl px-2 py-0.5 text-2xs font-bold leading-4 ${lesson.coupon.status === 'rejected' ? 'bg-amber-50 text-amber-800' : 'bg-acid/20 text-ink'}`}>
           <Tag className="mt-0.5 h-3 w-3 shrink-0" aria-hidden /> <span>{lessonCouponLine(lesson.coupon, { lessonStatus: lesson.status, traduzir: true })}</span>

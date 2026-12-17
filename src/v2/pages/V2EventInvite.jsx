@@ -27,6 +27,8 @@ import { buildICS, brtDateTime, icsFilename } from '@/modules/tournament/domain/
 import { V2Badge, V2Button, V2ErrorState, V2Page, V2PageIntro, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
 import BrandMark from '@/v2/ui/BrandMark';
 import { fmtData, t } from '@/core/i18n';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 
 // "Em que turno você joga?" — só quando a organização perguntou (docs/61 §12.5).
 const EventTurnQuestion = lazy(() => import('@/v2/components/events/planner/EventTurnQuestion'));
@@ -102,6 +104,8 @@ function Cabecalho({ p }) {
         <p className="inline-flex items-center gap-1.5 text-sm text-gray-600"><CalendarDays className="h-4 w-4" aria-hidden="true" /> {fmtData(p.starts_ms, { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
       )}
       {p.location && <p className="flex items-center justify-center gap-1.5 text-sm text-gray-600"><MapPin className="h-4 w-4" aria-hidden="true" /> {p.location}</p>}
+      {/* "Como chegar" para quem recebeu o convite, mesmo sem conta (docs/66). */}
+      {p.location && <PlaceMap compact className="justify-center text-sm" query={placeQuery(placeOf(p.location))} />}
     </div>
   );
 }

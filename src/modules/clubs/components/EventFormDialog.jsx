@@ -28,6 +28,8 @@ import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { RICH_TEXT_MAX } from '@/core/domain/richText';
 import { t } from '@/core/i18n';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 
 /*
  * O formulário de criar/editar evento de clube. A lista de eventos que
@@ -132,6 +134,8 @@ export function EventFormDialog({ clubId, event, open, onClose }) {
             <Label htmlFor="event_location">{t('Local')}</Label>
             <Input id="event_location" value={form.location} onChange={setField('location')} maxLength={160} />
           </div>
+          {/* Prévia do mapa que vai à página do evento (docs/66). */}
+          {String(form.location || '').trim() && <PlaceMap preview title={form.location} query={placeQuery(placeOf(form.location))} />}
           <div className="flex items-center justify-between rounded-lg border border-gray-200 p-3">
             <div>
               <Label htmlFor="event_recurring" className="font-medium">{t('Evento recorrente')}</Label>

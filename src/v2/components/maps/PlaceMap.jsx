@@ -3,7 +3,8 @@
  * com "Como chegar" e "Abrir no Google Maps". Zero chave, zero banco — os
  * links saem de `core/domain/maps.js`.
  *
- * - `compact`: só os dois links, numa linha (cabeçalho do dia de jogo, agenda).
+ * - `compact`: só os dois links, numa linha (cabeçalho do dia de jogo, agenda);
+ *   `onDark` pinta os links para fundo escuro (o panorama da liga).
  * - `preview`: num formulário — espera a pessoa parar de digitar antes de
  *   recarregar o mapa e diz para conferir o ponto.
  *
@@ -30,14 +31,15 @@ function useAtrasado(valor, ms) {
 
 const linkExterno = { target: '_blank', rel: 'noopener noreferrer' };
 
-function MapLinks({ query, compact, className = '' }) {
+function MapLinks({ query, compact, onDark, className = '' }) {
   if (compact) {
+    const link = `inline-flex items-center gap-1 font-semibold underline underline-offset-2 ${onDark ? 'text-acid' : 'text-ink'}`;
     return (
       <span className={`flex flex-wrap items-center gap-x-3 gap-y-1 print:hidden ${className}`}>
-        <a href={mapDirectionsUrl(query)} {...linkExterno} className="inline-flex items-center gap-1 font-semibold text-ink underline underline-offset-2">
+        <a href={mapDirectionsUrl(query)} {...linkExterno} className={link}>
           <Navigation className="h-3.5 w-3.5" aria-hidden="true" />{t('Como chegar')}
         </a>
-        <a href={mapSearchUrl(query)} {...linkExterno} className="inline-flex items-center gap-1 font-semibold text-ink underline underline-offset-2">
+        <a href={mapSearchUrl(query)} {...linkExterno} className={link}>
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />{t('Ver no mapa')}
         </a>
       </span>
@@ -59,14 +61,14 @@ function MapLinks({ query, compact, className = '' }) {
   );
 }
 
-export default function PlaceMap({ query, title = '', compact = false, preview = false, className = '' }) {
+export default function PlaceMap({ query, title = '', compact = false, preview = false, onDark = false, className = '' }) {
   const q = useAtrasado(query || '', preview ? 800 : 0);
   if (!q) {
     return preview
       ? <p className={`text-xs text-gray-500 ${className}`}>{t('Preencha o endereço para ver o local no mapa.')}</p>
       : null;
   }
-  if (compact) return <MapLinks query={q} compact className={className} />;
+  if (compact) return <MapLinks query={q} compact onDark={onDark} className={className} />;
   return (
     <div className={`space-y-2 print:hidden ${className}`}>
       <div className="overflow-hidden rounded-2xl border border-gray-100 bg-gray-50">
