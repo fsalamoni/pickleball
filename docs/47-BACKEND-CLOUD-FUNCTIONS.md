@@ -92,6 +92,7 @@ ranking são uma regra só, de leitura): **o servidor é o único escritor** (ne
 | `recomputeRankingOnLeagueMatch` | `leagues/{leagueId}/matches/{matchId}` (written) | `leagueMatchChanged` — um lado é `done` e mudou um campo de resultado (`CAMPOS_JOGO_LIGA`, inclusive a escalação) | `index.js` + `leagueRanking.js` |
 | `recomputeRankingOnLeagueChange` | `leagues/{leagueId}` (written) | muda a elegibilidade (`isLeagueRankingEligible` antes ou depois: rascunho/cancelada ⇄ valendo; a liga de outro esporte conta pelos mesmos status, para o ranking do esporte, `docs/62` §5M) | `index.js` + `leagueRanking.js` |
 | `recomputeRankingOnPolicyChange` | `platform_settings/ranking_policy` (written) | `regraDoWoMudou` — o admin trocou a regra do W.O. (docs/18 §12) | `index.js` + `platformRankings.js` |
+| `tournamentStaffOnFlag` | `platform_settings/global` (written) | a flag `tournament_org_tools` mudou — refaz `tournament_staff` de todo torneio com `org_tools` (docs/65 §10.4) | `index.js` + `tournamentStaff.js` |
 | `catchUpPlatformRankings` | agendada, `every 30 minutes` | compara a **impressão** da última passada com o banco; só recalcula se faltou | `rankingCatchUp.js` |
 
 Os seis gatilhos têm `timeoutSeconds: 540`, `memory: 512MiB`, e chamam
@@ -885,7 +886,7 @@ Lógica em `functions/personEvents.js`, régua dos campos em
 `tournament`, `alvoTorneio`: quem organiza é o criador e `tournament_admins`, a chave é
 `tournament_{id}` e a flag `tournament_org_tools` libera equipe, tarefas, avisos, parceiros e
 local; os avisos vão às inscrições, com `modality_id` opcional, e presença e duplicar são
-recusados — testes em `functions/tournamentOrgTools.test.js`; a equipe do torneio tem atribuições por aba, que o servidor espelha em `tournament_staff/{torneio}_{uid}` (`functions/tournamentStaff.js`: `syncStaff` a cada mudança da equipe e quando `org_tools` muda em `tournamentScheduleNotify`, `cleanupStaff` em `tournamentBagCleanup`) para a regra conferir, e as ferramentas conferem a mesma área por `podeArea` — testes em `functions/tournamentStaff.test.js`, docs/65 §10.4; a premiação do torneio são as
+recusados — testes em `functions/tournamentOrgTools.test.js`; a equipe do torneio tem atribuições por aba, que o servidor espelha em `tournament_staff/{torneio}_{uid}` (`functions/tournamentStaff.js`: `syncStaff` a cada mudança da equipe e quando `org_tools` muda em `tournamentScheduleNotify`, `syncAllStaff` quando o admin liga/desliga `tournament_org_tools` no gatilho `tournamentStaffOnFlag` (`platform_settings/global`, só age se a flag mudou), `cleanupStaff` em `tournamentBagCleanup`) para a regra conferir, e as ferramentas conferem a mesma área por `podeArea` — testes em `functions/tournamentStaff.test.js`, docs/65 §10.4; a premiação do torneio são as
 ações `awards_list`/`award_save`/`award_delete`/`awards_add` de `functions/tournamentAwards.js`,
 docs/65 §11, que gravam `event_ops/tournament_{id}.awards` e a vitrine `tournaments.awards_public` e
 juntam a previsão do que falta comprar às contas pela leitura do financeiro — testes em

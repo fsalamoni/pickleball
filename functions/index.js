@@ -188,6 +188,22 @@ exports.recomputeRankingOnPolicyChange = onDocumentWritten(
   },
 );
 
+// (3e) O admin ligou/desligou as ferramentas de organização do torneio: as
+//      áreas da equipe (`tournament_staff`) são refeitas em todo torneio que
+//      as usa (docs/65 §10.4). Escrita no global sem mexer na flag não lê nada.
+exports.tournamentStaffOnFlag = onDocumentWritten(
+  { document: 'platform_settings/global', database: DATABASE_ID, region: REGION, timeoutSeconds: 300 },
+  async (event) => {
+    const staff = require('./tournamentStaff');
+    if (staff.flagOrgTools(antes(event)) === staff.flagOrgTools(depois(event))) return;
+    try {
+      logger.info('tournamentStaffOnFlag', await staff.syncAllStaff(fedCtx()));
+    } catch (err) {
+      logger.error('tournamentStaffOnFlag falhou', err);
+    }
+  },
+);
+
 // (4) RECUPERAÇÃO: o gatilho que não disparou.
 //
 //     Gatilho não tem fila: resultado escrito enquanto a função não existe
