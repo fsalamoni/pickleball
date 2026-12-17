@@ -2238,6 +2238,7 @@ const ATLETA = {
           tk('CANCELAR — com gente confirmada, o evento não volta para rascunho: cancele dizendo o motivo, e quem ia é avisado.'),
           tk('EXCLUIR — só enquanto ninguém confirmou. Não tem volta.'),
           tk('PÁGINA — em Gerir evento → Página do evento, escolha a cor e se a lista de quem vai aparece.'),
+          tk('FERRAMENTAS — em Gerir evento → Geral, "O que este evento usa" liga o mural, o financeiro (com a aba Financeiro) e o convite por link, quando a plataforma oferece. Tudo nasce desligado.'),
         ),
         warn(tk('Evento falso, enganoso ou impróprio pode ser denunciado na própria página. A moderação da plataforma pode ocultá-lo.')),
         link('/eventos', tk('Ver eventos')),

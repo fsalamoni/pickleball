@@ -32,11 +32,16 @@ function Linha({ icon: Icon, titulo, descricao, ligado, children }) {
   );
 }
 
-export default function EventToolsCard({ event, abas = [], onGo }) {
+/**
+ * `kind`: `club_event` (padrão) ou `person_event` — no evento de pessoa as
+ * vagas ficam nos dados do evento, então a linha fala só do link.
+ */
+export default function EventToolsCard({ event, abas = [], onGo, kind = 'club_event' }) {
   const muralOn = useFeatureFlag(FEATURE_FLAG.EVENT_WALL);
   const financeOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
   const vagasOn = useFeatureFlag(FEATURE_FLAG.EVENT_INVITE_LINKS);
-  const mural = useWallAction({ kind: 'club_event', id: event.id });
+  const mural = useWallAction({ kind, id: event.id });
+  const pessoa = kind === 'person_event';
   if (!muralOn && !financeOn && !vagasOn) return null;
 
   const muralLigado = event.wall_on === true;
@@ -70,7 +75,13 @@ export default function EventToolsCard({ event, abas = [], onGo }) {
           </Linha>
         )}
         {vagasOn && abas.includes('participantes') && (
-          <Linha icon={Users} titulo={t('Vagas, acompanhantes e convite por link')} descricao={t('Sem nada escolhido: sem limite de vagas, sem acompanhantes, sem prazo e sem link.')}>
+          <Linha
+            icon={Users}
+            titulo={pessoa ? t('Convite por link') : t('Vagas, acompanhantes e convite por link')}
+            descricao={pessoa
+              ? t('Um link para mandar a quem você quiser: abre até o evento só para convidados.')
+              : t('Sem nada escolhido: sem limite de vagas, sem acompanhantes, sem prazo e sem link.')}
+          >
             <V2Button type="button" size="sm" variant="ghost" onClick={() => onGo?.('participantes')}>
               {t('Escolher')}
             </V2Button>

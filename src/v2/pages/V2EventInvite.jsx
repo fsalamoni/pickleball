@@ -98,6 +98,9 @@ function Cabecalho({ p }) {
       {p.kind === 'game_day' && rotuloData(p.date, p.time) && (
         <p className="inline-flex items-center gap-1.5 text-sm text-gray-600"><CalendarDays className="h-4 w-4" aria-hidden="true" /> {rotuloData(p.date, p.time)}</p>
       )}
+      {p.kind === 'person_event' && p.starts_ms && (
+        <p className="inline-flex items-center gap-1.5 text-sm text-gray-600"><CalendarDays className="h-4 w-4" aria-hidden="true" /> {fmtData(p.starts_ms, { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+      )}
       {p.location && <p className="flex items-center justify-center gap-1.5 text-sm text-gray-600"><MapPin className="h-4 w-4" aria-hidden="true" /> {p.location}</p>}
     </div>
   );
@@ -251,6 +254,35 @@ function ComConta({ token }) {
           )}
         </div>
         {entrou && <p className="text-sm text-gray-600">{t('Você está no dia de jogo. Para sair, abra o dia de jogo e toque em "Sair".')}</p>}
+      </div>
+    );
+  } else if (peek.data.kind === 'person_event') {
+    // O evento de qualquer pessoa (docs/65 §2.4): "Vou" ou "Não vou", sem datas nem acompanhantes.
+    const p = peek.data;
+    const status = p.my?.status;
+    const link = `/eventos/${p.event_id}`;
+    corpo = (
+      <div className="flex flex-col items-center gap-4 text-center">
+        <Icone />
+        <Cabecalho p={p} />
+        {p.my?.organizer ? (
+          <p className="text-xs text-gray-500">{t('Este é o link do evento que você organiza.')}</p>
+        ) : (
+          <>
+            {status === 'going' && <V2Badge tone="green">{t('Você vai')}</V2Badge>}
+            {status !== 'going' && p.full && <p role="status" className="text-sm font-semibold text-amber-800">{t('As vagas acabaram.')}</p>}
+            <div className="flex flex-wrap justify-center gap-2">
+              {status !== 'going' && !p.full && (
+                <V2Button type="button" disabled={responder.isPending} onClick={() => responderEvento('going')}>{t('Vou')}</V2Button>
+              )}
+              {status !== 'not_going' && (
+                <V2Button type="button" variant="secondary" disabled={responder.isPending} onClick={() => responderEvento('not_going')}>{t('Não vou')}</V2Button>
+              )}
+            </div>
+          </>
+        )}
+        {/* O link já deu a passagem: o evento abre mesmo antes de responder. */}
+        <V2Button asChild variant="ghost"><Link to={link}>{t('Abrir o evento')}</Link></V2Button>
       </div>
     );
   } else {

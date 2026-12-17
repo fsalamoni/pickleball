@@ -8,10 +8,10 @@ import { createRoot } from 'react-dom/client';
 import { act } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-const estado = { flags: {}, chamadas: [] };
+const estado = { flags: {}, chamadas: [], alvos: [] };
 vi.mock('@/core/lib/FeatureFlagsContext', () => ({ useFeatureFlag: (k) => estado.flags[k] === true }));
 vi.mock('@/modules/events/hooks/useEventWall', () => ({
-  useWallAction: () => ({ isPending: false, mutateAsync: async (v) => { estado.chamadas.push(v); return { ok: true }; } }),
+  useWallAction: (alvo) => (estado.alvos.push(alvo), { isPending: false, mutateAsync: async (v) => { estado.chamadas.push(v); return { ok: true }; } }),
 }));
 vi.mock('sonner', () => ({ toast: { success() {}, error() {} } }));
 
@@ -19,7 +19,7 @@ const { default: EventToolsCard } = await import('./EventToolsCard');
 
 let container, root;
 beforeEach(() => {
-  estado.flags = {}; estado.chamadas = [];
+  estado.flags = {}; estado.chamadas = []; estado.alvos = [];
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
@@ -50,5 +50,13 @@ describe('EventToolsCard', () => {
     await montar({ event: { id: 'ev1', wall_on: true } });
     await act(async () => { botao('Desligar').click(); });
     expect(estado.chamadas).toEqual([{ action: 'settings', settings: { enabled: false } }]);
+  });
+
+  it('no evento de pessoa (docs/65 §2.4), o mural fala com o alvo person_event e o convite é só o link', async () => {
+    estado.flags = { event_wall: true, event_invite_links: true };
+    await montar({ event: { id: 'pe1' }, kind: 'person_event' });
+    expect(estado.alvos.at(-1)).toEqual({ kind: 'person_event', id: 'pe1' });
+    expect(container.textContent).toContain('Convite por link');
+    expect(container.textContent).not.toContain('acompanhantes');
   });
 });

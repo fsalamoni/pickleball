@@ -5,11 +5,13 @@
  * organiza ganha o atalho "Gerir evento". Tudo pela função `eventManage`:
  * a coleção não tem regra, então o servidor decide quem vê.
  */
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { CalendarDays, Flag, Link2, MapPin, Settings, Users } from 'lucide-react';
 import { fmtData, t } from '@/core/i18n';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
 import { useClipboard } from '@/core/lib/useClipboard';
 import { PAGE_TITLE } from '@/v2/ui/pageFrame';
 import { V2Avatar, V2BackLink, V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Field, V2Page, V2Select, V2Skeleton, V2Surface, V2Textarea } from '@/v2/ui/primitives';
@@ -17,6 +19,10 @@ import { CompetitionText } from '@/v2/components/competition/CompetitionText';
 import { usePersonEvent, usePersonEventAction } from '@/modules/events/hooks/usePersonEvents';
 import { PERSON_EVENT_REPORT_LABELS, attendState } from '@/modules/events/domain/personEvent';
 import { PersonEventStatusBadge, organizerLine } from '@/v2/components/events/person/personEventUi';
+
+// As ferramentas que o evento liga (docs/65 §2.4), só com a flag de cada uma.
+const EventWall = lazy(() => import('@/v2/components/events/EventWall'));
+const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
 
 export default function V2PersonEvent() {
   const { id } = useParams();
@@ -45,7 +51,10 @@ function Pagina({ dados }) {
   const { event: ev, role, me, people, reported } = dados;
   const acao = usePersonEventAction();
   const { copy } = useClipboard();
+  const muralOn = useFeatureFlag(FEATURE_FLAG.EVENT_WALL);
+  const financeOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
   const estado = attendState(ev, me);
+  const alvo = { kind: 'person_event', id: ev.id };
   const cor = ev.page?.color || '';
   const quando = ev.starts_ms ? fmtData(ev.starts_ms, { dateStyle: 'full', timeStyle: 'short' }) : '';
   const ate = ev.ends_ms ? fmtData(ev.ends_ms, { dateStyle: 'short', timeStyle: 'short' }) : '';
@@ -120,6 +129,24 @@ function Pagina({ dados }) {
                 ))}
               </ul>
             )}
+        </V2Surface>
+      )}
+
+      {financeOn && ev.finance_on && (estado?.going || role.organizer) && (
+        <V2Surface data-dica="evento-financeiro">
+          <h2 className="mb-3 text-lg font-black text-ink">{t('Financeiro')}</h2>
+          <Suspense fallback={<V2Skeleton className="h-32 rounded-3xl" />}>
+            <EventFinancePanel alvo={alvo} title={ev.title} view="participant" />
+          </Suspense>
+        </V2Surface>
+      )}
+
+      {muralOn && ev.wall_on && (
+        <V2Surface data-dica="evento-mural">
+          <h2 className="mb-3 text-lg font-black text-ink">{t('Mural')}</h2>
+          <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}>
+            <EventWall alvo={alvo} />
+          </Suspense>
         </V2Surface>
       )}
 

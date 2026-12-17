@@ -10,7 +10,7 @@
 | Parte | O que é | Estado |
 |---|---|---|
 | 1 | Painel do torneio (também no básico) | ✅ no código |
-| 2 | Evento de pessoa (`person_events`, flag `events_for_all`) | 🟡 2a no código (o evento, §2); 2b (mural, convite, financeiro, operação e administradores nele) a seguir |
+| 2 | Evento de pessoa (`person_events`, flag `events_for_all`) | ✅ no código: 2a (o evento, §2) e 2b (mural, convite por link e financeiro nele, §2.4); operação do dia e equipe vêm na parte 4 |
 | 3 | Torneio básico ou com ferramentas de evento | ⏳ |
 | 4 | Equipe, funções e tarefas (quadro ou lista) | ⏳ |
 | 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | ⏳ |
@@ -111,5 +111,25 @@ convidados, cancelar, excluir, denúncia, moderação),
 `src/modules/events/domain/personEvent.test.js` e
 `src/v2/pages/V2PersonEvent.runtime.test.jsx`.
 
-**2b (a seguir)**: mural, convite por link, financeiro, operação do dia e
-administradores no evento de pessoa, e "O que este evento usa".
+### 2.4 As ferramentas no evento de pessoa (parte 2b)
+
+O evento de pessoa usa as MESMAS ferramentas do evento de clube, pelo mesmo
+servidor (`eventTargets.js` ganhou o alvo `person_event`; quem vê é quem vê o
+evento, quem participa é quem disse "Vou", quem organiza é quem criou). Cada
+uma depende da flag dela e nasce desligada no evento:
+
+| Ferramenta | Flag | Onde liga | Onde aparece |
+|---|---|---|---|
+| Mural | `event_wall` | Gerir evento → Geral → "O que este evento usa" (grava `wall_on`) | cartão Mural na página `/eventos/:id`; só quem vai publica, quem vê lê |
+| Financeiro | `event_finance` | a aba Financeiro de Gerir evento (`?aba=financeiro`, o MESMO `EventFinancePanel`; salvar grava `finance_on`) | cartão Financeiro na página, para quem vai e para a organização; o aviso de pagamento à organização leva a `/eventos/:id/gerir?aba=financeiro` |
+| Convite por link | `event_invite_links` | Gerir evento → Participantes → "Convite por link" (só com o evento publicado e não ocultado) | `/convite/evento/:token`: título, data, local, "Vou" / "Não vou", "Abrir o evento"; quem entra pelo link vira convidado (`source: 'link'`) e passa pelas mesmas vagas do "Vou" |
+
+Não pode regredir: o link não sai de rascunho nem de evento ocultado (o
+servidor recusa); excluir o evento apaga o mural e os links, e é recusado
+quando o financeiro já tem cobrança ou lançamento (cancele em vez de excluir).
+Operação do dia (presença, avisos, tarefas), administradores e duplicar
+seguem só no evento de clube: no evento de pessoa entram com a equipe e as
+tarefas (parte 4).
+
+**Testes**: `functions/personEventTools.test.js` (mural, financeiro,
+exclusão, convite por link) e `EventToolsCard.runtime.test.jsx`.

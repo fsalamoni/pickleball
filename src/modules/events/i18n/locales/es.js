@@ -739,4 +739,10 @@ export default {
   "Você foi convidado para \"{evento}\"": "Te invitaron a \"{evento}\"",
   "O nome do evento precisa de pelo menos 3 letras.": "El nombre del evento necesita al menos 3 letras.",
   "O fim do evento vem depois do começo.": "El fin del evento va después del comienzo.",
+  "Mande pelo WhatsApp ou onde quiser. Quem abrir entra (ou cria a conta) e responde se vai, mesmo no evento só para convidados.": "Mándalo por WhatsApp o donde quieras. Quien lo abra entra (o crea la cuenta) y responde si va, incluso en el evento solo para invitados.",
+  "Um link para mandar a quem você quiser: abre até o evento só para convidados.": "Un enlace para enviar a quien quieras: abre incluso el evento solo para invitados.",
+  "As vagas acabaram.": "Se acabaron los cupos.",
+  "O link fica disponível depois que o evento é publicado.": "El enlace queda disponible después de publicar el evento.",
+  "Publique o evento antes de gerar o link.": "Publica el evento antes de generar el enlace.",
+  "O financeiro deste evento já tem registros: cancele o evento em vez de apagar.": "Las finanzas de este evento ya tienen registros: cancela el evento en lugar de borrarlo.",
 };
