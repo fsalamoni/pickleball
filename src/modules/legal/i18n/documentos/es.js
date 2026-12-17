@@ -205,7 +205,7 @@ export default {
   },
 
   cookies: {
-    fonte: '7874b71f',
+    fonte: '5739f0cc',
     title: 'Política de Cookies',
     eyebrow: 'Complementario',
     description: 'Cómo usamos cookies y tecnologías similares para operar y mejorar la plataforma.',
@@ -216,6 +216,7 @@ export default {
           'Cookies/almacenamiento esenciales: sesión de inicio, preferencias (tema, navegación) y seguridad.',
           'Almacenamiento local (localStorage): estado de la interfaz y funciones de la PWA (uso sin conexión/instalación).',
           'No utilizamos cookies publicitarias de terceros.',
+          'Contenido de terceros incorporado: mapas de Google Maps (el lugar de torneos, eventos, arenas y días de juego) y videos de YouTube o Vimeo se cargan directamente desde esos servicios, que reciben tu dirección IP y pueden usar sus propias cookies, según sus políticas. El mapa solo se carga cuando aparece en pantalla y no informa desde qué página llegaste.',
         ],
       },
       {

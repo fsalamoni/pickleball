@@ -888,4 +888,11 @@ export default {
   "Pedidos de eventos": "Solicitudes de eventos",
   "pedido de evento para responder": "solicitud de evento por responder",
   "pedidos de eventos para responder": "solicitudes de eventos por responder",
+  "Abrir no Google Maps": "Abrir en Google Maps",
+  "Mapa: {lugar}": "Mapa: {lugar}",
+  "Mapa e rota pelo Google Maps.": "Mapa y ruta por Google Maps.",
+  "Preencha o endereço para ver o local no mapa.": "Completa la dirección para ver el lugar en el mapa.",
+  "Confira se o ponto no mapa é o local certo. Se não for, complete o endereço (rua, número, cidade).": "Verifica que el punto en el mapa sea el lugar correcto. Si no lo es, completa la dirección (calle, número, ciudad).",
+  "O nome do lugar e, se puder, o endereço: vira o mapa com \"Como chegar\" na página do torneio.": "El nombre del lugar y, si puedes, la dirección: se convierte en el mapa con \"Cómo llegar\" en la página del torneo.",
+  "Como chegar a {lugar}": "Cómo llegar a {lugar}",
 };

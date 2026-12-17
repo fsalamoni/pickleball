@@ -71,6 +71,8 @@ import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { AGE_REF, AGE_REF_HINTS, AGE_REF_LABELS, ageRefOf, isOpenAge, normalizeAgeRef } from '@/modules/tournament/domain/tournamentLists';
 import { CompetitionTextField } from '@/v2/components/competition/CompetitionText';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 import {
   REGISTRANTS_VISIBILITY, REGISTRANTS_VISIBILITY_HINTS, REGISTRANTS_VISIBILITY_LABELS, registrantsVisibilityOf,
 } from '@/modules/tournament/domain/registrantsView';
@@ -428,6 +430,8 @@ export default function TournamentAdminTab({ tournament }) {
                 <div className="md:col-span-2">
                   <Label>{t('Local (quadra/clube)')}</Label>
                   <Input value={form.venue} onChange={(e) => set('venue', e.target.value)} className="mt-2" />
+                  <p className="mt-1 text-xs text-gray-500">{t('O nome do lugar e, se puder, o endereço: vira o mapa com "Como chegar" na página do torneio.')}</p>
+                  {form.venue.trim() && <PlaceMap preview className="mt-3" title={form.venue} query={placeQuery(placeOf(form.venue, form.city, form.state))} />}
                 </div>
               </div>
             </section>

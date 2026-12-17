@@ -19,6 +19,8 @@ import {
   V2Badge, V2Button, V2ErrorState, V2Field, V2Input, V2Select, V2Skeleton, V2Surface, V2Textarea, V2Toggle,
 } from '@/v2/ui/primitives';
 import { useToolText } from '@/v2/components/events/toolKind';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeQuery } from '@/core/domain/maps';
 
 const erro = (e) => toast.error(e?.message || t('Não foi possível concluir. Tente de novo.'));
 const dia = (iso) => fmtData(`${iso}T12:00:00`, { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -94,6 +96,10 @@ export default function EventVenuePanel({ alvo, partnersOn = false, onGo }) {
               <V2Input id="venue-city" value={form.city} maxLength={80} onChange={(e) => set({ city: e.target.value })} />
             </V2Field>
           </div>
+        )}
+        {/* Prévia do mapa que vai à página (docs/66): quem organiza confere o ponto. */}
+        {form.kind && (form.kind === 'outside' || form.address) && (
+          <PlaceMap preview title={form.name} query={placeQuery({ name: form.name, address: form.address, city: form.city })} />
         )}
         <V2Field label={t('Como chegar e instruções')} htmlFor="venue-instr" hint={t('Estacionamento, entrada, o que levar. Vai à página se você mostrar.')}>
           <V2Textarea id="venue-instr" rows={3} value={form.instructions} maxLength={1000} onChange={(e) => set({ instructions: e.target.value })} />

@@ -133,7 +133,9 @@ O local que a organização marca "Mostrar na página" na aba Local
 (`tournaments.venue_public`, gravado só pelo servidor) aparece na Visão geral
 do torneio e na `/p/:id` pelo MESMO `VenueInfo` dos eventos. 🐞 Até
 2026-12-17 a aba oferecia o interruptor, o servidor gravava, e nenhuma tela do
-torneio lia.
+torneio lia. Desde 2026-12-17 o `VenueInfo` também desenha o mapa do Google com
+"Como chegar" (`PlaceMap`, docs/66) e, sem `venue_public`, usa o `venue` +
+cidade do torneio — o local digitado na criação já vira mapa.
 
 ## 2. Evento de pessoa (flag `events_for_all`, default OFF)
 

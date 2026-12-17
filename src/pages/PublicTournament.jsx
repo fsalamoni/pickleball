@@ -43,6 +43,7 @@ import { ExpandableCompetitionText } from '@/v2/components/competition/Competiti
 import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
 import TournamentAwardsShowcase from '@/v2/components/tournament/awards/TournamentAwardsShowcase';
 import VenueInfo from '@/v2/components/events/venue/VenueInfo';
+import { placeOf } from '@/core/domain/maps';
 import { plainTextExcerpt } from '@/core/domain/richText';
 import TournamentIntegrityNotice from '@/v2/components/federations/integrity/TournamentIntegrityNotice';
 import ModalityRegistrants from '@/v2/components/tournament/ModalityRegistrants';
@@ -251,7 +252,7 @@ export default function PublicTournament() {
         <TournamentIntegrityNotice tournament={tournament} />
 
         <SponsorsStrip doc={tournament} />
-        <VenueInfo doc={tournament} />
+        <VenueInfo doc={tournament} fallback={placeOf(tournament.venue, tournament.city, tournament.state)} />
         <TournamentAwardsShowcase tournament={tournament} modalities={modalities} />
 
         {falhouModalidades && (

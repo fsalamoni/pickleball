@@ -14,6 +14,7 @@ import { V2Badge, V2EmptyState, V2Skeleton, V2Surface, V2BackLink, V2Page, HERO_
 import { MarkdownContent } from '@/components/ui/markdown-content';
 import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
 import VenueInfo from '@/v2/components/events/venue/VenueInfo';
+import { mapDirectionsUrl } from '@/core/domain/maps';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { plainTextExcerpt } from '@/core/domain/richText';
@@ -155,7 +156,7 @@ export default function V2EventDetail() {
                 )}
                 {event.location && (
                   <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}`}
+                    href={mapDirectionsUrl(event.location)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex min-h-9 items-center gap-1 rounded-full border border-white/20 bg-white/10 px-4 text-sm font-bold text-white hover:border-white/40 coarse:min-h-11"
@@ -198,7 +199,7 @@ export default function V2EventDetail() {
               </V2Surface>
             )}
             <SponsorsStrip doc={event} className="mb-4" />
-            <VenueInfo doc={event} className="mb-4" />
+            <VenueInfo doc={event} fallback={{ name: event.location }} className="mb-4" />
             {jogosOn ? (
               <Suspense fallback={<V2Skeleton className="h-72 rounded-4xl" />}>
                 <EventGamesPanel event={event} clubId={clubId} />

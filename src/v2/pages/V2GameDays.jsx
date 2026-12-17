@@ -42,6 +42,8 @@ import OpenGameDaysForMe from '@/v2/components/games/play/OpenGameDaysForMe';
 import { t } from '@/core/i18n';
 import { sportOf } from '@/core/domain/sports';
 import { SportBadges } from '@/v2/components/sports/SportChips';
+import { placeOf, placeQuery } from '@/core/domain/maps';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
 
 // O painel do JOGO ABERTO (Onda CA) só existe no dia de jogo que nasceu de um
 // jogo aberto — e ele puxa os hooks da arena. Sob demanda, para o dia de jogo
@@ -361,6 +363,8 @@ function GameDayDetail({ gameDayId }) {
             <p className="mt-1 text-sm text-gray-500">
               {daArena ? arenaGameDayWhenText(gameDay) : gameDayWhenText(gameDay)}
             </p>
+            {/* "Como chegar" e "Ver no mapa" a partir do local do dia (docs/66). */}
+            <PlaceMap compact className="mt-1 text-sm" query={placeQuery(placeOf(gameDay.location || gameDay.arena_name, gameDay.city, gameDay.state))} />
             {gameDay.notes && <p className="mt-2 text-sm text-gray-600">{gameDay.notes}</p>}
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">

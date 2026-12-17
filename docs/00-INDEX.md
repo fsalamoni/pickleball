@@ -72,6 +72,8 @@ Tabela "mudei X → atualizo Y" em [§8](#8-mudei-x--atualizo-y).
 
 **Torneio:** [`12` equipes](./12-TEAM-TOURNAMENTS.md) · [`26` formatos e regras](./26-TORNEIO-FORMATOS-E-REGRAS.md) · [`37` etapas, turnos e check-in](./37-TORNEIO-ETAPAS-TURNOS-E-CHECKIN.md) · [`55` Minha participação e Acompanhar](./55-TORNEIO-MINHA-PARTICIPACAO.md) · [`63` achar modalidades (explorador)](./63-TORNEIO-ACHAR-MODALIDADES.md) · [`56` rascunho, publicação e prazos](./56-TORNEIO-RASCUNHO-E-PRAZOS.md) · [`43` troféus e cartões](./43-TROFEUS-E-CARTOES.md) · [`61` exceções de formato e sugerir modalidades](./61-SUGESTAO-E-EXCECOES.md) · [`64` sacola de inscrições e valor por número de inscrições](./64-TORNEIO-SACOLA.md) · [`65` Painel do torneio e o torneio como evento (ferramentas de organização, §10)](./65-TORNEIO-PAINEL-E-EVENTO.md).
 
+**Local e mapa (todas as áreas):** [`66` mapa do local e "Como chegar"](./66-MAPA-DO-LOCAL.md) — o local informado vira mapa do Google, sem chave nem banco.
+
 **Liga (ao lado do torneio, sem misturar):** [`57` ligas](./57-LIGAS.md) — temporada com rodadas no calendário, divisões por DUPR e classificação; cinco flags `leagues_*`.
 
 **Multi esportes (todas as áreas):** [`62` multi esportes de raquete](./62-MULTI-ESPORTES.md) — catálogo de esportes, uma flag por esporte (`sport_*`), o que já sabe de esporte e as etapas que faltam.
@@ -127,6 +129,7 @@ Tabela "mudei X → atualizo Y" em [§8](#8-mudei-x--atualizo-y).
 | Painel do torneio (linha do tempo, "Precisa de você", no dia, números, dinheiro) | `65-TORNEIO-PAINEL-E-EVENTO.md` §1; conta em `tournament/domain/painel.js` + `ops.js` (cada alerta com `secao`) |
 | Cobrança das inscrições do torneio (sacola, tabela por número de inscrições, aba Financeiro) | `64-TORNEIO-SACOLA.md` + `59` §6 (o financeiro é o mesmo) + `05` (`event_finance`/`event_dues`) + `47` (`tournamentBagSync`); régua com paridade `tournamentBagPolicy.js` ↔ `tournament/domain/bag.js` |
 | Esporte (catálogo, flag `sport_*`, algo que passa a saber de esporte) | `62-MULTI-ESPORTES.md` (a seção da etapa e o quadro "o que ainda é só de pickleball") + a descrição das flags (`SPORT_FLAG_DESCRIPTION`); id de esporte só no catálogo (guarda `multiEsportes`) |
+| Endereço, local ou mapa numa tela (link do Google Maps, "Como chegar") | `66-MAPA-DO-LOCAL.md`; só `core/domain/maps.js` monta o link e só `PlaceMap` desenha o mapa (guarda `mapaDoLocal`) |
 | Padrão de código, fluxo de trabalho, deploy | `02-STANDARDS.md` / `03-WORKFLOW.md` e `CLAUDE.md` |
 | Fronteira entre camadas ou módulos (imports) | `04-ARCHITECTURE.md` §1.1a; o guarda `fronteirasDeModulos` reprova o que cruzar |
 | Entrega que vale registrar como história | uma entrada em `HISTORICO-POR-ONDA.md` |

@@ -175,6 +175,9 @@ que **quebram em linhas, nunca rolam de lado**), `V2Pagination`, `BrandMark`
 (logo que troca por tema), `CopyCodeButton` (código = botão de copiar),
 `rolarAte`/`useHashScroll`/`useAncoraDoAviso` (rolagem por âncora — nunca
 `scrollIntoView` cru), `useDesfazivel` (desfazer).
+Endereço ou local numa tela é `PlaceMap` (`src/v2/components/maps/`: mapa do
+Google + "Como chegar"; `compact` só os links, `preview` no formulário), com a
+busca montada por `placeQuery` — nunca um link do Google Maps à mão (docs/66).
 Confirmação de ação destrutiva usa `ConfirmDialog` (`src/components/`), não `confirm()`.
 Componentes Radix/shadcn de `src/components/ui/` são a base de diálogos e menus.
 
