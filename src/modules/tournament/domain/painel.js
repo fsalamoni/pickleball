@@ -193,3 +193,49 @@ export function tournamentNeeds({ tournament = {}, ops = null, day = null, money
     : a));
   return [...out, ...alerts];
 }
+
+/**
+ * "Tudo do torneio" (docs/65 §1.1): uma linha de situação para cada aba da
+ * gestão, para o Painel dar acesso rápido a todas. `ops` é o de
+ * `computeTournamentOps`; `loaded` diz quais leituras chegaram — leitura que
+ * não chegou não vira número (a aba fica sem a linha). As ferramentas de
+ * organização têm o resumo delas à parte (`EventToolSummary`).
+ *
+ * @returns {Record<string, { text: string, vars?: object, tone?: 'amber' }>}
+ */
+export function tournamentAreas({ tournament = {}, ops = null, loaded = {}, bag = null } = {}) {
+  const out = {
+    geral: tournament.status === TOURNAMENT_STATUS.DRAFT
+      ? { text: tk('Rascunho: só a equipe vê'), tone: 'amber' }
+      : { text: tk('Nome, datas, prazos, visibilidade e equipe') },
+    listas: { text: tk('Faixas etárias, listas e perguntas da inscrição') },
+    padroes: { text: tk('Formato de cada modalidade pelo número de inscritos') },
+    financeiro: bag?.mode === 'count'
+      ? { text: tk('Sacola pelo número de inscrições, contas e prestação') }
+      : { text: tk('Sacola por modalidade, contas e prestação') },
+    // Ferramentas de organização (docs/65 §10): o que cada aba guarda.
+    equipe: { text: tk('Pessoas da organização e as funções de cada uma') },
+    tarefas: { text: tk('Quadro de tarefas: a fazer, fazendo e feito') },
+    avisos: { text: tk('Avisos e lembretes aos inscritos') },
+    parceiros: { text: tk('Patrocinadores, fornecedores e locações') },
+    local: { text: tk('Onde é, como chegar e as quadras') },
+    premiacao: { text: tk('Troféus, medalhas, prêmios e brindes') },
+  };
+  if (!ops || !loaded.modalities) return out;
+  const n = ops.perModality.length;
+  out.modalidades = n === 0 ? { text: tk('Nenhuma modalidade ainda'), tone: 'amber' } : { text: tk('{n} modalidade(s)'), vars: { n } };
+  if (loaded.registrations) {
+    const r = ops.registrations;
+    out.inscricoes = r.pendingPayment > 0
+      ? { text: tk('{confirmed} confirmada(s) · {pending} aguardando pgto.'), vars: { confirmed: r.confirmed, pending: r.pendingPayment }, tone: 'amber' }
+      : { text: tk('{confirmed} confirmada(s)'), vars: { confirmed: r.confirmed } };
+  }
+  if (loaded.matches) {
+    const sorteadas = ops.perModality.filter((m) => m.matches.total > 0).length;
+    out.sorteio = { text: tk('{sorteadas} de {n} modalidade(s) sorteada(s)'), vars: { sorteadas, n } };
+    out.resultados = ops.matches.total === 0
+      ? { text: tk('Nenhum jogo sorteado ainda') }
+      : { text: tk('{done}/{total} jogos lançados'), vars: { done: ops.matches.done, total: ops.matches.total } };
+  }
+  return out;
+}

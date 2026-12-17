@@ -18,6 +18,8 @@ vi.mock('@/modules/tournament/hooks/useTournament', () => ({
 }));
 vi.mock('@/modules/events/hooks/useEventFinance', () => ({ useEventFinance: () => ({ isSuccess: false, isError: false }) }));
 vi.mock('@/core/lib/FeatureFlagsContext', () => ({ useFeatureFlag: () => false }));
+const auth = { isPlatformAdmin: false };
+vi.mock('@/core/lib/FirebaseAuthContext', () => ({ useAuth: () => auth }));
 
 const { default: Painel } = await import('./V2TournamentOpsTab.jsx');
 
@@ -68,5 +70,31 @@ describe('Painel do torneio', () => {
     montar({ status: 'published' }, vi.fn());
     expect(el.textContent).not.toContain('Tudo em dia');
     expect(el.textContent).toContain('Parte do painel não carregou');
+  });
+
+  it('"Tudo do torneio": cada aba com a situação, e o toque leva até ela', () => {
+    estado.mod = q([{ id: 'm1', name: 'Duplas' }]);
+    estado.reg = q([{ modality_id: 'm1', status: 'confirmed' }]);
+    estado.jog = q([]);
+    const ir = vi.fn();
+    el = document.createElement('div');
+    document.body.appendChild(el);
+    root = createRoot(el);
+    const areas = [{ value: 'modalidades', label: 'Modalidades' }, { value: 'tarefas', label: 'Tarefas' }];
+    act(() => {
+      root.render(<MemoryRouter><Painel tournament={{ id: 't1', status: 'published' }} onNavigate={ir} areas={areas} /></MemoryRouter>);
+    });
+    expect(el.textContent).toContain('Tudo do torneio');
+    expect(el.textContent).toContain('1 modalidade(s)');
+    expect(el.textContent).toContain('Quadro de tarefas');
+    act(() => [...el.querySelectorAll('button')].find((b) => b.textContent.startsWith('Tarefas')).click());
+    expect(ir).toHaveBeenCalledWith('tarefas');
+  });
+
+  it('sem as ferramentas ligadas, o admin da plataforma vê onde ligar', () => {
+    auth.isPlatformAdmin = true;
+    montar({ status: 'published' }, vi.fn());
+    expect(el.textContent).toContain('Ligar em Funcionalidades');
+    auth.isPlatformAdmin = false;
   });
 });
