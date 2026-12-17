@@ -8,6 +8,9 @@ import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Plus, Trash2 } from 'lucide-react';
 import { useEventFinanceAction } from '@/modules/events/hooks/useEventFinance';
+import { useEventSuppliers } from '@/modules/events/hooks/useEventPartners';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
 import { CATEGORIES_MAX, CATEGORY_KINDS, CATEGORY_KIND_LABELS, EXTRAS_MAX, TRANSPARENCY, TRANSPARENCY_LABELS, TREASURERS_MAX, newFinanceId } from '@/modules/events/domain/finance';
 import { localInputToMs, msToLocalInput } from '@/modules/events/domain/seats';
 import { parseBrlCents } from '@/modules/federations/domain/charges';
@@ -47,6 +50,8 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
   // O torneio não tem categorias: o valor sai das inscrições (docs/64).
   const torneio = alvo.kind === 'tournament';
   const [form, setForm] = useState(() => formDe(settings, treasurers));
+  // Quem fornece cada item extra (docs/65 §8.7): os parceiros do evento.
+  const fornecedores = useEventSuppliers(alvo, useFeatureFlag(FEATURE_FLAG.EVENT_PARTNERS)).lista;
   useEffect(() => { setForm(formDe(settings, treasurers)); }, [settings, treasurers]);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
   const setItem = (lista, i, patch) => setForm((f) => ({ ...f, [lista]: f[lista].map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
@@ -71,7 +76,7 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
           pay_link_label: form.pay_link_label,
           ...(torneio ? { pricing: pr.pricing } : {}),
           categories: torneio ? [] : form.categories.map((c) => ({ id: c.id, name: c.name, price_cents: parseBrlCents(c.price), kind: c.kind, plays: c.plays })),
-          extras: form.extras.map((x) => ({ id: x.id, name: x.name, price_cents: parseBrlCents(x.price), options: String(x.options || '').split(',').map((o) => o.trim()).filter(Boolean) })),
+          extras: form.extras.map((x) => ({ id: x.id, name: x.name, price_cents: parseBrlCents(x.price), options: String(x.options || '').split(',').map((o) => o.trim()).filter(Boolean), partner_id: x.partner_id || '' })),
           pay_by_ms: localInputToMs(form.pay_by),
           treasurers: form.treasurers.map((p) => p.user_id || p.uid || p.id).filter(Boolean),
           transparency: form.transparency,
@@ -131,6 +136,15 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
             <V2Field label={t('Valor (R$)')} htmlFor={`ext-p-${x.id}`}><V2Input id={`ext-p-${x.id}`} inputMode="decimal" placeholder="0,00" value={x.price} onChange={(e) => setItem('extras', i, { price: e.target.value })} /></V2Field>
             <V2Field label={t('Opções')} htmlFor={`ext-o-${x.id}`}><V2Input id={`ext-o-${x.id}`} placeholder="P, M, G" value={x.options} onChange={(e) => setItem('extras', i, { options: e.target.value })} /></V2Field>
             <V2Button type="button" size="sm" variant="ghost" onClick={() => tirar('extras', i)} aria-label={t('Tirar o item {nome}', { nome: x.name })}><Trash2 className="h-4 w-4" /></V2Button>
+            {(fornecedores.length > 0 || x.partner_id) && (
+              <V2Field label={t('Quem fornece (opcional)')} htmlFor={`ext-f-${x.id}`} className="sm:col-span-4">
+                <V2Select id={`ext-f-${x.id}`} value={x.partner_id || ''} onChange={(e) => setItem('extras', i, { partner_id: e.target.value })}>
+                  <option value="">{t('Ninguém marcado')}</option>
+                  {x.partner_id && !fornecedores.some((p) => p.id === x.partner_id) && <option value={x.partner_id}>{t('Parceiro que não está na lista')}</option>}
+                  {fornecedores.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </V2Select>
+              </V2Field>
+            )}
           </div>
         ))}
         {form.extras.length < EXTRAS_MAX && (

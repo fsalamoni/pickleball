@@ -1347,4 +1347,9 @@ export default {
   "{n} patrocinador(es) nesta cota · {valor} combinados": "{n} patrocinador(es) en esta cuota · {valor} acordados",
   "Mudar uma cota não muda os patrocinadores já cadastrados.": "Cambiar una cuota no cambia los patrocinadores ya registrados.",
   "Salvar cotas": "Guardar cuotas",
+  "Lançar nas contas": "Registrar en las cuentas",
+  "Vira uma previsão nas contas do evento. Quando for pago, toque em \"Aconteceu\" lá.": "Se convierte en una previsión en las cuentas del evento. Cuando se pague, toque \"Sucedió\" allí.",
+  "Quem fornece (opcional)": "Quién lo provee (opcional)",
+  "Ninguém marcado": "Nadie marcado",
+  "Parceiro que não está na lista": "Socio que no está en la lista",
 };

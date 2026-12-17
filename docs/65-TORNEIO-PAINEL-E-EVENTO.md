@@ -760,6 +760,31 @@ aparece. Zero banco: os campos já existiam.
 
 **Testes**: `tournament/domain/painel.test.js` (orçamento por modalidade).
 
+### 8.7 Tarefa com valor nas contas e quem fornece cada item extra
+
+**"Lançar nas contas"** (diálogo da tarefa, `TaskToAccounts`): uma tarefa com
+valor previsto vira uma **previsão** nas contas do evento pelo MESMO
+formulário das contas (`EntryForm` de `FedLedgerTab`, com `preset`: valor,
+título e prazo da tarefa; a pessoa escolhe a categoria). Aparece só com a flag
+`event_finance` e para quem lança nas contas (quem organiza ou a função com
+"finance", §8.4); o servidor (`eventFinance` `entry_add`) confere de novo.
+Cada "Lançar" cria uma previsão nova; quando for pago, "Aconteceu" nas contas.
+A tarefa em si não muda (o valor dela continua estimativa, §8.2). As contas são
+as do EVENTO (sem modalidade: o orçamento por modalidade, §8.6, é lançado nas
+contas do torneio).
+
+**Quem fornece cada item extra**: no financeiro do evento (de clube ou de
+pessoa), com a flag `event_partners` ligada, cada item extra (camiseta, kit,
+almoço) pode apontar o parceiro que o fornece (`event_finance.settings.extras[].partner_id`,
+opcional, régua `normalizeFinance` com paridade; a lista vem de
+`useEventSuppliers`, só quem organiza a lê). No Caixa, a contagem de cada item
+diz quem fornece ("12× Camiseta M · Malharia X") — a lista para a gráfica ou o
+hotel. O torneio não tem parceiros próprios (moram no evento), então lá o campo
+não aparece.
+
+**Testes**: `EventTasksBoard.runtime.test.jsx` (quem vê "Lançar nas contas") e
+`functions/eventFinance.test.js` (paridade com `partner_id`).
+
 **Testes**: `functions/eventOps.test.js` (lembretes desligados),
 `functions/eventTeam.test.js` (valor, modalidade de outro torneio, modelo
 da pessoa, o que cada função libera e quem coordena, §8.4),

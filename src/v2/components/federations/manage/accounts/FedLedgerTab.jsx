@@ -41,14 +41,15 @@ const emReais = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
  * Lançar (novo) ou CORRIGIR (`entry`, só no evento — docs/59 §7.1). Na
  * correção o tipo de previsto/realizado não muda (isso é o "Aconteceu"), o
  * anexo atual fica até a pessoa tirar ou trocar, e o motivo é obrigatório.
+ * `preset` preenche um lançamento NOVO (a tarefa com valor, docs/65 §8.7).
  */
-function EntryForm({ federation, hoje, onFechar, entry }) {
+export function EntryForm({ federation, hoje, onFechar, entry, preset }) {
   const evento = isEventScope(federation);
   const scope = evento ? 'event' : undefined;
   const editando = Boolean(entry);
   const [f, setF] = useState(() => (editando
     ? { kind: entry.kind, category: entry.category, date: entry.date, amount: emReais(entry.amount_cents), description: entry.description, counterparty: entry.counterparty || '', modality_id: entry.modality_id || '', document: null, planned: entry.planned === true }
-    : { ...VAZIO, date: hoje, planned: false }));
+    : { ...VAZIO, date: hoje, planned: false, ...preset }));
   const [manterAnexo, setManterAnexo] = useState(Boolean(entry?.document));
   const [motivo, setMotivo] = useState('');
   const [erros, setErros] = useState({});

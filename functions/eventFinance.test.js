@@ -58,7 +58,9 @@ describe('régua do financeiro', () => {
     ['CATEGORIES_MAX', 'EXTRAS_MAX', 'OPTIONS_MAX', 'TREASURERS_MAX', 'QTY_MAX', 'PRICE_MAX_CENTS', 'CATEGORY_KINDS', 'PAY_METHODS', 'TRANSPARENCY', 'DUE_STATUS', 'STATUS_ORDER']
       .forEach((k) => expect(S[k], k).toEqual(C[k]));
     const ajustes = [AJUSTES, { enabled: true }, { categories: [{ id: 'X!', name: 'a', price_cents: 1 }] }, { categories: [{ id: 'a', name: '', price_cents: 1 }] },
-      { categories: [{ id: 'a', name: 'A', price_cents: -1 }] }, { extras: [{ id: 'e', name: 'E', price_cents: 10, options: ['  p ', 'p', 'M'] }] }, { transparency: 'todos', pay_by_ms: 'x' }];
+      { categories: [{ id: 'a', name: 'A', price_cents: -1 }] }, { extras: [{ id: 'e', name: 'E', price_cents: 10, options: ['  p ', 'p', 'M'] }] }, { transparency: 'todos', pay_by_ms: 'x' },
+      { extras: [{ id: 'e', name: 'E', price_cents: 10, partner_id: '  p1 ' }, { id: 'f', name: 'F', price_cents: 0, partner_id: '' }] }];
+    expect(S.normalizeFinance(ajustes.at(-1)).settings.extras.map((x) => x.partner_id)).toEqual(['p1', undefined]);
     ajustes.forEach((a) => expect(S.normalizeFinance(a)).toEqual(C.normalizeFinance(a)));
     const cfg = S.normalizeFinance(AJUSTES).settings;
     const escolhas = [

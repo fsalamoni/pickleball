@@ -1347,4 +1347,9 @@ export default {
   "{n} patrocinador(es) nesta cota · {valor} combinados": "{n} sponsor(s) in this tier · {valor} agreed",
   "Mudar uma cota não muda os patrocinadores já cadastrados.": "Changing a tier does not change sponsors already registered.",
   "Salvar cotas": "Save tiers",
+  "Lançar nas contas": "Add to the accounts",
+  "Vira uma previsão nas contas do evento. Quando for pago, toque em \"Aconteceu\" lá.": "It becomes a forecast in the event accounts. When it is paid, tap \"It happened\" there.",
+  "Quem fornece (opcional)": "Supplied by (optional)",
+  "Ninguém marcado": "No one selected",
+  "Parceiro que não está na lista": "Partner not on the list",
 };

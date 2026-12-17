@@ -3,9 +3,11 @@
  * tudo; o responsável marca os subitens e muda a coluna; os outros da equipe
  * só leem. O histórico mostra quem mudou o quê.
  */
-import React, { useId, useState } from 'react';
+import React, { Suspense, lazy, useId, useState } from 'react';
 import { toast } from 'sonner';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Plus, Receipt, Trash2, X } from 'lucide-react';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
 import { fmtData, fmtMoeda, t } from '@/core/i18n';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, TEAM_LIMITS, newBoardId, normalizeTask, taskPowers } from '@/modules/events/domain/eventTeam';
@@ -18,9 +20,15 @@ const emReais = (c) => (Number.isInteger(c) ? (c / 100).toFixed(2).replace('.', 
 const erro = (e) => toast.error(e?.message || t('Não foi possível concluir. Tente de novo.'));
 const O_QUE = { created: 'criou', edited: 'editou', moved: 'moveu para {coluna}', checked: 'marcou um item' };
 
-export default function TaskDialog({ d, acao, tarefa, onClose }) {
+const TaskToAccounts = lazy(() => import('./TaskToAccounts'));
+
+export default function TaskDialog({ d, acao, alvo, tarefa, onClose }) {
   const id = useId();
   const poder = taskPowers(d);
+  // Tarefa com valor vira previsão nas contas (docs/65 §8.7): quem lança nas contas do evento.
+  const financeOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
+  const podeLancar = Boolean(financeOn && alvo && tarefa && Number.isInteger(tarefa.amount_cents) && (d.org || (d.my_grants || []).includes('finance')));
+  const [lancando, setLancando] = useState(false);
   const editavel = tarefa ? poder.edita(tarefa) : poder.cria;
   const responsavel = Boolean(tarefa && d.me && tarefa.assignees.includes(d.me));
   const [f, setF] = useState(() => ({
@@ -181,12 +189,14 @@ export default function TaskDialog({ d, acao, tarefa, onClose }) {
 
           <div className="flex flex-wrap justify-between gap-2">
             {editavel && tarefa ? <V2Button type="button" variant="ghost" disabled={acao.isPending} onClick={apagar}><Trash2 className="h-4 w-4" aria-hidden="true" /> {t('Apagar')}</V2Button> : <span />}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {podeLancar && <V2Button type="button" variant="secondary" data-dica="evento-tarefa-lancar" onClick={() => setLancando(true)}><Receipt className="h-4 w-4" aria-hidden="true" /> {t('Lançar nas contas')}</V2Button>}
               <V2Button type="button" variant="ghost" onClick={onClose}>{t('Fechar')}</V2Button>
               {editavel && <V2Button type="submit" disabled={acao.isPending || f.title.trim().length < 2}>{tarefa ? t('Salvar') : t('Criar tarefa')}</V2Button>}
             </div>
           </div>
         </form>
+        {lancando && <Suspense fallback={null}><TaskToAccounts alvo={alvo} tarefa={tarefa} onClose={() => setLancando(false)} /></Suspense>}
       </DialogContent>
     </Dialog>
   );

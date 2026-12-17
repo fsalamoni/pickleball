@@ -72,7 +72,9 @@ export function normalizeFinance(s = {}, opts = {}) {
     const opts = [...new Set((Array.isArray(x.options) ? x.options : []).map((o) => texto(o, 12)).filter(Boolean))];
     if (opts.length > OPTIONS_MAX) return { error: 'Opções demais num item (até 10).' };
     ids.add(id);
-    extras.push({ id, name, price_cents: price, options: opts });
+    // Quem fornece o item (docs/65 §8.7): o id de um parceiro do evento, só um rótulo para a organização.
+    const pid = texto(x && x.partner_id, 60);
+    extras.push({ id, name, price_cents: price, options: opts, ...(pid ? { partner_id: pid } : {}) });
   }
   const enabled = s.enabled === true;
   // O torneio (sacola, docs/64) não tem categorias: as linhas saem das inscrições.
