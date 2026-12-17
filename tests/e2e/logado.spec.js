@@ -46,7 +46,7 @@ async function criarAtleta({ incompleto = false } = {}) {
     body: JSON.stringify({ fields }),
   });
   expect(r.ok, 'semear o perfil no emulador').toBe(true);
-  return { email, senha };
+  return { email, senha, uid: conta.localId };
 }
 
 async function entrar(page, { email, senha }) {
@@ -317,6 +317,52 @@ test.describe('@emuladores com conta', () => {
       await expect(page.locator('[role="alert"]').filter({ hasText: /Tentar de novo|Recarregar/ })).toHaveCount(0);
       await expect(page.getByText(/Algo deu errado|Não conseguimos abrir/i)).toHaveCount(0);
     }
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  // O torneio é o evento (docs/65 §10–§11): com a flag e o torneio "com
+  // ferramentas de organização", as abas da organização abrem dentro da
+  // gestão do torneio e a premiação monta a sugestão pelo servidor.
+  test('⭐ torneio com ferramentas de organização: as abas abrem e a premiação monta a sugestão', async ({ page }) => {
+    test.setTimeout(90_000); // a primeira chamada acorda o processo das funções
+    const errosDaPagina = [];
+    page.on('pageerror', (e) => errosDaPagina.push(`${page.url()}: ${e.message}`));
+    await ligarFlag('tournament_org_tools');
+    await ligarFlag('tournament_bag');
+    const conta = await criarAtleta();
+    const tid = `e2e-org-${Date.now()}`;
+    await semear(`tournaments/${tid}`, {
+      id: tid, name: 'Aberto de Teste', status: 'published', creator_uid: conta.uid, org_tools: true,
+      city: 'Porto Alegre', state: 'RS', starts_at: '2027-03-10',
+    });
+    await semear(`tournament_admins/${tid}_${conta.uid}`, { tournament_id: tid, user_id: conta.uid, role: 'owner' });
+    await semear(`tournament_modalities/${tid}-m1`, {
+      id: `${tid}-m1`, tournament_id: tid, name: 'Mista 4.0', format: 'doubles', stages: [{ type: 'knockout' }], created_at: new Date(),
+    });
+    await entrar(page, conta);
+    await aceitar(page, page.getByRole('dialog', { name: 'Antes de continuar' }), 'Aceitar e continuar');
+
+    for (const secao of ['equipe', 'tarefas', 'avisos', 'parceiros', 'local', 'financeiro']) {
+      await page.goto(`/torneios/${tid}/gerenciar?secao=${secao}`);
+      await expect(page.locator(`[data-dica="torneio-aba-${secao}"]`), `aba ${secao}`).toBeVisible();
+      await expect(page.locator('[role="alert"]').filter({ hasText: /Tentar de novo|Recarregar/ }), `erro em ${secao}`).toHaveCount(0);
+      await expect(page.getByText(/Algo deu errado|Não conseguimos abrir/i)).toHaveCount(0);
+    }
+    // Torneio não tem "participantes": tem inscritos e equipe.
+    await page.goto(`/torneios/${tid}/gerenciar?secao=avisos`);
+    await expect(page.locator('main')).not.toContainText(/participantes/i);
+
+    await page.goto(`/torneios/${tid}/gerenciar?secao=premiacao`);
+    const acoes = page.locator('[data-dica="premiacao-acoes"]');
+    await expect(acoes).toBeVisible();
+    await tocar(acoes.getByRole('button', { name: 'Montar sugestão' }));
+    await tocar(page.getByRole('dialog').getByRole('button', { name: 'Acrescentar' }));
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.locator('main')).toContainText('Mista 4.0');
+    await expect(page.locator('main')).toContainText('1º lugar');
+    await expect(page.locator('main')).toContainText('3º lugar');
+    // Um toque, uma sugestão: 1º, 2º e 3º (🐞 no celular ela entrava em dobro).
+    await expect(page.locator('div', { has: page.locator('dt', { hasText: 'A providenciar' }) }).last().locator('dd')).toHaveText('3');
     expect(errosDaPagina).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@
  * O que falta comprar aparece previsto nas contas; o marcado "Mostrar na
  * página" vai à página do torneio, sem valor de custo.
  */
-import React, { useId, useMemo, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Pencil, Plus, Sparkles, Trophy } from 'lucide-react';
 import { fmtData, t } from '@/core/i18n';
@@ -137,15 +137,19 @@ function AwardDialog({ item, modalities, parceiros, acao, onClose }) {
   const [f, setF] = useState(() => (item ? { ...item, qty: String(item.qty), valor: reais(item.unit_cents) } : VAZIO));
   const [apagar, setApagar] = useState(false);
   const muda = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const enviando = useRef(false); // dois toques seguidos no celular não criam o item duas vezes
 
   const salvar = (e) => {
     e.preventDefault();
+    if (enviando.current) return;
     const award = { ...f, qty: Number(f.qty), unit_cents: parseBrlCents(f.valor) };
     const n = normalizeAward(award);
     if (n.error) { toast.error(t(n.error)); return; }
+    enviando.current = true;
     acao.mutate({ action: 'award_save', award_id: item?.id, award }, {
       onSuccess: () => { toast.success(t('Premiação salva.')); onClose(); },
       onError: erro,
+      onSettled: () => { enviando.current = false; },
     });
   };
   const excluir = () => acao.mutate({ action: 'award_delete', award_id: item.id }, {
@@ -239,10 +243,17 @@ function SuggestDialog({ modalities, acao, onClose }) {
   const [kind, setKind] = useState('medal');
   const lista = suggestAwards(modalities, { kind });
   const total = lista.reduce((n, a) => n + a.qty, 0);
-  const criar = () => acao.mutate({ action: 'awards_add', awards: lista }, {
-    onSuccess: () => { toast.success(t('Sugestão acrescentada. Ajuste valores e quem paga em cada item.')); onClose(); },
-    onError: erro,
-  });
+  // 🐞 No celular o toque chegava duas vezes antes do botão desabilitar e a sugestão entrava em dobro.
+  const enviando = useRef(false);
+  const criar = () => {
+    if (enviando.current) return;
+    enviando.current = true;
+    acao.mutate({ action: 'awards_add', awards: lista }, {
+      onSuccess: () => { toast.success(t('Sugestão acrescentada. Ajuste valores e quem paga em cada item.')); onClose(); },
+      onError: erro,
+      onSettled: () => { enviando.current = false; },
+    });
+  };
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
