@@ -20,7 +20,7 @@
 | 2 | Evento de pessoa (`person_events`, flag `events_for_all`) | ✅ no código: 2a (o evento, §2) e 2b (mural, convite por link e financeiro nele, §2.4); operação do dia e equipe vêm na parte 4 |
 | 3 | Torneio básico ou com ferramentas de evento | ✅ no código: 3a (o torneio dentro do evento, §3) e 3b (programação §3.4, dias de jogo §3.5, "Organizar" na Minha área §3.6) |
 | 4 | Equipe, funções e tarefas (quadro ou lista) | ✅ 4a no código (equipe e quadro de tarefas, §4); 4b no código (presença, avisos, lembretes, administradores e duplicar no evento de pessoa, §4.3); 4c no código (Painel com cartões e "Precisa de você", §4.4) |
-| 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | ✅ 5a (parceiros, contratos com parcelas nas contas do evento e contrapartidas, §5), 5b1 (patrocínio na página, §5.3) e 5b2 (relatório ao patrocinador, extras na sacola, resultado por modalidade, §5.4) |
+| 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | ✅ 5a (parceiros, contratos com parcelas nas contas do evento e contrapartidas, §5), 5b1 (patrocínio na página, §5.3) e 5b2 (relatório ao patrocinador, extras na sacola, resultado por modalidade, §5.4); banner, telão, descrição, link e cotas à venda (§5.5) |
 | 6 | Local e reservas na arena (flag `event_venue`) | ✅ no código (§6) |
 | 7 | Duplicar com escolhas, fechamento, ligar/desligar abas, ajuda e reflexos | ✅ no código (§7) |
 | 10 | O torneio é o evento: ferramentas de organização no próprio torneio (flag `tournament_org_tools`) | ✅ servidor e telas (§10) e premiação e brindes (§11) |
@@ -532,6 +532,87 @@ evento, para o diálogo oferecer as modalidades.
 `functions/tournamentBag.test.js` (extras e o lançamento com modalidade),
 `functions/eventFinance.test.js` (paridade de `normalizeExtras`),
 `events/domain/sponsorReport.test.js` e `tournament/domain/painel.test.js`.
+
+### 5.5 Banner, imagem do telão, descrição, link e cotas à venda (2026-12-17)
+
+Pedido do Flavio: "se eles tiverem banner próprio, imagem, precisa ter um
+espaço para importar o banner e a descrição e tudo mais, para que esses sejam
+mostrados". Mesma flag (`event_partners`), no evento e no torneio com
+ferramentas de organização (§10). Nada migrado: vitrine e cota antigas seguem
+valendo com os padrões abaixo.
+
+**No cadastro do patrocinador** (`PartnerDialog`, seção "Na página", só para
+os tipos públicos): além da logo, a **descrição** ("Sobre o patrocinador",
+até 400 caracteres, parágrafos mantidos), o **link na página** (`link_url`,
+só `https://`; sem ele vale o site do contato) com o **texto do link**
+(`link_label`, até 30), o **banner na página** (`banner_url` + `banner_alt`)
+e a **imagem no telão** (`screen_url` + `screen_alt`). As duas imagens são
+enviadas pelo mesmo `BannerUploader` das campanhas (com `spec`, `guide`,
+`altId`), que mostra ANTES do envio o tamanho e confere a imagem
+(`checkBannerImage`): pequena demais não sobe; proporção diferente sobe com
+aviso. Medidas em `events/domain/sponsorImages.js`:
+
+| Imagem | Proporção | Ideal | Mínimo | Peso |
+|---|---|---|---|---|
+| Banner na página | 4:1 | 1600 × 400 px | 800 × 200 px | até 1 MB (máx. 5 MB) |
+| Imagem no telão | 16:9 | 1920 × 1080 px | 1280 × 720 px | até 2 MB (máx. 5 MB) |
+
+O 4:1 segue a faixa larga dos sites (o "leaderboard" 728 × 90 do IAB tem
+~8:1; 4:1 é o meio-termo que cabe no celular sem virar fita) e o 16:9 é o da
+TV em Full HD. Imagem só da pasta `uploads/{uid}/patrocinio/` (a mesma régua
+da logo, `LOGO_RE`, nos dois lados). Vão a público só nome, cota, logo,
+banner, imagem do telão, descrição e link; contato, valores e anotações não.
+
+**Nas cotas** (`TiersDialog`, `event_ops.partner_tiers`): a ORDEM das cotas
+(setas ↑ ↓) é a ordem na página; cada cota tem o **tamanho da marca**
+(`size`: `xl` destaque máximo, `lg` grande, `md` médio — padrão —, `sm`
+pequeno; ids gravados), **"Logo nos cartões de campeões"** (`card`) e
+**"Divulgar esta cota"** (`offer`), que abre o que dizer (`description`), uma
+imagem (`image_url`, mesma pasta), o link do mídia kit (`link_url`), as vagas
+(`slots`, 0 = sem limite, até 99) e "Mostrar o valor" (`show_price`).
+
+**O que o servidor copia** (`syncSponsors`, agora também ao salvar as cotas):
+- `sponsors[]` (`publicSponsors(partners, tiers)`): ordem = quem apresenta o
+  evento, depois as cotas na ordem delas, depois quem não tem cota; cada item
+  ganha `tier` (o nome da cota como ela está escrita), `size` (quem apresenta
+  o evento é `xl`; sem cota, `md`), `card`, `banner_url/alt`,
+  `screen_url/alt`, `description`, `link` (o `link_url` ou o site) e
+  `link_label`.
+- `sponsor_offers[]` (`publicTierOffers`): só as cotas com `offer`; `left` =
+  vagas menos os patrocinadores com acordo fechado naquela cota (`null` sem
+  limite); `price_cents` só com `show_price`. Nunca quem fechou nem contato.
+  Vai ao evento, ao torneio dele e a `pe_get`; soltar o torneio apaga também.
+
+**Onde aparece** (lido SÓ por `sponsorsOf`, `sponsorOffersOf`,
+`cardSponsors` e `telaoSponsors`, em `src/core/domain/sponsors.js`, que
+conferem de novo cada campo):
+- **Página** (Visão geral do torneio, `/p/:id`, detalhes do evento de clube,
+  evento de pessoa): `SponsorsStrip` mostra quem apresenta o evento (maior),
+  a **faixa de banners** (rola para o lado, um toque abre a ficha), os
+  patrocinadores **agrupados por cota** no tamanho da cota e, no fim, **"Seja
+  patrocinador"** (`SponsorOffers`: o que a cota entrega, vagas, "Esgotada",
+  valor se escolhido, "Quero patrocinar" com o link ou "fale com a
+  organização"). Tocar numa marca com descrição ou banner abre a **ficha**
+  (`SponsorDetailDialog`, carregada só no toque) com banner, logo, cota,
+  descrição e o botão do link.
+- **Modalidade**: o cartão mostra a logo de quem a apresenta, com link.
+- **Telão**: a tela nova **"Patrocinadores"** (`patrocinio`, último tipo em
+  `TELAO_SLIDE_KINDS`, valor de URL) — uma por patrocinador com imagem do
+  telão e, sem ela, quem apresenta o evento (banner ou logo em cartão
+  branco), no máximo 6 — nos telões do torneio e do evento; a quadra
+  patrocinada mostra a logo ao lado do nome. Quem escolheu as telas antes
+  (`?telas=` ou o que o navegador guardou) não ganha a nova sozinho.
+- **Cartões de campeões**: até 4 logos (quem apresenta a modalidade, quem
+  apresenta o evento e as cotas com "Logo nos cartões"), em cartão branco, no
+  pé do cartão (`event.sponsors` de `buildMedalCard`).
+- A impressão continua só com os nomes.
+
+**Testes**: `functions/eventPartnersPolicy.parity.test.js` (imagens,
+descrição, link, ordem por cota e cotas à venda nos dois lados),
+`src/core/domain/sponsors.test.js`, `tournament/domain/telaoSlides.test.js`,
+`trophies/domain/medalCard.test.js`,
+`v2/components/events/partners/PartnerTiers.runtime.test.jsx` e
+`v2/components/sponsors/SponsorsStrip.runtime.test.jsx`.
 
 ## 6. Local e reservas (parte 6, flag `event_venue`, default OFF)
 

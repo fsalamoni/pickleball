@@ -257,6 +257,29 @@ function Chave({ slide, labelById }) {
   );
 }
 
+/**
+ * A tela do patrocinador (docs/65 §5.5): a imagem do telão que ele mandou
+ * (16:9, a TV inteira) ou, sem ela, quem apresenta o evento — banner ou logo
+ * num cartão branco, para aparecer no fundo escuro.
+ */
+function Patrocinio({ s }) {
+  if (!s) return null;
+  if (s.screen_url) {
+    return <img src={s.screen_url} alt={s.screen_alt || s.name} className="mx-auto max-h-[75vh] w-full rounded-3xl object-contain" />;
+  }
+  return (
+    <div className="flex flex-col items-center justify-center gap-6 text-center">
+      <p className="text-2xl font-bold uppercase tracking-widest text-white/60">{t('Apresentado por')}</p>
+      <div className="flex w-full max-w-4xl items-center justify-center rounded-3xl bg-white p-8">
+        {s.banner_url
+          ? <img src={s.banner_url} alt={s.banner_alt || s.name} className="aspect-[4/1] w-full rounded-xl object-cover" />
+          : <img src={s.logo_url} alt={s.name} className="max-h-[40vh] max-w-full object-contain" />}
+      </div>
+      <p className="font-display text-4xl font-bold text-white">{s.name}</p>
+    </div>
+  );
+}
+
 export default function TournamentTelaoSlide({ slide, board }) {
   if (!slide) return null;
   const labelById = board?.modalities?.find((m) => m.modality?.id === slide.modalityId)?.labelById;
@@ -267,6 +290,7 @@ export default function TournamentTelaoSlide({ slide, board }) {
     case 'resultados': return <Resultados matches={slide.matches} />;
     case 'classificacao': return <Classificacao slide={slide} />;
     case 'chave': return <Chave slide={slide} labelById={labelById} />;
+    case 'patrocinio': return <Patrocinio s={slide.sponsor} />;
     default: return (
       <p className="flex items-center justify-center gap-2 text-2xl text-white/50">
         <Clock className="h-6 w-6" aria-hidden="true" /> {t('Nada para mostrar nesta tela agora.')}

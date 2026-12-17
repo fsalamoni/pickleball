@@ -192,6 +192,15 @@ const MedalCard = forwardRef(function MedalCard({ card, qrDataUrl = '', classNam
             <p className="text-white/70" style={{ fontSize: F.micro, marginTop: '0.5em' }}>
               {[card.dateLabel, card.where, card.hostLine].filter(Boolean).join('  ·  ')}
             </p>
+            {card.event.sponsors?.length > 0 && (
+              <div className="flex flex-wrap items-center" style={{ gap: '0.6em', marginTop: '0.8em', fontSize: F.micro }} aria-label={t('Patrocínio')}>
+                <span className="font-bold uppercase tracking-widest text-white/60">{t('Patrocínio')}</span>
+                {card.event.sponsors.map((s) => (
+                  <img key={s.logo} src={s.logo} alt={s.name} crossOrigin="anonymous" className="rounded-md bg-white object-contain"
+                    style={{ height: '2.4em', maxWidth: '7em', padding: '0.2em 0.4em' }} />
+                ))}
+              </div>
+            )}
           </div>
         )}
 

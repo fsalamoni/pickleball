@@ -17,6 +17,8 @@ import {
 } from '@/modules/events/domain/partners';
 import { useModalities } from '@/modules/tournament/hooks/useTournament';
 import { ImageUpload } from '@/components/ui/image-upload';
+import BannerUploader from '@/v2/components/arenas/marketing/campaigns/BannerUploader';
+import { SPONSOR_BANNER_SPEC, SPONSOR_SCREEN_SPEC, sponsorImageGuide } from '@/modules/events/domain/sponsorImages';
 import { categoryLabel } from '@/modules/federations/domain/accounts';
 import { parseBrlCents } from '@/modules/federations/domain/charges';
 import { V2Button, V2Field, V2Input, V2Select, V2Textarea } from '@/v2/ui/primitives';
@@ -52,6 +54,11 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
     presents: parceiro?.presents || '',
     modality_id: parceiro?.modality_id || '',
     court: parceiro?.court || '',
+    description: parceiro?.description || '',
+    link_url: parceiro?.link_url || '',
+    link_label: parceiro?.link_label || '',
+    banner: { image_url: parceiro?.banner_url || '', alt: parceiro?.banner_alt || '' },
+    screen: { image_url: parceiro?.screen_url || '', alt: parceiro?.screen_alt || '' },
   }));
   const vitrine = PARTNER_PUBLIC_TYPES.includes(f.type);
   const modalidades = useModalities(vitrine && f.presents === 'modality' ? tournamentId : null);
@@ -101,6 +108,9 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
     notes: f.notes,
     show_public: vitrine && f.show_public, logo_url: vitrine ? f.logo_url : '',
     presents: vitrine ? f.presents : '', modality_id: f.modality_id, court: f.court,
+    banner_url: vitrine ? f.banner.image_url : '', banner_alt: f.banner.alt,
+    screen_url: vitrine ? f.screen.image_url : '', screen_alt: f.screen.alt,
+    description: vitrine ? f.description : '', link_url: vitrine ? f.link_url.trim() : '', link_label: f.link_label,
   });
   const salvar = (e) => {
     e.preventDefault();
@@ -288,7 +298,47 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
                       </V2Field>
                     )}
                   </div>
-                  <p className="text-xs text-gray-500">{t('Vão a público só o nome, a cota, a logo e o site. Contato, valores e anotações continuam só da organização.')}</p>
+                  <V2Field label={t('Sobre o patrocinador')} htmlFor={`${id}-pd`} hint={t('Aparece quando alguém toca na marca. Até {n} caracteres.', { n: PARTNER_LIMITS.description })}>
+                    <V2Textarea id={`${id}-pd`} rows={3} value={f.description} maxLength={PARTNER_LIMITS.description} onChange={muda('description')}
+                      placeholder={t('Ex.: Loja de esportes de raquete com 20 anos em Porto Alegre.')} />
+                  </V2Field>
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                    <V2Field label={t('Link na página')} htmlFor={`${id}-pl`} hint={t('Sem link, vale o site do contato.')}>
+                      <V2Input id={`${id}-pl`} type="url" value={f.link_url} maxLength={PARTNER_LIMITS.link} onChange={muda('link_url')} placeholder="https://" />
+                    </V2Field>
+                    <V2Field label={t('Texto do link')} htmlFor={`${id}-plt`}>
+                      <V2Input id={`${id}-plt`} value={f.link_label} maxLength={PARTNER_LIMITS.link_label} onChange={muda('link_label')} placeholder={t('Ex.: Ver ofertas')} />
+                    </V2Field>
+                  </div>
+                  <details className="rounded-2xl border border-gray-100 p-3" open={Boolean(f.banner.image_url)}>
+                    <summary className="cursor-pointer text-sm font-bold text-ink">{t('Banner na página')}{f.banner.image_url ? ` · ${t('enviado')}` : ''}</summary>
+                    <div className="mt-3 space-y-3">
+                      <BannerUploader value={f.banner} onChange={(p) => setF((x) => ({ ...x, banner: { ...x.banner, ...p } }))}
+                        spec={SPONSOR_BANNER_SPEC} guide={sponsorImageGuide(SPONSOR_BANNER_SPEC)} folder="patrocinio" diagram={false}
+                        altId={`${id}-ba`} fileLabel={t('Escolher o banner do patrocinador')} altPlaceholder={t('Ex.: Loja Alfa — raquetes com 15% de desconto para quem joga o torneio.')}
+                        preview={(v) => <img src={v.image_url} alt="" className="aspect-[4/1] w-full rounded-xl object-cover" />} />
+                      {f.banner.image_url && (
+                        <V2Button type="button" size="sm" variant="ghost" onClick={() => setF((x) => ({ ...x, banner: { image_url: '', alt: '' } }))}>
+                          <Trash2 className="h-4 w-4" aria-hidden="true" /> {t('Tirar o banner')}
+                        </V2Button>
+                      )}
+                    </div>
+                  </details>
+                  <details className="rounded-2xl border border-gray-100 p-3" open={Boolean(f.screen.image_url)}>
+                    <summary className="cursor-pointer text-sm font-bold text-ink">{t('Imagem no telão')}{f.screen.image_url ? ` · ${t('enviada')}` : ''}</summary>
+                    <div className="mt-3 space-y-3">
+                      <BannerUploader value={f.screen} onChange={(p) => setF((x) => ({ ...x, screen: { ...x.screen, ...p } }))}
+                        spec={SPONSOR_SCREEN_SPEC} guide={sponsorImageGuide(SPONSOR_SCREEN_SPEC)} folder="patrocinio" diagram={false}
+                        altId={`${id}-sa`} fileLabel={t('Escolher a imagem do telão')} altPlaceholder={t('Ex.: Loja Alfa, patrocinadora oficial do torneio.')}
+                        preview={(v) => <img src={v.image_url} alt="" className="aspect-video w-full max-w-md rounded-xl bg-ink object-contain" />} />
+                      {f.screen.image_url && (
+                        <V2Button type="button" size="sm" variant="ghost" onClick={() => setF((x) => ({ ...x, screen: { image_url: '', alt: '' } }))}>
+                          <Trash2 className="h-4 w-4" aria-hidden="true" /> {t('Tirar a imagem do telão')}
+                        </V2Button>
+                      )}
+                    </div>
+                  </details>
+                  <p className="text-xs text-gray-500">{t('Vão a público só o nome, a cota, a logo, o banner, a imagem do telão, a descrição e o link. Contato, valores e anotações continuam só da organização.')}</p>
                 </>
               )}
             </fieldset>
