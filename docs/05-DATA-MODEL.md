@@ -190,6 +190,14 @@ Registro auditável de aceites legais (LGPD).
   Ausente/vazio = torneio antigo: vale o `stages[].tiebreak_order` de cada fase
   (ou a oficial). Lido por `effectiveTiebreakOrder`; nada migrado. Ver
   `docs/26-TORNEIO-FORMATOS-E-REGRAS.md` §3.
+- **Padrões de formato** (2026-12-16, opcional, flag
+  `tournament_format_patterns`): `format_patterns[]` — até 20 padrões
+  (`id`, `name`, `description`, `applies {kinds[], sport}`, `minimum {count,
+  action, auto}`, `bands[] {from, to, stages[], match_duration_minutes,
+  note}`, `defaults {max_entries, entry_fee_cents, court_count, dupr_submit,
+  notes}`, `public`, `version`), normalizados por `normalizePatterns`.
+  Ausente = nenhum padrão. Gravado pela organização (`updateTournament`). Ver
+  `docs/26-TORNEIO-FORMATOS-E-REGRAS.md` §21.
 - **Como a idade é contada** (2026-12-16, opcional): `age_ref` — `today`
   (idade na inscrição; ausente vale isto) ou `dec31` (idade em 31/12 do ano
   do torneio). Vale para todas as modalidades com faixa etária; lido por
@@ -222,6 +230,22 @@ gravam `court: "Quadra 3"`/`court_index: 3`. Ausente = Quadra 1, 2…
 modalidade; ausente ou `null` = pickleball, que nunca é gravado; não muda
 depois de inscritos ou jogos, e a modalidade de outro esporte não tem
 `team_config`, `dupr_submit` nem `adapted_class` (`docs/62` §5H).
+`format_rule` (opcional, flag `tournament_format_patterns`): o padrão de
+formato que a modalidade segue — `{ origin: 'tournament'|'platform',
+pattern_id, version, name, snapshot, applied_count? }`, com `snapshot` a
+cópia do padrão no momento da escolha (`buildFormatRule`). Enquanto a
+modalidade não tem jogo, o gatilho `tournamentFormatFollow` regrava
+`stages[]`/`match_duration_minutes` pela faixa do número de inscrições ativas
+e `applied_count`; com jogo, ninguém mexe. `null`/ausente = formato
+configurado à mão, como sempre (`docs/26` §21).
+`minimum_plan` (opcional, mesma flag): o que fazer abaixo do mínimo de
+inscritos — `{ count, action: 'ask'|'merge'|'cancel'|'keep', targets[≤5],
+only_if_target_below, respect_capacity, fallback: 'ask'|'cancel', auto }`;
+ausente = o mínimo do padrão seguido. Só o SERVIDOR (callable
+`tournamentFormats`) grava `closed` (`{ kind: 'merged'|'cancelled', into?,
+into_name?, reason?, at_ms, by }`: a modalidade não recebe inscrição nem
+sorteio), `merge_log[]` (no destino: `{ id, from, from_name, regs[], count,
+at_ms, by, undone_at_ms? }`, nunca apagado) e `minimum_ack` ("manter assim").
 `age_category`: id do catálogo de faixas etárias (`AGE_BRACKETS`, ausente =
 `open`) ou `custom` — a linha própria do torneio, com a fotografia opcional
 `age_label` (≤ 40), `age_min`/`age_max` (inteiros 0–120, `null` = sem limite);
@@ -294,6 +318,13 @@ torneio mostra nomes), por isso o e-mail NÃO mora aqui: fica em
 `tournament_registrations/{rid}/private/contact` (lê/escreve o admin, o
 organizador do torneio e as partes da inscrição) e a prova de posse em
 `provisional_claims` (abaixo). Equipes: ver "Torneio por equipes".
+
+Junção e cancelamento de modalidade (`docs/26` §21, Parte 4; só o servidor
+grava): `merged_from` / `merged_log_id` (a inscrição veio de uma modalidade
+juntada; saem ao desfazer), `merged_fee_cents` (o valor pago na origem — a
+sacola nunca cobra mais que ele), `cancel_origin: 'modality'` e
+`cancelled_prev_status` (cancelada porque a modalidade foi cancelada; reabrir
+devolve a situação anterior).
 
 ### `tournament_matches/{id}`
 Jogo: modalidade, fase/rodada, duplas/jogadores, placar por set, status
@@ -927,7 +958,11 @@ do domínio e dos modelos, escrito pelo servidor), `ranking_worker` (este
 escrito pelo servidor), `ranking_policy` (a regra do W.O. no ranking:
 `walkover.{no_show|withdrawal|injury|other} = { elo: full|half|none, doubles:
 count|none }`, `walkover_preset`, `updated_at`, `updated_by` — escrito pelo
-admin; ausente = "como sempre foi"; docs/18 §12) e `functions_health` (escrito pela vigilância e pelo
+admin; ausente = "como sempre foi"; docs/18 §12), `tournament_formats`
+(os padrões de formato da plataforma: `patterns[]`, mesmo formato de
+`tournaments.format_patterns`, `updated_at`, `updated_by` — escrito pelo
+admin; ausente ou sem `patterns` = os de fábrica, `FACTORY_PATTERNS`; docs/26
+§21) e `functions_health` (escrito pela vigilância e pelo
 deploy das funções, `scripts/functions-health.cjs`: `check` com esperadas,
 publicadas, os nomes que faltam e os que sobram (`extra`); `deploy` com `ok`,
 erro, as funções que não subiram (`failed`), commit e `last_ok_at` — o cartão "Funções no ar" do painel admin lê) e `ops`

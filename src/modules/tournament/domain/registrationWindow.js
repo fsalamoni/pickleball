@@ -16,6 +16,7 @@
  */
 import { tk } from '@/core/i18n';
 import { TOURNAMENT_STATUS } from './constants.js';
+import { isModalityClosed } from './modalityMinimum.js';
 
 /** Situação das inscrições agora. */
 export const REG_WINDOW = Object.freeze({
@@ -82,6 +83,16 @@ export function registrationBlockReason(t, agora = Date.now()) {
   if (janela === REG_WINDOW.DRAFT) return tk('O torneio ainda não foi publicado.');
   if (janela === REG_WINDOW.SOON) return tk('As inscrições ainda não abriram.');
   return tk('As inscrições estão encerradas.');
+}
+
+/**
+ * O motivo de a MODALIDADE não receber inscrição agora: cancelada ou juntada
+ * (docs/26 §21) vale para todos, a equipe inclusive; fora isso, a janela do
+ * torneio, que a equipe do torneio pode furar.
+ */
+export function modalityBlockReason(t, modality, { isAdmin = false, agora = Date.now() } = {}) {
+  if (isModalityClosed(modality)) return tk('Não recebe inscrições: cancelada ou juntada com outra.');
+  return isAdmin ? null : registrationBlockReason(t, agora);
 }
 
 /**

@@ -76,6 +76,11 @@ describe('precisa de você', () => {
     expect(itens.find((i) => i.id === 'undrawn_m1').severity).toBe('amber');
   });
 
+  it('modalidade abaixo do mínimo vem primeiro, sem botão de aba', () => {
+    const [item] = tournamentNeeds({ tournament: { status: 'published' }, belowMinimum: 2 });
+    expect(item).toMatchObject({ id: 'minimum', vars: { n: 2 }, secao: null });
+  });
+
   it('fonte que não chegou não vira item', () => {
     expect(tournamentNeeds({ tournament: { status: 'published' } })).toEqual([]);
   });

@@ -23,6 +23,7 @@ import {
   TOURNAMENT_STAGE_TYPE as T,
   PHASE_DIVISION_MODE,
   PHASE_BRACKET_SEEDING,
+  TOURNAMENT_STAGE_TYPE_LABELS,
 } from './constants.js';
 import { normalizePhases, validatePhases, plannedGroupCount } from './phases.js';
 import { DIRECT_ENTRY_MODE } from './directEntry.js';
@@ -204,6 +205,53 @@ export function patternsFor(patterns, modality) {
   return (patterns || []).filter((p) => patternApplies(p, modality));
 }
 
+/** O nome da faixa na tela: "Faixa 6 a 7", "Faixa 8", "Faixa 25 ou mais". */
+export function bandLabel(band) {
+  if (band.to == null) return t('Faixa {from} ou mais', { from: band.from });
+  if (band.from === band.to) return t('Faixa {from}', { from: band.from });
+  return t('Faixa {from} a {to}', { from: band.from, to: band.to });
+}
+
+/**
+ * As fases numa linha, para `n` inscritos: "Fase de grupos (2 grupos, passam
+ * 2 por grupo) → Chaves (mata-mata)". O número de grupos só aparece na 1ª
+ * fase, onde ele depende de `n`.
+ */
+export function describeStages(stages, n) {
+  const fases = normalizePhases(stages);
+  return fases.map((s, i) => {
+    const partes = [];
+    if (i === 0 && Number(n) > 0) {
+      const g = plannedGroupCount(s, Number(n));
+      if (g > 1) partes.push(t('{g} grupos', { g }));
+    }
+    if (i < fases.length - 1 && s.qualifiers_per_group > 0 && s.type !== T.KNOCKOUT && s.type !== T.DOUBLE_KNOCKOUT) {
+      partes.push(t('passam {q} por grupo', { q: s.qualifiers_per_group }));
+    }
+    if (s.round_robin_legs === 2) partes.push(t('ida e volta'));
+    const nome = t(TOURNAMENT_STAGE_TYPE_LABELS[s.type] || s.type);
+    return partes.length ? `${nome} (${partes.join(', ')})` : nome;
+  }).join(' → ');
+}
+
+/** O que o padrão diz para `n` inscritos, numa frase (o simulador). */
+export function outcomeLine(pattern, n) {
+  const o = patternOutcome(pattern, n);
+  if (o.kind === 'below') return t('Abaixo do mínimo: {acao}', { acao: t(MINIMUM_ACTION_LABELS[o.action]) });
+  if (o.kind === 'open') return t('Nenhuma faixa: a modalidade decide');
+  return describeStages(o.stages, n);
+}
+
+/**
+ * A versão do padrão depois de uma edição: sobe quando algo mudou (a
+ * modalidade guarda a versão que fotografou).
+ */
+export function withNextVersion(antes, depois) {
+  const a = normalizePattern(antes);
+  const d = normalizePattern({ ...depois, version: a.version });
+  return JSON.stringify(a) === JSON.stringify(d) ? a : { ...d, version: a.version + 1 };
+}
+
 /** Os tamanhos dos grupos da 1ª fase com `n` inscritos, ou `null` se não divide. */
 function firstPhaseProblem(phase, n) {
   if (phase.type === T.AMERICANO && phase.division_mode === PHASE_DIVISION_MODE.SINGLE) {
@@ -239,9 +287,7 @@ export function validatePattern(pattern) {
   if (p.bands.length === 0) warnings.push(t('Sem faixas: o formato fica todo para a modalidade.'));
 
   p.bands.forEach((b, i) => {
-    const nome = b.to == null
-      ? t('Faixa {from} ou mais', { from: b.from })
-      : (b.from === b.to ? t('Faixa {from}', { from: b.from }) : t('Faixa {from} a {to}', { from: b.from, to: b.to }));
+    const nome = bandLabel(b);
     const anterior = p.bands[i - 1];
     if (anterior && (anterior.to == null || b.from <= anterior.to)) {
       errors.push(t('{nome}: sobrepõe a faixa anterior.', { nome }));
@@ -311,6 +357,47 @@ export function formatRuleOutcome(rule, n) {
   return patternOutcome(normalizePattern(rule.snapshot), n);
 }
 
+// Comparação que não depende da ordem das chaves (o Firestore devolve os mapas
+// na ordem dele, não na em que foram gravados).
+const emOrdem = (v) => {
+  if (Array.isArray(v)) return v.map(emOrdem);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).sort().map((k) => [k, emOrdem(v[k])]));
+  return v;
+};
+const mesmo = (a, b) => JSON.stringify(emOrdem(a)) === JSON.stringify(emOrdem(b));
+
+/**
+ * O que a modalidade que SEGUE um padrão tem de mudar com `n` inscritos
+ * ativos: as fases e a duração da faixa (docs/26 §21). `null` = nada a mudar
+ * (sem padrão, abaixo do mínimo, nenhuma faixa cobre `n`, ou já está igual).
+ * Só vale ANTES do sorteio: depois, o formato é o que foi sorteado — quem
+ * chama confere. A cópia do servidor é `ajusteDoPadrao`
+ * (functions/tournamentFormatsPolicy.js), com teste de paridade.
+ */
+export function followPatch(modality, n) {
+  const out = formatRuleOutcome(modality?.format_rule, n);
+  if (out.kind !== 'band') return null;
+  const patch = {};
+  if (!mesmo(modality.stages || [], out.band.stages)) patch.stages = out.band.stages;
+  const dur = out.band.match_duration_minutes;
+  if (dur && dur !== modality.match_duration_minutes) patch.match_duration_minutes = dur;
+  return Object.keys(patch).length > 0 ? patch : null;
+}
+
+/**
+ * As fases com que a modalidade passa a seguir o padrão: as da faixa de `n`
+ * inscritos ou, abaixo do mínimo (modalidade nova), as da primeira faixa — o
+ * formato provisório até chegarem os inscritos. `null` quando nenhuma faixa
+ * cobre `n`: fica o formato que a modalidade já tem.
+ */
+export function followedBand(pattern, n) {
+  const p = normalizePattern(pattern);
+  const out = patternOutcome(p, n);
+  if (out.kind === 'band') return out.band;
+  if (out.kind === 'below') return p.bands[0] || null;
+  return null;
+}
+
 // ── Padrões de fábrica ──────────────────────────────────────────────────────
 // O ponto de partida da plataforma (docs/26 §21.4). O admin os troca em
 // Painel admin → Torneios → Formatos padrão; aqui nada é lido do banco.
@@ -367,3 +454,26 @@ const FACTORY_RAW = [
 
 /** Os padrões de fábrica, já normalizados (nomes e textos traduzidos na tela por `t()`). */
 export const FACTORY_PATTERNS = Object.freeze(FACTORY_RAW.map((p) => Object.freeze(normalizePattern(p))));
+
+/**
+ * Os padrões que a página pública mostra ("Regras do torneio", docs/26 §21
+ * Parte 5): os do torneio marcados públicos e os que uma modalidade segue
+ * com a fotografia pública (inclusive os da plataforma), cada um com as
+ * modalidades que o seguem. "Não público" só não é mostrado (D8).
+ */
+export function publicPatternsOf(tournament, modalities = []) {
+  const out = new Map();
+  const add = (chave, pattern) => {
+    if (!out.has(chave)) out.set(chave, { key: chave, pattern: normalizePattern(pattern), modalities: [] });
+    return out.get(chave);
+  };
+  normalizePatterns(tournament?.format_patterns).filter((p) => p.public).forEach((p) => add(`tournament:${p.id}`, p));
+  (modalities || []).forEach((m) => {
+    const r = m?.format_rule;
+    if (!r?.snapshot) return;
+    const chave = `${r.origin === 'platform' ? 'platform' : 'tournament'}:${r.pattern_id}`;
+    if (!out.has(chave) && !r.snapshot.public) return;
+    add(chave, r.snapshot).modalities.push(m.name || '');
+  });
+  return [...out.values()];
+}

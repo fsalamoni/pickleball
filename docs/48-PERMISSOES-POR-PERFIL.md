@@ -209,6 +209,7 @@ organizador. Datas novas nascem como `game_days` (doc
 | Confirmar inscrição, cabeça de chave, apagar inscrição | ✖ | ✔ | ✔ | ✔ | rules |
 | Check-in / desistir da própria inscrição | ◐ só **quem criou** a inscrição | — | ✔ | ✔ | rules (`created_by`) — o botão só aparece para quem pode (`selfCheckInState`) |
 | Ler contato privado da inscrição | ◐ titular, dupla, quem criou | ✔ (organizador) | ✔ | ✔ | rules (`private/`) |
+| Modalidade abaixo do mínimo: juntar, cancelar, manter, desfazer, reabrir (flag `tournament_format_patterns`, `docs/26` §21) | ✖ | ✔ | ✔ | ✔ | **Cloud Function** `tournamentFormats` (mexe nas inscrições de outras pessoas; o navegador nunca grava `closed`/`merge_log`); o "fazer sozinho" do encerramento é do servidor |
 | Ler/gravar as respostas às perguntas da inscrição (`private/answers`, docs/26 §22.5) | ◐ titular, dupla, quem criou | ✔ (organizador) | ✔ | ✔ | rules (`private/`, a mesma do contato) |
 | Ligar jogador provisório a uma conta | ✖ | ✔ | ✔ | ✔ | **Cloud Function** `tournamentLinkRegistrationAccount` (admin do torneio ou `Plat`) |
 | Nomear / remover outro admin | ✖ | ✔ | ◐ a regra deixa **qualquer** admin criar, alterar e apagar documentos de `tournament_admins`, sem distinguir `owner` | ✔ | rules (`allow update, delete: isTournamentAdmin`) |
@@ -665,6 +666,7 @@ validada por formato/autoria/revisão; só o admin modera. Detalhe em
 | Painel `/admin/painel` | ✔ | ✔ | **só UI** (`AdminRoute`/`isPlatformAdmin`), e as regras de cada coleção |
 | Escrever ranking/rating pelo cliente | ✖ | ✖ | rules (`allow write: if false`) |
 | Cadastrar raquetes de marca do avatar (`platform_settings/avatar_catalog`) | ✔ | ✔ | rules (`platform_settings`) + auditoria `avatar_catalog_changed`; leitura pública |
+| Montar os formatos padrão de torneio da plataforma (`platform_settings/tournament_formats`) | ✔ | ✔ | rules (`platform_settings`) + auditoria `tournament_format_patterns_changed`; leitura pública. Os padrões de UM torneio (`tournaments.format_patterns`) seguem a regra de editar o torneio (criador, equipe do torneio, admin) |
 | Configurar o criador de avatar: ligar, chave do provedor, modelo, qualidade e limites (`platform_settings/avatar_ai`, `platform_secrets/avatar_ai`) | ✔ | ✔ | **servidor** (`avatarAi`, ações `config`/`config_save`, `isPlatformAdminUser`); a chave é só de escrita — nem o admin a lê de volta; auditoria `avatar_ai_config_changed` |
 | Escrever `season_rankings` pelo cliente | ✔ pelas regras (`isPlatformAdmin`) | ✔ | rules; na prática quem escreve é a função diária |
 | Excluir contas / unificar históricos (**executar**) | ✖ | ✔ | **Cloud Function** (e-mail do dono verificado) |

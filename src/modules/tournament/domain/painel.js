@@ -112,8 +112,12 @@ export function tournamentMoney(finance) {
  * que já trazem a `secao`). Fonte que não chegou (`ops`/`day`/`money` nulos)
  * não vira item.
  */
-export function tournamentNeeds({ tournament = {}, ops = null, day = null, money = null } = {}) {
+export function tournamentNeeds({ tournament = {}, ops = null, day = null, money = null, belowMinimum = 0 } = {}) {
   const out = [];
+  if (belowMinimum > 0) {
+    // O quadro da decisão fica logo acima do "Precisa de você" (docs/26 §21): sem botão de aba.
+    out.push({ id: 'minimum', severity: 'amber', text: tk('{n} modalidade(s) abaixo do mínimo de inscrições: decida no quadro acima'), vars: { n: belowMinimum }, secao: null });
+  }
   if (tournament.status === TOURNAMENT_STATUS.DRAFT) {
     out.push({ id: 'draft', severity: 'blue', text: tk('O torneio está em rascunho: só a equipe vê. Publique quando estiver pronto.'), secao: 'geral' });
   }

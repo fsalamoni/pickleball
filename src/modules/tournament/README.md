@@ -435,10 +435,41 @@ resumo de `textSummary` e os cartões, `plainTextExcerpt`. Nunca desenhe a
 descrição como texto corrido nem com `dangerouslySetInnerHTML`. Texto antigo
 não é migrado: as quebras de linha dele valem (`preserveBreaks`).
 
-## Padrões de formato por número de inscritos (docs/26 §21, em construção)
+## Padrões de formato por número de inscritos (docs/26 §21)
 
 Regra em `domain/formatPatterns.js`: faixas de inscritos com as MESMAS
 `stages[]` da modalidade, o mínimo (cancelar/juntar/decidir), a fotografia
 que a modalidade guarda (`buildFormatRule`) e os padrões de fábrica
-(`FACTORY_PATTERNS`). Ainda sem tela nem banco. As faixas passam por
-`validatePhases`; a modalidade guarda a fotografia, nunca o padrão vivo.
+(`FACTORY_PATTERNS`). As faixas passam por `validatePhases`; a modalidade
+guarda a fotografia, nunca o padrão vivo.
+
+Onde se montam (flag `tournament_format_patterns`): aba **Padrões** da
+gestão do torneio (`tournaments.format_patterns`, pelo `updateTournament`) e
+Painel admin → Torneios → **Formatos padrão**
+(`platform_settings/tournament_formats`, `services/formatPatternsService.js`,
+hooks `useFormatPatterns.js`). A tela é uma só:
+`v2/components/tournament/formatPatterns/` (`FormatPatternsManager` +
+`FormatPatternEditor`, que usa o mesmo `PhasesEditor` da modalidade).
+
+A modalidade escolhe um padrão em "De onde vem o formato" (`FormatRuleField`)
+e guarda a fotografia em `tournament_modalities.format_rule`; seguindo o
+padrão, o editor de fases some. Até o primeiro jogo, o gatilho
+`tournamentFormatFollow` (`functions/tournamentFormats.js`, conta copiada de
+`followPatch` com paridade) regrava as fases pela faixa do número de
+inscrições ativas; a aba Sorteio avisa se o formato ainda não acompanhou
+(`FormatRuleDrawNotice`, "Aplicar antes de sortear"). Ver `docs/26` §21.
+
+O mínimo de inscritos (Parte 4): o plano da modalidade (`minimum_plan`,
+`MinimumPlanField` no formulário) e a conta única `planMinimum`
+(`domain/modalityMinimum.js`, cópia no servidor com paridade). Juntar,
+cancelar, manter e desfazer saem do Painel do torneio (`MinimumBoard`) pela
+callable `tournamentFormats` (`services/modalityMinimumService.js`,
+`hooks/useModalityMinimum.js`) — nunca pelo navegador direto. Modalidade
+fechada (`isModalityClosed`) não recebe inscrição (`modalityBlockReason`,
+`createRegistration`, equipes) nem sorteio; o aviso na tela é
+`components/ModalityClosedNote.jsx`.
+
+O padrão público (Parte 5): `publicPatternsOf` escolhe o que aparece e
+`TournamentFormatRules` o mostra na Visão geral, em `/p/:id` e na
+impressão (zero banco). Ajuda `formatos-padrao` e guias
+`torneio-formatos-padrao`/`modalidade-padrao-formato`, atrás da flag.

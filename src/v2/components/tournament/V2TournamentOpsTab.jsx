@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import {
   AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, Circle, CircleDot, ExternalLink, Hourglass,
   ListChecks, MonitorPlay, Printer, Users, Wallet,
@@ -13,6 +13,7 @@ import {
 import { useEventFinance } from '@/modules/events/hooks/useEventFinance';
 import { computeTournamentOps } from '@/modules/tournament/domain/ops';
 import { tournamentTimeline, tournamentDay, tournamentMoney, tournamentNeeds } from '@/modules/tournament/domain/painel';
+import { planMinimum } from '@/modules/tournament/domain/modalityMinimum';
 import { useRelogio } from '@/core/lib/useRelogio';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -94,12 +95,15 @@ function Timeline({ timeline }) {
  * `onNavigate(secao)` troca a aba da gestão; `embedded` = torneio de um
  * evento de clube (o dinheiro e as páginas são as do evento).
  */
+const MinimumBoard = lazy(() => import('./formatPatterns/MinimumBoard'));
+
 export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = false }) {
   const agora = useRelogio().ms;
   const modQ = useModalities(tournament.id);
   const regQ = useRegistrationsByTournament(tournament.id);
   const jogQ = useMatchesByTournament(tournament.id);
   const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && !embedded;
+  const padroesOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_FORMAT_PATTERNS);
   const finQ = useEventFinance({ kind: 'tournament', id: tournament.id }, { enabled: bagOn });
 
   const modalities = modQ.data || [];
@@ -117,8 +121,12 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
   const leituras = [modQ, regQ, jogQ, ...(bagOn ? [finQ] : [])];
   const falhou = leituras.filter((q) => q.isError);
   const tudoCarregado = leituras.every((q) => q.isSuccess);
+  const tresLeituras = modQ.isSuccess && regQ.isSuccess && jogQ.isSuccess;
+  const played = tresLeituras ? [...new Set(matches.map((m) => m.modality_id).filter(Boolean))] : [];
+  const belowMinimum = padroesOn && tresLeituras ? planMinimum({ modalities, registrations, played }).length : 0;
   const needs = tournamentNeeds({
     tournament,
+    belowMinimum,
     ops: modQ.isSuccess && regQ.isSuccess && jogQ.isSuccess ? ops : null,
     day,
     money,
@@ -128,8 +136,13 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
     <div className="space-y-5">
       <Timeline timeline={timeline} />
 
-      {/* Os quadros da junção de modalidades abaixo do mínimo (frente
-          "Formatos padrão") entram aqui, acima do "Precisa de você". */}
+      {/* Mínimo de inscritos: juntar, cancelar e desfazer (frente
+          "Formatos padrão", docs/26 §21). Só com as três leituras em mãos. */}
+      {padroesOn && tresLeituras && (
+        <Suspense fallback={null}>
+          <MinimumBoard tournament={tournament} modalities={modalities} registrations={registrations} matches={matches} />
+        </Suspense>
+      )}
 
       <V2Surface className="p-5 sm:p-6">
         <h4 className="font-display text-lg font-bold text-ink">{t('Precisa de você')}</h4>
