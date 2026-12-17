@@ -13,6 +13,7 @@ import V2EventChat from '@/v2/components/clubs/V2EventChat';
 import { V2Badge, V2EmptyState, V2Skeleton, V2Surface, V2BackLink, V2Page, HERO_TITLE } from '@/v2/ui/primitives';
 import { MarkdownContent } from '@/components/ui/markdown-content';
 import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
+import VenueInfo from '@/v2/components/events/venue/VenueInfo';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { plainTextExcerpt } from '@/core/domain/richText';
@@ -197,6 +198,7 @@ export default function V2EventDetail() {
               </V2Surface>
             )}
             <SponsorsStrip doc={event} className="mb-4" />
+            <VenueInfo doc={event} className="mb-4" />
             {jogosOn ? (
               <Suspense fallback={<V2Skeleton className="h-72 rounded-4xl" />}>
                 <EventGamesPanel event={event} clubId={clubId} />

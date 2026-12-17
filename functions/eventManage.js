@@ -210,6 +210,8 @@ const ACOES = {
   ...require('./eventTeam.js').ACOES,
   // Parceiros e contratos dos dois eventos (`eventPartners.js`, docs/65 §5).
   ...require('./eventPartners.js').ACOES,
+  // O local e o pedido de quadras à arena (`eventVenue.js`, docs/65 §6).
+  ...require('./eventVenue.js').ACOES,
 };
 
 async function manage(ctx, actor, data = {}) {

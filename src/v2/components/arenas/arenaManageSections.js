@@ -11,7 +11,7 @@ import {
   BarChart3, Building2, CalendarClock, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList,
   Clock, Cpu, Crown, DollarSign, Gift, GraduationCap, Image, Info, LayoutGrid, Megaphone,
   Network, Package, Palette, Puzzle, ShoppingBag, SlidersHorizontal, Smile, Sparkles, Star, Sun,
-  Swords, Tag, Trophy, UserCheck, Users, Wallet, Wrench, Landmark,
+  Swords, Tag, Trophy, UserCheck, Users, Wallet, Wrench, Landmark, PartyPopper,
 } from 'lucide-react';
 import { tk } from '@/core/i18n';
 
@@ -39,7 +39,7 @@ export const ARENA_SECTION_GROUPS = Object.freeze([
 // competidor. Desligado o módulo, a seção não existe e a Central fica
 // idêntica ao que era.
 export function buildArenaSections({
-  coachResidentOn, linkedClubsOn, crmOn, opsKpisOn, arenaModulesOn, engajamentoOn = false, modulos = {}, federationsOn = false,
+  coachResidentOn, linkedClubsOn, crmOn, opsKpisOn, arenaModulesOn, engajamentoOn = false, modulos = {}, federationsOn = false, eventVenueOn = false,
 }) {
   return [
     // Hoje (Fase 3.3): a abertura da Central — a agenda do dia e, com o módulo
@@ -83,6 +83,9 @@ export function buildArenaSections({
         ...(crmOn ? [{ value: 'clientes', label: tk('Clientes'), icon: Users }] : []),
         // "Quem veio?" é uma pergunta sobre as reservas do dia.
         ...(modulos.presenca ? [{ value: 'presenca', label: tk('Presença'), icon: UserCheck }] : []),
+        // Pedidos de quadra de eventos (flag `event_venue`): confirmar aqui
+        // fecha os horários no calendário pelo servidor (docs/65 §6).
+        ...(eventVenueOn ? [{ value: 'eventos', label: tk('Pedidos de eventos'), icon: PartyPopper }] : []),
       ],
     },
     // Jogo aberto: a arena publica horário com vaga e os atletas preenchem.

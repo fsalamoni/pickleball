@@ -480,3 +480,62 @@ evento, para o diálogo oferecer as modalidades.
 `functions/tournamentBag.test.js` (extras e o lançamento com modalidade),
 `functions/eventFinance.test.js` (paridade de `normalizeExtras`),
 `events/domain/sponsorReport.test.js` e `tournament/domain/painel.test.js`.
+
+## 6. Local e reservas (parte 6, flag `event_venue`, default OFF)
+
+Em "Gerir evento" (de clube e, com `events_for_all`, de pessoa) a aba
+**Local** (`?aba=local`, `EventVenuePanel`). Tudo pela `eventManage`
+(`functions/eventVenue.js`, régua em `functions/eventVenuePolicy.js` com
+cópia em `events/domain/venue.js` e paridade); só quem organiza lê e muda.
+A flag barra a aba e as ações; o que já foi gravado fica.
+
+- **Onde vai ser**: uma arena da plataforma (nome, cidade e endereço vêm da
+  arena) ou outro lugar (nome, endereço, cidade). O aluguel de um local de
+  fora é uma **locação em Parceiros** (§5), com as parcelas — é assim que
+  entra nas contas.
+- **Como chegar e áreas do local** (credenciamento, atendimento médico,
+  descanso, imprensa…). Com "Mostrar na página", o servidor copia o local,
+  as instruções e as áreas para o documento do evento em `venue_public`
+  (`publicVenue`; desmarcar apaga a cópia) e a página do evento os mostra
+  (`VenueInfo`, que confere os tipos de novo: `club_events` é gravável por
+  quem participa). ⚠️ O campo é `venue_public` porque `venue` já é o NOME do
+  lugar no evento de pessoa — o local nunca o sobrescreve (há teste).
+- **Materiais**: o que o evento precisa, quantidade, quem fornece, custo
+  (para planejar — o pago entra pelo Financeiro ou por um fornecedor em
+  Parceiros), situação (falta providenciar · garantido · devolvido) e se foi
+  emprestado. O resumo diz quantos faltam e quantos emprestados faltam
+  devolver. Nunca vai à página.
+- **Pedido de quadras à arena** (`court_request`): faixas de dia + horário
+  com as quadras de cada uma (só quadras daquela arena; até 5 pedidos
+  aguardando), valor combinado opcional e recado. Quem gere a arena recebe o
+  aviso e responde na Central → Reservas → **Pedidos de eventos**
+  (`?aba=eventos`, `ArenaEventRequestsPanel`), que também entra no "Precisa
+  de você" da arena (`arenaPendingItems`, fonte `eventRequests`).
+  - **Confirmar** (`arena_court_decide`) confere o choque com reservas
+    ativas COM quadra e com os bloqueios gravados; havendo choque, a tela o
+    mostra e só grava com "Confirmar mesmo assim" (`force`). Confirmado, o
+    servidor grava um `arena_unavailabilities` por quadra e faixa
+    (`source: 'event'`, `event_court_request_id`, nota "Evento: …") — o
+    calendário, a reserva e a grade da arena já respeitam bloqueios. Com
+    valor e a flag `event_partners`, nasce uma **locação** em Parceiros
+    (`court_request_id`, parcela no primeiro dia), que leva o valor às
+    contas como qualquer parceiro.
+  - **Recusar** pede o motivo, que vai ao evento.
+  - **Cancelar** (quem organiza): o confirmado pede motivo, apaga os
+    bloqueios, apaga a locação automática se nada foi pago e avisa a arena.
+  - Excluir o evento cancela os pedidos e devolve os horários
+    (`cleanupVenue`).
+  - Limite conhecido: o choque não vê bloqueios só DERIVADOS (dia de jogo,
+    aula, jogo aberto sem documento gravado) nem reservas sem quadra — a
+    arena olha o calendário antes de confirmar.
+
+O torneio básico não tem a aba: o torneio com ferramentas de evento vive
+dentro de um evento de pessoa (§3) e usa a do evento.
+
+**Dados**: `event_venue/{alvo}` e `event_court_requests/{id}` **sem regra**
+(só o servidor); `venue_public` no `club_events`/`person_events`. Na
+exclusão de conta o pedido fica, sem `created_by`/`decided_by`.
+
+**Testes (6)**: `functions/eventVenue.test.js`,
+`functions/eventVenuePolicy.parity.test.js`,
+`arenas/domain/arenaPending.test.js` e `events/domain/manage.test.js`.

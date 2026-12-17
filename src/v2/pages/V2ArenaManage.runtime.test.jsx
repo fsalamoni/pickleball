@@ -51,6 +51,11 @@ vi.mock('@/core/services/observabilityService', () => ({ recordEvent: vi.fn(), r
 vi.mock('@/modules/arenas/hooks/useBookings', () => ({
   useArenaBookings: () => ({ data: estado.reservas, isLoading: false }),
 }));
+// Pedidos de quadras de eventos (flag `event_venue`, desligada aqui).
+vi.mock('@/modules/events/hooks/useEventVenue', () => ({
+  useArenaEventRequests: () => ({ data: undefined, isSuccess: false }),
+  useArenaEventDecide: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock('@/modules/arenas/hooks/useArenaModules', () => ({
   useArenaModules: () => ({ isOn: (id) => LIGADOS.has(id), isLoading: false }),
 }));

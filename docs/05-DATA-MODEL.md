@@ -659,7 +659,32 @@ tipos públicos (patrocínio, apoio, institucional, mídia; docs/65 §5.3):
 (`''`|`event`|`modality`|`court`), `modality_id`, `court` ≤ 30. Até 200 por evento, uma
 consulta por `target_key` (zero índice). A parcela paga vira linha automática
 das contas (`event_finance` não grava nada); apagado com o evento; a exclusão
-de conta tira a pessoa de responsável.
+de conta tira a pessoa de responsável. A locação criada pela confirmação de
+quadras de uma arena leva `court_request_id` (docs/65 §6).
+
+### `event_venue/{alvo}` (2026-12-17, docs/65 §6, flag `event_venue`)
+**Sem regra**: só a `eventManage` (ações `venue_*`), só quem organiza. O local
+do evento (`normalizeVenue`): `kind` (`''`|`arena`|`other`), `arena_id`,
+`arena_name`/`city`/`address` (cópia da arena), `name`, `address`, `city`,
+`instructions` ≤ 1.000, `areas[]` (até 20: `name`, `note`), `materials[]` (até
+60: `name`, `qty`, `provider`, `cost_cents`, `status` `needed`|`ok`|`returned`
+— gravados, `loan`), `show_public`, `updated_ms`. Com `show_public`, a cópia
+pública (`publicVenue`: local, instruções e áreas — nunca materiais) vai para
+`club_events.venue_public` / `person_events.venue_public` (só o servidor
+grava; `venue` do evento de pessoa é o nome do lugar e não é tocado).
+Apagado com o evento.
+
+### `event_court_requests/{id}` (2026-12-17, docs/65 §6, flag `event_venue`)
+**Sem regra**: só a `eventManage`. O pedido de quadras de um evento a uma
+arena: `target_key`, `kind`, `event_id`, `club_id`, `event_title`,
+`arena_id`, `arena_name`, `slots[]` (até 20: `date`, `start_time`,
+`end_time`, `court_ids[]` até 30), `price_cents`, `note` ≤ 500, `status`
+(`pending`|`confirmed`|`declined`|`cancelled` — gravados), `created_by`,
+`created_ms`, `decided_by`, `decided_ms`, `decline_reason`, `cancel_reason`,
+`block_ids[]` (os `arena_unavailabilities` gravados ao confirmar, com
+`source: 'event'` e `event_court_request_id`), `partner_id` (a locação
+automática). Consultas por `target_key` (evento) e por `arena_id` (arena),
+zero índice. Na exclusão de conta perde `created_by`/`decided_by`.
 
 ### `event_planner/club_event_{id}` (2026-12-09, flag `format_planner`)
 **Sem regra**: só a função `eventManage` (ações de `functions/eventPlanner.js`)
@@ -3474,7 +3499,7 @@ da plataforma (auditoria `affiliate_link_*`).
   `sport?` (2026-12-15): como em `game_days`, só quando não é pickleball; o
   convite de outro esporte não leva `level` (`docs/62` §5C).
 - `arena_unavailabilities`: leitura pública; cria/edita/apaga gestor da arena
-  ou admin (`source: 'game_day'` quando vem do dia de jogo).
+  ou admin (`source: 'game_day'` quando vem do dia de jogo; `source: 'event'` + `event_court_request_id` quando a arena confirma o pedido de quadras de um evento, docs/65 §6, gravado só pelo servidor).
 
 ### Arenas
 

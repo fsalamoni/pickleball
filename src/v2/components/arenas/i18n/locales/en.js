@@ -1854,4 +1854,7 @@ export default {
   "Filtrar por mesa": "Filter by table",
   "Por mesa": "By table",
   "Marque todos os esportes que se jogam nela. A mesma quadra pode receber mais de um.": "Mark every sport played on it. The same court can take more than one.",
+  "Pedidos de eventos": "Event requests",
+  "pedido de evento para responder": "event request to answer",
+  "pedidos de eventos para responder": "event requests to answer",
 };

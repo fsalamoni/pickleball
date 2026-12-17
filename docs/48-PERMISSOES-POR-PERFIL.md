@@ -376,6 +376,12 @@ quem foi chamado para a equipe do evento (status `active`); o convidado só vê 
 | Ver a equipe (sem o contato) e as tarefas | ✖ | ✔ | ✔ (com o contato) | ✔ | ✔ | **Cloud Function** (`team_get`) |
 | Mover a tarefa e marcar os itens | ✖ | ✔ só nas que é responsável | ✔ | ✔ | ✔ | **Cloud Function** (`team_task_move`, `team_task_check`) |
 
+Local e reservas (docs/65 §6; flag `event_venue`), `event_venue` e
+`event_court_requests` sem regra: o local e os pedidos só quem organiza
+(`venue_*`, `court_request*`); a arena só vê e decide os pedidos que recebeu
+quem a GERE (`arena_managers`, ações `arena_court_*`); a página do evento
+mostra só `venue_public` (local, instruções e áreas), gravado pelo servidor.
+
 Parceiros e contratos (docs/65 §5; flag `event_partners`), `event_partners` sem
 regra. Ninguém de fora da organização lê: nem quem participa, nem a equipe (o
 responsável é só avisado):

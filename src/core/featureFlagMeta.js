@@ -145,6 +145,10 @@ export const FEATURE_FLAG_META = Object.freeze({
     label: tk('Eventos — parceiros e contratos'),
     description: tk('Na área "Gerir evento" (de clube ou de qualquer pessoa), a aba "Parceiros": patrocinadores, apoiadores, mídia, fornecedores, prestadores de serviço e locações, com contato, responsável, situação da conversa, parcelas e contrapartidas. Cada parcela paga entra sozinha nas contas do evento e a que falta aparece como prevista. Desligada, a aba some e nada é apagado.'),
   },
+  [FEATURE_FLAG.EVENT_VENUE]: {
+    label: tk('Eventos — local e reserva de quadras'),
+    description: tk('Na área "Gerir evento" (de clube ou de qualquer pessoa), a aba "Local": onde vai ser (uma arena da plataforma ou outro lugar), como chegar, as áreas do local (credenciamento, atendimento médico…) e os materiais (o que falta, quem fornece, o custo, o que foi emprestado). O pedido de quadras vai à arena, que confirma ou recusa na Central dela; confirmado, os horários ficam bloqueados no calendário da arena e, com valor e os parceiros ligados, a reserva vira uma locação nas contas do evento. Desligada, a aba some e nada é apagado.'),
+  },
   [FEATURE_FLAG.DUPR_OFFICIAL_SYNC]: {
     label: tk('DUPR oficial (conexão da conta e rating)'),
     description: tk('Liga a integração oficial com o DUPR: cada pessoa conecta a própria conta pelo login do DUPR (Perfil → Editar perfil), o ID, o rating e o selo "Verificada pelo DUPR" passam a vir do DUPR e se atualizam sozinhos, e o ID e o rating digitados à mão saem da tela. Enquanto ligada, o rating próprio da plataforma (ranking Nacional e Nível 2.0–8.0) fica suspenso e o ranking passa a ser o do DUPR. Quem vê depende do "Público" logo abaixo: só os admins (piloto) ou todo mundo. Exige as credenciais de parceiro gravadas no servidor. Desligada, tudo volta a ser como antes.'),

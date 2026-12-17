@@ -47,7 +47,7 @@ function aConfirmar(bookings, hoje) {
  */
 export function arenaPendingItems(fontes = {}, ligados = {}, { hoje, now = new Date() } = {}) {
   const itens = [];
-  const { bookings, sales, subscriptions } = fontes;
+  const { bookings, sales, subscriptions, eventRequests } = fontes;
 
   if (Array.isArray(bookings)) {
     const n = aConfirmar(bookings, hoje).length;
@@ -75,6 +75,16 @@ export function arenaPendingItems(fontes = {}, ligados = {}, { hoje, now = new D
     if (n > 0) {
       itens.push({ id: 'indicacoes', count: n, aba: 'indicacoes',
         label: plural(n, tk('indicação para registrar'), tk('indicações para registrar')) });
+    }
+  }
+  // Pedido de quadras de um evento (flag `event_venue`): o MESMO critério da
+  // aba "Pedidos de eventos" — aguardando, com algum horário de hoje em diante.
+  if (ligados.eventos && Array.isArray(eventRequests)) {
+    const n = eventRequests.filter((r) => r?.status === 'pending'
+      && (r.slots || []).some((s) => String(s?.date || '') >= hoje)).length;
+    if (n > 0) {
+      itens.push({ id: 'eventos', count: n, aba: 'eventos',
+        label: plural(n, tk('pedido de evento para responder'), tk('pedidos de eventos para responder')) });
     }
   }
   if (ligados.mensalidade && Array.isArray(subscriptions)) {

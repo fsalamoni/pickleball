@@ -885,4 +885,7 @@ export default {
   "Use a barra para títulos, negrito, listas e tabelas. Enter quebra a linha; uma linha em branco começa outro parágrafo.": "Usa la barra para títulos, negrita, listas y tablas. Enter salta de línea; una línea en blanco empieza otro párrafo.",
   "Ler a descrição completa": "Leer la descripción completa",
   "Sobre o torneio": "Sobre el torneo",
+  "Pedidos de eventos": "Solicitudes de eventos",
+  "pedido de evento para responder": "solicitud de evento por responder",
+  "pedidos de eventos para responder": "solicitudes de eventos por responder",
 };

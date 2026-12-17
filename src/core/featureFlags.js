@@ -328,6 +328,16 @@ export const FEATURE_FLAG = Object.freeze({
   EVENT_PARTNERS: 'event_partners',
 
   /**
+   * LOCAL E RESERVAS DO EVENTO (docs/65 §6): onde vai ser (arena da
+   * plataforma ou outro lugar), instruções, áreas e materiais, e o pedido de
+   * quadras à arena, que confirma e bloqueia o calendário dela.
+   * `event_venue` e `event_court_requests` (sem regra), pela função
+   * `eventManage` (`venue_*`, `court_request*`, `arena_court_*`). Desligada,
+   * a aba some e nada é apagado.
+   */
+  EVENT_VENUE: 'event_venue',
+
+  /**
    * ESPORTES (docs/62): a plataforma recebe outros esportes de raquete além
    * do pickleball — uma conta, um banco, o esporte como informação a mais em
    * quadra, jogo, torneio e ranking. UMA flag por esporte (decisão do dono,

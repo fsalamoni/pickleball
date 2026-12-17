@@ -24,6 +24,8 @@ vi.mock('@/modules/arenas/hooks/useArenaModules', () => ({
   useArenaModules: () => ({ isOn: (id) => LIGADOS.has(id) }),
 }));
 vi.mock('@/modules/arenas/hooks/useBookings', () => ({ useArenaBookings: () => estado.reservas }));
+// Pedidos de eventos (flag `event_venue`, desligada aqui): não consulta.
+vi.mock('@/modules/events/hooks/useEventVenue', () => ({ useArenaEventRequests: () => ({ data: undefined, isSuccess: false }) }));
 vi.mock('@/modules/arenas/hooks/useArenaV3', () => ({
   useArenaSales: (id) => { consultas.vendas.push(id); return id ? estado.vendas : { data: undefined, isSuccess: false }; },
   useArenaSubscriptions: (id) => { consultas.mensalidades.push(id); return id ? estado.mensalidades : { data: undefined, isSuccess: false }; },
