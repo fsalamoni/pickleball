@@ -225,6 +225,15 @@ export const FEATURE_FLAG = Object.freeze({
    */
   TOURNAMENT_BAG: 'tournament_bag',
   /**
+   * ROBÔ CONFERIDOR DE COMPROVANTES (docs/64 §8b): logo que a pessoa escolhe
+   * o arquivo, o servidor lê o texto (PDF pela camada de texto, imagem pelo
+   * Tesseract, nada sai da plataforma) e compara valor, data, chave Pix, nome
+   * e o código E2E. Ilegível ou diferente: aviso na hora, com "Trocar o
+   * arquivo" e "Enviar assim mesmo". A organização vê o selo "Conferido pelo
+   * robô". Nunca aceita nem recusa. Função `eventProofCheck`.
+   */
+  PAYMENT_PROOF_CHECK: 'payment_proof_check',
+  /**
    * FERRAMENTAS DE ORGANIZAÇÃO DO TORNEIO (docs/65 §10): o torneio é o
    * próprio evento. Quem cria escolhe "Com ferramentas de organização"
    * (`tournaments.org_tools`) e a gestão do torneio ganha equipe, tarefas,
