@@ -36,6 +36,7 @@ import {
 import TeamRegistrationDialog from '@/v2/components/tournament/TeamRegistrationDialog';
 import PartnerPicker from '@/v2/components/people/PartnerPicker';
 import PersonPicker from '@/v2/components/people/PersonPicker';
+import { useMyUnifiedLevel } from '@/modules/rating/hooks/useMyUnifiedLevel';
 
 const GENDER_OPTIONS = [
   { value: COMPETITION_GENDER.MALE, label: tk('Masculino') },
@@ -65,6 +66,12 @@ export default function ModalityRegistrationDialog({
   isAdmin = false,
 }) {
   const { user, userProfile, isPlatformAdmin } = useAuth();
+  // O nível 2–8 medido pela plataforma também confere a categoria (tabela de padronização).
+  const { platform: nivelPlataforma } = useMyUnifiedLevel();
+  const meuPerfil = useMemo(
+    () => (userProfile ? { ...userProfile, platform_rating: nivelPlataforma } : userProfile),
+    [userProfile, nivelPlataforma],
+  );
   const waitlistOn = true;
   const adminAthleteRegOn = true;
   const paymentOn = true;
@@ -212,18 +219,18 @@ export default function ModalityRegistrationDialog({
     }
     if (isAdmin) {
       // Admin pode sobrescrever — apresentamos os apontamentos como aviso.
-      const r = evaluateRegistrationEligibility(modality, userProfile, undefined, { tournament });
+      const r = evaluateRegistrationEligibility(modality, meuPerfil, undefined, { tournament });
       return { errors: [], warnings: [...r.errors, ...r.warnings] };
     }
     // O perfil do jogador B só é conhecido quando ele já tem conta na
     // plataforma (caso comum: convite por e-mail, perfil ainda não criado).
     // Passamos `undefined` para sinalizar "desconhecido" e a engine emite
     // aviso quando precisar.
-    return evaluateRegistrationEligibility(modality, userProfile, undefined, { tournament });
+    return evaluateRegistrationEligibility(modality, meuPerfil, undefined, { tournament });
   }, [
     modality,
     tournament,
-    userProfile,
+    meuPerfil,
     isAdmin,
     canPickAthletes,
     platformUsers,

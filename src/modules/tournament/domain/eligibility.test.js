@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   evaluatePlayerEligibility,
+  levelGap,
+  registrationLevelGaps,
   evaluateMixedDoublesEligibility,
   evaluateRegistrationEligibility,
   allowedCompetitionGenders,
@@ -140,33 +142,82 @@ describe('eligibility', () => {
     });
   });
 
-  describe('aviso de nível', () => {
-    it('alerta quando o nível do jogador é muito superior ao da modalidade', () => {
-      const m = {
-        format: MODALITY_FORMAT.SINGLES,
-        age_category: AGE_CATEGORY.OPEN,
-        gender_category: GENDER_CATEGORY.OPEN,
-        skill_level: SKILL_LEVEL.BEGINNER,
-      };
-      const r = evaluatePlayerEligibility(m, { leveling_level: SKILL_LEVEL.PRO });
-      expect(r.warnings.length).toBeGreaterThan(0);
-      // Aviso, não erro
-      expect(r.errors).toHaveLength(0);
+  describe('nível pela tabela de padronização (relato do Flavio, 2026-12-17)', () => {
+    const inter = {
+      format: MODALITY_FORMAT.DOUBLES, gender_category: GENDER_CATEGORY.MIXED, skill_level: SKILL_LEVEL.INTERMEDIATE,
+    };
+    it('intermediário com DUPR 3,27 serve no Intermediário, sem aviso', () => {
+      const r = evaluatePlayerEligibility(inter, { dupr_rating: 3.27, leveling_level: 'intermediario' });
+      expect(r).toEqual({ errors: [], warnings: [] });
+    });
+    it('o nível declarado do cadastro (códigos em português) conta', () => {
+      expect(levelGap(inter, { leveling_level: 'intermediario_plus' })).toBeNull();
+      expect(levelGap(inter, { leveling_level: 'iniciante_plus' })).toMatchObject({ side: 'up' });
+      expect(levelGap({ ...inter, skill_level: SKILL_LEVEL.BEGINNER }, { leveling_level: 'avancado' })).toMatchObject({ side: 'down' });
+    });
+    it('o nível 2–8 da plataforma também confere', () => {
+      const avancado = { ...inter, skill_level: SKILL_LEVEL.ADVANCED };
+      expect(levelGap(avancado, { dupr_rating: 3.8, platform_rating: 4.1 })).toBeNull();
+    });
+    it('a categoria própria "Intermediário A" é entendida', () => {
+      const a = { ...inter, skill_level: 'other', level_label: 'Intermediário A' };
+      expect(levelGap(a, { dupr_rating: 3.27 })).toBeNull();
+      expect(levelGap(a, { dupr_rating: 3.6 })).toMatchObject({ side: 'down' });
+    });
+  });
+
+  describe('nível: para cima sempre pode, para baixo só a organização', () => {
+    const iniciante = {
+      format: MODALITY_FORMAT.SINGLES,
+      age_category: AGE_CATEGORY.OPEN,
+      gender_category: GENDER_CATEGORY.OPEN,
+      skill_level: SKILL_LEVEL.BEGINNER,
+    };
+
+    it('categoria abaixo do nível registrado barra a auto-inscrição, com o motivo', () => {
+      const r = evaluatePlayerEligibility(iniciante, { leveling_level: SKILL_LEVEL.PRO });
+      expect(r.warnings).toHaveLength(0);
+      expect(r.errors[0]).toMatch(/abaixo do seu nível registrado.*só se joga para cima/);
     });
 
-    it('faixa oficial numérica: compara com o DUPR do perfil e só avisa', () => {
+    it('categoria acima do nível registrado é permitida, com o aviso', () => {
+      const m = { ...iniciante, skill_level: SKILL_LEVEL.PRO };
+      const r = evaluatePlayerEligibility(m, { leveling_level: SKILL_LEVEL.BEGINNER });
+      expect(r.errors).toHaveLength(0);
+      expect(r.warnings[0]).toMatch(/acima do seu nível registrado.*sempre permitido/);
+    });
+
+    it('faixa oficial numérica: compara com o DUPR do perfil', () => {
       const m = { format: MODALITY_FORMAT.SINGLES, skill_level: '3.500-3.999' };
-      const acima = evaluatePlayerEligibility(m, { dupr_rating: 4.2 });
-      expect(acima.errors).toHaveLength(0);
-      expect(acima.warnings[0]).toMatch(/Entre 3,500 e 3,999.*DUPR 4,200.*superior/);
-      expect(evaluatePlayerEligibility(m, { dupr_rating: 3.2 }).warnings[0]).toMatch(/inferior/);
-      expect(evaluatePlayerEligibility(m, { dupr_rating: 3.7 }).warnings).toHaveLength(0);
-      expect(evaluatePlayerEligibility(m, {}).warnings).toHaveLength(0);
+      const acimaDele = evaluatePlayerEligibility(m, { dupr_rating: 3.2 });
+      expect(acimaDele.errors).toHaveLength(0);
+      expect(acimaDele.warnings[0]).toMatch(/acima do seu nível registrado \(DUPR 3,200\)/);
+      expect(evaluatePlayerEligibility(m, { dupr_rating: 4.2 }).errors[0]).toMatch(/abaixo do seu nível registrado \(DUPR 4,200\)/);
+      const confere = evaluatePlayerEligibility(m, { dupr_rating: 3.7 });
+      expect([...confere.warnings, ...confere.errors]).toHaveLength(0);
+      // Nível desconhecido nunca barra ninguém.
+      const semNivel = evaluatePlayerEligibility(m, {});
+      expect([...semNivel.warnings, ...semNivel.errors]).toHaveLength(0);
     });
 
     it('OPEN nunca avisa', () => {
       const m = { format: MODALITY_FORMAT.SINGLES, skill_level: 'open' };
-      expect(evaluatePlayerEligibility(m, { dupr_rating: 2.1 }).warnings).toHaveLength(0);
+      const r = evaluatePlayerEligibility(m, { dupr_rating: 7.9 });
+      expect([...r.warnings, ...r.errors]).toHaveLength(0);
+    });
+
+    it('a lista dos inscritos marca quem joga fora do nível, pelo nível gravado', () => {
+      const m = { format: MODALITY_FORMAT.DOUBLES, skill_level: SKILL_LEVEL.INTERMEDIATE };
+      const reg = {
+        player_a_name: 'Ana', player_a_level: SKILL_LEVEL.BEGINNER,
+        player_b_name: 'Bia', player_b_level: SKILL_LEVEL.PRO,
+      };
+      const gaps = registrationLevelGaps(m, reg);
+      expect(gaps.map((g) => [g.slot, g.side])).toEqual([['a', 'up'], ['b', 'down']]);
+      expect(registrationLevelGaps(m, { player_a_level: SKILL_LEVEL.INTERMEDIATE })).toEqual([]);
+      expect(registrationLevelGaps({ ...m, format: MODALITY_FORMAT.SINGLES }, reg).map((g) => g.slot)).toEqual(['a']);
+      expect(registrationLevelGaps({ ...m, skill_level: 'open' }, reg)).toEqual([]);
+      expect(registrationLevelGaps(m, { kind: 'team', player_a_level: SKILL_LEVEL.PRO })).toEqual([]);
     });
   });
 

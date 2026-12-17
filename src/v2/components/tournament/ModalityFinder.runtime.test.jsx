@@ -6,6 +6,7 @@ import ModalityFinder from './ModalityFinder';
 
 // O perfil PÚBLICO da pessoa escolhida (athlete_profiles): idade já calculada.
 const PUBLICOS = { ana: { platform_name: 'Ana Souza', age: 55, competition_gender: 'female' } };
+vi.mock('@/modules/rating/hooks/useMyUnifiedLevel', () => ({ useMyUnifiedLevel: () => ({ level: null, platform: null }) }));
 vi.mock('@/modules/athletes/hooks/useAthletes', () => ({
   useAthlete: (uid) => ({ data: uid ? PUBLICOS[uid] ?? null : undefined, isLoading: false, isError: false, isSuccess: Boolean(uid) }),
 }));

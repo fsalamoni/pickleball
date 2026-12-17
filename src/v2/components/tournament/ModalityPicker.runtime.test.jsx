@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
+vi.mock('@/modules/rating/hooks/useMyUnifiedLevel', () => ({ useMyUnifiedLevel: () => ({ level: null, platform: null }) }));
 vi.mock('@/modules/athletes/hooks/useAthletes', () => ({ useAthlete: () => ({ data: undefined }) }));
 import ModalityPicker from './ModalityPicker';
 

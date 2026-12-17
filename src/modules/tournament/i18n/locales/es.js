@@ -2689,4 +2689,12 @@ export default {
   "Um item para o 1º, o 2º e o 3º de cada modalidade, com a quantidade contada pelos atletas de cada inscrição (dois 3º lugares na chave sem disputa de 3º). Nada é apagado: os itens entram junto com os que já existem.": "Un ítem para el 1.º, el 2.º y el 3.º de cada modalidad, con la cantidad contada por los atletas de cada inscripción (dos 3.º lugares en la llave sin disputa de 3.º). Nada se borra: los ítems se suman a los que ya existen.",
   "O que entregar": "Qué entregar",
   "{n} itens, {total} unidades ao todo.": "{n} ítems, {total} unidades en total.",
+  "Intermediário básico (A)": "Intermedio básico (A)",
+  "Intermediário plus (B)": "Intermedio plus (B)",
+  "nível 2–8 da plataforma {n}": "nivel 2–8 de la plataforma {n}",
+  "a partir de {n}": "a partir de {n}",
+  "até {n}": "hasta {n}",
+  "de {de} a {ate}": "de {de} a {ate}",
+  "A categoria {v1} está acima do seu nível registrado ({v2}). Você pode se inscrever: jogar numa categoria mais alta é sempre permitido.": "La categoría {v1} está por encima de tu nivel registrado ({v2}). Puedes inscribirte: jugar en una categoría más alta siempre está permitido.",
+  "A categoria {v1} está abaixo do seu nível registrado ({v2}). Pela regra, só se joga para cima. Se o seu nível mudou, atualize o perfil; se for um caso especial, fale com a organização.": "La categoría {v1} está por debajo de tu nivel registrado ({v2}). Por la regla, solo se juega hacia arriba. Si tu nivel cambió, actualiza tu perfil; si es un caso especial, habla con la organización.",
 };

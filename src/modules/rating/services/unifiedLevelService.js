@@ -17,7 +17,7 @@ import { collection, documentId, getDocs, query, where } from 'firebase/firestor
 import { db } from '@/core/config/firebase';
 import { logger } from '@/core/lib/logger';
 import { isDefaultSport, sportLevelsOf, sportOf } from '@/core/domain/sports';
-import { resolveUnifiedLevel } from '../domain/unifiedLevel.js';
+import { resolveUnifiedLevel, platformSkillLevel } from '../domain/unifiedLevel.js';
 
 /** O `in` do Firestore aceita no máximo 30 valores por consulta. */
 const CHUNK = 30;
@@ -78,7 +78,7 @@ export async function fetchUnifiedLevels(uids = [], options = {}) {
     const p = perfis.get(uid) || {};
     const s = skill.get(uid) || {};
     const e = elo.get(uid) || {};
-    const resolvido = resolveUnifiedLevel({
+    const fontes = {
       duprRating: p.dupr_rating,
       platformSkillRating: s[`${side}_rating`],
       platformSkillGames: s[`${side}_games`],
@@ -86,8 +86,11 @@ export async function fetchUnifiedLevels(uids = [], options = {}) {
       eloRating: e.rating,
       eloGames: e.games,
       declaredLevel: p.leveling_level || p.level || null,
-    });
-    if (resolvido) out.set(uid, resolvido);
+    };
+    const resolvido = resolveUnifiedLevel(fontes);
+    // `platform`: o nível 2–8 medido, mesmo quando o DUPR vence — a inscrição
+    // aceita quem confere por QUALQUER um dos dois (tabela de padronização).
+    if (resolvido) out.set(uid, { ...resolvido, platform: platformSkillLevel(fontes) });
   }
   return out;
 }

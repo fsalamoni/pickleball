@@ -17,10 +17,12 @@
  *  - "female"→ competition_gender = "female"
  *  - "mixed" → em duplas, requer um "male" + um "female"
  *
- * Nível: a categoria é uma faixa da lista OFICIAL (`core/domain/levelBrackets`).
- * As numéricas são comparadas com o DUPR do perfil; as descritivas e os níveis
- * antigos, pelo intervalo de antes. OPEN nunca avisa. A engine não bloqueia,
- * apenas devolve um aviso (a auto-declaração do jogador é aceita).
+ * Nível: a categoria (faixa oficial, descritiva, antiga ou nome próprio) e o
+ * jogador passam pela TABELA DE PADRONIZAÇÃO (`core/domain/levelStandard.js`):
+ * serve quem confere pelo nível declarado, pelo DUPR OU pelo nível 2–8 da
+ * plataforma. OPEN nunca avisa. Categoria ACIMA do
+ * nível registrado é sempre permitida, com aviso; ABAIXO barra a
+ * auto-inscrição (só a organização inscreve, e a lista marca a exceção).
  */
 
 import {
@@ -28,14 +30,12 @@ import {
   GENDER_CATEGORY_LABELS,
   COMPETITION_GENDER,
   MODALITY_FORMAT,
-  SKILL_LEVEL_LABELS,
-  SKILL_LEVEL_USAP_RANGE,
 } from './constants.js';
 import { calculateAge } from '@/core/lib/profileValidation';
-import { t, tk, fmtNumero } from '@/core/i18n';
+import { t, tk } from '@/core/i18n';
 import { declaredLevelIn, isDefaultSport } from '@/core/domain/sports';
 import { modalityLevelLabel, playerLevelLabel, playerLevelRank } from './modalityLevel.js';
-import { bracketRange } from '@/core/domain/levelBrackets.js';
+import { categoryBand, playerVsCategory } from '@/core/domain/levelStandard.js';
 import { ageCategoryOf, ageReferenceDate, ageReferenceText } from './tournamentLists.js';
 
 /**
@@ -83,57 +83,68 @@ function genderIssueForSingle(category, profile) {
 }
 
 /**
- * O intervalo da categoria: o da faixa oficial (numérica) ou, nas descritivas
- * e nas antigas, o intervalo de antes. OPEN é aberta: nunca avisa.
+ * JOGAR PARA CIMA É SEMPRE PERMITIDO; para baixo, não (regra da USA
+ * Pickleball, adotada pela plataforma). A categoria acima do nível registrado
+ * entra com um aviso; abaixo, só a organização inscreve — e a lista dos
+ * inscritos marca a exceção (`registrationLevelGaps`).
  */
-function modalityRange(skill) {
-  const r = bracketRange(skill);
-  if (r) return [r.min, r.max ?? Infinity];
-  if (skill === 'open') return null;
-  return SKILL_LEVEL_USAP_RANGE[skill] || null;
-}
+const AVISO_ACIMA = tk('A categoria {v1} está acima do seu nível registrado ({v2}). Você pode se inscrever: jogar numa categoria mais alta é sempre permitido.');
+const ERRO_ABAIXO = tk('A categoria {v1} está abaixo do seu nível registrado ({v2}). Pela regra, só se joga para cima. Se o seu nível mudou, atualize o perfil; se for um caso especial, fale com a organização.');
 
-/** O nível do atleta: o DUPR do perfil; na falta, o código de nível antigo. */
-function playerLevel(profile) {
-  const d = Number(profile?.dupr_rating);
-  if (Number.isFinite(d) && d >= 2 && d <= 8) return { range: [d, d], label: t('DUPR {n}', { n: fmtNumero(d, { minimumFractionDigits: 3, maximumFractionDigits: 3 }) }) };
-  const r = SKILL_LEVEL_USAP_RANGE[profile?.leveling_level];
-  return r ? { range: r, label: SKILL_LEVEL_LABELS[profile.leveling_level] } : null;
+/** O nível do atleta numa modalidade de OUTRO esporte: a posição na lista dele. */
+function sportGap(modality, code) {
+  const pede = playerLevelRank(modality, modality.skill_level);
+  const tenho = playerLevelRank(modality, code);
+  if (pede < 0 || tenho < 0 || pede === tenho) return null;
+  return { side: tenho < pede ? 'up' : 'down', category: modalityLevelLabel(modality), player: playerLevelLabel(modality, code) };
 }
-
-const AVISO_INFERIOR = tk('O nível recomendado é {v1}. Seu nível atual ({v2}) é inferior — a organização pode validar a inscrição.');
-const AVISO_SUPERIOR = tk('O nível recomendado é {v1}. Seu nível atual ({v2}) é superior — a organização pode validar a inscrição.');
 
 /**
- * Modalidade de OUTRO esporte: compara a categoria com o nível que a pessoa
- * declarou NAQUELE esporte (docs/62 §5I). Categoria OPEN, ou nível
- * desconhecido de um dos lados, não avisa nada.
+ * No pickleball, pela TABELA DE PADRONIZAÇÃO (`core/domain/levelStandard.js`):
+ * serve quem confere em QUALQUER um — nível declarado, DUPR ou nível 2–8 da
+ * plataforma (`platform_rating`, quando a tela o conhece).
  */
-function sportLevelWarning(modality, profile) {
-  const meu = declaredLevelIn(profile, modality);
-  const pede = playerLevelRank(modality, modality.skill_level);
-  const tenho = playerLevelRank(modality, meu);
-  if (pede < 0 || tenho < 0 || pede === tenho) return null;
-  return t(tenho < pede ? AVISO_INFERIOR : AVISO_SUPERIOR, { v1: modalityLevelLabel(modality), v2: playerLevelLabel(modality, meu) });
+function standardGap(modality, { dupr = null, platform = null, declared = null } = {}) {
+  const categoria = categoryBand(modality.skill_level, modality.level_label);
+  const r = playerVsCategory(categoria, {
+    dupr, platform, declared, declaredLabel: declared ? playerLevelLabel(modality, declared) : '',
+  });
+  if (!r || !r.side) return null;
+  return { side: r.side, category: modalityLevelLabel(modality), player: r.value, range: categoria.range };
 }
 
-/** Só AVISA: a categoria de nível nunca barra a inscrição. */
-function levelWarning(modality, profile) {
+/**
+ * Onde fica a CATEGORIA da modalidade em relação ao nível registrado do
+ * atleta: `{ side: 'up' }` = categoria acima (jogar para cima), `'down'` =
+ * abaixo; `null` quando confere, é OPEN ou um dos lados não tem nível
+ * conhecido (nível desconhecido nunca barra ninguém).
+ *
+ * @returns {{ side: 'up'|'down', category: string, player: string }|null}
+ */
+export function levelGap(modality, profile) {
   if (!modality?.skill_level || !profile) return null;
-  if (!isDefaultSport(modality)) return sportLevelWarning(modality, profile);
-  if (modality.skill_level === profile.leveling_level) return null;
-  const range = modalityRange(modality.skill_level);
-  const jogador = playerLevel(profile);
-  if (!range || !jogador) return null;
-  const [pMin, pMax] = jogador.range;
-  const v1 = SKILL_LEVEL_LABELS[modality.skill_level];
-  if (pMax < range[0]) {
-    return t(AVISO_INFERIOR, { v1, v2: jogador.label });
-  }
-  if (pMin > range[1]) {
-    return t(AVISO_SUPERIOR, { v1, v2: jogador.label });
-  }
-  return null;
+  if (!isDefaultSport(modality)) return sportGap(modality, declaredLevelIn(profile, modality));
+  return standardGap(modality, {
+    dupr: profile.dupr_rating,
+    platform: profile.platform_rating,
+    declared: profile.leveling_level || null,
+  });
+}
+
+/**
+ * O mesmo, pelos níveis GRAVADOS na inscrição (`player_a_level`/
+ * `player_b_level`), para a organização ver na lista quem joga fora do nível.
+ * → `[{ slot: 'a'|'b', name, side, category, player }]` (vazio = nada a marcar).
+ */
+export function registrationLevelGaps(modality, reg) {
+  if (!modality?.skill_level || !reg || reg.kind === 'team') return [];
+  const lados = modality.format === MODALITY_FORMAT.DOUBLES ? ['a', 'b'] : ['a'];
+  return lados.flatMap((slot) => {
+    const code = reg[`player_${slot}_level`];
+    if (!code) return [];
+    const gap = isDefaultSport(modality) ? standardGap(modality, { declared: code }) : sportGap(modality, code);
+    return gap ? [{ slot, name: reg[`player_${slot}_name`] || '', ...gap }] : [];
+  });
 }
 
 /**
@@ -156,9 +167,13 @@ export function evaluatePlayerEligibility(modality, profile, { tournament = null
     if (issue) errors.push(issue);
   }
 
-  // Para Mista em formato não-duplas (raro), apenas avisa que não há checagem de dupla.
-  const warn = levelWarning(modality, profile);
-  if (warn) warnings.push(warn);
+  // Nível: para cima só avisa; para baixo barra a auto-inscrição (a
+  // organização, que inscreve fora da regra, vê o erro como aviso).
+  const gap = levelGap(modality, profile);
+  if (gap) {
+    const msg = t(gap.side === 'up' ? AVISO_ACIMA : ERRO_ABAIXO, { v1: gap.category, v2: gap.player });
+    (gap.side === 'up' ? warnings : errors).push(msg);
+  }
 
   return { errors, warnings };
 }

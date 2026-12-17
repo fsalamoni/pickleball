@@ -475,14 +475,3 @@ export const TOURNAMENT_TEMPLATE_LABELS = rotulos({
   [TOURNAMENT_TEMPLATE.SWISS_THEN_KO]: tk('Suíço + mata-mata'),
   [TOURNAMENT_TEMPLATE.AMERICANO_OPEN]: tk('Americana aberta'),
 });
-
-/** Códigos USAP por nível, úteis para comunicação cruzada. */
-export const SKILL_LEVEL_USAP_RANGE = Object.freeze({
-  [SKILL_LEVEL.BEGINNER]: [2.0, 2.5],
-  [SKILL_LEVEL.INTERMEDIATE]: [3.0, 3.0],
-  [SKILL_LEVEL.INTERMEDIATE_PLUS]: [3.5, 4.0],
-  [SKILL_LEVEL.ADVANCED]: [4.0, 4.0],
-  [SKILL_LEVEL.PRO]: [4.5, 4.5],
-  [SKILL_LEVEL.OPEN]: [5.0, 6.0],
-  [SKILL_LEVEL.ELITE]: [5.5, 6.0],
-});

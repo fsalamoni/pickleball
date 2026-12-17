@@ -39,6 +39,8 @@ export function useMyUnifiedLevel({ side = 'doubles' } = {}) {
   return {
     level: Number.isFinite(valor) ? valor : null,
     source: data?.source || null,
+    /** O nível 2–8 medido pela plataforma (com jogos), mesmo quando o DUPR vence. */
+    platform: data?.platform ?? null,
     isLoading: Boolean(uid) && isLoading,
   };
 }

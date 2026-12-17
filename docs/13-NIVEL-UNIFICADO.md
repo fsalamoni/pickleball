@@ -199,3 +199,46 @@ try {
 Para uids em vez de participantes, use `fetchUnifiedLevelValues(uids, { side })`.
 Use `side: 'doubles'` (padrão) para formar duplas — usar o rating de simples para
 montar duplas compararia habilidades diferentes.
+
+---
+
+## 9. A tabela de padronização: quem serve numa CATEGORIA (decisão do Flavio, 2026-12-17)
+
+A régua unificada acima responde "quanto joga esta pessoa" (um número, para
+sortear). A inscrição numa categoria pergunta outra coisa: "esta pessoa É
+iniciante, intermediária, avançada ou PRO?". Para isso existe a tabela de
+padronização, `src/core/domain/levelStandard.js`:
+
+| faixa | DUPR ou nível 2–8 da plataforma | declarou no cadastro |
+|---|---|---|
+| Iniciante | até 2,999 | iniciante (qualquer degrau) |
+| Intermediário | 3,000 a 3,999 | intermediário ou intermediário plus |
+| Intermediário básico (A) | 3,000 a 3,499 | intermediário |
+| Intermediário plus (B) | 3,500 a 3,999 | intermediário plus (ou intermediário) |
+| Avançado | 4,000 a 4,499 | avançado |
+| PRO | 4,500 em diante | PRO ou Open (5.0+) |
+
+- **Serve quem confere em QUALQUER um dos três**: o nível declarado, o DUPR ou
+  o nível 2–8 MEDIDO pela plataforma (`platformSkillLevel`, só com jogos;
+  `fetchUnifiedLevels` o devolve em `platform` mesmo quando o DUPR vence, e
+  `useMyUnifiedLevel().platform` o leva à tela).
+- Os intervalos são **fechados embaixo e abertos em cima**: 3,999 é
+  intermediário e 4,000 já é avançado; nenhum número cai entre duas faixas.
+- A categoria pode ser a faixa oficial (`levelBrackets.js`), a descritiva, a
+  antiga (`intermediate_plus` = plus, `elite` = PRO) ou um **nome próprio**
+  (`other` + `level_label`, ex.: "Intermediário A", "Inter B", "3.0 a 3.5",
+  "4.5+"): `categoryBand` entende todos. OPEN e o nome que não diz nível
+  servem para todo mundo.
+- Nenhum confere: decide o mais confiável que se conhece (DUPR → nível 2–8 →
+  declarado). Categoria **acima** do nível ⇒ pode se inscrever, com aviso;
+  **abaixo** ⇒ a própria pessoa não se inscreve, só a organização (que vê o
+  apontamento como aviso).
+- Quem usa: `levelGap`/`evaluatePlayerEligibility`/`registrationLevelGaps`
+  (`tournament/domain/eligibility.js`) — a inscrição e o explorador de
+  modalidades. Nada é gravado nem migrado. A liga segue conferindo só as
+  faixas numéricas pelo `bracketRange` (com paridade no servidor).
+
+🐞 Por que existe: a régua antiga da inscrição tratava "Intermediário" como o
+PONTO 3,0 (`SKILL_LEVEL_USAP_RANGE`) e comparava o nível declarado por códigos
+que o cadastro não usa (`intermediate` × `intermediario`). Um intermediário com
+DUPR 3,27 era avisado de que o nível dele era "superior" ao da categoria.

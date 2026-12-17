@@ -79,11 +79,12 @@ describe('serve para você (régua da inscrição)', () => {
     expect(modalityFit(M[0], { birth_date: '1990-05-01' }).status).toBe(FIT.UNKNOWN);
     expect(modalityFit(M[0], null)).toBe(null);
   });
-  it('nível só avisa', () => {
-    expect(modalityFit(M[0], { ...homem, dupr_rating: 4.6 }).status).toBe(FIT.WARN);
+  it('nível: categoria acima avisa, abaixo barra (só se joga para cima)', () => {
+    expect(modalityFit(M[0], { ...homem, dupr_rating: 3.2 }).status).toBe(FIT.WARN);
+    expect(modalityFit(M[0], { ...homem, dupr_rating: 4.6 }).status).toBe(FIT.BLOCKED);
   });
   it('"para você" esconde só o que barra', () => {
-    const fitOf = (m) => modalityFit(m, homem);
+    const fitOf = (m) => modalityFit(m, { ...homem, dupr_rating: 2.2 });
     expect(applyFinder(M, { forPerson: true }, { ...ctx, fitOf }).map((m) => m.id)).toEqual(['a', 'c']);
   });
 });
@@ -133,7 +134,7 @@ describe('para outra pessoa e com a minha dupla', () => {
   it('a dupla: misto pede um homem e uma mulher, simples não é juntos, vale o pior', () => {
     expect(pairFit({ ...M[2], skill_level: 'open' }, homem, ela).status).toBe(FIT.FITS);
     expect(pairFit(M[2], homem, { ...homem }).status).toBe(FIT.BLOCKED);
-    expect(pairFit(M[2], homem, { age: 30 }).status).toBe(FIT.UNKNOWN);
+    expect(pairFit({ ...M[2], skill_level: 'open' }, homem, { age: 30 }).status).toBe(FIT.UNKNOWN);
     expect(pairFit(M[3], homem, ela).status).toBe(FIT.BLOCKED);
     expect(pairFit(M[0], homem, ela).status).toBe(FIT.BLOCKED);
   });
