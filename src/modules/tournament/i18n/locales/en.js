@@ -2689,4 +2689,12 @@ export default {
   "Um item para o 1º, o 2º e o 3º de cada modalidade, com a quantidade contada pelos atletas de cada inscrição (dois 3º lugares na chave sem disputa de 3º). Nada é apagado: os itens entram junto com os que já existem.": "One item for 1st, 2nd and 3rd of each category, with the quantity counted from the players in each entry (two 3rd places in a bracket without a 3rd-place match). Nothing is deleted: the items are added to the existing ones.",
   "O que entregar": "What to give",
   "{n} itens, {total} unidades ao todo.": "{n} items, {total} units in all.",
+  "Nenhuma inscrição aguardando pagamento agora.": "No registrations awaiting payment right now.",
+  "Ninguém na lista de espera agora.": "Nobody on the waitlist right now.",
+  "Mostrar inscrições": "Show registrations",
+  "Com a sacola ligada, a inscrição se confirma sozinha quando o pagamento da sacola é registrado na aba Financeiro.": "With the bag on, a registration confirms itself when the bag payment is recorded in the Finance tab.",
+  "Não foi possível carregar as inscrições.": "Could not load the registrations.",
+  "{n} aguardando pagamento": "{n} awaiting payment",
+  "Aguardando pagamento": "Awaiting payment",
+  "Todas": "All",
 };

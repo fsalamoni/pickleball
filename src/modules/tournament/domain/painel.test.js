@@ -76,6 +76,18 @@ describe('precisa de você', () => {
     expect(itens.find((i) => i.id === 'undrawn_m1').severity).toBe('amber');
   });
 
+  it('pagamento pendente leva às inscrições já filtradas; com a sacola, ao Financeiro', () => {
+    const ops = computeTournamentOps({
+      modalities: [{ id: 'm1' }],
+      registrations: [{ modality_id: 'm1', status: 'pending_payment' }, { modality_id: 'm1', status: 'waitlist' }],
+    });
+    const sem = tournamentNeeds({ tournament: { status: 'published' }, ops });
+    expect(sem.find((i) => i.id === 'pending_payment')).toMatchObject({ secao: 'inscricoes', foco: 'pagamento' });
+    expect(sem.find((i) => i.id === 'waitlist')).toMatchObject({ secao: 'inscricoes', foco: 'espera' });
+    const com = tournamentNeeds({ tournament: { status: 'published' }, ops, money: { enabled: true } });
+    expect(com.find((i) => i.id === 'pending_payment')).toMatchObject({ secao: 'financeiro', foco: null });
+  });
+
   it('modalidade abaixo do mínimo vem primeiro, sem botão de aba', () => {
     const [item] = tournamentNeeds({ tournament: { status: 'published' }, belowMinimum: 2 });
     expect(item).toMatchObject({ id: 'minimum', vars: { n: 2 }, secao: null });

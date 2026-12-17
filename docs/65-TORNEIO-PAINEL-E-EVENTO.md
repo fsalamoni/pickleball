@@ -45,9 +45,9 @@ números de sempre); tela em `src/v2/components/tournament/V2TournamentOpsTab.js
 | Bloco | O que mostra | De onde |
 |---|---|---|
 | Linha do tempo | rascunho → publicado → inscrições abertas → encerradas → sorteio feito → em andamento → encerrado, com as datas gravadas (abertura, encerramento, início, fim) e o prazo de pagamento; cancelado é dito à parte | `tournamentTimeline` (usa `effectiveTournamentStatus`: o relógio vale entre uma passada do servidor e outra) |
-| Precisa de você | rascunho, chancela pendente, jogos atrasados, "disseram que pagaram", prazo de pagamento vencido, inscrições aguardando pagamento, lista de espera, jogos sem horário, modalidade sem sorteio (amarelo com as inscrições encerradas, vermelho com o torneio em andamento); cada item tem **Resolver**, que abre a aba certa | `tournamentNeeds` + `computeTournamentOps().alerts` (cada alerta traz `id` e `secao`) |
+| Precisa de você | rascunho, chancela pendente, jogos atrasados, "disseram que pagaram", prazo de pagamento vencido, inscrições aguardando pagamento, lista de espera, jogos sem horário, modalidade sem sorteio (amarelo com as inscrições encerradas, vermelho com o torneio em andamento); cada item tem **Resolver**, que abre a aba certa **já filtrada** no que pede ação: pagamento pendente abre Inscrições em "Aguardando pagamento" e lista de espera em "Lista de espera" (`?secao=inscricoes&foco=pagamento|espera`, com as modalidades que têm o item abertas); com a sacola ligada no torneio, o pagamento pendente leva ao Financeiro, onde ele se resolve | `tournamentNeeds` + `computeTournamentOps().alerts` (cada alerta traz `id`, `secao` e, quando há, `foco`; o filtro é `registrationFocus.js`) |
 | No dia | em quadra, na próxima hora e atrasados (marcados há mais de 15 min e não começados); só aparece se houver algum; abre o telão | `tournamentDay` |
-| Números | inscrições, confirmadas, aguardando pagamento, lista de espera, jogos concluídos, sem horário — cada número leva à aba | `computeTournamentOps` |
+| Números | inscrições, confirmadas, aguardando pagamento, lista de espera, jogos concluídos, sem horário — cada número leva à aba (aguardando pagamento e lista de espera, já filtrada) | `computeTournamentOps` |
 | Dinheiro (com `tournament_bag`) | previsto, recebido, a receber, despesas (realizadas + previstas), saldo previsto e "faltam cerca de N inscrições no valor médio para cobrir as despesas" | `tournamentMoney` sobre `summary`/`accounts` do servidor |
 | Por modalidade | confirmadas, aguardando, espera e o progresso dos jogos | `computeTournamentOps().perModality` |
 | Atalhos | página pública, telão, impressão | — |
@@ -62,7 +62,15 @@ leituras não entram (nunca um "nada pendente" por palpite).
 
 **Testes**: `painel.test.js` (linha do tempo, no dia, dinheiro, pendências),
 `ops.test.js`, `painel.runtime.test.jsx` (Resolver leva à aba; falha não vira
-"tudo em dia") e `abaNaUrl.runtime.test.jsx` (o Painel é a aba padrão).
+"tudo em dia") e `abaNaUrl.runtime.test.jsx` (o Painel é a aba padrão; o
+`?foco=` vai junto com o Resolver e sai ao trocar de aba à mão),
+`registrationFocus.test.js`.
+
+🐞 Até 2026-12-17 o "Resolver" de "inscrições aguardando confirmação de
+pagamento" abria a aba Inscrições com todas as modalidades recolhidas: nada
+apontava a inscrição pendente, e parecia que o botão não levava a lugar
+nenhum. Agora a aba abre filtrada, cada modalidade diz no cabeçalho quantas
+aguardam pagamento e a tela rola até o começo da aba.
 
 ## 2. Evento de pessoa (flag `events_for_all`, default OFF)
 
