@@ -95,7 +95,7 @@ export function useInviteAnswer(token) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['eventInvite', 'peek', token] });
       // As telas do evento e do dia de jogo podem estar em cache.
-      ['event-invites', 'my-event-invites', 'available-events', 'event-date-rsvps', 'club-event', 'game-days']
+      ['event-invites', 'my-event-invites', 'available-events', 'event-date-rsvps', 'club-event', 'game-days', 'personEvents']
         .forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     },
   });

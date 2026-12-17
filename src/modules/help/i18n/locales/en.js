@@ -3005,4 +3005,5 @@ export default {
   "Evento falso, enganoso ou impróprio pode ser denunciado na própria página. A moderação da plataforma pode ocultá-lo.": "A fake, misleading or inappropriate event can be reported on its own page. Platform moderation can hide it.",
   "a gestão do evento": "event management",
   "o evento": "the event",
+  "FERRAMENTAS — em Gerir evento → Geral, \"O que este evento usa\" liga o mural, o financeiro (com a aba Financeiro) e o convite por link, quando a plataforma oferece. Tudo nasce desligado.": "TOOLS — in Manage event → General, \"What this event uses\" turns on the wall, the finances (with the Finances tab) and the invite link, when the platform offers them. Everything starts off.",
 };

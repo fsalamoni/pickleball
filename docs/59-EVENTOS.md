@@ -101,7 +101,8 @@ regras de leitura do evento e do dia:
 - Um comentário avisa o autor da publicação.
 
 **Onde mora.** `wall_posts`, `wall_comments` e `walls/{chave}` (chave
-`club_event_{id}` ou `game_day_{id}`). As três coleções **não têm regra**: só a
+`club_event_{id}`, `game_day_{id}` ou `person_event_{id}` — o evento de
+qualquer pessoa, docs/65 §2.4). As três coleções **não têm regra**: só a
 função `eventWall` (`functions/eventWall.js`) lê e escreve. O motivo é o teto do
 `firestore.rules` (docs/03 §4.3). Isso também traz duas garantias de
 privacidade:
@@ -441,6 +442,10 @@ O que a categoria decide:
 > `tournament`, flag `tournament_bag`): ver docs/64. Lá não há categorias nem
 > extras (as linhas saem das inscrições) e o link de pagamento
 > (`pay_link_url`) vale para todo alvo.
+>
+> E o **evento de qualquer pessoa** (alvo `person_event`, flag
+> `events_for_all`) usa este mesmo financeiro, o mural (§3) e o convite por
+> link (§4): ver docs/65 §2.4.
 
 Vale no **evento de clube** (aba **Financeiro**, `?aba=financeiro`) e no **dia
 de jogo do atleta** (cartão **Financeiro** do `GameDayModule`, recolhido). O

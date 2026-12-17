@@ -1,16 +1,19 @@
 /**
  * /eventos/:id/gerir — a gestão do EVENTO DE PESSOA (docs/65 §2), fora da
- * página pública. Abas `?aba=geral|participantes|pagina` (contrato de link):
+ * página pública. Abas `?aba=geral|participantes|financeiro|pagina` (contrato de link):
  * dados e situação (publicar, voltar a rascunho, cancelar, excluir), quem foi
  * convidado e quem respondeu (convidar, tirar da lista) e o jeito da página
- * (cor, mostrar quem vai). Quem pode gerir decide o servidor (`pe_get` →
- * `role.organizer`); cada ação é conferida de novo lá.
+ * (cor, mostrar quem vai). "O que este evento usa" liga o mural e o financeiro, e o
+ * convite por link mora em Participantes (docs/65 §2.4). Quem pode gerir decide o
+ * servidor (`pe_get` → `role.organizer`); cada ação é conferida de novo lá.
  */
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Eye, Palette, Settings, Users } from 'lucide-react';
+import { Eye, Palette, Settings, Users, Wallet } from 'lucide-react';
 import { t, tk } from '@/core/i18n';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
 import { V2SubTabs } from '@/v2/ui/V2SectionNav';
 import {
   V2Avatar, V2BackLink, V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Field, V2Input, V2Page, V2PageIntro, V2Skeleton, V2Surface, V2Toggle,
@@ -20,9 +23,15 @@ import { usePersonEvent, usePersonEventAction, usePersonEventPeople } from '@/mo
 import PersonEventForm from '@/v2/components/events/person/PersonEventForm';
 import { PersonEventStatusBadge } from '@/v2/components/events/person/personEventUi';
 
+// As ferramentas do evento (docs/65 §2.4): as mesmas do evento de clube, só com a flag de cada uma.
+const EventToolsCard = lazy(() => import('@/v2/components/events/EventToolsCard'));
+const EventInviteLinkPanel = lazy(() => import('@/v2/components/events/EventInviteLinkPanel'));
+const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
+
 const ABAS = {
   geral: { label: tk('Geral'), icon: Settings, dica: 'evento-gerir-geral' },
   participantes: { label: tk('Participantes'), icon: Users, dica: 'evento-gerir-participantes' },
+  financeiro: { label: tk('Financeiro'), icon: Wallet, dica: 'evento-gerir-financeiro' },
   pagina: { label: tk('Página'), icon: Palette, dica: 'evento-gerir-pagina' },
 };
 const SITUACAO = { going: tk('Vai'), not_going: tk('Não vai'), invited: tk('Convidado, sem resposta') };
@@ -33,7 +42,9 @@ const erro = (e, padrao) => toast.error(e?.message || padrao);
 export default function V2PersonEventManage() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
-  const aba = ABAS[params.get('aba')] ? params.get('aba') : 'geral';
+  const financeOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
+  const abas = Object.keys(ABAS).filter((a) => a !== 'financeiro' || financeOn);
+  const aba = abas.includes(params.get('aba')) ? params.get('aba') : 'geral';
   const q = usePersonEvent(id);
 
   if (q.isLoading) return <V2Page className="space-y-4"><V2Skeleton className="h-24" /><V2Skeleton className="h-64" /></V2Page>;
@@ -58,18 +69,23 @@ export default function V2PersonEventManage() {
         className="mb-0"
       />
       <V2SubTabs
-        tabs={Object.entries(ABAS).map(([v, m]) => ({ value: v, label: t(m.label), icon: m.icon, dica: m.dica }))}
+        tabs={abas.map((v) => ({ value: v, label: t(ABAS[v].label), icon: ABAS[v].icon, dica: ABAS[v].dica }))}
         activeValue={aba}
         onSelect={(x) => setParams(x.value === 'geral' ? {} : { aba: x.value }, { replace: true })}
       />
-      {aba === 'geral' && <Geral ev={ev} />}
+      {aba === 'geral' && <Geral ev={ev} abas={abas} onGo={(a) => setParams({ aba: a }, { replace: true })} />}
       {aba === 'participantes' && <Participantes ev={ev} />}
+      {aba === 'financeiro' && (
+        <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
+          <EventFinancePanel alvo={{ kind: 'person_event', id: ev.id }} title={ev.title} view="staff" />
+        </Suspense>
+      )}
       {aba === 'pagina' && <Pagina ev={ev} />}
     </V2Page>
   );
 }
 
-function Geral({ ev }) {
+function Geral({ ev, abas, onGo }) {
   const acao = usePersonEventAction();
   const navigate = useNavigate();
   const [motivo, setMotivo] = useState('');
@@ -120,6 +136,9 @@ function Geral({ ev }) {
           ) : <V2Button type="button" variant="ghost" size="sm" onClick={() => setExcluindo(true)}>{t('Excluir evento')}</V2Button>
         )}
       </V2Surface>
+      <Suspense fallback={null}>
+        <EventToolsCard event={ev} kind="person_event" abas={abas} onGo={onGo} />
+      </Suspense>
       <V2Surface>
         <h2 className="mb-4 text-lg font-black text-ink">{t('Dados do evento')}</h2>
         <PersonEventForm
@@ -146,9 +165,18 @@ function Participantes({ ev }) {
     onError: (e) => erro(e, t('Não foi possível convidar.')),
   });
   const tirar = (uid) => acao.mutate({ action: 'pe_remove', id: ev.id, uid }, { onError: (e) => erro(e, t('Não foi possível tirar da lista.')) });
+  const linkOn = useFeatureFlag(FEATURE_FLAG.EVENT_INVITE_LINKS);
 
   return (
     <div className="space-y-6">
+      {linkOn && (
+        <V2Surface className="space-y-3" data-dica="evento-link-convite">
+          <h2 className="text-lg font-black text-ink">{t('Convite por link')}</h2>
+          {ev.status === 'published' && !ev.hidden
+            ? <Suspense fallback={<V2Skeleton className="h-20 rounded-3xl" />}><EventInviteLinkPanel alvo={{ kind: 'person_event', id: ev.id }} title={ev.title} /></Suspense>
+            : <p className="text-sm text-gray-600">{t('O link fica disponível depois que o evento é publicado.')}</p>}
+        </V2Surface>
+      )}
       <V2Surface className="space-y-4">
         <h2 className="text-lg font-black text-ink">{t('Convidar pessoas')}</h2>
         <p className="text-sm text-gray-600">

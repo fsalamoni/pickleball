@@ -13,7 +13,7 @@
 const P = require('./eventFinancePolicy.js');
 const A = require('./federationAccountsPolicy.js');
 const ac = require('./federationAcervo.js');
-const { resolveTarget, organizerUids, FINANCE_KINDS } = require('./eventTargets.js');
+const { resolveTarget, organizerUids, colDoAlvo, FINANCE_KINDS } = require('./eventTargets.js');
 const B = require('./tournamentBagPolicy.js');
 const bag = require('./tournamentBag.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
@@ -68,7 +68,11 @@ const linkDoFinanceiro = (alvo) => {
   return alvo.link;
 };
 /** Para quem organiza: no torneio, a aba Financeiro da gestão. */
-const linkDaOrganizacao = (alvo) => (alvo.kind === 'tournament' ? `${alvo.link}/gerenciar?secao=financeiro` : linkDoFinanceiro(alvo));
+const linkDaOrganizacao = (alvo) => {
+  if (alvo.kind === 'tournament') return `${alvo.link}/gerenciar?secao=financeiro`;
+  if (alvo.kind === 'person_event') return `${alvo.link}/gerir?aba=financeiro`;
+  return linkDoFinanceiro(alvo);
+};
 
 async function lerAjustes(ctx, alvo) {
   const s = await ctx.db.collection(SETTINGS).doc(alvo.key).get();
@@ -326,8 +330,7 @@ async function save(ctx, actor, data, { alvo, cfg }) {
       bag: { on: r.settings.enabled, mode: pricing.mode, tiers: pricing.tiers, max_per_athlete: pricing.max_per_athlete, refund: pricing.refund, no_refund_after_ms: pricing.no_refund_after_ms, modality_kinds: pricing.modality_kinds },
     }, { merge: true });
   } else {
-    const col = alvo.kind === 'club_event' ? 'club_events' : 'game_days';
-    batch.set(ctx.db.collection(col).doc(alvo.id), { finance_on: r.settings.enabled }, { merge: true });
+    batch.set(ctx.db.collection(colDoAlvo(alvo)).doc(alvo.id), { finance_on: r.settings.enabled }, { merge: true });
   }
   auditoria(ctx, batch, actor, 'event_finance_saved', {
     target: alvo.key, enabled: r.settings.enabled, categories: r.settings.categories.length, extras: r.settings.extras.length, treasurers: r.settings.treasurers.length,
@@ -949,17 +952,20 @@ async function pending(ctx, actor) {
   const items = await Promise.all(alvos.map(async (a) => {
     const evento = a.kind === 'club_event';
     const torneio = a.kind === 'tournament';
+    const pessoa = a.kind === 'person_event';
     const [cfg, doc] = await Promise.all([
       ctx.db.collection(SETTINGS).doc(a.key).get(),
-      ctx.db.collection(evento ? 'club_events' : torneio ? 'tournaments' : 'game_days').doc(a.id).get(),
+      ctx.db.collection(torneio ? 'tournaments' : colDoAlvo(a)).doc(a.id).get(),
     ]);
     if (!cfg.exists || cfg.data().enabled !== true || !doc.exists) return null;
     const e = doc.data();
     if (evento && !e.club_id) return null;
+    const link = evento ? `/clubes/${e.club_id}/eventos/${a.id}?aba=financeiro`
+      : torneio ? `/torneios/${a.id}?sacola=1` : pessoa ? `/eventos/${a.id}` : `/dia-de-jogo/${a.id}`;
     return {
       key: a.key, kind: a.kind, id: a.id, title: texto(e.title || e.name || '', 120), balance_cents: a.balance_cents,
       pay_by_ms: cfg.data().pay_by_ms || (torneio && Number(e.payment_deadline_ms) > 0 ? Number(e.payment_deadline_ms) : null),
-      link: evento ? `/clubes/${e.club_id}/eventos/${a.id}?aba=financeiro` : torneio ? `/torneios/${a.id}?sacola=1` : `/dia-de-jogo/${a.id}`,
+      link,
     };
   }));
   return { ok: true, items: items.filter(Boolean).sort((x, y) => (x.pay_by_ms || Infinity) - (y.pay_by_ms || Infinity)) };

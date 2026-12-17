@@ -25,6 +25,9 @@
  */
 const P = require('./personEventPolicy.js');
 const { resolveTarget } = require('./eventTargets.js');
+const Wall = require('./eventWall.js');
+const Invite = require('./eventInvite.js');
+const Fin = require('./eventFinance.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 
@@ -121,6 +124,9 @@ function vista(id, ev, alvo = null) {
     page: ev.page || { color: '', show_people: true },
     cancel_reason: ev.status === 'cancelled' ? (ev.cancel_reason || '') : '',
     hidden: ev.hidden === true,
+    // As ferramentas ligadas (sinais gravados pelo mural e pelo financeiro).
+    wall_on: ev.wall_on === true,
+    finance_on: ev.finance_on === true,
   };
   if (alvo && alvo.canModerate) {
     v.hidden_reason = ev.hidden_reason || '';
@@ -226,8 +232,18 @@ async function cancel(ctx, actor, data) {
 async function remove(ctx, actor, data) {
   const alvo = await alvoQueOrganiza(ctx, actor, data.id);
   if ((Number(alvo.doc.going_count) || 0) > 0) falha('failed-precondition', 'Já tem gente confirmada: cancele o evento em vez de apagar.');
+  // Dinheiro registrado não some com o evento: com participação ou lançamento, só cancelar.
+  const [dues, lanc] = await Promise.all([
+    ctx.db.collection(Fin.DUES).where('target_key', '==', alvo.key).limit(1).get(),
+    ctx.db.collection(Fin.LEDGER).where('target_key', '==', alvo.key).limit(1).get(),
+  ]);
+  if (!dues.empty || !lanc.empty) falha('failed-precondition', 'O financeiro deste evento já tem registros: cancele o evento em vez de apagar.');
   const pessoas = await ctx.db.collection(PEOPLE).where('event_id', '==', alvo.id).get();
   await emLotes(ctx, pessoas.docs, (b, d) => b.delete(d.ref));
+  // As ferramentas do evento (docs/65 §2.4) saem junto: mural, link de convite e ajustes do financeiro.
+  await Wall.cleanupWall(ctx, alvo.key);
+  await Invite.cleanupLinks(ctx, alvo.key);
+  await Fin.cleanupFinance(ctx, alvo.key);
   const w = ctx.db.batch();
   w.delete(ctx.db.collection(COL).doc(alvo.id));
   auditoria(ctx, w, actor, 'person_event_deleted', alvo.id, { title: alvo.title });

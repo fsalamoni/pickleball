@@ -3005,4 +3005,5 @@ export default {
   "Evento falso, enganoso ou impróprio pode ser denunciado na própria página. A moderação da plataforma pode ocultá-lo.": "Un evento falso, engañoso o inapropiado puede denunciarse en su propia página. La moderación de la plataforma puede ocultarlo.",
   "a gestão do evento": "la gestión del evento",
   "o evento": "el evento",
+  "FERRAMENTAS — em Gerir evento → Geral, \"O que este evento usa\" liga o mural, o financeiro (com a aba Financeiro) e o convite por link, quando a plataforma oferece. Tudo nasce desligado.": "HERRAMIENTAS — en Gestionar evento → General, \"Lo que usa este evento\" activa el muro, las finanzas (con la pestaña Finanzas) y la invitación por enlace, cuando la plataforma los ofrece. Todo empieza desactivado.",
 };

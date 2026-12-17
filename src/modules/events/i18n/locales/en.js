@@ -739,4 +739,10 @@ export default {
   "Você foi convidado para \"{evento}\"": "You were invited to \"{evento}\"",
   "O nome do evento precisa de pelo menos 3 letras.": "The event name needs at least 3 letters.",
   "O fim do evento vem depois do começo.": "The event's end comes after its start.",
+  "Mande pelo WhatsApp ou onde quiser. Quem abrir entra (ou cria a conta) e responde se vai, mesmo no evento só para convidados.": "Send it on WhatsApp or anywhere you like. Whoever opens it signs in (or creates an account) and answers whether they're going, even for an invite-only event.",
+  "Um link para mandar a quem você quiser: abre até o evento só para convidados.": "A link to send to whoever you want: it opens even an invite-only event.",
+  "As vagas acabaram.": "There are no spots left.",
+  "O link fica disponível depois que o evento é publicado.": "The link becomes available once the event is published.",
+  "Publique o evento antes de gerar o link.": "Publish the event before creating the link.",
+  "O financeiro deste evento já tem registros: cancele o evento em vez de apagar.": "This event's finances already have records: cancel the event instead of deleting it.",
 };

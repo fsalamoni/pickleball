@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { wallAction } from '@/modules/events/services/eventWallService';
+import { personEventKeys } from '@/modules/events/hooks/usePersonEvents';
 
 const chave = (alvo) => ['eventWall', alvo?.kind, alvo?.id];
 
@@ -34,6 +35,7 @@ export function useWallAction(alvo) {
       if (vars?.action === 'settings') {
         qc.invalidateQueries({ queryKey: ['club-event'] });
         qc.invalidateQueries({ queryKey: ['game-days', 'detail'] });
+        qc.invalidateQueries({ queryKey: personEventKeys.all });
       }
     },
   });

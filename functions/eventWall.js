@@ -14,7 +14,7 @@
  * A tela nunca recebe uid de ninguém: cada item diz só se é `mine`.
  */
 const P = require('./eventWallPolicy.js');
-const { resolveTarget, organizerUids } = require('./eventTargets.js');
+const { resolveTarget, organizerUids, colDoAlvo } = require('./eventTargets.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 
@@ -305,8 +305,7 @@ async function settings(ctx, actor, data, { alvo, cfg: atual }) {
   const b = ctx.db.batch();
   b.set(ctx.db.collection(WALLS).doc(alvo.key), { ...cfg, updated_ms: ctx.now, updated_by: actor.uid }, { merge: true });
   // O sinal público no documento (como o `finance_on`): a tela mostra o mural sem chamar o servidor.
-  const col = alvo.kind === 'club_event' ? 'club_events' : 'game_days';
-  b.set(ctx.db.collection(col).doc(alvo.id), { wall_on: cfg.enabled }, { merge: true });
+  b.set(ctx.db.collection(colDoAlvo(alvo)).doc(alvo.id), { wall_on: cfg.enabled }, { merge: true });
   if (cfg.enabled !== atual.enabled) auditoria(ctx, b, actor, cfg.enabled ? 'wall_enabled' : 'wall_disabled', { wall: alvo.key });
   await b.commit();
   return { ok: true, settings: cfg };
