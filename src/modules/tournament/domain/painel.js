@@ -169,7 +169,7 @@ export function tournamentNeeds({ tournament = {}, ops = null, day = null, money
   const out = [];
   if (belowMinimum > 0) {
     // O quadro da decisão fica logo acima do "Precisa de você" (docs/26 §21): sem botão de aba.
-    out.push({ id: 'minimum', severity: 'amber', text: tk('{n} modalidade(s) abaixo do mínimo de inscrições: decida no quadro acima'), vars: { n: belowMinimum }, secao: null });
+    out.push({ id: 'minimum', severity: 'amber', text: tk('{n} modalidades abaixo do mínimo de inscrições: decida no quadro acima'), one: tk('{n} modalidade abaixo do mínimo de inscrições: decida no quadro acima'), vars: { n: belowMinimum }, secao: null });
   }
   if (tournament.status === TOURNAMENT_STATUS.DRAFT) {
     out.push({ id: 'draft', severity: 'blue', text: tk('O torneio está em rascunho: só a equipe vê. Publique quando estiver pronto.'), secao: 'geral' });
@@ -178,13 +178,13 @@ export function tournamentNeeds({ tournament = {}, ops = null, day = null, money
     out.push({ id: 'sanction', severity: 'blue', text: tk('A chancela da federação está aguardando a resposta.'), secao: 'geral' });
   }
   if (day?.late > 0) {
-    out.push({ id: 'late', severity: 'red', text: tk('{n} jogo(s) atrasado(s) sem começar'), vars: { n: day.late }, secao: 'resultados' });
+    out.push({ id: 'late', severity: 'red', text: tk('{n} jogos atrasados sem começar'), one: tk('{n} jogo atrasado sem começar'), vars: { n: day.late }, secao: 'resultados' });
   }
   if (money?.declared > 0) {
-    out.push({ id: 'declared', severity: 'amber', text: tk('{n} pessoa(s) disseram que pagaram: confira e confirme'), vars: { n: money.declared }, secao: 'financeiro' });
+    out.push({ id: 'declared', severity: 'amber', text: tk('{n} pessoas disseram que pagaram: confira e confirme'), one: tk('{n} pessoa disse que pagou: confira e confirme'), vars: { n: money.declared }, secao: 'financeiro' });
   }
   if (money?.overdue > 0) {
-    out.push({ id: 'overdue', severity: 'amber', text: tk('{n} pagamento(s) com o prazo vencido'), vars: { n: money.overdue }, secao: 'financeiro' });
+    out.push({ id: 'overdue', severity: 'amber', text: tk('{n} pagamentos com o prazo vencido'), one: tk('{n} pagamento com o prazo vencido'), vars: { n: money.overdue }, secao: 'financeiro' });
   }
   // Com a sacola ligada (docs/64), a inscrição se confirma quando a sacola é
   // paga: quem resolve o pagamento pendente é a aba Financeiro, não a lista.
