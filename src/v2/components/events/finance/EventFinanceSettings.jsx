@@ -11,7 +11,7 @@ import { useEventFinanceAction } from '@/modules/events/hooks/useEventFinance';
 import { useEventSuppliers } from '@/modules/events/hooks/useEventPartners';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
-import { CATEGORIES_MAX, CATEGORY_KINDS, CATEGORY_KIND_LABELS, EXTRAS_MAX, TRANSPARENCY, TRANSPARENCY_LABELS, TREASURERS_MAX, newFinanceId } from '@/modules/events/domain/finance';
+import { CATEGORIES_MAX, CATEGORY_KINDS, CATEGORY_KIND_LABELS, EXTRAS_MAX, PROOF_MODES, PROOF_MODE_LABELS, TRANSPARENCY, TRANSPARENCY_LABELS, TREASURERS_MAX, newFinanceId } from '@/modules/events/domain/finance';
 import { localInputToMs, msToLocalInput } from '@/modules/events/domain/seats';
 import { parseBrlCents } from '@/modules/federations/domain/charges';
 import { V2Button, V2Field, V2Input, V2Select, V2Textarea, V2Toggle } from '@/v2/ui/primitives';
@@ -44,6 +44,7 @@ function formDe(s = {}, treasurers = []) {
     pay_by: msToLocalInput(s.pay_by_ms),
     treasurers: treasurers.map((p) => ({ uid: p.uid, name: p.name })),
     transparency: s.transparency || 'staff',
+    proof_mode: s.proof_mode || 'optional',
   };
 }
 
@@ -83,6 +84,7 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
           pay_by_ms: localInputToMs(form.pay_by),
           treasurers: form.treasurers.map((p) => p.user_id || p.uid || p.id).filter(Boolean),
           transparency: form.transparency,
+          proof_mode: form.proof_mode,
         },
       });
       toast.success(t('Financeiro salvo.'));
@@ -184,6 +186,11 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
         </div>
         <V2Field label={t('Instruções de pagamento')} htmlFor={`fin-ins-${alvo.id}`}>
           <V2Textarea id={`fin-ins-${alvo.id}`} rows={3} maxLength={500} value={form.instructions} onChange={set('instructions')} placeholder={t('Ex.: em dinheiro, com a Ana na entrada.')} />
+        </V2Field>
+        <V2Field label={t('Comprovante do pagamento')} htmlFor={`fin-prova-${alvo.id}`} hint={form.proof_mode === 'required'
+          ? t('Quem paga precisa anexar o comprovante ao tocar em "Já paguei".')
+          : t('Quem paga pode anexar o comprovante. Sem ele, a organização confere pelo extrato.')}>
+          <V2Select id={`fin-prova-${alvo.id}`} value={form.proof_mode} onChange={set('proof_mode')} options={PROOF_MODES.map((m) => ({ value: m, label: t(PROOF_MODE_LABELS[m]) }))} />
         </V2Field>
       </section>
 

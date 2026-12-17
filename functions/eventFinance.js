@@ -9,6 +9,10 @@
  * pagamentos, dispensam, cancelam e montam a participação de alguém; quem
  * participa escolhe a própria categoria, vê o Pix e informa "Já paguei" (nunca
  * se marca como pago). A régua das contas é `eventFinancePolicy.js`.
+ *
+ * Comprovantes (docs/64 §8): "Já paguei" leva um ou mais comprovantes, cada
+ * um com o valor; a organização aceita (vira pagamento) ou recusa com motivo.
+ * No torneio, o comprovante a verificar confirma a inscrição PROVISORIAMENTE.
  */
 const P = require('./eventFinancePolicy.js');
 const A = require('./federationAccountsPolicy.js');
@@ -69,8 +73,8 @@ const linkDoFinanceiro = (alvo) => {
   return alvo.link;
 };
 /** Para quem organiza: no torneio, a aba Financeiro da gestão. */
-const linkDaOrganizacao = (alvo) => {
-  if (alvo.kind === 'tournament') return `${alvo.link}/gerenciar?secao=financeiro`;
+const linkDaOrganizacao = (alvo, comprovante = false) => {
+  if (alvo.kind === 'tournament') return comprovante ? `${alvo.link}/gerenciar?secao=inscricoes&foco=comprovante` : `${alvo.link}/gerenciar?secao=financeiro`;
   if (alvo.kind === 'person_event') return `${alvo.link}/gerir?aba=financeiro`;
   return linkDoFinanceiro(alvo);
 };
@@ -80,7 +84,7 @@ async function lerAjustes(ctx, alvo) {
   const cfg = !s.exists
     ? {
       enabled: false, categories: [], extras: [], treasurers: [], transparency: 'staff', pay_by_ms: null, pix_key: '', receiver_name: '', city: '', instructions: '',
-      pay_link_url: '', pay_link_label: '', pix_qr_url: '', closing: null, closing_history: [], split: null,
+      pay_link_url: '', pay_link_label: '', pix_qr_url: '', proof_mode: 'optional', closing: null, closing_history: [], split: null,
     }
     : (() => {
       const raw = s.data();
@@ -152,6 +156,12 @@ function paraTela(d, cfg, now) {
     declared_ms: d.declared_ms || null,
     declared_note: d.declared_note || '',
     has_proof: Boolean(d.declared_proof && d.declared_proof.path),
+    // Os comprovantes (docs/64 §8), sem o caminho do arquivo: abrir é pela ação `proof`.
+    proofs: (Array.isArray(d.proofs) ? d.proofs : []).map((p) => ({
+      id: p.id, name: p.name || '', amount_cents: p.amount_cents || 0, sent_ms: p.sent_ms || 0, status: p.status,
+      reviewed_ms: p.reviewed_ms || null, reviewed_by_name: p.reviewed_by_name || '', reason: p.reason || '',
+    })),
+    proof_pending_cents: P.pendingProofCents(d),
     waived: Boolean(d.waived), waived_reason: d.waived_reason || '',
     cancelled: Boolean(d.cancelled), cancelled_reason: d.cancelled_reason || '',
     status: P.dueStatus(d),
@@ -252,7 +262,7 @@ async function get(ctx, actor, data, { alvo, cfg, staff }) {
   const publico = {
     enabled: cfg.enabled, pix_key: cfg.pix_key, receiver_name: cfg.receiver_name || texto(alvo.title, 25), city: cfg.city,
     instructions: cfg.instructions, categories: cfg.categories, extras: cfg.extras, pay_by_ms: cfg.pay_by_ms, transparency: cfg.transparency,
-    pay_link_url: cfg.pay_link_url || '', pay_link_label: cfg.pay_link_label || '', pix_qr_url: cfg.pix_qr_url || '',
+    pay_link_url: cfg.pay_link_url || '', pay_link_label: cfg.pay_link_label || '', pix_qr_url: cfg.pix_qr_url || '', proof_mode: cfg.proof_mode || 'optional',
     ...(alvo.kind === 'tournament' ? { pricing: cfg.pricing } : {}),
   };
   if (!staff) {
@@ -397,29 +407,93 @@ async function choose(ctx, actor, data, { alvo, cfg }) {
 
 const PROOF_RE = (uid) => new RegExp(`^uploads/${uid.replace(/[^A-Za-z0-9_-]/g, '')}/private/evento/[A-Za-z0-9_-]+\\.(pdf|jpg|jpeg|png|webp)$`);
 
-/** "Já paguei": só informa (com comprovante opcional). Quem confirma é a organização. */
+const proofId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+/**
+ * Confere cada comprovante enviado: o arquivo é da pasta de quem chama, existe,
+ * cabe no limite e NUNCA foi enviado antes (a impressão MD5 do Storage, em
+ * qualquer participação da plataforma — o mesmo arquivo não paga duas vezes).
+ */
+async function comprovantesNovos(ctx, actor, due, lista) {
+  const atuais = Array.isArray(due.proofs) ? due.proofs : [];
+  if (atuais.length + lista.length > P.PROOFS_MAX) falha('invalid-argument', `Até ${P.PROOFS_MAX} comprovantes por pessoa.`);
+  const vistos = new Set([...atuais.map((p) => p.path), ...(due.declared_proof ? [due.declared_proof.path] : [])]);
+  const hashes = new Set(Array.isArray(due.proof_hashes) ? due.proof_hashes : []);
+  const novos = [];
+  for (const item of lista) {
+    const path = String((item && item.path) || '');
+    if (!PROOF_RE(actor.uid).test(path)) falha('invalid-argument', 'Comprovante inválido.');
+    if (vistos.has(path)) falha('invalid-argument', 'Este comprovante já foi enviado.');
+    const valor = Math.trunc(Number(item.amount_cents));
+    if (!(valor > 0 && valor <= P.PRICE_MAX_CENTS)) falha('invalid-argument', 'Diga o valor de cada comprovante.');
+    let hash = null;
+    if (ctx.bucket) {
+      // eslint-disable-next-line no-await-in-loop
+      const [meta] = await ctx.bucket.file(path).getMetadata().catch(() => [null]);
+      if (!meta) falha('not-found', 'O arquivo do comprovante não chegou. Envie de novo.');
+      if (Number(meta.size) > PROOF_MAX_BYTES) falha('invalid-argument', 'Arquivo maior que o permitido.');
+      hash = meta.md5Hash || null;
+      if (hash) {
+        // eslint-disable-next-line no-await-in-loop
+        const usado = hashes.has(hash) || !(await ctx.db.collection(DUES).where('proof_hashes', 'array-contains', hash).limit(1).get()).empty;
+        if (usado) falha('failed-precondition', 'Este arquivo já foi enviado como comprovante. Envie o comprovante deste pagamento.');
+        hashes.add(hash);
+      }
+    }
+    vistos.add(path);
+    novos.push({ id: proofId(), path, name: texto(item.name, 120), amount_cents: valor, sent_ms: ctx.now, status: P.PROOF_STATUS.PENDING, ...(hash ? { hash } : {}) });
+  }
+  return { novos, hashes: [...hashes] };
+}
+
+/**
+ * "Já paguei": informa (nunca marca como pago). Com `proofs` (docs/64 §8), um ou
+ * mais comprovantes, cada um com o valor; obrigatórios quando o financeiro
+ * pede (`proof_mode: 'required'`). `proof` (um só, sem valor) é o envio antigo.
+ */
 async function declare(ctx, actor, data, { alvo, cfg }) {
   const { ref, due } = await lerDue(ctx, alvo, dueId(alvo, actor.uid));
   const st = P.dueStatus(due);
   if (![P.DUE_STATUS.OPEN, P.DUE_STATUS.PARTIAL, P.DUE_STATUS.DECLARED].includes(st)) falha('failed-precondition', 'Não há nada a pagar nesta participação.');
+  const lista = Array.isArray(data.proofs) ? data.proofs.slice(0, P.PROOFS_MAX + 1) : [];
+  const { novos, hashes } = await comprovantesNovos(ctx, actor, due, lista);
   const patch = { declared_ms: ctx.now, declared_note: texto(data.note, 300), updated_ms: ctx.now };
+  if (novos.length) Object.assign(patch, { proofs: [...(due.proofs || []), ...novos], proof_hashes: hashes });
   if (data.proof) {
     const path = String(data.proof.path || '');
     if (!PROOF_RE(actor.uid).test(path)) falha('invalid-argument', 'Comprovante inválido.');
     patch.declared_proof = { path, name: texto(data.proof.name, 120) };
   }
+  const temComprovante = novos.length || data.proof || (due.proofs || []).some((p) => p.status !== P.PROOF_STATUS.REJECTED);
+  if (cfg.proof_mode === 'required' && !temComprovante) falha('invalid-argument', 'A organização pede o comprovante do pagamento. Anexe o arquivo.');
   const d = comDerivados({ ...due, ...patch });
   const batch = ctx.db.batch();
   batch.set(ref, d);
-  if (st !== P.DUE_STATUS.DECLARED) {
-    (await staffUids(ctx, alvo, cfg)).filter((u) => u !== actor.uid).forEach((u) => aviso(ctx, batch, u, {
-      title: tx('Pagamento informado no evento "{evento}"', { evento: alvo.title }),
-      message: tx('{nome} informou que pagou. Confira e confirme no financeiro do evento.', { nome: due.payer_name || 'Alguém' }),
-      link: linkDaOrganizacao(alvo),
-    }));
+  if (st !== P.DUE_STATUS.DECLARED || novos.length) {
+    const tit = novos.length
+      ? tx('Comprovante a verificar: {evento}', { evento: alvo.title })
+      : tx('Pagamento informado no evento "{evento}"', { evento: alvo.title });
+    const msg = novos.length
+      ? tx('{nome} enviou {n} comprovante(s). Confira e aceite ou recuse.', { nome: due.payer_name || 'Alguém', n: novos.length })
+      : tx('{nome} informou que pagou. Confira e confirme no financeiro do evento.', { nome: due.payer_name || 'Alguém' });
+    (await staffUids(ctx, alvo, cfg)).filter((u) => u !== actor.uid).forEach((u) => aviso(ctx, batch, u, { title: tit, message: msg, link: linkDaOrganizacao(alvo, novos.length > 0) }));
   }
   await batch.commit();
   return { ok: true, due: paraTela(d, cfg, ctx.now) };
+}
+
+/** Quem pagou tira o comprovante que mandou por engano — só enquanto ninguém o conferiu. */
+async function proofRemove(ctx, actor, data, { alvo, cfg }) {
+  const { ref, due } = await lerDue(ctx, alvo, dueId(alvo, actor.uid));
+  const p = (due.proofs || []).find((x) => x.id === data.proofId);
+  if (!p) falha('not-found', 'Comprovante não encontrado.');
+  if (p.status !== P.PROOF_STATUS.PENDING) falha('failed-precondition', 'Este comprovante já foi conferido pela organização.');
+  const { id: _id, ...resto } = due;
+  const proofs = (due.proofs || []).filter((x) => x.id !== p.id);
+  const d = comDerivados({ ...resto, proofs, proof_hashes: (due.proof_hashes || []).filter((h) => h !== p.hash), updated_ms: ctx.now });
+  await ref.set(d);
+  if (ctx.bucket) await ctx.bucket.file(p.path).delete().catch(() => {});
+  return { ok: true, due: paraTela({ id: ref.id, ...d }, cfg, ctx.now) };
 }
 
 /** O comprovante: quem pagou e a organização. A organização abrindo fica na auditoria. */
@@ -427,7 +501,8 @@ async function proof(ctx, actor, data, { alvo, staff }) {
   const { due } = await lerDue(ctx, alvo, data.dueId);
   const dono = due.payer_uid === actor.uid;
   if (!dono && !staff) falha('permission-denied', 'Só a organização do evento vê os comprovantes.');
-  const path = String((due.declared_proof && due.declared_proof.path) || '');
+  const item = data.proofId ? (due.proofs || []).find((x) => x.id === data.proofId) : due.declared_proof;
+  const path = String((item && item.path) || '');
   if (!path) falha('not-found', 'Esta participação não tem comprovante.');
   if (!due.payer_uid || !PROOF_RE(due.payer_uid).test(path)) falha('failed-precondition', 'Comprovante inválido.');
   if (!ctx.bucket) falha('unavailable', 'Arquivos indisponíveis no momento.');
@@ -438,10 +513,54 @@ async function proof(ctx, actor, data, { alvo, staff }) {
   const [bytes] = await file.download();
   if (!dono) {
     const batch = ctx.db.batch();
-    auditoria(ctx, batch, actor, 'event_finance_proof_view', { target: alvo.key, due_id: due.id });
+    auditoria(ctx, batch, actor, 'event_finance_proof_view', { target: alvo.key, due_id: due.id, ...(data.proofId ? { proof_id: data.proofId } : {}) });
     await batch.commit();
   }
-  return { ok: true, contentType: meta.contentType || 'application/octet-stream', base64: Buffer.from(bytes).toString('base64'), name: (due.declared_proof && due.declared_proof.name) || '' };
+  return { ok: true, contentType: meta.contentType || 'application/octet-stream', base64: Buffer.from(bytes).toString('base64'), name: (item && item.name) || '' };
+}
+
+/**
+ * A organização confere UM comprovante: aceitar vira pagamento (o valor pode
+ * ser corrigido para o que caiu na conta); recusar exige o motivo e avisa
+ * quem pagou. Conferido não volta a "a verificar" (o pagamento se estorna).
+ */
+async function proofReview(ctx, actor, data, { alvo, cfg, staff }) {
+  exigeStaff(staff);
+  exigeAberto(cfg);
+  const { ref, due } = await lerDue(ctx, alvo, data.dueId);
+  const proofs = (due.proofs || []).map((x) => ({ ...x }));
+  const p = proofs.find((x) => x.id === data.proofId);
+  if (!p) falha('not-found', 'Comprovante não encontrado.');
+  if (p.status !== P.PROOF_STATUS.PENDING) falha('failed-precondition', 'Este comprovante já foi conferido.');
+  const aceitar = data.decision === 'accept';
+  if (!aceitar && data.decision !== 'reject') falha('invalid-argument', 'Diga se aceita ou recusa.');
+  const quem = await nomeDe(ctx, actor.uid);
+  Object.assign(p, { reviewed_ms: ctx.now, reviewed_by: actor.uid, reviewed_by_name: quem });
+  const { id: _id, ...resto } = due;
+  let pagamentos = due.payments || [];
+  if (aceitar) {
+    if (due.waived || due.cancelled) falha('failed-precondition', 'Reabra a participação antes de aceitar um comprovante.');
+    const valor = data.amount_cents == null ? p.amount_cents : Math.trunc(Number(data.amount_cents));
+    if (!(valor > 0 && valor <= P.PRICE_MAX_CENTS)) falha('invalid-argument', 'Valor inválido.');
+    const pid = `p${ctx.now.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    pagamentos = [...pagamentos, { id: pid, amount_cents: valor, method: 'pix', note: texto(`Comprovante ${p.name || ''}`, 200), at_ms: ctx.now, by: actor.uid, by_name: quem, proof_id: p.id }];
+    Object.assign(p, { status: P.PROOF_STATUS.ACCEPTED, payment_id: pid, accepted_cents: valor });
+  } else {
+    Object.assign(p, { status: P.PROOF_STATUS.REJECTED, reason: motivo(data.reason) });
+  }
+  const d = comDerivados({ ...resto, payments: pagamentos, proofs, updated_ms: ctx.now });
+  const batch = ctx.db.batch();
+  batch.set(ref, d);
+  auditoria(ctx, batch, actor, aceitar ? 'event_finance_proof_accepted' : 'event_finance_proof_rejected', {
+    target: alvo.key, due_id: due.id, proof_id: p.id, amount_cents: aceitar ? p.accepted_cents : p.amount_cents, ...(aceitar ? {} : { reason: p.reason }),
+  });
+  if (due.payer_uid && due.payer_uid !== actor.uid) {
+    aviso(ctx, batch, due.payer_uid, aceitar
+      ? { title: tx('Comprovante aceito: {evento}', { evento: alvo.title }), message: tx('A organização conferiu o seu comprovante e registrou o pagamento.'), link: linkDoFinanceiro(alvo) }
+      : { title: tx('Comprovante recusado: {evento}', { evento: alvo.title }), message: tx('A organização recusou o seu comprovante: {motivo}. Veja o que falta pagar e envie de novo.', { motivo: p.reason }), link: linkDoFinanceiro(alvo) });
+  }
+  await batch.commit();
+  return { ok: true, due: paraTela({ id: ref.id, ...d }, cfg, ctx.now) };
 }
 
 function exigeStaff(staff) {
@@ -1020,6 +1139,8 @@ async function pending(ctx, actor) {
 
 const ACOES = {
   get, save, choose, declare, proof, pay, revert, refund,
+  proof_remove: proofRemove,
+  proof_review: proofReview,
   staff_set: staffSet,
   waive: (ctx, actor, data, c) => marcar(ctx, actor, data, c, 'waive'),
   cancel: (ctx, actor, data, c) => marcar(ctx, actor, data, c, 'cancel'),
@@ -1049,7 +1170,7 @@ async function finance(ctx, actor, data = {}) {
   return out;
 }
 
-const ACERTA_INSCRICOES = new Set(['pay', 'revert', 'refund', 'pay_edit', 'staff_set', 'waive', 'reopen', 'split_apply', 'split_clear']);
+const ACERTA_INSCRICOES = new Set(['declare', 'proof_remove', 'proof_review', 'pay', 'revert', 'refund', 'pay_edit', 'staff_set', 'waive', 'reopen', 'split_apply', 'split_clear']);
 
 /** O evento ou o dia foi APAGADO: os ajustes, as participações, os lançamentos e os anexos vão junto. */
 async function cleanupFinance(ctx, key) {

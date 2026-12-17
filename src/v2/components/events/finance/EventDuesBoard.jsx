@@ -22,13 +22,14 @@ import PersonPicker from '@/v2/components/people/PersonPicker';
 import { t, fmtData } from '@/core/i18n';
 import DueSelection, { selectionPayload, selectionState, selectionTotal } from './DueSelection';
 import { abrirComprovanteDoEvento } from './dueProof';
+import DueProofs from './DueProofs';
 import DuePeople, { peopleLine } from './DuePeople';
 import BagLines from '@/v2/components/tournament/bag/BagLines';
 
 const dataHora = (ms) => (ms ? fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const normaliza = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const FILTROS = ['todos', 'pendentes', 'pagos', 'atrasados'];
-const FILTRO_LABEL = { todos: 'Todos', pendentes: 'Falta pagar', pagos: 'Pagos', atrasados: 'Atrasados' };
+const FILTROS = ['todos', 'pendentes', 'comprovantes', 'pagos', 'atrasados'];
+const FILTRO_LABEL = { todos: 'Todos', pendentes: 'Falta pagar', comprovantes: 'Comprovantes a verificar', pagos: 'Pagos', atrasados: 'Atrasados' };
 
 /** Pede um motivo (estorno, dispensa, cancelamento): o servidor exige. */
 function pedirMotivo(pergunta) {
@@ -52,6 +53,7 @@ function Resumo({ summary, settings, torneio, fornecedores = {} }) {
         <V2StatCard label={t('A receber')} value={formatBrlCents(s.to_receive_cents || 0)} />
         <V2StatCard label={torneio ? t('Atletas') : t('Pessoas')} value={String(s.people || 0)} hint={s.overdue ? t('{n} atrasados', { n: s.overdue }) : undefined} />
       </div>
+      {s.proofs_pending > 0 && <p className="text-sm font-semibold text-blue-700">{t('{n} comprovante(s) a verificar. Use o filtro "Comprovantes a verificar".', { n: s.proofs_pending })}</p>}
       {s.to_refund_cents > 0 && <p className="text-sm font-semibold text-amber-700">{t('A devolver ou em crédito: {valor}', { valor: formatBrlCents(s.to_refund_cents) })}</p>}
       {(cats.length > 0 || exts.length > 0) && (
         <div className="flex flex-wrap gap-2">
@@ -217,6 +219,7 @@ function Linha({ alvo, settings, due, contasFechadas }) {
   const [corrigindo, setCorrigindo] = useState(null);
   const fechada = due.status === DUE_STATUS.WAIVED || due.status === DUE_STATUS.CANCELLED;
   const muda = !contasFechadas;
+  const aVerificar = (due.proofs || []).filter((p) => p.status === 'pending').length;
   const marcar = async (action, pergunta) => {
     const reason = pergunta ? pedirMotivo(pergunta) : '';
     if (reason === null) return;
@@ -247,7 +250,10 @@ function Linha({ alvo, settings, due, contasFechadas }) {
           {due.declared_ms && <p className="text-xs text-blue-700">{t('Informou em {data}', { data: dataHora(due.declared_ms) })}{due.declared_note ? ` · ${due.declared_note}` : ''}</p>}
           {(due.waived_reason || due.cancelled_reason) && <p className="text-xs text-gray-500">{due.waived_reason || due.cancelled_reason}</p>}
         </div>
-        <V2Badge tone={DUE_STATUS_TONES[due.status]}>{dueStatusLabel(due)}</V2Badge>
+        <div className="flex flex-wrap items-center gap-1">
+          {aVerificar > 0 && <V2Badge tone="blue">{t('Comprovante a verificar')}</V2Badge>}
+          <V2Badge tone={DUE_STATUS_TONES[due.status]}>{dueStatusLabel(due)}</V2Badge>
+        </div>
       </div>
       {due.payments.length > 0 && (
         <ul className="space-y-1 text-xs text-gray-600">
@@ -272,6 +278,7 @@ function Linha({ alvo, settings, due, contasFechadas }) {
           ))}
         </ul>
       )}
+      <DueProofs alvo={alvo} due={due} mode="staff" podeConferir={muda} />
       <div className="flex flex-wrap gap-2">
         {muda && !fechada && due.balance_cents > 0 && <V2Button type="button" size="sm" onClick={() => setModo('pagar')}>{t('Registrar pagamento')}</V2Button>}
         {due.has_proof && <V2Button type="button" size="sm" variant="ghost" onClick={() => abrirComprovanteDoEvento(alvo, due).catch((e) => toast.error(e.message))}><Paperclip className="h-4 w-4" />{t('Comprovante')}</V2Button>}
@@ -299,6 +306,7 @@ export default function EventDuesBoard({ alvo, settings, dues = [], summary, tit
   const lista = useMemo(() => dues.filter((d) => {
     if (busca && ![d.payer_name, ...(d.people || []).map((x) => x.name)].some((n) => normaliza(n).includes(normaliza(busca)))) return false;
     if (filtro === 'pendentes') return d.balance_cents > 0 && ![DUE_STATUS.WAIVED, DUE_STATUS.CANCELLED].includes(d.status);
+    if (filtro === 'comprovantes') return (d.proofs || []).some((p) => p.status === 'pending');
     if (filtro === 'pagos') return d.status === DUE_STATUS.PAID;
     if (filtro === 'atrasados') return d.overdue;
     return true;

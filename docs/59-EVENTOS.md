@@ -480,7 +480,7 @@ nada.
 
 **Quem participa** (`MyEventDue`) escolhe quantas pessoas vão em cada categoria
 e os extras. No evento de clube a escolha já vem sugerida pelos acompanhantes
-da resposta (§5). Vê o total, paga pelo Pix e toca em **Já paguei** com uma
+da resposta (§5). Vê o total, paga pelo Pix e toca em **Já paguei** (desde 2026-12-17 com um ou mais comprovantes, cada um com o valor, conferidos um a um pela organização — aceitar com o valor que caiu na conta ou recusar com o motivo; o mesmo vale no torneio, docs/64 §8) com uma
 observação e o comprovante (PDF ou imagem, `ChargeProofField` da federação,
 enviado para `uploads/{uid}/private/evento/`). Nunca se marca como pago: a
 organização é avisada e confirma. Pode mudar a escolha enquanto a organização

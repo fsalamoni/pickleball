@@ -62,6 +62,7 @@ import ModalityRegistrationDialog from '@/modules/tournament/components/Modality
 import PersonPicker from '@/v2/components/people/PersonPicker';
 import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat';
 import ModalityPairsSuggest from '@/v2/components/tournament/ModalityPairsSuggest';
+import BagProofsDialog from '@/v2/components/tournament/bag/BagProofsDialog';
 import TeamRegistrationDialog from '@/v2/components/tournament/TeamRegistrationDialog';
 import PixPaymentDialog from '@/modules/tournament/components/PixPaymentDialog';
 import { tournamentHasPixConfig } from '@/modules/tournament/domain/payment';
@@ -98,6 +99,8 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin, foco: 
   const perguntas = listasOn ? normalizeQuestions(tournament.registration_questions) : [];
   const respostasQ = useRegistrationAnswers(registrations, Boolean(isAdmin && perguntas.length));
   const [openModalityId, setOpenModalityId] = useState(null);
+  // A inscrição cujos comprovantes a organização está conferindo (docs/64 §8).
+  const [conferindo, setConferindo] = useState(null);
   const openModality = modalities.find((m) => m.id === openModalityId) || null;
 
   function exportCsv() {
@@ -142,7 +145,7 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin, foco: 
       {isAdmin && perguntas.length > 0 && registrations.length > 0 && (
         <RegistrationAnswersSummary questions={perguntas} registrations={registrations} query={respostasQ} />
       )}
-      {isAdmin && onFoco && (foco || contagens.pagamento > 0 || contagens.espera > 0) && (
+      {isAdmin && onFoco && (foco || contagens.pagamento > 0 || contagens.espera > 0 || contagens.comprovante > 0) && (
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Mostrar inscrições')}>
           <V2Button size="sm" variant={foco ? 'ghost' : 'secondary'} aria-pressed={!foco} onClick={() => onFoco(null)}>
             {t('Todas')} ({registrations.length})
@@ -158,6 +161,11 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin, foco: 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
           <span>{t('Com a sacola ligada, a inscrição se confirma sozinha quando o pagamento da sacola é registrado na aba Financeiro.')}</span>
           {onFinanceiro && <V2Button size="sm" variant="secondary" onClick={onFinanceiro}>{t('Abrir o Financeiro')}</V2Button>}
+        </div>
+      )}
+      {foco === 'comprovante' && (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+          {t('Estas inscrições estão confirmadas com um comprovante enviado. Toque em "Comprovante a verificar" para abrir e aceitar ou recusar cada um.')}
         </div>
       )}
       {regQ.isError && (
@@ -193,10 +201,14 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin, foco: 
             isAdmin={isAdmin}
             currentUserId={user?.uid}
             onJoin={(m) => setOpenModalityId(m.id)}
+            onComprovantes={sacolaLigada ? setConferindo : null}
           />
         ))
       )}
 
+      {conferindo && (
+        <BagProofsDialog tournamentId={tournament.id} registration={conferindo} open onClose={() => setConferindo(null)} onFinanceiro={onFinanceiro} />
+      )}
       <ModalityRegistrationDialog
         modality={openModality}
         tournament={tournament}
@@ -208,7 +220,7 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin, foco: 
   );
 }
 
-function ModalityRegistrationsBlock({ tournament, modality, registrations, allModalities = [], allRegistrations = [], isAdmin, currentUserId, onJoin, contacts, foco = null, forceOpen = false }) {
+function ModalityRegistrationsBlock({ tournament, modality, registrations, allModalities = [], allRegistrations = [], isAdmin, currentUserId, onJoin, contacts, foco = null, forceOpen = false, onComprovantes = null }) {
   const [transferTarget, setTransferTarget] = useState(null);
   // As contas (vagas, confirmados) usam todas; a tabela mostra só as do foco.
   const listadas = focusRegistrations(registrations, foco);
@@ -382,6 +394,11 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, allMo
                       <V2Badge tone={isActiveRegistration(r) ? 'green' : 'neutral'}>
                         {REGISTRATION_STATUS_LABELS[r.status] || r.status}
                       </V2Badge>
+                      {isAdmin && onComprovantes && r.bag_provisional === true && isActiveRegistration(r) && (
+                        <button type="button" className="mt-1 block text-left text-2xs font-semibold text-blue-700 underline" onClick={() => onComprovantes(r)}>
+                          {t('Comprovante a verificar')}
+                        </button>
+                      )}
                       {paymentOn && isAdmin && r.status === REGISTRATION_STATUS.PENDING_PAYMENT && r.payment_declared_at && (
                         <div className="mt-1 text-2xs font-medium text-amber-700">{t('pagamento informado')}</div>
                       )}
