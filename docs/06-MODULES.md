@@ -203,6 +203,18 @@ as legadas seguem no `GameDayOrganizer`).
   Arquivos: `domain/association.js`, `services/associationService.js`,
   `hooks/useClubAssociation.js`, `v2/components/clubs/{association,manage}/`.
 
+### events/ — ferramentas de evento e o evento de pessoa
+As ferramentas do evento de clube e do dia de jogo (mural, convite, vagas,
+financeiro, gestão, operação, jogos — `docs/59-EVENTOS.md`) e o **evento de
+pessoa** (flag `events_for_all`, `docs/65` §2): qualquer conta cria o seu.
+- **Telas** (evento de pessoa): `/eventos` (`?aba=vou|meus`), `/eventos/criar`,
+  `/eventos/:id`, `/eventos/:id/gerir` (`?aba=geral|participantes|pagina`);
+  moderação em Painel admin → Eventos.
+- **Arquivos**: `domain/personEvent.js`, `hooks/usePersonEvents.js`,
+  `v2/components/events/person/`, `v2/pages/V2Events.jsx`,
+  `V2PersonEvent*.jsx`; servidor `functions/personEvents.js`.
+- **Coleções** (sem regra, só o servidor): `person_events`, `person_event_people`.
+
 ### coaches/ — professor (Sistema A)
 Perfil público e descoberta, agenda e aulas, alunos e anotações,
 pacotes/créditos, clínicas, loja, conteúdo, validação de nível e residência

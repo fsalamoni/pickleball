@@ -2220,6 +2220,30 @@ const ATLETA = {
       ],
     },
     {
+      id: 'eventos-de-pessoas',
+      flags: ['events_for_all'],
+      title: tk('Criar o seu evento'),
+      summary: tk('Qualquer pessoa cria um evento, convida quem quiser e acompanha quem vai.'),
+      keywords: ['evento', 'eventos', 'criar evento', 'confraternização', 'encontro', 'viagem', 'clínica', 'convidar', 'vou', 'vagas', 'rascunho', 'publicar', 'denunciar'],
+      blocks: [
+        p(tk('Em Eventos, qualquer pessoa cria o próprio evento: não precisa de clube, arena ou professor. "Organizado por" diz em nome de quem: você, ou um clube, arena ou perfil de professor que você administra.')),
+        steps(
+          tk('Toque em "Criar evento", preencha nome, data, local e quem pode ver, e crie o rascunho. Em rascunho só você vê.'),
+          tk('Em "Gerir evento" → Participantes, convide pessoas. Em rascunho o convite fica guardado.'),
+          tk('Publique. Quem foi convidado é avisado, e o evento aberto a todos entra na lista de Eventos.'),
+          tk('Quem vai toca em "Vou". Com vagas, o evento lotado não aceita mais ninguém.'),
+        ),
+        list(
+          tk('SÓ PARA CONVIDADOS — só quem está na lista vê o evento.'),
+          tk('CANCELAR — com gente confirmada, o evento não volta para rascunho: cancele dizendo o motivo, e quem ia é avisado.'),
+          tk('EXCLUIR — só enquanto ninguém confirmou. Não tem volta.'),
+          tk('PÁGINA — em Gerir evento → Página do evento, escolha a cor e se a lista de quem vai aparece.'),
+        ),
+        warn(tk('Evento falso, enganoso ou impróprio pode ser denunciado na própria página. A moderação da plataforma pode ocultá-lo.')),
+        link('/eventos', tk('Ver eventos')),
+      ],
+    },
+    {
       id: 'evento-convite-vagas',
       flags: ['event_invite_links'],
       title: tk('Convite por link, vagas e lista de espera'),
@@ -3395,6 +3419,10 @@ export const HELP_ROUTE_HINTS = Object.freeze([
     refs: [[HELP_SECTION.ATHLETE, 'inscrever-torneio'], [HELP_SECTION.ATHLETE, 'durante-torneio']] },
   { pattern: '/torneios', label: tk('torneios'),
     refs: [[HELP_SECTION.ATHLETE, 'inscrever-torneio'], [HELP_SECTION.ATHLETE, 'organizar-torneio']] },
+  // --- eventos de pessoas ---------------------------------------------------
+  { pattern: '/eventos/*/gerir', label: tk('a gestão do evento'), refs: [[HELP_SECTION.ATHLETE, 'eventos-de-pessoas']] },
+  { pattern: '/eventos/*', label: tk('o evento'), refs: [[HELP_SECTION.ATHLETE, 'eventos-de-pessoas']] },
+  { pattern: '/eventos', label: tk('eventos'), refs: [[HELP_SECTION.ATHLETE, 'eventos-de-pessoas']] },
   // --- ligas ----------------------------------------------------------------
   { pattern: '/ligas/*/*', label: tk('a liga'), refs: [[HELP_SECTION.ATHLETE, 'ligas']] },
   { pattern: '/ligas/*', label: tk('a liga'), refs: [[HELP_SECTION.ATHLETE, 'ligas']] },

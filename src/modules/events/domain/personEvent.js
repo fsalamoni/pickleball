@@ -50,12 +50,12 @@ export function normalizePersonEventInput(raw = {}, { partial = false } = {}) {
   const tem = (k) => !partial || Object.hasOwn(d, k);
   if (tem('title')) {
     out.title = texto(d.title, PERSON_EVENT_LIMITS.title);
-    if (out.title.length < PERSON_EVENT_LIMITS.titleMin) return { error: 'O nome do evento precisa de pelo menos 3 letras.' };
+    if (out.title.length < PERSON_EVENT_LIMITS.titleMin) return { error: tk('O nome do evento precisa de pelo menos 3 letras.') };
   }
   if (tem('description')) out.description = String(d.description == null ? '' : d.description).trim().slice(0, PERSON_EVENT_LIMITS.description);
   if (tem('starts_ms')) {
     const n = Number(d.starts_ms);
-    if (!Number.isFinite(n) || n <= 0) return { error: 'Diga quando o evento começa.' };
+    if (!Number.isFinite(n) || n <= 0) return { error: tk('Diga quando o evento começa.') };
     out.starts_ms = Math.floor(n);
   }
   if (tem('ends_ms')) {
@@ -63,7 +63,7 @@ export function normalizePersonEventInput(raw = {}, { partial = false } = {}) {
     out.ends_ms = Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
   }
   const inicio = out.starts_ms ?? Number(d.starts_ms);
-  if (out.ends_ms && Number.isFinite(inicio) && out.ends_ms < inicio) return { error: 'O fim do evento vem depois do começo.' };
+  if (out.ends_ms && Number.isFinite(inicio) && out.ends_ms < inicio) return { error: tk('O fim do evento vem depois do começo.') };
   if (tem('venue')) out.venue = texto(d.venue, PERSON_EVENT_LIMITS.venue);
   if (tem('city')) out.city = texto(d.city, PERSON_EVENT_LIMITS.city);
   if (tem('state')) out.state = texto(d.state, 2).toUpperCase();

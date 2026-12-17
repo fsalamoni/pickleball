@@ -10,7 +10,7 @@
 | Parte | O que é | Estado |
 |---|---|---|
 | 1 | Painel do torneio (também no básico) | ✅ no código |
-| 2 | Evento de pessoa (`person_events`, flag `events_for_all`) | ⏳ |
+| 2 | Evento de pessoa (`person_events`, flag `events_for_all`) | 🟡 2a no código (o evento, §2); 2b (mural, convite, financeiro, operação e administradores nele) a seguir |
 | 3 | Torneio básico ou com ferramentas de evento | ⏳ |
 | 4 | Equipe, funções e tarefas (quadro ou lista) | ⏳ |
 | 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | ⏳ |
@@ -55,3 +55,61 @@ leituras não entram (nunca um "nada pendente" por palpite).
 **Testes**: `painel.test.js` (linha do tempo, no dia, dinheiro, pendências),
 `ops.test.js`, `painel.runtime.test.jsx` (Resolver leva à aba; falha não vira
 "tudo em dia") e `abaNaUrl.runtime.test.jsx` (o Painel é a aba padrão).
+
+## 2. Evento de pessoa (flag `events_for_all`, default OFF)
+
+Qualquer conta cria um evento — encontro, confraternização, clínica, viagem —
+**sem precisar de clube, arena, professor ou federação**. "Organizado por" é
+só a atribuição na página: o padrão é **você**; dá para marcar um clube que
+você administra, uma arena que gere, o seu perfil de professor ou uma
+federação em que tem a permissão (a mesma lista de `leagueOrganizerOptions`,
+conferida de novo no servidor). Marcar não dá poder a ninguém: quem organiza
+é quem criou.
+
+**Onde fica (2a, o que existe hoje)**
+
+| Tela | Rota | O que faz |
+|---|---|---|
+| Eventos | `/eventos` (`?aba=` vazio, `vou`, `meus`) | abertos a todos na região (`RegionBar`), os que vou e os meus; "Criar evento" só com a flag (ou o admin da plataforma). O menu lateral ganha "Eventos" (`sidebarNav`, `requer: 'eventos'`) com a flag |
+| Criar | `/eventos/criar` | `PersonEventForm`: nome, "Organizado por", começo/fim, local, cidade/UF, quem pode ver (todos / só convidados), vagas (em branco = sem limite), descrição. Nasce **rascunho** |
+| Página | `/eventos/:id` | faixa na cor do evento, organizador, data, local, vagas, "Vou" / "Não vou mais", Copiar link, a lista de quem vai (se a organização deixou), denúncia. Fechado ou inexistente = "Evento indisponível"; falha de rede = erro com Tentar de novo |
+| Gerir evento | `/eventos/:id/gerir?aba=geral\|participantes\|pagina` | publicar, voltar a rascunho (só sem ninguém confirmado), cancelar com motivo, excluir (só sem ninguém confirmado), editar; convidar pelo `PersonPicker` (até 50 por vez) e tirar da lista; cor e "Mostrar quem vai" |
+| Painel admin → Eventos → Eventos de pessoas | `AdminPersonEvents` | denunciados primeiro; ocultar com motivo (o dono é avisado) e mostrar de novo |
+
+**Dados** (sem regra — o `firestore.rules` está no teto; só o servidor lê e
+grava, pela função `eventManage`, ações `pe_*`, `functions/personEvents.js`):
+`person_events/{id}` e `person_event_people/{evento}_{uid}` — ver
+`docs/05-DATA-MODEL.md`. Zero índice: as consultas são uma igualdade só
+(`owner_uid`, `user_id`, `listed`). Quem vê e quem organiza sai de
+`eventTargets.js` (`alvoPessoa`), como nas outras ferramentas de evento; a
+régua dos campos tem cópia no cliente (`events/domain/personEvent.js` ↔
+`functions/personEventPolicy.js`, paridade).
+
+**Regras que não podem regredir**
+
+- Rascunho só a organização vê; o evento "só para convidados" só quem está na
+  lista. A tela recebe só o que pode ver, e o uid de quem denunciou nunca sai
+  do servidor.
+- "Vou" passa numa transação com as vagas; lotado não aceita mais ninguém.
+- Com gente confirmada o evento não volta a rascunho nem é excluído: cancela-se
+  com motivo, e quem ia (e quem foi convidado) é avisado.
+- O convite em rascunho fica guardado; o aviso sai ao publicar.
+- A flag barra só criar evento NOVO: o que existe segue funcionando desligada.
+- A lista "na região" lê até 500 abertos e filtra na memória (anotado como
+  `ponytail:` no servidor): com milhares, paginar por data.
+- Exclusão de conta: o evento que a pessoa organiza fica, sem o nome dela; a
+  resposta dela fica na contagem, sem o nome. A denúncia que ela fez no evento
+  de outra pessoa guarda o uid dela no servidor (nenhuma tela o mostra).
+  Exportação de conta: `person_events` (os que organiza e as respostas).
+
+**Ajuda**: artigo "Criar o seu evento" (`eventos-de-pessoas`, atrás da flag)
+e pistas de rota `/eventos`, `/eventos/*`, `/eventos/*/gerir`.
+
+**Testes**: `functions/personEvents.test.js` (rascunho, publicar, vagas, só
+convidados, cancelar, excluir, denúncia, moderação),
+`functions/personEventPolicy.parity.test.js`,
+`src/modules/events/domain/personEvent.test.js` e
+`src/v2/pages/V2PersonEvent.runtime.test.jsx`.
+
+**2b (a seguir)**: mural, convite por link, financeiro, operação do dia e
+administradores no evento de pessoa, e "O que este evento usa".

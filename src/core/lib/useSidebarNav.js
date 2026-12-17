@@ -13,7 +13,7 @@ import {
 import { resetSidebar, saveSidebar, sidebarSnapshot, subscribeSidebar } from '@/core/lib/sidebarNavPreference';
 
 /**
- * @param {{ arenas?: boolean, professor?: boolean, admin?: boolean, mercado?: boolean, federacoes?: boolean }} papeis
+ * @param {{ arenas?: boolean, professor?: boolean, admin?: boolean, mercado?: boolean, federacoes?: boolean, eventos?: boolean }} papeis
  * @returns {{
  *   itens: string[], preset: string, personalizado: boolean, padrao: boolean,
  *   alternar: (id: string) => void, mover: (id: string, passo: number) => void,

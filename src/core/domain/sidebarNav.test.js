@@ -5,7 +5,7 @@ import {
   newSidebarItems, sidebarPresetAvailable, toggleSidebarItem, visibleSidebarItems,
 } from './sidebarNav';
 
-const semFlags = (itens) => itens.filter((i) => i !== I.MERCADO && i !== I.FEDERACOES);
+const semFlags = (itens) => itens.filter((i) => i !== I.MERCADO && i !== I.FEDERACOES && i !== I.EVENTOS);
 
 describe('padrões por papel', () => {
   it('arena > professor > atleta', () => {
@@ -31,7 +31,7 @@ describe('chosenSidebar', () => {
   it('sem escolha, o padrão do papel; o item de papel que a pessoa não tem some', () => {
     // O Mercado e as Federações só entram com a flag de cada um ligada.
     expect(chosenSidebar(null, {})).toEqual({ preset: 'atleta', items: semFlags(SIDEBAR_PRESET_ITEMS.atleta) });
-    expect(chosenSidebar(null, { mercado: true, federacoes: true })).toEqual({ preset: 'atleta', items: SIDEBAR_PRESET_ITEMS.atleta });
+    expect(chosenSidebar(null, { mercado: true, federacoes: true, eventos: true })).toEqual({ preset: 'atleta', items: SIDEBAR_PRESET_ITEMS.atleta });
     const arena = chosenSidebar(null, { arenas: true });
     expect(arena.preset).toBe('arena');
     expect(arena.items[1]).toBe(I.MINHA_ARENA);
@@ -55,15 +55,15 @@ describe('⭐ item que a pessoa passa a ver entra na barra que ela já escolheu'
       expect(itens.indexOf(I.FEDERACOES)).toBe(itens.indexOf(I.MERCADO) - 1);
     });
   });
-  it('escolha antiga (sem `known`): só as Federações entram, antes da Minha área', () => {
-    expect(newSidebarItems(undefined)).toEqual([I.FEDERACOES]);
+  it('escolha antiga (sem `known`): só as Federações e os Eventos entram, antes da Minha área', () => {
+    expect(newSidebarItems(undefined)).toEqual([I.FEDERACOES, I.EVENTOS]);
     const r = chosenSidebar({ preset: 'atleta', items: [I.INICIO, I.JOGAR, I.PERFIL] }, { federacoes: true, mercado: true });
     expect(r.items).toEqual([I.INICIO, I.JOGAR, I.FEDERACOES, I.PERFIL]);
     // Sem a flag, nada muda.
     expect(chosenSidebar({ preset: 'atleta', items: [I.INICIO, I.JOGAR, I.PERFIL] }, {}).items).toEqual([I.INICIO, I.JOGAR, I.PERFIL]);
   });
   it('com `known`: o que a pessoa já podia ver e tirou continua fora; a funcionalidade que ela não via entra; item de papel, não', () => {
-    const known = ALL_SIDEBAR_ITEMS.filter((i) => i !== I.FEDERACOES && i !== I.MINHA_ARENA);
+    const known = ALL_SIDEBAR_ITEMS.filter((i) => i !== I.FEDERACOES && i !== I.MINHA_ARENA && i !== I.EVENTOS);
     const salvo = { preset: 'atleta', items: [I.INICIO, I.JOGAR, I.PERFIL], known };
     const r = chosenSidebar(salvo, { federacoes: true, mercado: true, arenas: true });
     expect(r.items).toEqual([I.INICIO, I.JOGAR, I.FEDERACOES, I.PERFIL]);

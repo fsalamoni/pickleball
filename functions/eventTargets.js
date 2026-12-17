@@ -141,7 +141,7 @@ async function resolveTarget(ctx, actor, { kind, id } = {}, kinds = KINDS) {
 /** Quem organiza o alvo (para avisos): criador + admins do clube/dia + administradores do evento. */
 async function organizerUids(ctx, alvo) {
   const d = alvo.doc || {};
-  const uids = new Set([d.created_by, d.creator_uid].filter(Boolean));
+  const uids = new Set([d.created_by, d.creator_uid, d.owner_uid].filter(Boolean));
   if (alvo.kind === 'tournament') {
     const snap = await ctx.db.collection('tournament_admins').where('tournament_id', '==', alvo.id).get();
     snap.docs.forEach((m) => { const u = m.data().user_id; if (u) uids.add(u); });
