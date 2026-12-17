@@ -81,6 +81,10 @@ export const FEATURE_FLAG_META = Object.freeze({
     label: tk('Torneio — listas do torneio'),
     description: tk('O torneio ganha a aba Listas: para a faixa etária, o nível, o gênero e o formato, a organização usa o padrão da plataforma ou monta uma lista própria (faixas como Sub-10, Sub-12, 40+, 75+ ou criadas com nome e idade; categorias de nível com nome próprio) e monta até 10 perguntas da inscrição (como o tamanho da camiseta), com as respostas na planilha da aba Inscrições. Na aba Geral escolhe como a idade é contada: na inscrição ou no ano (até 31/12, regra da USA Pickleball); o torneio novo já nasce com a idade no ano. O padrão da plataforma fica em Painel admin → Torneios → Listas padrão. Desligada, a aba e a escolha somem, os seletores voltam às listas de sempre e o que foi gravado nas modalidades continua valendo.'),
   },
+  [FEATURE_FLAG.TOURNAMENT_REGISTRANTS_VIEW]: {
+    label: tk('Torneio — inscritos visíveis ao público'),
+    description: tk('Na aba Geral do torneio, a organização escolhe o que quem olha de fora vê dos inscritos de cada modalidade: os nomes dos confirmados (como sempre), os nomes de todos com a situação (aguardando pagamento, confirmada, lista de espera) ou só os números. As vagas ocupadas e livres aparecem sempre, e quem organiza vê todas as inscrições. Depois do sorteio, os nomes aparecem nos jogos de qualquer jeito. Desligada, vale o de sempre: nomes só dos confirmados.'),
+  },
   [FEATURE_FLAG.TOURNAMENT_BAG]: {
     label: tk('Torneio — sacola e valor por número de inscrições'),
     description: tk('Cada torneio pode cobrar por modalidade (como sempre) ou pelo número de inscrições da pessoa: 1ª, 2ª, 3ª e as seguintes com valor próprio, sem importar a ordem. O atleta vê a "sacola" com as inscrições, o total e o que falta pagar, e paga por Pix ou por um link de pagamento da organização. A aba Financeiro do torneio tem os pagamentos, o comprovante, a devolução, os tesoureiros e as contas, como no evento. Desligada, a sacola some; nada é apagado e o pagamento por inscrição volta a valer.'),

@@ -32,9 +32,10 @@ import { ageCategoryText } from '@/modules/tournament/domain/tournamentLists';
 import {
   countOccupiedRegistrations,
   getCapacityProgress,
-  hasUnlimitedEntries,
   isRegistrationCapacityReached,
 } from '@/modules/tournament/domain/capacity';
+import { modalitySeats } from '@/modules/tournament/domain/registrantsView';
+import { ModalitySeatsSummary } from '@/v2/components/tournament/ModalityRegistrants';
 import ModalityInfoModal from '@/modules/tournament/components/ModalityInfoModal';
 import ModalityRegistrationDialog from '@/modules/tournament/components/ModalityRegistrationDialog';
 import PixPaymentDialog from '@/modules/tournament/components/PixPaymentDialog';
@@ -176,7 +177,6 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
     <ModalityCard
       key={m.id}
       modality={m}
-      confirmed={confirmedByModality(m.id)}
       tournament={tournament}
       currentUserId={user?.uid}
       allRegistrations={registrations}
@@ -310,7 +310,7 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
   );
 }
 
-function ModalityCard({ modality, confirmed, tournament, currentUserId, allRegistrations, isAdmin, onInfo, onRegister }) {
+function ModalityCard({ modality, tournament, currentUserId, allRegistrations, isAdmin, onInfo, onRegister }) {
   const fee = Number(modality.entry_fee_cents || 0);
   const apresenta = modalitySponsor(tournament, modality.id);
   const stageCount = modality.stages?.length || 0;
@@ -393,8 +393,9 @@ function ModalityCard({ modality, confirmed, tournament, currentUserId, allRegis
   const teamsOn = true;
   const isTeam = teamsOn && !!modality.team_config;
   const modalityHref = `/torneios/${tournament.id}/modalidades/${modality.id}`;
-  const pct = getCapacityProgress(confirmed, modality.max_entries);
-  const pendingRegistrations = Math.max(occupied - confirmed, 0);
+  const seats = modalitySeats(modalityRegs, modality.max_entries);
+  const pct = getCapacityProgress(seats.occupied, modality.max_entries);
+  const pendingRegistrations = seats.pending;
 
   return (
     <div
@@ -447,21 +448,24 @@ function ModalityCard({ modality, confirmed, tournament, currentUserId, allRegis
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <V2Surface variant="plano">
-          <div className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Capacidade')}</div>
-          <div className="mt-2 text-sm font-medium text-ink">
-            {hasUnlimitedEntries(modality.max_entries)
-              ? t('{confirmed} inscritos confirmados', { confirmed })
-              : t('{confirmed} / {max_entries} inscritos confirmados', { confirmed, max_entries: modality.max_entries })}
-          </div>
+          <div className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Vagas')}</div>
+          {/* A vaga ocupada é a mesma conta que decide "lotado": a inscrição
+              aguardando pagamento já segura a vaga (docs/26 §23). */}
+          <ModalitySeatsSummary seats={seats} modality={modality} className="mt-2" />
           <div className="mt-3">
             {pct !== null ? (
-              <CapacityBar value={confirmed} max={modality.max_entries} full={slotsFull} />
+              <CapacityBar value={seats.occupied} max={modality.max_entries} full={slotsFull} />
             ) : (
               <div className="rounded-2xl border border-dashed border-acid/40 bg-acid/10 px-3 py-2 text-2xs text-ink">
                 {t('Vagas abertas sem limite definido para esta modalidade.')}
               </div>
             )}
           </div>
+          {modalityPagesOn && (
+            <Link to={`${modalityHref}?aba=inscricao`} className="mt-3 inline-block text-xs font-bold text-ink underline">
+              {t('Ver inscritos')}
+            </Link>
+          )}
         </V2Surface>
 
         <V2Surface variant="plano">

@@ -190,6 +190,10 @@ Registro auditável de aceites legais (LGPD).
   Ausente/vazio = torneio antigo: vale o `stages[].tiebreak_order` de cada fase
   (ou a oficial). Lido por `effectiveTiebreakOrder`; nada migrado. Ver
   `docs/26-TORNEIO-FORMATOS-E-REGRAS.md` §3.
+- **Inscritos visíveis ao público** (2026-12-17, opcional, flag
+  `tournament_registrants_view`): `registrants_visibility` —
+  `confirmed` (padrão), `all` ou `count`. Só a tela lê (`registrantsVisibilityOf`);
+  ausente = `confirmed`. Ver `docs/26-TORNEIO-FORMATOS-E-REGRAS.md` §23.
 - **Padrões de formato** (2026-12-16, opcional, flag
   `tournament_format_patterns`): `format_patterns[]` — até 20 padrões
   (`id`, `name`, `description`, `applies {kinds[], sport}`, `minimum {count,

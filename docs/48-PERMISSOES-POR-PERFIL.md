@@ -198,7 +198,9 @@ organizador. Datas novas nascem como `game_days` (doc
 | Ação | Atl | Criador | AdmT | Plat | Onde |
 |---|---|---|---|---|---|
 | Criar torneio | ✔ qualquer conta (`creator_uid == uid`); com `arena_id` de arena que **não** gere, nasce `arena_confirmed: false` | — | — | ✔ | rules (`tournamentArenaOk`). Nada exige `can_create_pools` |
-| Editar torneio | ✖ | ✔ | ✔ (não troca `creator_uid`) | ✔ | rules |
+| Editar torneio | ✖ | ✔ | ✔ (não troca `creator_uid`) | ✔ (abre a gestão de qualquer torneio: `useIsTournamentAdmin` diz sim) | rules |
+| Escolher o que o público vê dos inscritos (`registrants_visibility`, flag `tournament_registrants_view`, docs/26 §23) | ✖ | ✔ | ✔ | ✔ | rules (edição do torneio); é escolha de tela — a inscrição segue com leitura pública |
+| Ver na modalidade todas as inscrições (aguardando pagamento, lista de espera) | ◐ só a própria | ✔ | ✔ | ✔ | tela (`registrantsFor`); o banco já é de leitura pública |
 | Publicar o rascunho / voltar para rascunho (sem inscrição ativa) | ✖ | ✔ | ✔ | ✔ | rules (edição do torneio); a conferência das inscrições é do serviço (`unpublishTournament`) |
 | Inscrever-se (a própria pessoa) | ◐ só dentro da janela: `registrations_open`, ou `published` com a abertura vencida, e antes do encerramento | ✔ inscreve qualquer pessoa, a qualquer hora | ✔ idem | ✔ | rules (`tRegOpen`, relógio do servidor); serviço e tela dizem o motivo (`registrationBlockReason`) |
 | Arquivar / desarquivar | ✖ | ✔ (só se `status == 'cancelled'`) | **✖** | ✔ | rules |

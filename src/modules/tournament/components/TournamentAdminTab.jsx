@@ -71,6 +71,9 @@ import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { AGE_REF, AGE_REF_HINTS, AGE_REF_LABELS, ageRefOf, isOpenAge, normalizeAgeRef } from '@/modules/tournament/domain/tournamentLists';
 import { CompetitionTextField } from '@/v2/components/competition/CompetitionText';
+import {
+  REGISTRANTS_VISIBILITY, REGISTRANTS_VISIBILITY_HINTS, REGISTRANTS_VISIBILITY_LABELS, registrantsVisibilityOf,
+} from '@/modules/tournament/domain/registrantsView';
 
 const TournamentOrgToolsCard = React.lazy(() => import('@/v2/components/tournament/TournamentOrgToolsCard'));
 
@@ -102,6 +105,7 @@ function buildFormState(tournament) {
     tiebreak_order: hasTournamentTiebreak(tournament) ? tournament.tiebreak_order : null,
     // Como a idade é contada nas faixas etárias (docs/26 §22). Ausente = na inscrição.
     age_ref: ageRefOf(tournament),
+    registrants_visibility: registrantsVisibilityOf(tournament),
   };
 }
 
@@ -161,6 +165,7 @@ export default function TournamentAdminTab({ tournament }) {
   // evento de clube, que se organiza no próprio evento.
   const orgToolsOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_ORG_TOOLS) && tournament.origin !== 'club_event';
   const listsOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_LISTS);
+  const registrantsOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_REGISTRANTS_VIEW);
   const modalidadesComIdade = modalities.filter((m) => !isOpenAge(m)).length;
   const lockMutation = useSetResultsLocked(tournament.id);
   const isFinished = tournament.status === TOURNAMENT_STATUS.FINISHED;
@@ -272,6 +277,9 @@ export default function TournamentAdminTab({ tournament }) {
         ...(form.tiebreak_order !== null ? { tiebreak_order: normalizeTiebreakOrder(form.tiebreak_order) } : {}),
         // Só grava quando muda: salvar o nome não escreve a regra da idade.
         ...(listsOn && normalizeAgeRef(form.age_ref) !== ageRefOf(tournament) ? { age_ref: normalizeAgeRef(form.age_ref) } : {}),
+        // Idem: o torneio que nunca escolheu segue sem o campo (vale o de sempre).
+        ...(registrantsOn && form.registrants_visibility !== registrantsVisibilityOf(tournament)
+          ? { registrants_visibility: registrantsVisibilityOf({ registrants_visibility: form.registrants_visibility }) } : {}),
       });
       toast.success(t('Parâmetros do torneio atualizados.'));
     } catch (err) {
@@ -500,6 +508,37 @@ export default function TournamentAdminTab({ tournament }) {
                 )}
               </div>
             </PlatformFormSection>
+
+            {registrantsOn && (
+              <PlatformFormSection
+                icon={Users}
+                title={t('Inscritos visíveis ao público')}
+                description={t('O que quem olha o torneio de fora vê dos inscritos de cada modalidade. As vagas ocupadas e livres aparecem sempre, e a organização vê todas as inscrições. Salve para valer.')}
+              >
+                <fieldset data-dica="torneio-inscritos-publicos" className="space-y-3">
+                  <legend className="sr-only">{t('Quem se inscreveu, para o público')}</legend>
+                  {Object.values(REGISTRANTS_VISIBILITY).map((v) => (
+                    <label key={v} className="flex cursor-pointer items-start gap-3 rounded-[1rem] border border-gray-200 p-3 has-[:checked]:border-ink">
+                      <input
+                        type="radio"
+                        name="torneio-inscritos-publicos"
+                        value={v}
+                        checked={form.registrants_visibility === v}
+                        onChange={() => set('registrants_visibility', v)}
+                        className="mt-1"
+                      />
+                      <span>
+                        <span className="block text-sm font-semibold text-ink">{t(REGISTRANTS_VISIBILITY_LABELS[v])}</span>
+                        <span className="block text-xs leading-5 text-gray-500">{t(REGISTRANTS_VISIBILITY_HINTS[v])}</span>
+                      </span>
+                    </label>
+                  ))}
+                  <p className="text-xs leading-5 text-gray-500">
+                    {t('Contato, e-mail, telefone e data de nascimento nunca aparecem. Depois do sorteio, os nomes aparecem na chave e nos jogos de qualquer jeito.')}
+                  </p>
+                </fieldset>
+              </PlatformFormSection>
+            )}
 
             {listsOn && (
               <PlatformFormSection

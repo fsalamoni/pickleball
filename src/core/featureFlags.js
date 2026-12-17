@@ -246,6 +246,16 @@ export const FEATURE_FLAG = Object.freeze({
   TOURNAMENT_LISTS: 'tournament_lists',
 
   /**
+   * INSCRITOS DE CADA MODALIDADE PARA O PÚBLICO (docs/26 §23): a organização
+   * escolhe, na aba Geral, o que quem olha de fora vê da lista de inscritos —
+   * nomes dos confirmados (o de sempre), nomes de todos com a situação, ou só
+   * os números. As vagas ocupadas/livres e a visão completa de quem organiza
+   * valem sempre, com a flag ou sem. Grava só `tournaments.registrants_visibility`;
+   * zero coleção, zero índice, zero regra. Desligada, vale o de sempre.
+   */
+  TOURNAMENT_REGISTRANTS_VIEW: 'tournament_registrants_view',
+
+  /**
    * LIGAS (`docs/57-LIGAS.md`) — a competição de longa duração: temporada com
    * rodadas no calendário, divisões, classificação acumulada e playoff
    * opcional, nos formatos do DUPR (duplas fixas, flexível, escadas, equipes

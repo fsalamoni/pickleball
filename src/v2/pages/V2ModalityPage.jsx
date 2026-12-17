@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { Calendar, Layers, Plus, ShieldCheck, Target, Trophy, Users, Wallet } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useTournament, useIsTournamentAdmin, useModalities, useRegistrations } from '@/modules/tournament/hooks/useTournament';
@@ -10,13 +10,16 @@ import {
 } from '@/modules/tournament/domain/constants';
 import { ageCategoryText } from '@/modules/tournament/domain/tournamentLists';
 import { isActiveRegistration } from '@/modules/tournament/domain/checkin';
-import { countOccupiedRegistrations, isRegistrationCapacityReached, hasUnlimitedEntries } from '@/modules/tournament/domain/capacity';
+import { modalitySeats, registrantsVisibilityOf } from '@/modules/tournament/domain/registrantsView';
+import ModalityRegistrants from '@/v2/components/tournament/ModalityRegistrants';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { countOccupiedRegistrations, isRegistrationCapacityReached } from '@/modules/tournament/domain/capacity';
 import V2ModalityInfoContent from '@/v2/components/tournament/V2ModalityInfoContent';
 import ModalityRegistrationDialog from '@/modules/tournament/components/ModalityRegistrationDialog';
 import { V2ModalityGallery } from '@/v2/components/tournament/V2Gallery';
 import { V2ModalityMatches } from '@/v2/components/tournament/V2MatchesBlock';
 import { V2ModalityRanking } from '@/v2/components/tournament/V2RankingBlock';
-import { AvatarGroup } from '@/components/ui/user-avatar';
 import { V2Badge, V2Button, V2Skeleton, V2Surface, V2ErrorState, V2BackLink, V2Page, HERO_TITLE } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
 import TeamModalityView from '@/v2/components/tournament/TeamModalityView';
@@ -24,6 +27,8 @@ import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat'
 import { modalityBlockReason } from '@/modules/tournament/domain/registrationWindow';
 import { t } from '@/core/i18n';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
+
+const ABAS_DA_MODALIDADE = ['info', 'inscricao', 'jogos', 'ranking', 'fotos'];
 
 function competitionLabel(modality) {
   const stages = Array.isArray(modality.stages) ? modality.stages : [];
@@ -43,7 +48,7 @@ function registerLabelFor({ alreadyRegistered, canRegister, slotsFull, isAdmin, 
 
 export default function V2ModalityPage() {
   const { tournamentId, modalityId } = useParams();
-  const { user } = useAuth();
+  const { user, isPlatformAdmin } = useAuth();
   const {
     data: tournament, isLoading: loadingT, isError: erroTorneio, refetch: recarregarTorneio,
   } = useTournament(tournamentId);
@@ -51,9 +56,14 @@ export default function V2ModalityPage() {
   const {
     data: modalities = [], isLoading: loadingM, isError: erroModalidades, refetch: recarregarModalidades,
   } = useModalities(tournamentId);
-  const { data: registrations = [] } = useRegistrations(modalityId);
+  const registrationsQuery = useRegistrations(modalityId);
+  const registrations = registrationsQuery.data || [];
+  const visibilityOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_REGISTRANTS_VIEW);
   const [registerOpen, setRegisterOpen] = useState(false);
-  const [tab, setTab] = useState('info');
+  // `?aba=inscricao` (o "Ver inscritos" do cartão da modalidade) abre direto
+  // na lista; o valor é contrato de link.
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState(() => (ABAS_DA_MODALIDADE.includes(searchParams.get('aba')) ? searchParams.get('aba') : 'info'));
 
   if (loadingT || loadingM) {
     return <V2Page className="space-y-6"><V2Skeleton className="h-64 rounded-4xl" /><V2Skeleton className="h-96 rounded-4xl" /></V2Page>;
@@ -94,6 +104,11 @@ export default function V2ModalityPage() {
   const isTeam = !!modality.team_config;
 
   const confirmed = registrations.filter(isActiveRegistration);
+  // Quem organiza vê todas as inscrições com a situação (a pedida pela
+  // sacola, aguardando pagamento, também); o público vê a escolha do torneio.
+  const organizer = Boolean(isAdmin || isPlatformAdmin || (user?.uid && tournament.creator_uid === user.uid));
+  const visibility = registrantsVisibilityOf(tournament, visibilityOn);
+  const seats = modalitySeats(registrations, modality.max_entries);
   const occupiedCount = countOccupiedRegistrations(registrations);
   const slotsFull = isRegistrationCapacityReached(occupiedCount, modality.max_entries);
   const hasPrivateAccess = typeof window !== 'undefined' && Boolean(sessionStorage.getItem(`tournament_access_${tournament.id}`));
@@ -115,7 +130,7 @@ export default function V2ModalityPage() {
   const facts = [
     { icon: Layers, label: t('Formato'), value: competitionLabel(modality) },
     { icon: Target, label: t('Perfil'), value: modalityLevelLabel(modality) },
-    { icon: Users, label: t('Inscrições'), value: hasUnlimitedEntries(modality.max_entries) ? t('{n} confirmadas', { n: confirmed.length }) : t('{occupiedCount}/{max_entries} ocupadas', { occupiedCount, max_entries: modality.max_entries }) },
+    { icon: Users, label: t('Inscrições'), value: seats.unlimited ? t('{n} inscrita(s), sem limite', { n: seats.occupied }) : t('{occupiedCount}/{max_entries} ocupadas · {livres} livre(s)', { occupiedCount: seats.occupied, max_entries: seats.max, livres: seats.free }) },
     { icon: Wallet, label: t('Taxa'), value: Number(modality.entry_fee_cents || 0) > 0 ? `R$ ${(Number(modality.entry_fee_cents) / 100).toFixed(2).replace('.', ',')}` : t('Gratuita') },
   ];
 
@@ -197,26 +212,22 @@ export default function V2ModalityPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-base font-bold text-ink">{t('Inscrição na modalidade')}</h3>
-                <p className="mt-1 text-sm text-gray-500">{t('{n} inscrição(ões) confirmada(s)', { n: confirmed.length })}{!isPublic && !hasPrivateAccess && !isAdmin ? t(' · torneio privado (use o código)') : ''}</p>
+                <p className="mt-1 text-sm text-gray-500">{t('{n} inscrição(ões) confirmada(s)', { n: seats.confirmed })}{seats.pending > 0 ? t(' · {n} aguardando', { n: seats.pending }) : ''}{!isPublic && !hasPrivateAccess && !isAdmin ? t(' · torneio privado (use o código)') : ''}</p>
               </div>
               {canRegister ? (
                 <V2Button onClick={() => setRegisterOpen(true)} disabled={alreadyRegistered || (slotsFull && !isAdmin)}><Plus className="h-4 w-4" /> {registerLabel}</V2Button>
               ) : <V2Badge tone="neutral">{windowBlock ? t(windowBlock) : t('Privado: exige código')}</V2Badge>}
             </div>
             <div className="mt-5">
-              <h4 className="mb-3 flex items-center gap-2 text-sm font-bold text-ink"><Users className="h-4 w-4" /> {t('Inscritos confirmados')}</h4>
-              {confirmed.length === 0 ? (
-                <p className="text-sm text-gray-500">{t('Ainda não há inscritos confirmados nesta modalidade.')}</p>
-              ) : (
-                <div className="space-y-2">
-                  {confirmed.map((r) => (
-                    <div key={r.id} className="flex items-center gap-2 rounded-2xl border border-gray-100 bg-paper p-3">
-                      <AvatarGroup size="sm" people={[{ name: r.player_a_name, photoUrl: r.player_a_photo }, ...(r.player_b_name ? [{ name: r.player_b_name, photoUrl: r.player_b_photo }] : [])]} />
-                      <span className="text-sm text-ink">{r.label || r.player_a_name}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <h4 className="mb-3 flex items-center gap-2 text-sm font-bold text-ink"><Users className="h-4 w-4" /> {t('Inscritos')}</h4>
+              <ModalityRegistrants
+                tournament={tournament}
+                modality={modality}
+                query={registrationsQuery}
+                visibility={visibility}
+                organizer={organizer}
+                uid={user?.uid}
+              />
             </div>
           </V2Surface>
         )}
