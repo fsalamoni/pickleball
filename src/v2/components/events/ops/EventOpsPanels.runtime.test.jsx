@@ -101,6 +101,21 @@ describe('avisos', () => {
     await act(async () => { container.querySelector('form[data-dica="evento-aviso"]').requestSubmit(); });
     expect(mutate).toHaveBeenCalledWith({ action: 'notify', segment: 'invited', message: 'Responda até sexta' });
   });
+
+  it('com os lembretes ligados, cada um desliga sozinho; no evento de pessoa não há "responder"', async () => {
+    estado.ops.reminders_on = true;
+    estado.ops.reminders_off = ['amanha'];
+    await montar(<EventNoticesPanel event={EVENTO} />);
+    const sw = (k) => container.querySelector(`[id$="-lembrete-${k}"]`);
+    expect(sw('amanha').getAttribute('aria-checked')).toBe('false');
+    await act(async () => { sw('pagar').click(); });
+    expect(mutate).toHaveBeenCalledWith({ action: 'reminders_set', on: true, off: ['amanha', 'pagar'] });
+    act(() => root.unmount());
+    root = createRoot(container);
+    await montar(<EventNoticesPanel event={EVENTO} kind="person_event" />);
+    expect(sw('responder')).toBeFalsy();
+    expect(sw('pagar')).toBeTruthy();
+  });
 });
 
 describe('tarefas', () => {

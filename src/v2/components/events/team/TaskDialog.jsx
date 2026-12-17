@@ -6,10 +6,14 @@
 import React, { useId, useState } from 'react';
 import { toast } from 'sonner';
 import { Plus, Trash2, X } from 'lucide-react';
-import { fmtData, t } from '@/core/i18n';
+import { fmtData, fmtMoeda, t } from '@/core/i18n';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, TEAM_LIMITS, newBoardId, normalizeTask } from '@/modules/events/domain/eventTeam';
 import { V2Button, V2Field, V2Input, V2Select, V2Textarea } from '@/v2/ui/primitives';
+import { parseBrlCents } from '@/modules/federations/domain/charges';
+
+/** Centavos → texto do campo ("1234,50"). */
+const emReais = (c) => (Number.isInteger(c) ? (c / 100).toFixed(2).replace('.', ',') : '');
 
 const erro = (e) => toast.error(e?.message || t('Não foi possível concluir. Tente de novo.'));
 const O_QUE = { created: 'criou', edited: 'editou', moved: 'moveu para {coluna}', checked: 'marcou um item' };
@@ -27,7 +31,10 @@ export default function TaskDialog({ d, acao, tarefa, onClose }) {
     labels: (tarefa?.labels || []).join(', '),
     checklist: tarefa?.checklist || [],
     col: tarefa?.col || d.board.columns[0].id,
+    amount: emReais(tarefa?.amount_cents),
+    modality_id: tarefa?.modality_id || '',
   }));
+  const modalidades = d.modalities || [];
   const [item, setItem] = useState('');
   const muda = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const nomes = Object.fromEntries(d.team.map((m) => [m.id, m.name]));
@@ -35,7 +42,10 @@ export default function TaskDialog({ d, acao, tarefa, onClose }) {
 
   const salvar = (e) => {
     e.preventDefault();
-    const task = { ...f, due: f.due || null, labels: f.labels.split(',').map((l) => l.trim()).filter(Boolean) };
+    const amount = f.amount.trim() ? parseBrlCents(f.amount) : null;
+    if (Number.isNaN(amount)) { toast.error(t('Valor inválido.')); return; }
+    const { amount: _a, ...resto } = f;
+    const task = { ...resto, amount_cents: amount, due: f.due || null, labels: f.labels.split(',').map((l) => l.trim()).filter(Boolean) };
     const n = normalizeTask(task, { memberIds: d.team.map((m) => m.id), colIds: d.board.columns.map((c) => c.id) });
     if (n.error) { toast.error(t(n.error)); return; }
     acao.mutate({ action: 'team_task_save', task: n.value, ...(tarefa ? { task_id: tarefa.id } : {}) }, {
@@ -98,6 +108,19 @@ export default function TaskDialog({ d, acao, tarefa, onClose }) {
                   </div>
                 )}
               </fieldset>
+              <div className={`grid gap-3 ${modalidades.length ? 'sm:grid-cols-2' : ''}`}>
+                <V2Field label={t('Valor previsto (opcional)')} htmlFor={`${id}-v`} hint={t('Só estimativa: o gasto de verdade entra nas contas do evento.')}>
+                  <V2Input id={`${id}-v`} inputMode="decimal" value={f.amount} onChange={muda('amount')} placeholder={t('Ex.: 150,00')} />
+                </V2Field>
+                {modalidades.length > 0 && (
+                  <V2Field label={t('Modalidade (opcional)')} htmlFor={`${id}-m`}>
+                    <V2Select id={`${id}-m`} value={f.modality_id} onChange={muda('modality_id')}>
+                      <option value="">{t('Do evento todo')}</option>
+                      {modalidades.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                    </V2Select>
+                  </V2Field>
+                )}
+              </div>
               <V2Field label={t('Etiquetas (separadas por vírgula)')} htmlFor={`${id}-e`}>
                 <V2Input id={`${id}-e`} value={f.labels} onChange={muda('labels')} placeholder={t('Ex.: compras, divulgação')} />
               </V2Field>
@@ -107,6 +130,13 @@ export default function TaskDialog({ d, acao, tarefa, onClose }) {
               {f.desc && <p className="whitespace-pre-line">{f.desc}</p>}
               <p>{t('Coluna: {coluna}', { coluna: t(colunas[f.col] || '') })}{f.due ? ` · ${t('Prazo: {data}', { data: fmtData(`${f.due}T12:00:00`) })}` : ''}</p>
               <p>{f.assignees.length ? f.assignees.map((a) => nomes[a] || t('Pessoa que saiu')).join(', ') : t('Sem responsável')}</p>
+              {(Number.isInteger(tarefa?.amount_cents) || f.modality_id) && (
+                <p>
+                  {Number.isInteger(tarefa?.amount_cents) ? t('Valor previsto: {valor}', { valor: fmtMoeda(tarefa.amount_cents / 100) }) : ''}
+                  {Number.isInteger(tarefa?.amount_cents) && f.modality_id ? ' · ' : ''}
+                  {f.modality_id ? (modalidades.find((m) => m.id === f.modality_id) || {}).name || '' : ''}
+                </p>
+              )}
             </div>
           )}
 

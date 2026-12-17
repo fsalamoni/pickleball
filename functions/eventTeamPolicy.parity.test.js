@@ -40,6 +40,9 @@ describe('paridade da equipe e das tarefas', () => {
       [{ title: 'x' }, {}],
       [{ title: 'Som', due: '02/01/2027' }, {}],
       [{ title: 'Som', col: 'nada' }, { colIds: ['a', 'b'] }],
+      [{ title: 'Som', amount_cents: 1500, modality_id: 'm-1' }, {}],
+      [{ title: 'Som', amount_cents: 1.5 }, {}],
+      [{ title: 'Som', amount_cents: '', modality_id: 'a/b' }, {}],
     ];
     tarefas.forEach(([t, o]) => expect(normalizeTask(t, o)).toEqual(s.normalizeTask(t, o)));
     expect(addDays('2027-03-01', -1)).toBe(s.addDays('2027-03-01', -1));

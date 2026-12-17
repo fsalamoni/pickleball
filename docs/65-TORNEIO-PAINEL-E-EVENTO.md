@@ -636,3 +636,56 @@ evento de clube (com `event_operations`) e no de pessoa (com `events_for_all`).
 `DuplicateChoices.runtime.test.jsx`, `events/domain/eventPanel.test.js`
 (`closingReport`, `eventEnded`), `EventPanel.runtime.test.jsx` e
 `notifications/domain/noticeFeed.test.js`.
+
+## 8. O que a revisão achou que faltava (parte 8)
+
+A revisão item a item do pedido (2026-12-17) listou o que ainda não existia.
+Cada item entra atrás das MESMAS flags da ferramenta que ele completa; nada
+antigo é migrado.
+
+### 8.1 Lembretes ligados um a um
+
+Com "Lembretes automáticos" ligado (aba Avisos), cada lembrete tem o próprio
+interruptor: **véspera** ("é amanhã"), **prazo de resposta** (só no evento de
+clube) e **prazo de pagamento**. Grava `event_ops.reminders_off` (lista de
+`amanha`, `responder`, `pagar` — ids gravados, `EVENT_REMINDER_KINDS` em
+`events/domain/ops.js`, paridade com `REMINDER_KINDS` de
+`functions/eventOps.js`) pela mesma ação `reminders_set` (campo `off`
+opcional: sem ele, a escolha de antes fica). Ausente = todos ligados, como
+sempre foi. A varredura (`lembretesDoEvento`) pula os desligados; duplicar
+copia a escolha.
+
+### 8.2 Valor previsto e modalidade na tarefa
+
+A tarefa do quadro ganha, opcionais, **valor previsto** (`amount_cents`, até
+R$ 1.000.000, digitado em reais e lido por `parseBrlCents`) e **modalidade**
+(`modality_id`, só do torneio DESTE evento — o servidor confere pelas
+modalidades do torneio, `modalidadesDoEvento` em `functions/eventTeam.js`, e
+recusa as de outro). `team_get` devolve `modalities` (id e nome). No quadro:
+selo com o valor e a modalidade no cartão, filtro "Modalidade" e a linha
+"Valor previsto nas tarefas mostradas · ainda a fazer" (`taskCostSummary`).
+O valor é **estimativa**: não entra nas contas do evento (o gasto de verdade é
+lançado lá). Duplicar leva o valor e nunca a modalidade (é de outro torneio).
+
+### 8.3 Modelos de tarefas da pessoa
+
+Além dos modelos prontos (`torneio`, `evento`), quem organiza **guarda o
+quadro como modelo** (botão "Modelos" do quadro, `TaskTemplatesDialog`): vão
+título, prioridade, etiquetas, itens (desmarcados) e valor; o prazo vira "N
+dias antes/depois do 1º dia do evento". Responsáveis, descrição, modalidade e
+histórico não vão. Até 10 modelos por pessoa, 100 tarefas cada.
+
+- Mora em `event_task_templates/{uid}` (**sem regra**: só a `eventManage`),
+  ações `team_templates_mine`, `team_template_save` (transação) e
+  `team_template_delete`; aplicar é o mesmo `team_template_apply` com
+  `template: 'u:<id>'`, que ACRESCENTA as tarefas.
+- O modelo é da pessoa, não do evento: outra pessoa da organização não o vê.
+- Exclusão de conta apaga o documento (`DELETE_BY_ID`); a exportação de dados
+  leva os modelos (`task_templates` em `collectPersonEventsExport`, falha
+  dita em `incomplete`).
+
+**Testes**: `functions/eventOps.test.js` (lembretes desligados),
+`functions/eventTeam.test.js` (valor, modalidade de outro torneio, modelo
+da pessoa), `functions/eventTeamPolicy.parity.test.js`,
+`events/domain/eventTeam.test.js`, `EventOpsPanels.runtime.test.jsx`,
+`EventTasksBoard.runtime.test.jsx` e `personEventsExport.test.js`.

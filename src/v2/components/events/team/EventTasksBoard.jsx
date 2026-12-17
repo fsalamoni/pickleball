@@ -8,18 +8,19 @@
  */
 import React, { lazy, Suspense, useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { AlertTriangle, CalendarClock, ClipboardList, LayoutGrid, List, Plus, Settings2 } from 'lucide-react';
-import { fmtData, t } from '@/core/i18n';
+import { AlertTriangle, CalendarClock, ClipboardList, LayoutGrid, LayoutTemplate, List, Plus, Settings2 } from 'lucide-react';
+import { fmtData, fmtMoeda, t } from '@/core/i18n';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { readViewPreference, writeViewPreference } from '@/core/lib/viewPreference';
 import { useEventTeam, useEventTeamAction } from '@/modules/events/hooks/useEventTeam';
 import {
-  TASK_PRIORITY_LABELS, TASK_TEMPLATES, TASK_TEMPLATE_LABELS, filterTasks, isTaskOverdue, sortTasks,
+  TASK_PRIORITY_LABELS, TASK_TEMPLATES, TASK_TEMPLATE_LABELS, filterTasks, isTaskOverdue, sortTasks, taskCostSummary,
 } from '@/modules/events/domain/eventTeam';
 import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2FilterChip, V2Select, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
 
 const TaskDialog = lazy(() => import('./TaskDialog'));
 const BoardSettingsDialog = lazy(() => import('./BoardSettingsDialog'));
+const TaskTemplatesDialog = lazy(() => import('./TaskTemplatesDialog'));
 
 const erro = (e) => toast.error(e?.message || t('Não foi possível concluir. Tente de novo.'));
 const hojeISO = () => {
@@ -38,8 +39,10 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
   const [filtro, setFiltro] = useState('all');
   const [pessoa, setPessoa] = useState('');
   const [etiqueta, setEtiqueta] = useState('');
+  const [modalidade, setModalidade] = useState('');
   const [aberta, setAberta] = useState(null); // null | 'nova' | tarefa
   const [config, setConfig] = useState(false);
+  const [modelos, setModelos] = useState(false);
   const [arrastando, setArrastando] = useState(null);
   const hoje = hojeISO();
 
@@ -57,7 +60,10 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
     if (col === x.col) return;
     acao.mutate({ action: 'team_task_move', task_id: x.id, col }, { onError: erro });
   };
-  const visiveis = sortTasks(filterTasks(d.tasks, { filter: filtro, me: d.me, person: pessoa, label: etiqueta, today: hoje, doneCol: d.board.done_col }));
+  const visiveis = sortTasks(filterTasks(d.tasks, { filter: filtro, me: d.me, person: pessoa, label: etiqueta, modality: modalidade, today: hoje, doneCol: d.board.done_col }));
+  const modalidades = d.modalities || [];
+  const nomeDaModalidade = Object.fromEntries(modalidades.map((m) => [m.id, m.name]));
+  const custo = taskCostSummary(visiveis, d.board.done_col);
   const atrasadas = d.tasks.filter((x) => isTaskOverdue(x, hoje, d.board.done_col)).length;
   const aplicarModelo = (template) => acao.mutate({ action: 'team_template_apply', template }, {
     onSuccess: (r) => toast.success(t('{n} tarefas acrescentadas.', { n: r.count })),
@@ -87,6 +93,8 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
             )}
             {x.priority === 'high' && <V2Badge tone="amber">{t(TASK_PRIORITY_LABELS.high)}</V2Badge>}
             {x.labels.map((l) => <V2Badge key={l} tone="purple">{l}</V2Badge>)}
+            {Number.isInteger(x.amount_cents) && <V2Badge>{fmtMoeda(x.amount_cents / 100)}</V2Badge>}
+            {x.modality_id && nomeDaModalidade[x.modality_id] && <V2Badge tone="blue">{nomeDaModalidade[x.modality_id]}</V2Badge>}
             {x.checklist.length > 0 && <V2Badge>{t('{n}/{total} itens', { n: feitos, total: x.checklist.length })}</V2Badge>}
           </span>
           <span className="mt-2 block text-xs text-gray-500">
@@ -121,12 +129,22 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
               <V2Button type="button" size="sm" variant={modo === 'board' ? 'secondary' : 'ghost'} aria-pressed={modo === 'board'} onClick={() => trocarVisao('board')}><LayoutGrid className="h-4 w-4" aria-hidden="true" /> {t('Quadro')}</V2Button>
               <V2Button type="button" size="sm" variant={modo === 'list' ? 'secondary' : 'ghost'} aria-pressed={modo === 'list'} onClick={() => trocarVisao('list')}><List className="h-4 w-4" aria-hidden="true" /> {t('Lista')}</V2Button>
             </div>
+            {d.org && <V2Button type="button" variant="ghost" size="sm" onClick={() => setModelos(true)}><LayoutTemplate className="h-4 w-4" aria-hidden="true" /> {t('Modelos')}</V2Button>}
             {d.org && <V2Button type="button" variant="ghost" size="sm" onClick={() => setConfig(true)}><Settings2 className="h-4 w-4" aria-hidden="true" /> {t('Configurar')}</V2Button>}
             {d.org && <V2Button type="button" onClick={() => setAberta('nova')}><Plus className="h-4 w-4" aria-hidden="true" /> {t('Nova tarefa')}</V2Button>}
           </div>
         </div>
-        {(d.team.length > 0 || etiquetas.length > 0) && (
+        {(d.team.length > 0 || etiquetas.length > 0 || modalidades.length > 0) && (
           <div className="flex flex-wrap gap-3">
+            {modalidades.length > 0 && (
+              <label className="flex items-center gap-2 text-sm text-gray-600" htmlFor={`${id}-m`}>
+                {t('Modalidade')}
+                <V2Select id={`${id}-m`} value={modalidade} onChange={(e) => setModalidade(e.target.value)}>
+                  <option value="">{t('Todas')}</option>
+                  {modalidades.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </V2Select>
+              </label>
+            )}
             {d.team.length > 0 && (
               <label className="flex items-center gap-2 text-sm text-gray-600" htmlFor={`${id}-p`}>
                 {t('Pessoa')}
@@ -147,6 +165,11 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
             )}
           </div>
         )}
+        {custo.count > 0 && (
+          <p className="text-sm text-gray-600" data-testid="custo-tarefas">
+            {t('Valor previsto nas tarefas mostradas: {total} · ainda a fazer: {aberto}', { total: fmtMoeda(custo.total / 100), aberto: fmtMoeda(custo.open / 100) })}
+          </p>
+        )}
       </V2Surface>
 
       {d.tasks.length === 0 ? (
@@ -155,6 +178,7 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
           {d.org && (
             <div className="flex flex-wrap justify-center gap-2">
               {TASK_TEMPLATES.map((m) => <V2Button key={m} type="button" variant="secondary" disabled={acao.isPending} onClick={() => aplicarModelo(m)}>{t('Usar: {modelo}', { modelo: t(TASK_TEMPLATE_LABELS[m]) })}</V2Button>)}
+              <V2Button type="button" variant="ghost" onClick={() => setModelos(true)}><LayoutTemplate className="h-4 w-4" aria-hidden="true" /> {t('Meus modelos')}</V2Button>
             </div>
           )}
           {d.org && !d.event_day && <p className="text-center text-xs text-gray-500">{t('O evento ainda não tem data: as tarefas do modelo entram sem prazo.')}</p>}
@@ -207,6 +231,7 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
       <Suspense fallback={null}>
         {aberta !== null && <TaskDialog d={d} acao={acao} tarefa={aberta === 'nova' ? null : aberta} onClose={() => setAberta(null)} />}
         {config && <BoardSettingsDialog board={d.board} acao={acao} onClose={() => setConfig(false)} />}
+        {modelos && <TaskTemplatesDialog d={d} acao={acao} onClose={() => setModelos(false)} />}
       </Suspense>
     </div>
   );

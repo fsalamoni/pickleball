@@ -18,6 +18,8 @@ const P = require('./eventTeamPolicy.js');
 
 const OPS = 'event_ops';
 const TASKS = 'event_tasks';
+/** Os modelos de tarefas guardados pela PESSOA (docs/65 §8.3), `{uid}`, sem regra: só o servidor. */
+const MY_TPL = 'event_task_templates';
 const FLAG = { club_event: 'event_operations', person_event: 'events_for_all' };
 
 const falha = (code, msg) => { throw new FederationError(code, msg); };
@@ -96,9 +98,20 @@ const membroParaTela = (m, org) => ({
 const tarefaParaTela = (id, x) => ({
   id, title: x.title, desc: x.desc || '', assignees: x.assignees || [], due: x.due || null,
   priority: x.priority || 'normal', labels: x.labels || [], checklist: x.checklist || [], col: x.col,
+  amount_cents: Number.isInteger(x.amount_cents) ? x.amount_cents : null, modality_id: x.modality_id || '',
   history: (x.history || []).map((h) => ({ ms: h.ms, by: h.by, what: h.what, col: h.col || null })),
   created_ms: x.created_ms || 0, updated_ms: x.updated_ms || 0,
 });
+
+/** As modalidades do torneio do evento (id e nome), para ligar a tarefa a uma delas (docs/65 §8.2). */
+async function modalidadesDoEvento(ctx, alvo) {
+  const tid = alvo.kind === 'person_event'
+    ? (alvo.doc && alvo.doc.tournament_id) || null
+    : ((await require('./eventGames.js').torneioDoEvento(ctx, alvo.doc || {}, alvo.id)) || {}).id || null;
+  if (!tid) return [];
+  const s = await ctx.db.collection('tournament_modalities').where('tournament_id', '==', String(tid)).get();
+  return s.docs.map((d) => ({ id: d.id, name: String(d.data().name || '') }));
+}
 
 async function tarefasDo(ctx, key) {
   const snap = await ctx.db.collection(TASKS).where('target_key', '==', key).get();
@@ -134,6 +147,7 @@ async function get(ctx, actor, data) {
     // As tarefas simples de antes (só do evento de clube) seguem como estão, sem migração.
     legacy_tasks: a.org && Array.isArray(a.d.tasks) && a.d.tasks.length > 0,
     event_day: a.org ? await diaDoEvento(ctx, a.alvo) : null,
+    modalities: await modalidadesDoEvento(ctx, a.alvo),
   };
 }
 
@@ -267,6 +281,9 @@ async function taskSave(ctx, actor, data) {
   const a = await acesso(ctx, actor, data, { org: true });
   const n = P.normalizeTask(data.task, { memberIds: a.team.map((m) => m.id), colIds: a.board.columns.map((c) => c.id) });
   if (n.error) falha('invalid-argument', n.error);
+  if (n.value.modality_id && !(await modalidadesDoEvento(ctx, a.alvo)).some((m) => m.id === n.value.modality_id)) {
+    falha('invalid-argument', 'Essa modalidade não é do torneio deste evento.');
+  }
   const uidDe = (id) => (a.team.find((m) => m.id === id && m.status === 'active') || {}).uid;
   const assigneeUids = n.value.assignees.map(uidDe).filter(Boolean);
   const done = n.value.col === a.board.done_col;
@@ -337,10 +354,62 @@ async function taskDelete(ctx, actor, data) {
   return { ok: true };
 }
 
-/** "Aplicar modelo": ACRESCENTA as tarefas do modelo, com prazo contado do 1º dia do evento. */
+/** Os modelos da pessoa (lista crua do documento). */
+async function meusModelos(ctx, uid) {
+  const s = await ctx.db.collection(MY_TPL).doc(uid).get();
+  return s.exists && Array.isArray(s.data().templates) ? s.data().templates : [];
+}
+
+/** "Meus modelos": nome e quantas tarefas, de quem chama. */
+async function templatesMine(ctx, actor) {
+  if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
+  const lista = await meusModelos(ctx, actor.uid);
+  return { ok: true, templates: lista.map((x) => ({ id: x.id, name: x.name, count: (x.tasks || []).length, tasks: x.tasks || [], created_ms: x.created_ms || 0 })) };
+}
+
+/** "Guardar como modelo": as tarefas deste quadro viram um modelo de quem organiza. */
+async function templateSave(ctx, actor, data) {
+  const a = await acesso(ctx, actor, data, { org: true });
+  const docs = (await tarefasDo(ctx, a.alvo.key)).map((d) => d.data()).sort((x, y) => (x.created_ms || 0) - (y.created_ms || 0));
+  const n = P.templateFromTasks(docs, await diaDoEvento(ctx, a.alvo), data.name);
+  if (n.error) falha('invalid-argument', n.error);
+  const ref = ctx.db.collection(MY_TPL).doc(actor.uid);
+  await ctx.db.runTransaction(async (t) => {
+    const s = await t.get(ref);
+    const lista = s.exists && Array.isArray(s.data().templates) ? s.data().templates : [];
+    if (lista.length >= P.LIMITS.myTemplates) falha('resource-exhausted', `Até ${P.LIMITS.myTemplates} modelos. Apague um para guardar outro.`);
+    t.set(ref, { uid: actor.uid, templates: [...lista, { id: novoId(ctx, 'm'), ...n.value, created_ms: ctx.now }], updated_ms: ctx.now });
+  });
+  return { ok: true, count: n.value.tasks.length };
+}
+
+async function templateDelete(ctx, actor, data) {
+  if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
+  const ref = ctx.db.collection(MY_TPL).doc(actor.uid);
+  await ctx.db.runTransaction(async (t) => {
+    const s = await t.get(ref);
+    const lista = s.exists && Array.isArray(s.data().templates) ? s.data().templates : [];
+    t.set(ref, { uid: actor.uid, templates: lista.filter((x) => x.id !== String(data.template_id || '')), updated_ms: ctx.now });
+  });
+  return { ok: true };
+}
+
+/**
+ * "Aplicar modelo": ACRESCENTA as tarefas do modelo, com prazo contado do 1º
+ * dia do evento. `template` é um modelo pronto (`torneio`, `evento`) ou um da
+ * pessoa (`u:<id>`, docs/65 §8.3).
+ */
 async function templateApply(ctx, actor, data) {
   const a = await acesso(ctx, actor, data, { org: true });
-  const lista = P.templateTasks(data.template, await diaDoEvento(ctx, a.alvo));
+  const dia = await diaDoEvento(ctx, a.alvo);
+  const id = String(data.template || '');
+  let lista;
+  if (id.startsWith('u:')) {
+    const tpl = (await meusModelos(ctx, actor.uid)).find((x) => x.id === id.slice(2));
+    lista = tpl ? P.myTemplateTasks(tpl, dia) : null;
+  } else {
+    lista = P.templateTasks(id, dia);
+  }
   if (!lista) falha('invalid-argument', 'Modelo desconhecido.');
   const docs = await tarefasDo(ctx, a.alvo.key);
   if (docs.length + lista.length > P.LIMITS.tasks) falha('resource-exhausted', `Até ${P.LIMITS.tasks} tarefas por evento.`);
@@ -349,7 +418,8 @@ async function templateApply(ctx, actor, data) {
   lista.forEach((x, i) => {
     w.set(ctx.db.collection(TASKS).doc(`${a.alvo.key}__t${ctx.now.toString(36)}${i.toString(36)}`), {
       target_key: a.alvo.key, kind: a.alvo.kind, event_id: a.alvo.id, title_event: a.alvo.title, link: linkDasTarefas(a.alvo),
-      title: x.title, desc: '', assignees: [], assignee_uids: [], due: x.due, priority: 'normal', labels: [], checklist: [],
+      title: x.title, desc: '', assignees: [], assignee_uids: [], due: x.due, priority: x.priority || 'normal', labels: x.labels || [], checklist: x.checklist || [],
+      amount_cents: Number.isInteger(x.amount_cents) ? x.amount_cents : null, modality_id: '',
       col, done: col === a.board.done_col, created_ms: ctx.now, updated_ms: ctx.now, ...historico({}, ctx, actor, 'created'),
     });
   });
@@ -485,6 +555,8 @@ async function copiarEquipe(ctx, actor, velho, novo, { team = false, board = fal
         title: x.title, desc: x.desc || '', assignees, assignee_uids: assignees.map((a) => ativos.get(a)).filter(Boolean),
         due: x.due && dias !== null ? P.addDays(x.due, dias) : null, priority: x.priority || 'normal', labels: x.labels || [],
         checklist: (x.checklist || []).map((c) => ({ id: c.id, text: c.text, done: false })),
+        // O valor segue; a modalidade não (é de OUTRO torneio).
+        amount_cents: Number.isInteger(x.amount_cents) ? x.amount_cents : null, modality_id: '',
         col, done: col === eq.board.done_col, created_ms: ctx.now, updated_ms: ctx.now, ...historico({}, ctx, actor, 'created'),
       }]);
     });
@@ -523,6 +595,9 @@ const ACOES = {
   team_task_check: taskCheck,
   team_task_delete: taskDelete,
   team_template_apply: templateApply,
+  team_templates_mine: templatesMine,
+  team_template_save: templateSave,
+  team_template_delete: templateDelete,
 };
 
-module.exports = { ACOES, daEquipe, dueReminders, cleanupTasks, patchOps, patchTask, copiarEquipe, TASKS };
+module.exports = { ACOES, daEquipe, dueReminders, cleanupTasks, patchOps, patchTask, copiarEquipe, TASKS, MY_TPL };

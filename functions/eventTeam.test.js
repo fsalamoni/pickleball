@@ -111,6 +111,45 @@ describe('tarefas do evento', () => {
     expect(g.tasks[0].col).toBe('a');
   });
 
+  it('valor previsto e modalidade: só modalidade do torneio do evento (docs/65 §8.2)', async () => {
+    const db = cenario();
+    const id = await eventoDePessoa(db);
+    const k = { kind: 'person_event', id };
+    db.store.docs.set(`person_events/${id}`, { ...db.store.docs.get(`person_events/${id}`), tournament_id: 't1' });
+    db.store.docs.set('tournament_modalities/m1', { tournament_id: 't1', name: 'Dupla mista' });
+    db.store.docs.set('tournament_modalities/m9', { tournament_id: 't9', name: 'De outro' });
+    await call(db, 'dono', { action: 'team_task_save', ...k, task: { title: 'Bolas', amount_cents: 12000, modality_id: 'm1' } });
+    const g = await call(db, 'dono', { action: 'team_get', ...k });
+    expect(g.modalities).toEqual([{ id: 'm1', name: 'Dupla mista' }]);
+    expect(g.tasks[0]).toMatchObject({ amount_cents: 12000, modality_id: 'm1' });
+    await expect(call(db, 'dono', { action: 'team_task_save', ...k, task: { title: 'X', modality_id: 'm9' } })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(call(db, 'dono', { action: 'team_task_save', ...k, task: { title: 'X', amount_cents: -1 } })).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it('modelo da pessoa: guarda o quadro (prazo relativo), aplica noutro evento e apaga (docs/65 §8.3)', async () => {
+    const db = cenario();
+    const k = { kind: 'club_event', id: 'ev1' }; // 1º dia: 2027-02-10
+    await call(db, 'org', { action: 'team_member_save', ...k, member: { uid: 'bia', name: 'Bia', roles: ['volunteer'] } });
+    await call(db, 'org', { action: 'team_task_save', ...k, task: { title: 'Som', due: '2027-02-08', priority: 'high', assignees: ['u_bia'], amount_cents: 30000, checklist: [{ text: 'cabos', done: true }] } });
+    await expect(call(db, 'org', { action: 'team_template_save', ...k, name: 'x' })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await call(db, 'org', { action: 'team_template_save', ...k, name: 'Meu churrasco' });
+    const mine = await call(db, 'org', { action: 'team_templates_mine' });
+    expect(mine.templates).toHaveLength(1);
+    expect(mine.templates[0].tasks[0]).toEqual({ title: 'Som', d: -2, priority: 'high', labels: [], checklist: ['cabos'], amount_cents: 30000 });
+    // Outra pessoa não vê nem usa o modelo.
+    expect((await call(db, 'bia', { action: 'team_templates_mine' })).templates).toEqual([]);
+    db.store.docs.set('club_events/ev2', { club_id: 'c1', created_by: 'org', title: 'Festa', visibility: 'public' });
+    db.store.docs.set('club_events/ev2/dates/d1', { date_time: '2027-05-01T09:00' });
+    const k2 = { kind: 'club_event', id: 'ev2' };
+    await call(db, 'org', { action: 'team_template_apply', ...k2, template: `u:${mine.templates[0].id}` });
+    const g = await call(db, 'org', { action: 'team_get', ...k2 });
+    expect(g.tasks[0]).toMatchObject({ title: 'Som', due: '2027-04-29', priority: 'high', assignees: [], amount_cents: 30000 });
+    expect(g.tasks[0].checklist).toEqual([{ id: 'i1', text: 'cabos', done: false }]);
+    await expect(call(db, 'org', { action: 'team_template_apply', ...k2, template: 'u:nada' })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await call(db, 'org', { action: 'team_template_delete', template_id: mine.templates[0].id });
+    expect((await call(db, 'org', { action: 'team_templates_mine' })).templates).toEqual([]);
+  });
+
   it('a véspera do prazo avisa o responsável uma vez só', async () => {
     const db = cenario();
     const k = { kind: 'club_event', id: 'ev1' };

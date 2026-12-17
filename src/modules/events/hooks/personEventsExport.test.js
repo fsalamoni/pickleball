@@ -17,6 +17,7 @@ describe('collectPersonEventsExport', () => {
     respostas.mine = { events: [{ id: 'e1' }] };
     respostas.going = { events: [] };
     respostas.team_mine = { tasks: [{ title: 'Faixas' }], invites: [] };
+    respostas.team_templates_mine = { templates: [{ id: 'm1', name: 'Torneio de verão', tasks: [] }] };
   });
 
   it('leva os eventos e as tarefas abertas de equipe', async () => {
@@ -24,6 +25,7 @@ describe('collectPersonEventsExport', () => {
     expect(r.incomplete).toEqual([]);
     expect(r.personEvents.organized).toHaveLength(1);
     expect(r.personEvents.staff_tasks).toEqual([{ title: 'Faixas' }]);
+    expect(r.personEvents.task_templates[0].name).toBe('Torneio de verão');
   });
 
   it('tarefas que falharam: os eventos saem e a falha é dita', async () => {

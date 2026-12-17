@@ -109,6 +109,25 @@ describe('operação do evento', () => {
     expect(fila.map((a) => a.uid)).toEqual(['bia', 'ana']);
     expect(fila[1].link).toBe('/clubes/c1/eventos/ev1?aba=financeiro');
     expect(O.msDaData('2026-12-01T12:00')).toBe(Date.UTC(2026, 11, 1, 15, 0));
+    // Desligado um a um (docs/65 §8.1): só o "pagar" fica.
+    const so = O.lembretesDoEvento({
+      alvo: { id: 'ev1', title: 'X', link: '/e' }, now: NOW, dates: [{ id: 'd1', ms: NOW + 20 * HORA }],
+      invites: [{ user_id: 'bia', status: 'invited' }, { user_id: 'ana', status: 'going' }],
+      settings: { respond_by_ms: NOW + 24 * HORA },
+      finance: { enabled: true, pay_by_ms: NOW + 48 * HORA },
+      dues: [{ payer_uid: 'ana', lines: [{ price_cents: 100, qty: 1 }] }],
+      off: ['amanha', 'responder', 'lixo'],
+    });
+    expect(so.map((a) => a.id.replace(/_\d+$/, ''))).toEqual(['evr_ev1_ana_pagar']);
+  });
+
+  it('reminders_set guarda só os tipos conhecidos e mantém a escolha sem `off`', async () => {
+    const db = cenario();
+    await chamar(db, 'org', { action: 'reminders_set', on: true, off: ['pagar', 'x'] });
+    expect(doc(db, 'event_ops/club_event_ev1').reminders_off).toEqual(['pagar']);
+    await chamar(db, 'org', { action: 'reminders_set', on: false });
+    expect(doc(db, 'event_ops/club_event_ev1').reminders_off).toEqual(['pagar']);
+    await expect(chamar(db, 'org', { action: 'reminders_set', on: true, off: 'pagar' })).rejects.toThrow(/lembretes/);
   });
 
   it('duplicar copia os ajustes, sem prazos nem quem participou', async () => {

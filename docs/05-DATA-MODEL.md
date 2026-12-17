@@ -627,7 +627,17 @@ pessoa usa também `checkins`/`checkin_uids`, `notices[]`, `last_notice_ms` e
 parte 4c (docs/65 §4.4) ganha também `panel` (opcional): a lista ordenada dos
 cartões do Painel (`participantes`, `presenca`, `tarefas`, `equipe`,
 `financeiro`, `programacao`, `competicoes`), gravada só por `panel_set`;
-ausente = todos, na ordem do catálogo.
+ausente = todos, na ordem do catálogo. Desde a parte 8 (docs/65 §8.1) ganha
+`reminders_off` (opcional): os lembretes desligados um a um (`amanha`,
+`responder`, `pagar`), gravado só por `reminders_set`; ausente = todos.
+
+### `event_task_templates/{uid}` (2026-12-17, docs/65 §8.3)
+**Sem regra**: só a `eventManage` (ações `team_template*`). Os modelos de
+tarefas que a pessoa guardou: `uid`, `templates[]` (até 10: `id`, `name` ≤ 40,
+`created_ms`, `tasks[]` até 100 com `title`, `d` — dias a partir do 1º dia do
+evento, ou nulo —, `priority`, `labels`, `checklist` (textos) e
+`amount_cents`), `updated_ms`. Sem responsável, contato nem modalidade. A
+exclusão de conta apaga o documento.
 
 ### `event_tasks/{alvo}__{id}` (2026-12-17, docs/65 §4)
 **Sem regra**: só a `eventManage` (ações `team_*`) lê e grava. Uma tarefa do
@@ -636,7 +646,9 @@ quadro do evento: `target_key` (`club_event_{id}`/`person_event_{id}`), `kind`,
 (ids da equipe, até 5), `assignee_uids`, `due` (`AAAA-MM-DD` ou nulo),
 `priority` `low|normal|high`, `labels[]` (até 5), `checklist[]` (`{ id, text,
 done }`, até 20), `col`, `done`, `created_ms`, `updated_ms`, `history[]` (as 20
-últimas: `{ ms, by: 'u_{uid}', what, col }`) e `history_uids`. Até 300 por
+últimas: `{ ms, by: 'u_{uid}', what, col }`) e `history_uids`; desde a parte 8
+(docs/65 §8.2), opcionais, `amount_cents` (valor previsto, inteiro ou nulo) e
+`modality_id` (modalidade do torneio do evento, ou vazio). Até 300 por
 evento; uma consulta só por `target_key` e outra por `due` (a varredura da
 véspera) — igualdades, zero índice composto. Apagado com o evento; a exclusão
 de conta tira a pessoa dos responsáveis e do histórico.

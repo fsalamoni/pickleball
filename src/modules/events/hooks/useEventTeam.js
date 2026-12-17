@@ -26,6 +26,15 @@ export function useMyEventWork({ enabled = true } = {}) {
   });
 }
 
+/** Os modelos de tarefas que a pessoa guardou (docs/65 §8.3). */
+export function useMyTaskTemplates({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['eventTeam', 'templates'],
+    queryFn: () => manageAction('team_templates_mine'),
+    enabled,
+  });
+}
+
 /** Uma ação (`team_member_save`, `team_task_move`, …); recarrega a equipe e o papel ao terminar. */
 export function useEventTeamAction(alvo) {
   const qc = useQueryClient();
@@ -34,6 +43,7 @@ export function useEventTeamAction(alvo) {
     onSuccess: (_r, vars) => {
       qc.invalidateQueries({ queryKey: chave(alvo) });
       qc.invalidateQueries({ queryKey: ['eventTeam', 'mine'] });
+      if (vars.action === 'team_template_save' || vars.action === 'team_template_delete') qc.invalidateQueries({ queryKey: ['eventTeam', 'templates'] });
       if (vars.action === 'team_respond' || vars.action === 'team_member_remove') {
         qc.invalidateQueries({ queryKey: ['eventManage', 'role', alvo.id] });
         qc.invalidateQueries({ queryKey: ['personEvents', 'one', alvo.id] });
