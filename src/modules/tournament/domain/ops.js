@@ -78,7 +78,7 @@ function countMatches(matches) {
  *   registrations: object,
  *   matches: object,
  *   perModality: Array<{ id: string, name: string, registrations: object, matches: object }>,
- *   alerts: Array<{ id: string, severity: 'amber'|'red'|'blue', text: string, secao: string }>,
+ *   alerts: Array<{ id: string, severity: 'amber'|'red'|'blue', text: string, secao: string, foco?: string }>,
  * }}
  */
 export function computeTournamentOps({ tournament = {}, modalities = [], registrations = [], matches = [] } = {}) {
@@ -101,12 +101,14 @@ export function computeTournamentOps({ tournament = {}, modalities = [], registr
       id: 'pending_payment',
       severity: 'amber',
       secao: 'inscricoes',
+      // `foco`: a aba abre já filtrada no que pede ação (docs/65 §1).
+      foco: 'pagamento',
       text: t('{pendingPayment} inscrição(ões) aguardando confirmação de pagamento', { pendingPayment: totals.registrations.pendingPayment })
         + (declared > 0 ? t(' — {declared} já declararam ter pago', { declared }) : ''),
     });
   }
   if (totals.registrations.waitlist > 0) {
-    alerts.push({ id: 'waitlist', severity: 'blue', secao: 'inscricoes', text: t('{waitlist} inscrição(ões) na lista de espera', { waitlist: totals.registrations.waitlist }) });
+    alerts.push({ id: 'waitlist', severity: 'blue', secao: 'inscricoes', foco: 'espera', text: t('{waitlist} inscrição(ões) na lista de espera', { waitlist: totals.registrations.waitlist }) });
   }
   if (totals.matches.unscheduled > 0) {
     alerts.push({ id: 'unscheduled', severity: 'amber', secao: 'sorteio', text: t('{unscheduled} jogo(s) sem data/horário definido', { unscheduled: totals.matches.unscheduled }) });

@@ -2689,4 +2689,12 @@ export default {
   "Um item para o 1º, o 2º e o 3º de cada modalidade, com a quantidade contada pelos atletas de cada inscrição (dois 3º lugares na chave sem disputa de 3º). Nada é apagado: os itens entram junto com os que já existem.": "Un ítem para el 1.º, el 2.º y el 3.º de cada modalidad, con la cantidad contada por los atletas de cada inscripción (dos 3.º lugares en la llave sin disputa de 3.º). Nada se borra: los ítems se suman a los que ya existen.",
   "O que entregar": "Qué entregar",
   "{n} itens, {total} unidades ao todo.": "{n} ítems, {total} unidades en total.",
+  "Nenhuma inscrição aguardando pagamento agora.": "Ninguna inscripción esperando pago ahora.",
+  "Ninguém na lista de espera agora.": "Nadie en la lista de espera ahora.",
+  "Mostrar inscrições": "Mostrar inscripciones",
+  "Com a sacola ligada, a inscrição se confirma sozinha quando o pagamento da sacola é registrado na aba Financeiro.": "Con la bolsa activada, la inscripción se confirma sola cuando el pago de la bolsa se registra en la pestaña Finanzas.",
+  "Não foi possível carregar as inscrições.": "No se pudieron cargar las inscripciones.",
+  "{n} aguardando pagamento": "{n} esperando pago",
+  "Aguardando pagamento": "Esperando pago",
+  "Todas": "Todas",
 };

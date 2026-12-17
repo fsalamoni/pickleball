@@ -17,6 +17,7 @@ import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { V2Skeleton } from '@/v2/ui/primitives';
 import { ToolKindContext } from '@/v2/components/events/toolKind';
+import { rolarAte } from '@/v2/ui/rolarAte';
 
 // Financeiro do torneio (docs/64): o mesmo do evento, só baixa ao abrir a aba.
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
@@ -115,9 +116,25 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   const pedida = embedded ? abaLocal : (TAB_IDS.includes(daUrl) ? daUrl : (staffOnly ? 'tarefas' : initialTab));
   // Link para uma aba com a flag desligada cai na primeira aba.
   const activeTab = flagLigada(pedida) ? pedida : (staffOnly ? 'tarefas' : 'geral');
-  const setActiveTab = (id) => {
-    if (embedded) setAbaLocal(id);
-    else setParams((p) => { p.set('secao', id); return p; }, { replace: true });
+  // `foco` (`?foco=`): a aba abre filtrada no que pede ação — é o "Resolver"
+  // do Painel. Trocar de aba à mão tira o filtro.
+  const [focoLocal, setFocoLocal] = useState(null);
+  const foco = embedded ? focoLocal : params.get('foco');
+  const conteudoRef = useRef(null);
+  const setActiveTab = (id, novoFoco = null) => {
+    if (embedded) { setAbaLocal(id); setFocoLocal(novoFoco); } else {
+      setParams((p) => {
+        p.set('secao', id);
+        if (novoFoco) p.set('foco', novoFoco); else p.delete('foco');
+        return p;
+      }, { replace: true });
+    }
+  };
+  // Vindo do Painel, a aba nova começa no topo da tela (o "Precisa de você"
+  // pode estar rolado para baixo).
+  const irDoPainel = (id, novoFoco) => {
+    setActiveTab(id, novoFoco);
+    requestAnimationFrame(() => rolarAte(conteudoRef.current));
   };
   useEffect(() => {
     if (novaModalidade) setActiveTab('modalidades');
@@ -170,8 +187,8 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
         onSelect={(section) => setActiveTab(section.id)}
       />
 
-      <div className="mt-6">
-        {activeTab === 'resumo' && opsOn && !staffOnly && <V2TournamentOpsTab tournament={tournament} onNavigate={setActiveTab} embedded={embedded} />}
+      <div className="mt-6 scroll-mt-4" ref={conteudoRef}>
+        {activeTab === 'resumo' && opsOn && !staffOnly && <V2TournamentOpsTab tournament={tournament} onNavigate={irDoPainel} embedded={embedded} />}
         {activeTab === 'resumo' && orgOn && !staffOnly && (
           <section className="mt-6 space-y-3" aria-labelledby="torneio-org-resumo">
             <h2 id="torneio-org-resumo" className="text-lg font-black text-ink">{t('Organização do torneio')}</h2>
@@ -186,7 +203,15 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
         {activeTab === 'padroes' && padroesOn && (
           <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}><TournamentFormatPatternsTab tournament={tournament} /></Suspense>
         )}
-        {activeTab === 'inscricoes' && <V2TournamentRegistrationsTab tournament={tournament} isAdmin />}
+        {activeTab === 'inscricoes' && (
+          <V2TournamentRegistrationsTab
+            tournament={tournament}
+            isAdmin
+            foco={foco}
+            onFoco={(f) => setActiveTab('inscricoes', f)}
+            onFinanceiro={bagOn ? () => irDoPainel('financeiro') : undefined}
+          />
+        )}
         {activeTab === 'sorteio' && <V2TournamentDrawTab tournament={tournament} isAdmin />}
         {activeTab === 'resultados' && <V2TournamentMatches tournament={tournament} isAdmin />}
         {activeTab === 'financeiro' && bagOn && (

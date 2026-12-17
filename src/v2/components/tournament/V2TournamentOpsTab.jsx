@@ -152,7 +152,8 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
   const modalities = modQ.data || [];
   const registrations = regQ.data || [];
   const matches = jogQ.data || [];
-  const ir = onNavigate ? (secao) => () => onNavigate(secao) : () => undefined;
+  // `foco` abre a aba já filtrada no que pede ação (ex.: Inscrições → aguardando pagamento).
+  const ir = onNavigate ? (secao, foco) => () => onNavigate(secao, foco) : () => undefined;
 
   // Contas lineares sobre o que já está em memória: sem memo.
   const ops = computeTournamentOps({ tournament, modalities, registrations, matches });
@@ -206,7 +207,7 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span className="min-w-0 flex-1">{a.vars ? t(a.text, a.vars) : t(a.text)}</span>
                 {onNavigate && a.secao && (a.secao !== 'financeiro' || bagOn) && (
-                  <V2Button size="sm" variant="ghost" onClick={ir(a.secao)}>
+                  <V2Button size="sm" variant="ghost" onClick={ir(a.secao, a.foco)}>
                     {t('Resolver')} <ArrowRight className="h-4 w-4" />
                   </V2Button>
                 )}
@@ -250,9 +251,9 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
           label={t('Aguardando pgto.')}
           value={ops.registrations.pendingPayment}
           hint={ops.registrations.paymentDeclared > 0 ? t('{paymentDeclared} declararam ter pago', { paymentDeclared: ops.registrations.paymentDeclared }) : null}
-          onClick={onNavigate && ir(bagOn ? 'financeiro' : 'inscricoes')}
+          onClick={onNavigate && (money?.enabled ? ir('financeiro') : ir('inscricoes', 'pagamento'))}
         />
-        <OpsTile icon={Hourglass} label={t('Lista de espera')} value={ops.registrations.waitlist} onClick={onNavigate && ir('inscricoes')} />
+        <OpsTile icon={Hourglass} label={t('Lista de espera')} value={ops.registrations.waitlist} onClick={onNavigate && ir('inscricoes', 'espera')} />
         <OpsTile
           icon={ListChecks}
           label={t('Jogos concluídos')}
