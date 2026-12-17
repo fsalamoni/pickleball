@@ -42,6 +42,10 @@ const V2CreateTournament = lazy(() => import('@/v2/pages/V2CreateTournament'));
 // Ligas (flags leagues_*): ao lado dos torneios, módulo próprio (docs/57).
 const V2Leagues = lazy(() => import('@/v2/pages/V2Leagues'));
 const V2CreateLeague = lazy(() => import('@/v2/pages/V2CreateLeague'));
+const V2Events = lazy(() => import('@/v2/pages/V2Events'));
+const V2PersonEventCreate = lazy(() => import('@/v2/pages/V2PersonEventCreate'));
+const V2PersonEvent = lazy(() => import('@/v2/pages/V2PersonEvent'));
+const V2PersonEventManage = lazy(() => import('@/v2/pages/V2PersonEventManage'));
 const V2League = lazy(() => import('@/v2/pages/V2League'));
 const V2LeagueAdmin = lazy(() => import('@/v2/pages/V2LeagueAdmin'));
 const V2JoinTournament = lazy(() => import('@/v2/pages/V2JoinTournament'));
@@ -251,6 +255,10 @@ export default function V2App() {
           <Route path="ligas/:leagueId" element={<Isolada nome="liga"><V2League /></Isolada>} />
           <Route path="ligas/:leagueId/gerenciar" element={<Isolada nome="gerir-liga"><V2LeagueAdmin /></Isolada>} />
           <Route path="ligas/:leagueId/:tab" element={<Isolada nome="liga"><V2League /></Isolada>} />
+          <Route path="eventos" element={<Isolada nome="eventos"><V2Events /></Isolada>} />
+          <Route path="eventos/criar" element={<Isolada nome="criar-evento"><V2PersonEventCreate /></Isolada>} />
+          <Route path="eventos/:id" element={<Isolada nome="evento"><V2PersonEvent /></Isolada>} />
+          <Route path="eventos/:id/gerir" element={<Isolada nome="gerir-evento"><V2PersonEventManage /></Isolada>} />
 
           {/* Comunidade */}
           <Route path="atletas" element={<V2Athletes />} />

@@ -174,6 +174,14 @@ export default function V2Settings() {
       } catch (_) {
         pagamentos = { eventFinance: undefined, incomplete: [t('Pagamentos de evento')] };
       }
+      // Eventos de pessoa (docs/65 §2): os que organiza e os que respondeu, lidos pelo servidor.
+      let eventos = { personEvents: undefined, incomplete: [] };
+      try {
+        const { collectPersonEventsExport } = await import('@/modules/events/hooks/usePersonEvents');
+        eventos = await collectPersonEventsExport();
+      } catch (_) {
+        eventos = { personEvents: undefined, incomplete: ['Eventos'] };
+      }
       // O que saiu por e-mail, WhatsApp e SMS (registro dos últimos 90 dias).
       let mensagens;
       let mensagensFalhou = false;
@@ -197,6 +205,7 @@ export default function V2Settings() {
         ...gamificacao.incomplete.map((i) => t(i)),
         ...mural.incomplete.map((i) => t(i)),
         ...pagamentos.incomplete.map((i) => t(i)),
+        ...eventos.incomplete.map((i) => t(i)),
       ];
       const pkg = buildDataExport({
         uid: user?.uid,
@@ -214,6 +223,7 @@ export default function V2Settings() {
         gamification: gamificacao.gamification,
         eventWall: mural.eventWall,
         eventFinance: pagamentos.eventFinance,
+        personEvents: eventos.personEvents,
         incomplete,
       });
       const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' });

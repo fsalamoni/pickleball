@@ -46,6 +46,7 @@ import {
   Tag,
   Route as RouteIcon,
   ListOrdered,
+  PartyPopper,
 } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useFeatureFlag, useFeatureFlags } from '@/core/lib/FeatureFlagsContext';
@@ -164,6 +165,8 @@ function useV2Nav() {
   const { isPlatformAdmin, user } = useAuth();
   const marketplaceOn = useFeatureFlag(FEATURE_FLAG.MARKETPLACE);
   const federationsOn = useFeatureFlag(FEATURE_FLAG.FEDERATIONS);
+  // Eventos de qualquer pessoa (flag `events_for_all`; o admin vê sempre).
+  const eventosOn = useFeatureFlag(FEATURE_FLAG.EVENTS_FOR_ALL) || Boolean(isPlatformAdmin);
   // Carreira: subpágina da Minha área (nenhum hub novo na barra lateral).
   const careerOn = useFeatureFlag(FEATURE_FLAG.ATHLETE_CAREER);
   // Ligas: ao lado de Torneios, com qualquer flag de ligas ligada (docs/57).
@@ -354,6 +357,11 @@ function useV2Nav() {
           settingsPageOn && { to: '/configuracoes', label: t('Configurações'), icon: Settings },
         ],
       }),
+      // Eventos (flag `events_for_all`): os de qualquer pessoa — abertos, os que vou e os meus.
+      eventosOn && hub({
+        id: 'eventos', dica: 'menu-eventos', label: t('Eventos'), icon: PartyPopper, to: '/eventos',
+        children: [{ to: '/eventos', label: t('Eventos'), icon: PartyPopper }],
+      }),
       // Federações (flag `federations`): hub próprio no menu — o diretório, a
       // filiação de quem é filiado e a Central de quem gere (pela página dela).
       federationsOn && hub({
@@ -388,8 +396,8 @@ function useV2Nav() {
   // → Menu). `hubs` continua completo: é o que a busca indexa e o que diz em
   // que hub a pessoa está, mesmo num hub escondido.
   const papeis = useMemo(() => ({
-    arenas: showMyArenas, professor: isCoach, admin: !!isPlatformAdmin, mercado: marketplaceOn, federacoes: federationsOn,
-  }), [showMyArenas, isCoach, isPlatformAdmin, marketplaceOn, federationsOn]);
+    arenas: showMyArenas, professor: isCoach, admin: !!isPlatformAdmin, mercado: marketplaceOn, federacoes: federationsOn, eventos: eventosOn,
+  }), [showMyArenas, isCoach, isPlatformAdmin, marketplaceOn, federationsOn, eventosOn]);
   const { itens: escolhidos } = useSidebarNav(papeis);
   const hubsVisiveis = useMemo(
     () => escolhidos.map((id) => hubs.find((h) => h.id === id)).filter(Boolean),

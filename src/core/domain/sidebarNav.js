@@ -27,6 +27,7 @@ export const SIDEBAR_ITEM = Object.freeze({
   PARCEIROS: 'parceiros',
   MERCADO: 'mercado',
   FEDERACOES: 'federacoes',
+  EVENTOS: 'eventos',
   MINHA_ARENA: 'minha-arena',
   PROFESSOR: 'professor',
   ADMIN: 'admin',
@@ -36,7 +37,7 @@ const I = SIDEBAR_ITEM;
 
 /**
  * `requer`: o papel de que o item depende (`arenas`, `professor`, `admin`) —
- * ou, no `mercado` e em `federacoes`, a flag da funcionalidade ligada.
+ * ou, no `mercado`, em `federacoes` e em `eventos`, a flag da funcionalidade ligada.
  * `fixo`: não sai da barra. Os rótulos são os do menu (o da arena é o nome dela).
  */
 export const SIDEBAR_ITEM_META = Object.freeze({
@@ -50,6 +51,7 @@ export const SIDEBAR_ITEM_META = Object.freeze({
   [I.PARCEIROS]: { label: tk('Parceiros'), description: tk('Os parceiros da plataforma.') },
   [I.MERCADO]: { label: tk('Mercado'), description: tk('Comprar e vender produtos de quem joga.'), requer: 'mercado' },
   [I.FEDERACOES]: { label: tk('Federações'), description: tk('As federações, a sua filiação e a Central da que você gere.'), requer: 'federacoes' },
+  [I.EVENTOS]: { label: tk('Eventos'), description: tk('Os eventos abertos, os que você vai e os que você organiza.'), requer: 'eventos' },
   [I.MINHA_ARENA]: { label: tk('Minha arena'), description: tk('A Central da arena que você gere, com as pendências.'), requer: 'arenas' },
   [I.PROFESSOR]: { label: tk('Painel do professor'), description: tk('Agenda, alunos, clínicas e horários.'), requer: 'professor' },
   [I.ADMIN]: { label: tk('Admin'), description: tk('O painel da plataforma.'), requer: 'admin', fixo: true },
@@ -68,9 +70,9 @@ export const SIDEBAR_PRESET_META = Object.freeze({
 
 /** Os itens de cada padrão, na ordem. Admin entra sozinho para quem é (fixo). */
 export const SIDEBAR_PRESET_ITEMS = Object.freeze({
-  [SIDEBAR_PRESET.ATLETA]: Object.freeze([I.INICIO, I.JOGAR, I.COMPETIR, I.ARENAS, I.COMUNIDADE, I.AULAS, I.FEDERACOES, I.MERCADO, I.PERFIL]),
-  [SIDEBAR_PRESET.ARENA]: Object.freeze([I.INICIO, I.MINHA_ARENA, I.ARENAS, I.JOGAR, I.COMPETIR, I.FEDERACOES, I.MERCADO, I.PERFIL]),
-  [SIDEBAR_PRESET.PROFESSOR]: Object.freeze([I.INICIO, I.PROFESSOR, I.AULAS, I.JOGAR, I.COMPETIR, I.FEDERACOES, I.MERCADO, I.PERFIL]),
+  [SIDEBAR_PRESET.ATLETA]: Object.freeze([I.INICIO, I.JOGAR, I.COMPETIR, I.ARENAS, I.COMUNIDADE, I.EVENTOS, I.AULAS, I.FEDERACOES, I.MERCADO, I.PERFIL]),
+  [SIDEBAR_PRESET.ARENA]: Object.freeze([I.INICIO, I.MINHA_ARENA, I.ARENAS, I.JOGAR, I.COMPETIR, I.EVENTOS, I.FEDERACOES, I.MERCADO, I.PERFIL]),
+  [SIDEBAR_PRESET.PROFESSOR]: Object.freeze([I.INICIO, I.PROFESSOR, I.AULAS, I.JOGAR, I.COMPETIR, I.EVENTOS, I.FEDERACOES, I.MERCADO, I.PERFIL]),
 });
 
 /**
@@ -82,7 +84,7 @@ export const SIDEBAR_PRESET_ITEMS = Object.freeze({
  * lista. Item de PAPEL (Minha arena, Painel do professor) nunca entra sozinho:
  * ele mora na Minha área e volta à barra pelo padrão do papel ou pela escolha.
  */
-export const SIDEBAR_ITEMS_ADDED_LATER = Object.freeze([I.FEDERACOES]);
+export const SIDEBAR_ITEMS_ADDED_LATER = Object.freeze([I.FEDERACOES, I.EVENTOS]);
 const POR_PAPEL = new Set(['arenas', 'professor', 'admin']);
 
 /** Os itens novos para quem salvou conhecendo `known` (ausente = a primeira versão). */
@@ -101,7 +103,7 @@ function comItensNovos(lista, known) {
   return saida;
 }
 
-/** @typedef {{ arenas?: boolean, professor?: boolean, admin?: boolean, mercado?: boolean, federacoes?: boolean }} Papeis */
+/** @typedef {{ arenas?: boolean, professor?: boolean, admin?: boolean, mercado?: boolean, federacoes?: boolean, eventos?: boolean }} Papeis */
 
 /** O item pode aparecer para esta pessoa? */
 export function sidebarItemAvailable(id, papeis = {}) {
