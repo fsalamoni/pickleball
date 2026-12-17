@@ -8,6 +8,7 @@
  * participa do evento, então a tela confere de novo — logo só da pasta de
  * patrocínio deste projeto, link só `https`, campos de uma lista fechada.
  */
+import { safeHttpUrl } from './externalUrl';
 
 /** A logo só pode ser uma imagem enviada à pasta `uploads/{uid}/patrocinio/` (paridade com o servidor). */
 export const SPONSOR_LOGO_RE = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[^/?#]+\/o\/uploads%2F[A-Za-z0-9_-]+%2Fpatrocinio%2F[^\s]+$/;
@@ -17,7 +18,8 @@ const PRESENTS = ['', 'event', 'modality', 'court'];
 export const SPONSOR_SIZES = Object.freeze(['xl', 'lg', 'md', 'sm']);
 const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 const img = (v) => (SPONSOR_LOGO_RE.test(String(v || '')) ? v : '');
-const https = (v) => (/^https:\/\/[^\s]+$/.test(String(v || '')) ? v : '');
+// Link: só https, e ainda conferido pelo `safeHttpUrl` (sem usuário/senha, sem controle).
+const https = (v) => (/^https:\/\/[^\s]+$/.test(String(v || '')) && safeHttpUrl(v, { maxLength: 300 }) ? v : '');
 // Descrição: parágrafos mantidos (no máximo uma linha em branco), sem marcação.
 const para = (v, max) => String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
 
