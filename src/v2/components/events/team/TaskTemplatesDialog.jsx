@@ -12,10 +12,12 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { TASK_TEMPLATES, TASK_TEMPLATE_LABELS, TEAM_LIMITS } from '@/modules/events/domain/eventTeam';
 import { useMyTaskTemplates } from '@/modules/events/hooks/useEventTeam';
 import { V2Button, V2ErrorState, V2Field, V2Input, V2Skeleton } from '@/v2/ui/primitives';
+import { useToolText } from '@/v2/components/events/toolKind';
 
 const erro = (e) => toast.error(e?.message || t('Não foi possível concluir. Tente de novo.'));
 
 export default function TaskTemplatesDialog({ d, acao, onClose }) {
+  const tt = useToolText();
   const id = useId();
   const meus = useMyTaskTemplates();
   const [nome, setNome] = useState('');
@@ -43,8 +45,8 @@ export default function TaskTemplatesDialog({ d, acao, onClose }) {
         <DialogTitle>{t('Modelos de tarefas')}</DialogTitle>
         <DialogDescription>
           {d.event_day
-            ? t('Aplicar acrescenta as tarefas ao quadro, com o prazo contado a partir da data do evento.')
-            : t('O evento ainda não tem data: as tarefas do modelo entram sem prazo.')}
+            ? tt('Aplicar acrescenta as tarefas ao quadro, com o prazo contado a partir da data do evento.')
+            : tt('O evento ainda não tem data: as tarefas do modelo entram sem prazo.')}
         </DialogDescription>
 
         <section className="space-y-2">
@@ -52,7 +54,7 @@ export default function TaskTemplatesDialog({ d, acao, onClose }) {
           <div className="flex flex-wrap gap-2">
             {TASK_TEMPLATES.map((m) => (
               <V2Button key={m} type="button" variant="secondary" disabled={acao.isPending} onClick={() => aplicar(m)}>
-                {t('Usar: {modelo}', { modelo: t(TASK_TEMPLATE_LABELS[m]) })}
+                {t('Usar: {modelo}', { modelo: tt(TASK_TEMPLATE_LABELS[m]) })}
               </V2Button>
             ))}
           </div>
@@ -63,7 +65,7 @@ export default function TaskTemplatesDialog({ d, acao, onClose }) {
           {meus.isLoading && <V2Skeleton className="h-16 rounded-2xl" />}
           {meus.isError && <V2ErrorState inline title={t('Não foi possível carregar os seus modelos')} onRetry={() => meus.refetch()} />}
           {meus.isSuccess && lista.length === 0 && (
-            <p className="text-sm text-gray-500">{t('Você ainda não guardou nenhum modelo. Monte o quadro de um evento e guarde-o aqui para usar nos próximos.')}</p>
+            <p className="text-sm text-gray-500">{tt('Você ainda não guardou nenhum modelo. Monte o quadro de um evento e guarde-o aqui para usar nos próximos.')}</p>
           )}
           {lista.length > 0 && (
             <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-100">

@@ -21,7 +21,7 @@ export const EVENT_NOTICE_SEGMENT_LABELS = Object.freeze({
 /**
  * Os lembretes automáticos que dá para desligar um a um (docs/65 §8.1).
  * Gravados em `event_ops.reminders_off`: nunca renomeie. O "responder" só
- * existe no evento de clube (o de pessoa não tem prazo de resposta).
+ * existe no evento de clube (o de pessoa e o torneio não têm prazo de resposta).
  */
 export const EVENT_REMINDER_KINDS = Object.freeze(['amanha', 'responder', 'pagar']);
 
@@ -32,7 +32,24 @@ export const EVENT_REMINDER_LABELS = Object.freeze({
 });
 
 /** Os tipos de lembrete que fazem sentido no evento. */
-export const reminderKindsFor = (kind) => EVENT_REMINDER_KINDS.filter((k) => kind !== 'person_event' || k !== 'responder');
+export const reminderKindsFor = (kind = 'club_event') => EVENT_REMINDER_KINDS.filter((k) => kind === 'club_event' || k !== 'responder');
+
+/**
+ * No torneio (docs/65 §10) quem recebe são os INSCRITOS: não há convite,
+ * "talvez" nem "não respondeu". Os ids são os mesmos (gravados no histórico).
+ */
+export const TOURNAMENT_NOTICE_SEGMENT_LABELS = Object.freeze({
+  all: tk('Todos os inscritos'),
+  going: tk('Inscritos fora da lista de espera'),
+  waitlist: tk('Lista de espera'),
+  unpaid: tk('Quem ainda não pagou'),
+});
+
+/** Os grupos de aviso que fazem sentido em cada tipo de alvo. */
+export function noticeSegmentsFor(kind = 'club_event', financeOn = false) {
+  const fora = kind === 'tournament' ? ['invited', 'maybe'] : kind === 'person_event' ? ['maybe', 'waitlist'] : [];
+  return EVENT_NOTICE_SEGMENTS.filter((s) => (s !== 'unpaid' || financeOn) && !fora.includes(s));
+}
 
 /**
  * A presença do dia: quem confirmou, quem chegou e quantos lugares isso soma

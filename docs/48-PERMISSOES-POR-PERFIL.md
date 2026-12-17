@@ -324,11 +324,20 @@ atribuição e não dá poder). "Convidado" = quem tem ficha no evento.
 | Ler o mural | ✔ (se vê o evento) | ✔ | ✔ | ✔ | **Cloud Function** (`eventWall`) |
 | Publicar no mural, escolher e pagar no financeiro | ✖ | ✔ só quem disse "Vou" | ✔ | ✔ | **Cloud Function** |
 | Abrir o convite por link e responder | ✔ (com o evento publicado; o link dá a passagem ao "só para convidados") | ✔ | — | — | **Cloud Function** (`eventInvite` → `pe_attend`) |
-| Criar o torneio do evento, voltar o torneio a básico | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`pe_tournament` com a flag / `pe_detach_tournament`; docs/65 §3) |
-| "Gerir como evento" um torneio que já existe | só quem criou o torneio, com a flag | — | — | ✔ | **Cloud Function** (`pe_attach_tournament`) |
+| Voltar o torneio a básico (o servidor ainda aceita criar o torneio do evento, sem tela desde docs/65 §10) | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`pe_detach_tournament` / `pe_tournament`; docs/65 §3 e §10) |
+| Ligar um torneio que já existe a um evento (sem tela desde docs/65 §10) | só quem criou o torneio, com a flag | — | — | ✔ | **Cloud Function** (`pe_attach_tournament`) |
 | Editar a programação do evento; ver as atividades "só da organização" | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`pe_schedule`; `pe_get` filtra; docs/65 §3.4) |
 | Pôr/tirar um dia de jogo no evento | ✖ | ✖ | ✔ (só dia que ela criou) | ✔ | **Cloud Function** (`pe_game_day_link`/`pe_game_day_unlink`; docs/65 §3.5) |
 | Gerir o torneio do evento (modalidades, inscrições, sorteio) | ✖ | ✖ | ✔ (entra em `tournament_admins` com `source: 'person_event'`) | ✔ | **Regra** de sempre do torneio (`tournament_admins`) |
+
+### 4.5b2 Ferramentas de organização do TORNEIO (flag `tournament_org_tools`) — detalhe em [`65`](./65-TORNEIO-PAINEL-E-EVENTO.md) §10
+
+| Ação | Inscrito | Equipe do torneio (aceitou o convite) | Quem administra o torneio (criador, `tournament_admins`) | Admin da plataforma | Onde é imposta |
+|---|---|---|---|---|---|
+| Ligar/desligar as ferramentas (`tournaments.org_tools`) | ✖ | ✖ | ✔ | ✔ | **Regra** de sempre de `tournaments` |
+| Ver e mover tarefas, ver a equipe | ✖ | ✔ (a tarefa dela; criar/mover todas só com a função "tarefas") | ✔ | ✔ | **Cloud Function** (`eventManage`, `team_*`/`task_*`, alvo `tournament`) |
+| Avisos aos inscritos, lembretes, parceiros e contratos, local e pedido de quadras | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`eventManage`, alvo `tournament`, com a flag) |
+| Receber o aviso | ✔ (pelo grupo escolhido: inscritos, lista de espera, quem não pagou, de uma modalidade) | — | — | — | **Cloud Function** (`notice` em `eventOps.js`) |
 
 ### 4.5c Gerir evento e administradores do evento (flag `event_admins`) — detalhe em [`59`](./59-EVENTOS.md) §8
 

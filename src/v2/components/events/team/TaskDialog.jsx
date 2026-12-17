@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, TEAM_LIMITS, newBoardId, normalizeTask, taskPowers } from '@/modules/events/domain/eventTeam';
 import { V2Button, V2Field, V2Input, V2Select, V2Textarea } from '@/v2/ui/primitives';
 import { parseBrlCents } from '@/modules/federations/domain/charges';
+import { useToolText } from '@/v2/components/events/toolKind';
 
 /** Centavos → texto do campo ("1234,50"). */
 const emReais = (c) => (Number.isInteger(c) ? (c / 100).toFixed(2).replace('.', ',') : '');
@@ -23,6 +24,7 @@ const O_QUE = { created: 'criou', edited: 'editou', moved: 'moveu para {coluna}'
 const TaskToAccounts = lazy(() => import('./TaskToAccounts'));
 
 export default function TaskDialog({ d, acao, alvo, tarefa, onClose }) {
+  const tt = useToolText();
   const id = useId();
   const poder = taskPowers(d);
   // Tarefa com valor vira previsão nas contas (docs/65 §8.7): quem lança nas contas do evento.
@@ -80,7 +82,7 @@ export default function TaskDialog({ d, acao, alvo, tarefa, onClose }) {
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto">
         <DialogTitle>{tarefa ? (editavel ? t('Editar tarefa') : tarefa.title) : t('Nova tarefa')}</DialogTitle>
-        <DialogDescription>{editavel ? t('Responsáveis são da equipe do evento; quem tem conta é avisado.') : t('Você vê a tarefa; quem é responsável marca os itens e muda a coluna.')}</DialogDescription>
+        <DialogDescription>{editavel ? tt('Responsáveis são da equipe do evento; quem tem conta é avisado.') : t('Você vê a tarefa; quem é responsável marca os itens e muda a coluna.')}</DialogDescription>
         <form className="space-y-4" onSubmit={salvar}>
           {editavel ? (
             <>
@@ -96,7 +98,7 @@ export default function TaskDialog({ d, acao, alvo, tarefa, onClose }) {
                 </V2Field>
                 <V2Field label={t('Prioridade')} htmlFor={`${id}-r`}>
                   <V2Select id={`${id}-r`} value={f.priority} onChange={muda('priority')}>
-                    {TASK_PRIORITIES.map((p) => <option key={p} value={p}>{t(TASK_PRIORITY_LABELS[p])}</option>)}
+                    {TASK_PRIORITIES.map((p) => <option key={p} value={p}>{tt(TASK_PRIORITY_LABELS[p])}</option>)}
                   </V2Select>
                 </V2Field>
                 <V2Field label={t('Coluna')} htmlFor={`${id}-c`}>
@@ -119,13 +121,13 @@ export default function TaskDialog({ d, acao, alvo, tarefa, onClose }) {
                 )}
               </fieldset>
               <div className={`grid gap-3 ${modalidades.length ? 'sm:grid-cols-2' : ''}`}>
-                <V2Field label={t('Valor previsto (opcional)')} htmlFor={`${id}-v`} hint={t('Só estimativa: o gasto de verdade entra nas contas do evento.')}>
+                <V2Field label={t('Valor previsto (opcional)')} htmlFor={`${id}-v`} hint={tt('Só estimativa: o gasto de verdade entra nas contas do evento.')}>
                   <V2Input id={`${id}-v`} inputMode="decimal" value={f.amount} onChange={muda('amount')} placeholder={t('Ex.: 150,00')} />
                 </V2Field>
                 {modalidades.length > 0 && (
                   <V2Field label={t('Modalidade (opcional)')} htmlFor={`${id}-m`}>
                     <V2Select id={`${id}-m`} value={f.modality_id} onChange={muda('modality_id')}>
-                      {!poder.minhas && <option value="">{t('Do evento todo')}</option>}
+                      {!poder.minhas && <option value="">{tt('Do evento todo')}</option>}
                       {modalidades.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </V2Select>
                   </V2Field>

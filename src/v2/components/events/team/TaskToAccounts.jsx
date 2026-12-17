@@ -11,8 +11,10 @@ import { EntryForm } from '@/v2/components/federations/manage/accounts/FedLedger
 import { eventAccountsEntity } from '@/v2/components/federations/manage/accounts/accountsScope';
 import { dateBR } from '@/modules/federations/domain/accounts';
 import { t } from '@/core/i18n';
+import { useToolText } from '@/v2/components/events/toolKind';
 
 export default function TaskToAccounts({ alvo, tarefa, onClose }) {
+  const tt = useToolText();
   const hoje = dateBR(Date.now());
   const preset = {
     planned: true,
@@ -24,7 +26,7 @@ export default function TaskToAccounts({ alvo, tarefa, onClose }) {
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent className="max-h-[90dvh] max-w-xl overflow-y-auto">
         <DialogTitle>{t('Lançar nas contas')}</DialogTitle>
-        <DialogDescription>{t('Vira uma previsão nas contas do evento. Quando for pago, toque em "Aconteceu" lá.')}</DialogDescription>
+        <DialogDescription>{tt('Vira uma previsão nas contas do evento. Quando for pago, toque em "Aconteceu" lá.')}</DialogDescription>
         <EntryForm federation={eventAccountsEntity(alvo, '')} hoje={hoje} preset={preset} onFechar={onClose} />
       </DialogContent>
     </Dialog>

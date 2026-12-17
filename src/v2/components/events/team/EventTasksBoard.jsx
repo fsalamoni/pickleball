@@ -17,6 +17,7 @@ import {
   TASK_PRIORITY_LABELS, TASK_TEMPLATES, TASK_TEMPLATE_LABELS, filterTasks, isTaskOverdue, sortTasks, taskCostSummary, taskPowers,
 } from '@/modules/events/domain/eventTeam';
 import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2FilterChip, V2Select, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
+import { useToolText } from '@/v2/components/events/toolKind';
 
 const TaskDialog = lazy(() => import('./TaskDialog'));
 const BoardSettingsDialog = lazy(() => import('./BoardSettingsDialog'));
@@ -30,6 +31,7 @@ const hojeISO = () => {
 const FILTROS = [['all', 'Todas'], ['mine', 'Minhas'], ['late', 'Atrasadas'], ['unassigned', 'Sem responsável']];
 
 export default function EventTasksBoard({ alvo, legacy = null }) {
+  const tt = useToolText();
   const id = useId();
   const { user } = useAuth();
   const q = useEventTeam(alvo);
@@ -175,14 +177,14 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
 
       {d.tasks.length === 0 ? (
         <V2Surface className="space-y-4">
-          <V2EmptyState icon={ClipboardList} title={t('Nenhuma tarefa ainda')} description={d.org ? t('Comece do zero ou com um modelo pronto: os prazos são contados a partir da data do evento.') : t('Quem organiza ainda não criou tarefas.')} />
+          <V2EmptyState icon={ClipboardList} title={t('Nenhuma tarefa ainda')} description={d.org ? tt('Comece do zero ou com um modelo pronto: os prazos são contados a partir da data do evento.') : t('Quem organiza ainda não criou tarefas.')} />
           {d.org && (
             <div className="flex flex-wrap justify-center gap-2">
-              {TASK_TEMPLATES.map((m) => <V2Button key={m} type="button" variant="secondary" disabled={acao.isPending} onClick={() => aplicarModelo(m)}>{t('Usar: {modelo}', { modelo: t(TASK_TEMPLATE_LABELS[m]) })}</V2Button>)}
+              {TASK_TEMPLATES.map((m) => <V2Button key={m} type="button" variant="secondary" disabled={acao.isPending} onClick={() => aplicarModelo(m)}>{t('Usar: {modelo}', { modelo: tt(TASK_TEMPLATE_LABELS[m]) })}</V2Button>)}
               <V2Button type="button" variant="ghost" onClick={() => setModelos(true)}><LayoutTemplate className="h-4 w-4" aria-hidden="true" /> {t('Meus modelos')}</V2Button>
             </div>
           )}
-          {d.org && !d.event_day && <p className="text-center text-xs text-gray-500">{t('O evento ainda não tem data: as tarefas do modelo entram sem prazo.')}</p>}
+          {d.org && !d.event_day && <p className="text-center text-xs text-gray-500">{tt('O evento ainda não tem data: as tarefas do modelo entram sem prazo.')}</p>}
         </V2Surface>
       ) : modo === 'board' ? (
         <div className="grid auto-cols-[minmax(16rem,1fr)] grid-flow-col gap-3 overflow-x-auto pb-2">
@@ -216,7 +218,7 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
         <details className="text-sm text-gray-600">
           <summary className="cursor-pointer font-semibold">{t('Acrescentar tarefas de um modelo')}</summary>
           <div className="mt-2 flex flex-wrap gap-2">
-            {TASK_TEMPLATES.map((m) => <V2Button key={m} type="button" size="sm" variant="ghost" disabled={acao.isPending} onClick={() => aplicarModelo(m)}>{t(TASK_TEMPLATE_LABELS[m])}</V2Button>)}
+            {TASK_TEMPLATES.map((m) => <V2Button key={m} type="button" size="sm" variant="ghost" disabled={acao.isPending} onClick={() => aplicarModelo(m)}>{tt(TASK_TEMPLATE_LABELS[m])}</V2Button>)}
           </div>
         </details>
       )}
@@ -224,7 +226,7 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
       {d.legacy_tasks && legacy && (
         <details className="rounded-3xl border border-gray-100 p-4">
           <summary className="cursor-pointer text-sm font-semibold text-ink">{t('Tarefas simples (de antes)')}</summary>
-          <p className="mt-1 text-xs text-gray-500">{t('A lista que o evento já tinha segue aqui, como estava. As novas entram no quadro acima.')}</p>
+          <p className="mt-1 text-xs text-gray-500">{tt('A lista que o evento já tinha segue aqui, como estava. As novas entram no quadro acima.')}</p>
           <div className="mt-3">{legacy}</div>
         </details>
       )}

@@ -4,7 +4,7 @@
  * O que estes testes protegem:
  *  1. ⭐ consulta que falhou é erro com "Tentar de novo", nunca "Nenhum torneio"
  *     (que ofereceria criar um segundo torneio);
- *  2. sem torneio: "Criar o torneio do evento" chama `pe_tournament` com create;
+ *  2. sem torneio: o evento NÃO cria torneio (docs/65 §10) — leva a `/torneios/criar`;
  *  3. com torneio: o console do torneio e "Voltar a torneio básico" pede
  *     confirmação antes de chamar `pe_detach_tournament`;
  *  4. as pessoas do evento entram na inscrição, quem vai primeiro, sem quem não vai.
@@ -62,12 +62,13 @@ describe('PersonEventCompetitions', () => {
     expect(botao('Criar o torneio do evento')).toHaveLength(0);
   });
 
-  it('sem torneio, cria pelo servidor', async () => {
+  it('sem torneio, não cria pelo evento: leva a criar o torneio (o torneio é o evento)', async () => {
     estado.q = { isLoading: false, isError: false, data: { tournament_id: null } };
     await render();
     expect(texto()).toContain('Nenhum torneio neste evento');
-    await act(async () => { botao('Criar o torneio do evento')[0].click(); });
-    expect(estado.mutate).toHaveBeenCalledWith({ action: 'pe_tournament', id: 'e1', create: true }, expect.any(Object));
+    expect(botao('Criar o torneio do evento')).toHaveLength(0);
+    expect(container.querySelector('a[href="/torneios/criar"]')).toBeTruthy();
+    expect(estado.mutate).not.toHaveBeenCalled();
   });
 
   it('com torneio, mostra o console e confirma antes de voltar a básico', async () => {

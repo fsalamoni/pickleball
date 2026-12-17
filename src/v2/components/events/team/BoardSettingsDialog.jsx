@@ -10,8 +10,10 @@ import { t } from '@/core/i18n';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { TEAM_LIMITS, newBoardId, normalizeBoard } from '@/modules/events/domain/eventTeam';
 import { V2Button, V2Input, V2Select } from '@/v2/ui/primitives';
+import { useToolText } from '@/v2/components/events/toolKind';
 
 export default function BoardSettingsDialog({ board, acao, onClose }) {
+  const tt = useToolText();
   const [mode, setMode] = useState(board.mode);
   const [cols, setCols] = useState(board.columns.map((c) => ({ ...c, name: t(c.name) })));
   const [feito, setFeito] = useState(board.done_col);
@@ -30,7 +32,7 @@ export default function BoardSettingsDialog({ board, acao, onClose }) {
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
         <DialogTitle>{t('Configurar o quadro')}</DialogTitle>
-        <DialogDescription>{t('O jeito padrão do evento. Cada pessoa ainda pode escolher ver em quadro ou lista.')}</DialogDescription>
+        <DialogDescription>{tt('O jeito padrão do evento. Cada pessoa ainda pode escolher ver em quadro ou lista.')}</DialogDescription>
         <div className="space-y-4">
           <label className="flex items-center justify-between gap-3 text-sm font-semibold text-ink">
             {t('Mostrar como')}

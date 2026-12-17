@@ -4,13 +4,15 @@
  * e as pessoas do evento como fonte da inscrição. Um torneio de evento não
  * tem gestão própria: `/torneios/:id/gerenciar` traz para cá.
  *
- * Criar, ligar e desfazer o elo é do servidor (`pe_tournament`,
- * `pe_detach_tournament`); "Voltar a torneio básico" não apaga nada.
+ * Desde docs/65 §10 o torneio É o evento: aqui não se cria nem se liga torneio
+ * novo (as ferramentas de organização moram no próprio torneio). O que já
+ * estava ligado segue gerido aqui, e desfazer o elo (`pe_detach_tournament`,
+ * "Voltar a torneio básico") não apaga nada.
  */
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ExternalLink, Plus, Trophy, Undo2 } from 'lucide-react';
+import { ExternalLink, Trophy, Undo2 } from 'lucide-react';
 import { t } from '@/core/i18n';
 import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
 import { usePersonEventPeople, usePersonEventTournament, usePersonEventTournamentAction } from '@/modules/events/hooks/usePersonEvents';
@@ -32,7 +34,6 @@ export function personEventPool(people, athletes) {
 
 export default function PersonEventCompetitions({ ev }) {
   const q = usePersonEventTournament(ev.id);
-  const acao = usePersonEventTournamentAction();
   const tid = q.data?.tournament_id || null;
 
   if (q.isLoading) return <V2Skeleton className="h-40 rounded-4xl" />;
@@ -44,23 +45,18 @@ export default function PersonEventCompetitions({ ev }) {
     );
   }
   if (!tid) {
-    const criar = () => acao.mutate({ action: 'pe_tournament', id: ev.id, create: true }, {
-      onSuccess: () => toast.success(t('Torneio criado como rascunho. Monte as modalidades e publique quando estiver pronto.')),
-      onError: (e) => toast.error(e?.message || t('Não foi possível criar o torneio.')),
-    });
     return (
       <V2Surface data-dica="evento-competicoes">
         <V2EmptyState
           icon={Trophy}
           title={t('Nenhum torneio neste evento')}
-          description={t('Crie o torneio do evento: modalidades de simples, duplas ou equipes, inscrições, sorteio, chaves, resultados e ranking — gerido aqui, junto com o resto do evento.')}
+          description={t('O torneio é o próprio evento: crie-o direto, com as ferramentas de organização (equipe, tarefas, avisos aos inscritos, patrocínio e local). A sacola cobra as inscrições.')}
           action={(
-            <V2Button type="button" onClick={criar} disabled={acao.isPending || ev.status === 'cancelled'}>
-              <Plus className="h-4 w-4" aria-hidden="true" /> {acao.isPending ? t('Criando…') : t('Criar o torneio do evento')}
+            <V2Button asChild variant="secondary">
+              <Link to="/torneios/criar"><Trophy className="h-4 w-4" aria-hidden="true" /> {t('Criar um torneio')}</Link>
             </V2Button>
           )}
         />
-        <p className="mt-4 text-center text-xs text-gray-500">{t('Já tem um torneio? Na gestão dele, aba Geral, use "Gerir como evento".')}</p>
       </V2Surface>
     );
   }

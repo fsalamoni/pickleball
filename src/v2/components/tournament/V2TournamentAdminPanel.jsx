@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ClipboardCheck, FolderCog, LayoutDashboard, ListOrdered, ListTree, Settings2, Swords, Users, Wallet } from 'lucide-react';
+import { ClipboardCheck, FolderCog, Handshake, LayoutDashboard, ListChecks, ListOrdered, ListTree, MapPin, Megaphone, Settings2, Swords, Users, UsersRound, Wallet } from 'lucide-react';
 import { CompetitionAdminHub } from '@/v2/components/competition/CompetitionHero';
 import V2TournamentOpsTab from '@/v2/components/tournament/V2TournamentOpsTab';
 import V2TournamentModalitiesTab from '@/v2/components/tournament/V2TournamentModalitiesTab';
@@ -16,11 +16,21 @@ import { t, tk } from '@/core/i18n';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { V2Skeleton } from '@/v2/ui/primitives';
+import { ToolKindContext } from '@/v2/components/events/toolKind';
 
 // Financeiro do torneio (docs/64): o mesmo do evento, só baixa ao abrir a aba.
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
 // A aba Listas (flag `tournament_lists`, docs/26 §22.4) só baixa quando abre.
 const V2TournamentListsTab = lazy(() => import('@/v2/components/tournament/V2TournamentListsTab'));
+
+// Ferramentas de organização do torneio (flag `tournament_org_tools`, docs/65
+// §10): as mesmas do evento, com o alvo "torneio"; cada uma só baixa ao abrir.
+const EventTeamPanel = lazy(() => import('@/v2/components/events/team/EventTeamPanel'));
+const EventTasksBoard = lazy(() => import('@/v2/components/events/team/EventTasksBoard'));
+const EventNoticesPanel = lazy(() => import('@/v2/components/events/ops/EventNoticesPanel'));
+const EventPartnersPanel = lazy(() => import('@/v2/components/events/partners/EventPartnersPanel'));
+const EventVenuePanel = lazy(() => import('@/v2/components/events/venue/EventVenuePanel'));
+const EventToolSummary = lazy(() => import('@/v2/components/events/panel/EventPanel').then((m) => ({ default: m.EventToolSummary })));
 
 // Padrões de formato (docs/26 §21): só baixa quando a aba abre.
 const TournamentFormatPatternsTab = lazy(() => import('@/v2/components/tournament/formatPatterns/TournamentFormatPatternsTab'));
@@ -30,8 +40,7 @@ const TournamentFormatPatternsTab = lazy(() => import('@/v2/components/tournamen
  * (todas as modalidades e fases decididas). Roda apenas para o admin, atrás da
  * flag do ciclo de vida. É idempotente: dispara uma única vez ao concluir.
  */
-function useAutoCloseTournament(tournament) {
-  const lifecycleOn = true;
+function useAutoCloseTournament(tournament, lifecycleOn = true) {
   const { data: modalities = [] } = useModalities(tournament.id);
   const { data: matches = [] } = useMatchesByTournament(tournament.id);
   const autoClose = useMaybeAutoCloseTournament();
@@ -66,15 +75,30 @@ const ADMIN_TABS = [
 ];
 // A aba Financeiro (sacola, docs/64) entra com a flag `tournament_bag`.
 const TAB_FINANCEIRO = { value: 'financeiro', label: tk('Financeiro'), icon: Wallet, dica: 'torneio-aba-financeiro' };
+// As ferramentas de organização (docs/65 §10): só no torneio "com ferramentas
+// de organização" (`tournaments.org_tools`) e com a flag `tournament_org_tools`.
+const ORG_TABS = [
+  { value: 'equipe', label: tk('Equipe'), icon: UsersRound, dica: 'torneio-aba-equipe' },
+  { value: 'tarefas', label: tk('Tarefas'), icon: ListChecks, dica: 'torneio-aba-tarefas' },
+  { value: 'avisos', label: tk('Avisos aos inscritos'), icon: Megaphone, dica: 'torneio-aba-avisos' },
+  { value: 'parceiros', label: tk('Patrocínio e fornecedores'), icon: Handshake, dica: 'torneio-aba-parceiros' },
+  { value: 'local', label: tk('Local'), icon: MapPin, dica: 'torneio-aba-local' },
+];
+const ORG_IDS = ORG_TABS.map((a) => a.value);
+// Quem é só da EQUIPE (não administra o torneio) vê as tarefas e a equipe.
+const STAFF_IDS = ['tarefas', 'equipe'];
 const PATTERNS_TAB = ADMIN_TABS.find((a) => a.value === 'padroes');
-const TAB_IDS = ['resumo', ...ADMIN_TABS.map((a) => a.value), TAB_FINANCEIRO.value];
+const TAB_IDS = ['resumo', ...ADMIN_TABS.map((a) => a.value), TAB_FINANCEIRO.value, ...ORG_IDS];
+
+/** O torneio usa as ferramentas de organização? (a flag e a escolha do torneio) */
+export const orgToolsOn = (flag, tournament) => Boolean(flag && tournament?.org_tools === true && tournament?.origin !== 'club_event');
 
 /**
  * `embedded`: dentro da gestão de um EVENTO de clube (docs/59 §12) — o mesmo
  * painel, com o texto do evento. `novaModalidade`: um número que muda a cada
  * "Novo jogo → Modalidade de torneio"; abre a aba e o formulário de criar.
  */
-export default function V2TournamentAdminPanel({ tournament, initialTab = 'resumo', embedded = false, novaModalidade = 0 }) {
+export default function V2TournamentAdminPanel({ tournament, initialTab = 'resumo', embedded = false, novaModalidade = 0, staffOnly = false }) {
   // Fora do evento a aba mora no endereço (`?secao=`, como na gestão da liga):
   // recarregar ou mandar o link não volta para a primeira aba. Dentro do
   // evento o `?aba=` já é da página do evento, então ela fica só na memória.
@@ -83,10 +107,12 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   const padroesOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_FORMAT_PATTERNS);
   const daUrl = params.get('secao');
   const listasOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_LISTS);
-  const flagLigada = (aba) => (aba === 'listas' ? listasOn : aba === PATTERNS_TAB.value ? padroesOn : true);
-  const pedida = embedded ? abaLocal : (TAB_IDS.includes(daUrl) ? daUrl : initialTab);
+  const orgOn = orgToolsOn(useFeatureFlag(FEATURE_FLAG.TOURNAMENT_ORG_TOOLS), tournament) && !embedded;
+  const flagLigada = (aba) => (staffOnly ? STAFF_IDS.includes(aba)
+    : aba === 'listas' ? listasOn : aba === PATTERNS_TAB.value ? padroesOn : ORG_IDS.includes(aba) ? orgOn : true);
+  const pedida = embedded ? abaLocal : (TAB_IDS.includes(daUrl) ? daUrl : (staffOnly ? 'tarefas' : initialTab));
   // Link para uma aba com a flag desligada cai na primeira aba.
-  const activeTab = flagLigada(pedida) ? pedida : 'geral';
+  const activeTab = flagLigada(pedida) ? pedida : (staffOnly ? 'tarefas' : 'geral');
   const setActiveTab = (id) => {
     if (embedded) setAbaLocal(id);
     else setParams((p) => { p.set('secao', id); return p; }, { replace: true });
@@ -96,17 +122,22 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [novaModalidade]);
   const opsOn = true;
-  useAutoCloseTournament(tournament);
+  useAutoCloseTournament(tournament, !staffOnly);
+  const { data: modalidades = [] } = useModalities(tournament.id);
+  const alvo = { kind: 'tournament', id: tournament.id };
   // O dinheiro do torneio é a sacola dele (valor por modalidade ou por número
   // de inscrições, docs/64) em qualquer lugar onde a gestão abre. Só o torneio
   // de um evento de CLUBE (aba Jogos, docs/59 §12) cobra pelo financeiro do
   // evento: lá a organização inscreve quem já pagou a participação.
   const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && tournament?.origin !== 'club_event';
 
-  const abas = [...ADMIN_TABS.filter((a) => !a.flag || flagLigada(a.value)), ...(bagOn ? [TAB_FINANCEIRO] : [])].map((a) => ({ ...a, label: t(a.label) }));
-  const tabs = opsOn
+  const abas = staffOnly
+    ? ORG_TABS.filter((a) => STAFF_IDS.includes(a.value)).map((a) => ({ ...a, label: t(a.label) }))
+    : [...ADMIN_TABS.filter((a) => !a.flag || flagLigada(a.value)), ...(bagOn ? [TAB_FINANCEIRO] : []), ...(orgOn ? ORG_TABS : [])].map((a) => ({ ...a, label: t(a.label) }));
+  const tabs = opsOn && !staffOnly
     ? [{ value: 'resumo', label: t('Painel'), icon: LayoutDashboard, dica: 'torneio-aba-painel' }, ...abas]
     : abas;
+  const carregando = <V2Skeleton className="h-48 w-full rounded-3xl" />;
 
   return (
     <div className="space-y-6">
@@ -114,6 +145,11 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
         <CompetitionAdminHub
           title={t('Torneio do evento')}
           description={t('Modalidades, inscrições dos participantes, sorteio, chaves e resultados. Só a organização mexe aqui; quem participa acompanha na página do evento.')}
+        />
+      ) : staffOnly ? (
+        <CompetitionAdminHub
+          title={t('Você está na equipe do torneio.')}
+          description={t('Aqui ficam as tarefas e a equipe. O resto da gestão é de quem organiza.')}
         />
       ) : (
         <CompetitionAdminHub
@@ -133,7 +169,13 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
       />
 
       <div className="mt-6">
-        {activeTab === 'resumo' && opsOn && <V2TournamentOpsTab tournament={tournament} onNavigate={setActiveTab} embedded={embedded} />}
+        {activeTab === 'resumo' && opsOn && !staffOnly && <V2TournamentOpsTab tournament={tournament} onNavigate={setActiveTab} embedded={embedded} />}
+        {activeTab === 'resumo' && orgOn && !staffOnly && (
+          <section className="mt-6 space-y-3" aria-labelledby="torneio-org-resumo">
+            <h2 id="torneio-org-resumo" className="text-lg font-black text-ink">{t('Organização do torneio')}</h2>
+            <Suspense fallback={carregando}><EventToolSummary alvo={alvo} onGo={setActiveTab} /></Suspense>
+          </section>
+        )}
         {activeTab === 'geral' && <TournamentAdminTab tournament={tournament} />}
         {activeTab === 'listas' && listasOn && (
           <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}><V2TournamentListsTab tournament={tournament} /></Suspense>
@@ -147,8 +189,21 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
         {activeTab === 'resultados' && <V2TournamentMatches tournament={tournament} isAdmin />}
         {activeTab === 'financeiro' && bagOn && (
           <Suspense fallback={<V2Skeleton className="h-64 w-full rounded-3xl" />}>
-            <EventFinancePanel alvo={{ kind: 'tournament', id: tournament.id }} title={tournament.name} view="staff" />
+            <EventFinancePanel alvo={alvo} title={tournament.name} view="staff" />
           </Suspense>
+        )}
+        {ORG_IDS.includes(activeTab) && flagLigada(activeTab) && (
+          <ToolKindContext.Provider value="tournament">
+            <Suspense fallback={carregando}>
+              {activeTab === 'equipe' && <EventTeamPanel alvo={alvo} />}
+              {activeTab === 'tarefas' && <EventTasksBoard alvo={alvo} />}
+              {activeTab === 'avisos' && (
+                <EventNoticesPanel event={{ id: tournament.id }} kind="tournament" financeOn={bagOn} modalities={modalidades.map((m) => ({ id: m.id, name: m.name }))} />
+              )}
+              {activeTab === 'parceiros' && <EventPartnersPanel alvo={alvo} title={tournament.name} financeOn={bagOn} onGo={setActiveTab} />}
+              {activeTab === 'local' && <EventVenuePanel alvo={alvo} partnersOn={orgOn} onGo={setActiveTab} />}
+            </Suspense>
+          </ToolKindContext.Provider>
         )}
       </div>
     </div>
