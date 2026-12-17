@@ -43,6 +43,7 @@ import {
   confirmRegistrationPayment,
   promoteFromWaitlist,
   cancelRegistration,
+  transferRegistration,
   declareRegistrationPayment,
   respondPartnerInvite,
   checkInRegistration,
@@ -541,6 +542,22 @@ export function useCancelRegistration(modalityId) {
     mutationFn: (id) => cancelRegistration(id, user),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['registrations', modalityId] });
+      qc.invalidateQueries({ queryKey: ['registrations-tournament'] });
+    },
+  });
+}
+
+/**
+ * A organização transfere a inscrição para outra modalidade (docs/26 §23).
+ * `mutate({ id, toModalityId, bagOn })`; as duas listas e as do torneio recarregam.
+ */
+export function useTransferRegistration() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, toModalityId, bagOn }) => transferRegistration(id, toModalityId, { bagOn }, user),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['registrations'] });
       qc.invalidateQueries({ queryKey: ['registrations-tournament'] });
     },
   });

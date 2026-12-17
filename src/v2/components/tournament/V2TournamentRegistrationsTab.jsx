@@ -15,7 +15,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { AvatarGroup } from '@/components/ui/user-avatar';
-import { Plus, Check, X, Trash2, ArrowUp, Pencil, UserCheck, Undo2, Download } from 'lucide-react';
+import { Plus, Check, X, Trash2, ArrowUp, Pencil, UserCheck, Undo2, Download, ArrowRightLeft } from 'lucide-react';
 import {
   useModalities,
   useRegistrationsByTournament,
@@ -34,6 +34,10 @@ import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { bagOf } from '@/modules/tournament/domain/bag';
 import { playerLevelOptions } from '@/modules/tournament/domain/modalityLevel';
+import { registrationLevelGaps } from '@/modules/tournament/domain/eligibility';
+
+// Transferir para outra modalidade (docs/26 §23): só baixa ao abrir.
+const TransferRegistrationDialog = React.lazy(() => import('@/v2/components/tournament/TransferRegistrationDialog'));
 import {
   REGISTRATION_STATUS,
   REGISTRATION_STATUS_LABELS,
@@ -139,6 +143,8 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin }) {
             key={modality.id}
             modality={modality}
             registrations={registrations.filter((r) => r.modality_id === modality.id)}
+            allModalities={modalities}
+            allRegistrations={registrations}
             tournament={tournament}
             isAdmin={isAdmin}
             currentUserId={user?.uid}
@@ -158,7 +164,8 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin }) {
   );
 }
 
-function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdmin, currentUserId, onJoin, contacts }) {
+function ModalityRegistrationsBlock({ tournament, modality, registrations, allModalities = [], allRegistrations = [], isAdmin, currentUserId, onJoin, contacts }) {
+  const [transferTarget, setTransferTarget] = useState(null);
   const { data: allAthletes = [], isSuccess: atletasCarregados, isError: atletasFalharam } = useAthletes();
   const duprByUid = React.useMemo(() => {
     const m = new Map();
@@ -302,6 +309,18 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdm
                               <div className="text-xs text-gray-500">{t('DUPR:')} {duprs.join(' / ')}</div>
                             ) : null;
                           })()}
+                          {/* Nível registrado × categoria (tabela de padronização,
+                              docs/13 §9): abaixo é exceção da organização. */}
+                          {isAdmin && registrationLevelGaps(modality, r).map((g) => {
+                            const nome = g.name || t('Jogador {lado}', { lado: g.slot.toUpperCase() });
+                            return (
+                              <div key={g.slot} className={`mt-0.5 text-2xs font-medium ${g.side === 'down' ? 'text-amber-700' : 'text-gray-500'}`}>
+                                {g.side === 'down'
+                                  ? t('Exceção à regra: {nome} joga abaixo do nível registrado ({nivel}).', { nome, nivel: g.player })
+                                  : t('{nome} joga acima do nível registrado ({nivel}) — é permitido.', { nome, nivel: g.player })}
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     </td>
@@ -328,6 +347,11 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdm
                         <V2Button size="icon" variant="ghost" title={r.kind === 'team' ? t('Editar nome e elenco da equipe') : t('Editar dados do(s) jogador(es)')} aria-label={t('Editar inscrição')} onClick={() => setEditTarget(r)}>
                           <Pencil className="w-4 h-4 text-gray-500" />
                         </V2Button>
+                        {allModalities.length > 1 && r.status !== REGISTRATION_STATUS.CANCELLED && r.status !== REGISTRATION_STATUS.WITHDRAWN && (
+                          <V2Button size="icon" variant="ghost" title={t('Transferir para outra modalidade')} aria-label={t('Transferir para outra modalidade')} onClick={() => setTransferTarget(r)}>
+                            <ArrowRightLeft className="w-4 h-4 text-gray-500" />
+                          </V2Button>
+                        )}
                         {r.status === REGISTRATION_STATUS.PENDING_PAYMENT && (
                           <V2Button size="icon" variant="ghost" title={t('Confirmar pagamento')} onClick={() => confirmMutation.mutate(r.id)}>
                             <Check className="w-4 h-4 text-green-600" />
@@ -411,6 +435,20 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdm
           contact={contacts?.get?.(editTarget.id) || null}
           onClose={() => setEditTarget(null)}
         />
+      )}
+
+      {transferTarget && (
+        <React.Suspense fallback={null}>
+          <TransferRegistrationDialog
+            registration={transferTarget}
+            modality={modality}
+            modalities={allModalities}
+            registrations={allRegistrations}
+            tournament={tournament}
+            bagOn={Boolean(sacola)}
+            onClose={() => setTransferTarget(null)}
+          />
+        </React.Suspense>
       )}
 
       {ownPendingPayment && payOpen && (

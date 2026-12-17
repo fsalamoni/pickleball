@@ -62,6 +62,7 @@ import { declaredLevelIn, sportField, sportOf } from '@/core/domain/sports';
 
 import { bagOf, modalityKind } from '@/modules/tournament/domain/bag';
 import { isModalityClosed } from '@/modules/tournament/domain/modalityMinimum';
+import { checkTransfer, registrationUids } from '../domain/registrationTransfer.js';
 
 const COL = 'tournament_registrations';
 const SAFE_BATCH_WRITE_SIZE = 450; // abaixo do limite de 500 operações por batch do Firestore
@@ -891,6 +892,75 @@ export async function promoteFromWaitlist(id, actor) {
 
 export async function cancelRegistration(id, actor) {
   await updateRegistration(id, { status: REGISTRATION_STATUS.CANCELLED }, actor);
+}
+
+/**
+ * TRANSFERE a inscrição (atleta, dupla ou equipe) para outra modalidade do
+ * mesmo torneio (docs/26 §23) — só quem organiza. Relê do banco a inscrição,
+ * as duas modalidades, as inscrições do destino, os jogos do torneio e os
+ * grupos da origem e refaz a conta da tela (`checkTransfer`): o que a impede
+ * vira erro, nunca é gravado pela metade. Grava a modalidade nova, zera o
+ * cabeça de chave e, com o destino lotado, põe na lista de espera. Avisa os
+ * jogadores com conta. Com a sacola, o servidor recalcula o valor sozinho
+ * (`tournamentBagSync` olha `modality_id`).
+ *
+ * @returns {Promise<{ status: string, warnings: string[] }>}
+ */
+export async function transferRegistration(id, toModalityId, { bagOn = false } = {}, actor) {
+  const reg = await getRegistration(id);
+  if (!reg) throw new Error(t('Inscrição não encontrada.'));
+  if (!(await isTournamentAdmin(reg.tournament_id, actor?.uid)) && !(await checkIsPlatformAdmin(actor?.uid))) {
+    throw new Error(t('Só a organização do torneio transfere inscrições.'));
+  }
+  const [from, to] = await Promise.all([getModality(reg.modality_id), getModality(toModalityId)]);
+  const [destino, jogos, grupos] = await Promise.all([
+    listRegistrations(toModalityId),
+    getDocs(query(collection(db, 'tournament_matches'), where('tournament_id', '==', reg.tournament_id))),
+    from ? getDocs(query(collection(db, 'tournament_groups'), where('modality_id', '==', from.id))) : null,
+  ]);
+  const { blocked, warnings, status } = checkTransfer(reg, from, to, {
+    registrations: destino,
+    matches: jogos.docs.map((d) => d.data()),
+    groups: (grupos?.docs || []).map((d) => {
+      const g = d.data();
+      const participantes = Array.isArray(g.participants) && g.participants.length
+        ? g.participants
+        : (g.entrants || []).flatMap((e) => e.members || [e.id]);
+      return { modality_id: g.modality_id, participants: participantes };
+    }),
+    bagOn,
+  });
+  if (blocked.length > 0) throw new Error(blocked[0]);
+
+  await updateDoc(doc(db, COL, id), {
+    modality_id: to.id,
+    seed: null,
+    status,
+    updated_at: serverTimestamp(),
+  });
+  await createAuditLog({
+    action: 'registration_transferred',
+    actor,
+    details: { tournament_id: reg.tournament_id, registration_id: id, from_modality_id: from.id, to_modality_id: to.id, status },
+  });
+  const avisar = registrationUids(reg).filter((uid) => uid !== actor?.uid);
+  if (avisar.length > 0) {
+    try {
+      const torneio = await getTournament(reg.tournament_id);
+      await notifyUsers(avisar, {
+        title: tx('Inscrição transferida'),
+        message: status === REGISTRATION_STATUS.WAITLIST && reg.status !== REGISTRATION_STATUS.WAITLIST
+          ? tx('A organização de "{torneio}" transferiu sua inscrição de {de} para {para}, na lista de espera.', { torneio: torneio?.name || '', de: from.name || '', para: to.name || '' })
+          : tx('A organização de "{torneio}" transferiu sua inscrição de {de} para {para}.', { torneio: torneio?.name || '', de: from.name || '', para: to.name || '' }),
+        link: `/torneios/${reg.tournament_id}`,
+        actor,
+      });
+    } catch (err) {
+      // A transferência vale mesmo se o aviso falhar.
+      logger.error('Falha ao avisar da transferência de inscrição:', err);
+    }
+  }
+  return { status, warnings };
 }
 
 /**
