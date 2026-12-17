@@ -1,0 +1,127 @@
+/**
+ * A ORGANIZAÇÃO no evento de pessoa (docs/65 §4.3): administradores que o dono
+ * escolhe, e a operação do dia (presença, aviso a um grupo, lembretes,
+ * duplicar) pelas MESMAS ações do evento de clube, com `kind: 'person_event'`.
+ */
+import { describe, it, expect } from 'vitest';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const M = require('./eventManage.js');
+const O = require('./eventOps.js');
+const { createFakeDb, FakeFieldValue } = require('../tests/fakes/fakeFirestore.cjs');
+
+const NOW = Date.UTC(2026, 11, 16, 15, 0, 0);
+const HORA = 60 * 60 * 1000;
+const PE = 'person_event';
+
+function cenario({ flag = true } = {}) {
+  return createFakeDb({
+    'platform_settings/global': { feature_flags: { events_for_all: flag } },
+    'users/dono': { full_name: 'Dona Ana' },
+    'users/bia': { full_name: 'Bia' },
+    'users/caio': { full_name: 'Caio' },
+    'users/duda': { full_name: 'Duda' },
+  });
+}
+const ctx = (db, now = NOW) => ({ db, now, FieldValue: FakeFieldValue, Timestamp: { fromMillis: (ms) => ({ ms }) }, logger: { info() {}, warn() {}, error() {} } });
+const chamar = (db, uid, data, now) => M.manage(ctx(db, now), { uid }, data);
+const doc = (db, p) => db.store.docs.get(p);
+const avisos = (db, uid) => [...db.store.docs.entries()].filter(([p, d]) => p.startsWith('notifications/') && d.user_id === uid).map(([p, d]) => ({ id: p, ...d }));
+
+async function publicado(db, extra = {}) {
+  const { id } = await chamar(db, 'dono', { action: 'pe_create', event: { title: 'Festa', starts_ms: NOW + 24 * HORA, city: 'Porto Alegre', state: 'rs', ...extra } });
+  await chamar(db, 'dono', { action: 'pe_publish', id });
+  return id;
+}
+
+describe('administradores do evento de pessoa', () => {
+  it('só o dono escolhe; quem entra é avisado e organiza; não troca a lista nem exclui', async () => {
+    const db = cenario();
+    const id = await publicado(db);
+    await expect(chamar(db, 'bia', { action: 'pe_admins_set', id, uids: ['bia'] })).rejects.toThrow(/criou/);
+    await expect(chamar(db, 'dono', { action: 'pe_admins_set', id, uids: ['fantasma'] })).rejects.toThrow(/conta/);
+    const r = await chamar(db, 'dono', { action: 'pe_admins_set', id, uids: ['bia', 'dono'] });
+    expect(r.admins.map((a) => a.uid)).toEqual(['bia']);
+    expect(doc(db, `event_admins/person_event_${id}`)).toMatchObject({ kind: PE, event_id: id, uids: ['bia'] });
+    expect(avisos(db, 'bia').map((a) => a.link)).toEqual([`/eventos/${id}/gerir`]);
+    // Bia organiza: vê a lista de quem organiza e muda o evento…
+    expect((await chamar(db, 'bia', { action: 'pe_get', id })).role).toMatchObject({ organizer: true, owner: false });
+    await chamar(db, 'bia', { action: 'pe_update', id, event: { title: 'Festa de verão' } });
+    expect(doc(db, `person_events/${id}`).title).toBe('Festa de verão');
+    // …mas não troca os administradores nem exclui.
+    await expect(chamar(db, 'bia', { action: 'pe_admins_set', id, uids: ['bia', 'caio'] })).rejects.toThrow(/criou/);
+    await expect(chamar(db, 'bia', { action: 'pe_delete', id })).rejects.toThrow(/criou/);
+    // Aparece nos "meus" de quem administra, marcado.
+    const meus = (await chamar(db, 'bia', { action: 'pe_list', scope: 'mine' })).events;
+    expect(meus.map((e) => [e.id, e.admin])).toEqual([[id, true]]);
+  });
+
+  it('no máximo 10, e só com a flag', async () => {
+    const db = cenario();
+    const id = await publicado(db);
+    await expect(chamar(db, 'dono', { action: 'pe_admins_set', id, uids: Array.from({ length: 11 }, (_, i) => `u${i}`) })).rejects.toThrow(/10/);
+    db.store.docs.set('platform_settings/global', { feature_flags: {} });
+    await expect(chamar(db, 'dono', { action: 'pe_admins_set', id, uids: ['bia'] })).rejects.toThrow(/disponíveis/);
+  });
+
+  it('excluir o evento leva a lista junto', async () => {
+    const db = cenario();
+    const id = await publicado(db);
+    await chamar(db, 'dono', { action: 'pe_admins_set', id, uids: ['bia'] });
+    await chamar(db, 'dono', { action: 'pe_delete', id });
+    expect(doc(db, `event_admins/person_event_${id}`)).toBeUndefined();
+  });
+});
+
+describe('operação do dia no evento de pessoa', () => {
+  it('presença só de quem vai; aviso conta antes e vai a quem respondeu', async () => {
+    const db = cenario();
+    const id = await publicado(db);
+    await chamar(db, 'bia', { action: 'pe_attend', id, going: true });
+    await chamar(db, 'caio', { action: 'pe_attend', id, going: false });
+    await chamar(db, 'dono', { action: 'pe_invite', id, uids: ['duda'] });
+    await expect(chamar(db, 'bia', { action: 'checkin', kind: PE, id, uid: 'bia' })).rejects.toThrow(/organiza/);
+    await expect(chamar(db, 'dono', { action: 'checkin', kind: PE, id, uid: 'caio' })).rejects.toThrow(/confirmou/);
+    const r = await chamar(db, 'dono', { action: 'checkin', kind: PE, id, uid: 'bia' });
+    expect(Object.keys(r.checkins)).toEqual(['bia']);
+    expect(doc(db, `event_ops/person_event_${id}`)).toMatchObject({ kind: PE, event_id: id, checkin_uids: ['bia'] });
+    const prev = await chamar(db, 'dono', { action: 'notice_preview', kind: PE, id });
+    expect(prev.counts).toMatchObject({ all: 2, going: 1, invited: 1, unpaid: 0 });
+    const n = await chamar(db, 'dono', { action: 'notify', kind: PE, id, segment: 'going', message: 'Tragam água!' });
+    expect(n.count).toBe(1);
+    expect(avisos(db, 'bia').some((a) => a.message === 'Tragam água!' && a.link === `/eventos/${id}`)).toBe(true);
+  });
+
+  it('o evento de clube segue sem o kind (nada mudou para ele)', async () => {
+    const db = cenario();
+    await expect(chamar(db, 'dono', { action: 'ops', id: 'nao-existe' })).rejects.toThrow(/disponível/);
+  });
+
+  it('lembrete "é amanhã" sai da data do evento, uma vez, só com a flag do evento de pessoa', async () => {
+    const db = cenario();
+    const id = await publicado(db);
+    await chamar(db, 'bia', { action: 'pe_attend', id, going: true });
+    await chamar(db, 'dono', { action: 'reminders_set', kind: PE, id, on: true });
+    expect((await O.reminders(ctx(db))).avisos).toBe(1);
+    expect(avisos(db, 'bia').map((a) => a.id)).toContain(`notifications/evr_${id}_inicio_bia_amanha`);
+    expect((await O.reminders(ctx(db, NOW + HORA))).avisos).toBe(0);
+    db.store.docs.set('platform_settings/global', { feature_flags: { event_operations: true } });
+    expect((await O.reminders(ctx(db))).avisos).toBe(0);
+  });
+
+  it('duplicar copia os ajustes e os administradores para outro evento do mesmo dono', async () => {
+    const db = cenario();
+    const velho = await publicado(db);
+    await chamar(db, 'dono', { action: 'pe_admins_set', id: velho, uids: ['bia'] });
+    await chamar(db, 'dono', { action: 'reminders_set', kind: PE, id: velho, on: true });
+    db.store.docs.set(`walls/person_event_${velho}`, { enabled: true, post_mode: 'organizers', comments: false });
+    const { id: novo } = await chamar(db, 'dono', { action: 'pe_create', event: { title: 'Festa 2', starts_ms: NOW + 400 * HORA } });
+    await expect(chamar(db, 'bia', { action: 'copy_from', kind: PE, id: novo, from: velho })).rejects.toThrow(/organiza/);
+    const r = await chamar(db, 'dono', { action: 'copy_from', kind: PE, id: novo, from: velho });
+    expect(r.copied).toEqual(['wall', 'admins', 'ops']);
+    expect(doc(db, `event_admins/person_event_${novo}`)).toMatchObject({ kind: PE, uids: ['bia'] });
+    expect(doc(db, `person_events/${novo}`).wall_on).toBe(true);
+    expect(doc(db, `event_ops/person_event_${novo}`)).toMatchObject({ kind: PE, reminders_on: true });
+  });
+});

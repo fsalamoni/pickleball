@@ -12,7 +12,7 @@
 | 1 | Painel do torneio (também no básico) | ✅ no código |
 | 2 | Evento de pessoa (`person_events`, flag `events_for_all`) | ✅ no código: 2a (o evento, §2) e 2b (mural, convite por link e financeiro nele, §2.4); operação do dia e equipe vêm na parte 4 |
 | 3 | Torneio básico ou com ferramentas de evento | ✅ no código: 3a (o torneio dentro do evento, §3) e 3b (programação §3.4, dias de jogo §3.5, "Organizar" na Minha área §3.6) |
-| 4 | Equipe, funções e tarefas (quadro ou lista) | 🟡 4a no código (equipe e quadro de tarefas, §4); 4b (operação do dia no evento de pessoa, "Precisa de você", Painel com cartões) a fazer |
+| 4 | Equipe, funções e tarefas (quadro ou lista) | 🟡 4a no código (equipe e quadro de tarefas, §4); 4b no código (presença, avisos, lembretes, administradores e duplicar no evento de pessoa, §4.3); 4c ("Precisa de você", Painel com cartões) a fazer |
 | 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | ⏳ |
 | 6 | Local e reservas na arena | ⏳ |
 | 7 | Duplicar, fechamento, ajuda e revisão | ⏳ |
@@ -127,9 +127,9 @@ uma depende da flag dela e nasce desligada no evento:
 Não pode regredir: o link não sai de rascunho nem de evento ocultado (o
 servidor recusa); excluir o evento apaga o mural e os links, e é recusado
 quando o financeiro já tem cobrança ou lançamento (cancele em vez de excluir).
-Operação do dia (presença, avisos, tarefas), administradores e duplicar
-seguem só no evento de clube: no evento de pessoa entram com a equipe e as
-tarefas (parte 4).
+Operação do dia (presença, avisos, lembretes), administradores e duplicar
+chegaram ao evento de pessoa na parte 4b (§4.3); as tarefas são o quadro da
+parte 4a (§4.2).
 
 **Testes**: `functions/personEventTools.test.js` (mural, financeiro,
 exclusão, convite por link) e `EventToolsCard.runtime.test.jsx`.
@@ -280,3 +280,41 @@ moram em `event_ops/{alvo}` (sem regra) e na coleção nova `event_tasks`
 `functions/eventTeamPolicy.parity.test.js`,
 `src/modules/events/domain/eventTeam.test.js`,
 `src/modules/events/domain/manage.test.js`.
+
+### 4.3 Operação do dia, administradores e duplicar no evento de pessoa (parte 4b)
+
+Com `events_for_all`, "Gerir evento" do evento de pessoa ganha as abas
+**Presença** (`?aba=presenca`), **Avisos** (`?aba=avisos`) e
+**Administradores** (`?aba=administradores`), e a aba Geral ganha
+**"Duplicar evento"**. São as mesmas peças do evento de clube (docs/59 §9),
+com o alvo `person_event`:
+
+- **Presença e avisos**: as mesmas ações de `functions/eventOps.js` pela
+  `eventManage`, agora com `kind: 'person_event'` (sem ele, o de clube, como
+  sempre). A marca mora em `event_ops/person_event_{id}`. As respostas saem
+  da lista do evento (`person_event_people`): presença só de quem **vai**, e
+  os grupos do aviso são todos, quem vai, convidados sem resposta e, com o
+  financeiro, quem deve (o evento de pessoa não tem "talvez" nem lista de
+  espera). A tela é o mesmo `EventCheckinPanel`/`EventNoticesPanel` com
+  `kind="person_event"`.
+- **Lembretes**: a varredura `eventReminders` passa também pelos eventos de
+  pessoa com `reminders_on`, publicados e não ocultados: "é amanhã" a quem vai
+  na véspera do início (`starts_ms`, id `evr_{evento}_inicio_{uid}_amanha`) e
+  o lembrete de pagamento a quem deve. Com a flag desligada, nada sai.
+- **Administradores**: só quem **criou** escolhe até 10 contas da plataforma
+  (`pe_admins_set`, `PersonEventAdmins`); a lista mora em
+  `event_admins/person_event_{id}` (sem regra) e quem entra é avisado.
+  `alvoPessoa` (`functions/eventTargets.js`) a lê: o administrador **organiza**
+  em todas as ferramentas (participantes, programação, competições,
+  financeiro, mural, presença, avisos, equipe e tarefas), mas **não troca a
+  lista de administradores nem exclui o evento** — o botão "Excluir evento" só
+  aparece para quem criou (`role.owner`). O evento aparece em "Meus eventos"
+  de quem administra. Excluir o evento apaga a lista.
+- **Duplicar**: o evento novo nasce em rascunho pelo `pe_create` (com a data
+  escolhida no diálogo, `PersonEventDuplicateDialog`) e o `copy_from` copia o
+  mural, o financeiro (categorias, extras, Pix, tesoureiros), os
+  administradores e a escolha dos lembretes. Lista de convidados, respostas,
+  pagamentos, equipe e quadro de tarefas ficam no evento de origem.
+
+**Testes (4b)**: `functions/personEventOps.test.js` (administradores,
+presença, avisos, lembrete, duplicar) e `EventOpsPanels.runtime.test.jsx`.

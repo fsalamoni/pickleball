@@ -21,6 +21,13 @@ vi.mock('@/modules/clubs/hooks/useClubs', () => ({
     isLoading: false, isError: false,
   }),
 }));
+// O evento de pessoa (docs/65 §4.3): a lista vem do `pe_people`.
+vi.mock('@/modules/events/hooks/usePersonEvents', () => ({
+  usePersonEventPeople: () => ({
+    data: [{ uid: 'cris', name: 'Cris', status: 'going' }, { uid: 'davi', name: 'Davi', status: 'not_going' }],
+    isLoading: false, isError: false,
+  }),
+}));
 vi.mock('@/modules/events/hooks/useEventManage', () => ({
   useEventOps: () => (estado.opsError
     ? { isLoading: false, isError: true, refetch: vi.fn() }
@@ -58,6 +65,15 @@ describe('presença', () => {
     expect(container.textContent).toContain('de 1 chegaram');
     await act(async () => { botao('Marcar chegada').click(); });
     expect(mutate).toHaveBeenCalledWith({ action: 'checkin', uid: 'ana', present: true });
+  });
+
+  it('no evento de pessoa, lista quem vai pela lista do evento', async () => {
+    await montar(<EventCheckinPanel event={EVENTO} kind="person_event" />);
+    expect(container.textContent).toContain('Cris');
+    expect(container.textContent).not.toContain('Davi');
+    expect(container.textContent).not.toContain('Ana');
+    await act(async () => { botao('Marcar chegada').click(); });
+    expect(mutate).toHaveBeenCalledWith({ action: 'checkin', uid: 'cris', present: true });
   });
 
   it('falha é dita, nunca "ninguém confirmou"', async () => {

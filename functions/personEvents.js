@@ -18,6 +18,8 @@
  *   - `pe_get`, `pe_list` (`mine`, `going`, `region`), `pe_people`.
  *   - `pe_attend` ("Vou" / "Não vou", com as vagas numa transação),
  *     `pe_invite`, `pe_remove`.
+ *   - `pe_admins_set`: só o DONO escolhe até 10 administradores (organizam
+ *     tudo, menos trocar a lista e excluir o evento; docs/65 §4.3).
  *   - `pe_report` (denúncia) e, do admin da plataforma, `pe_admin_list` e
  *     `pe_admin_hide` (ocultar/voltar ao ar, com motivo; avisa o dono).
  * O que já foi criado segue funcionando com a flag desligada: ela só barra
@@ -41,6 +43,8 @@ const MAX_LIST = 500;
 const MAX_PEOPLE = 300;
 const LOTE = 400;
 const KINDS = ['person_event'];
+const ADMINS = 'event_admins';
+const MAX_ADMINS = 10;
 
 const falha = (code, msg) => { throw new FederationError(code, msg); };
 const texto = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
@@ -240,6 +244,8 @@ async function cancel(ctx, actor, data) {
 
 async function remove(ctx, actor, data) {
   const alvo = await alvoQueOrganiza(ctx, actor, data.id);
+  // Apagar é só de quem criou; os administradores escolhidos organizam, não somem com o evento.
+  if (!alvo.owner) falha('permission-denied', 'Só quem criou o evento pode excluí-lo.');
   if ((Number(alvo.doc.going_count) || 0) > 0) falha('failed-precondition', 'Já tem gente confirmada: cancele o evento em vez de apagar.');
   // Dinheiro registrado não some com o evento: com participação ou lançamento, só cancelar.
   const [dues, lanc] = await Promise.all([
@@ -256,6 +262,7 @@ async function remove(ctx, actor, data) {
   // A equipe (no `event_ops`) e as tarefas (docs/65 §4) também.
   await Team.cleanupTasks(ctx, alvo.key);
   await ctx.db.collection('event_ops').doc(alvo.key).delete();
+  await ctx.db.collection(ADMINS).doc(alvo.key).delete();
   // O torneio do evento NÃO é apagado: volta a ser um torneio básico (docs/65 §3).
   const { w } = await Games.soltarTorneio(ctx, alvo.id, alvo.doc);
   w.delete(ctx.db.collection(COL).doc(alvo.id));
@@ -289,7 +296,45 @@ async function get(ctx, actor, data) {
     out.people = snap.docs.map((d) => d.data()).filter((p) => p.status === 'going')
       .slice(0, MAX_PEOPLE).map((p) => ({ uid: p.user_id, name: p.name || 'Atleta', photo: p.photo || '' }));
   }
+  // Quem organiza vê os administradores escolhidos (docs/65 §4.3), com o nome.
+  if (alvo.canModerate) out.role.admins = await fichasDe(ctx, alvo.adminUids);
   return out;
+}
+
+async function fichasDe(ctx, uids) {
+  if (!uids.length) return [];
+  const docs = await ctx.db.getAll(...uids.map((u) => ctx.db.collection('users').doc(u)));
+  return docs.map((s, i) => ({ uid: uids[i], name: nomeDe(s.exists ? s.data() : null), photo: fotoDe(s.exists ? s.data() : null) }));
+}
+
+/**
+ * Os ADMINISTRADORES do evento de pessoa (docs/65 §4.3): só o dono escolhe,
+ * até 10 contas da plataforma. Organizam tudo, menos trocar a lista e excluir
+ * o evento. `event_admins/person_event_{id}` não tem regra: só aqui se grava.
+ */
+async function adminsSet(ctx, actor, data) {
+  exigeConta(actor);
+  if (!(await flagLigada(ctx))) falha('failed-precondition', 'Administradores de evento não estão disponíveis.');
+  const alvo = await alvoDe(ctx, actor, data.id);
+  if (!alvo.owner) falha('permission-denied', 'Só quem criou o evento escolhe os administradores.');
+  const novos = [...new Set((Array.isArray(data.uids) ? data.uids : []).map((u) => String(u || '').slice(0, 128)))]
+    .filter((u) => u && !u.includes('/') && u !== alvo.doc.owner_uid);
+  if (novos.length > MAX_ADMINS) falha('invalid-argument', 'No máximo 10 administradores.');
+  const entraram = novos.filter((u) => !alvo.adminUids.includes(u));
+  const contas = entraram.length ? await ctx.db.getAll(...entraram.map((u) => ctx.db.collection('users').doc(u))) : [];
+  if (contas.some((c) => !c.exists)) falha('invalid-argument', 'Escolha uma conta da plataforma.');
+  const w = ctx.db.batch();
+  w.set(ctx.db.collection(ADMINS).doc(alvo.key), {
+    kind: 'person_event', event_id: alvo.id, club_id: null, uids: novos, updated_ms: ctx.now, updated_by: actor.uid,
+  });
+  entraram.forEach((u) => aviso(ctx, w, u, {
+    title: tx('Você agora administra o evento "{evento}"', { evento: alvo.title }),
+    message: tx('Abra "Gerir evento" para cuidar dos participantes, da programação e do financeiro.'),
+    link: `${alvo.link}/gerir`,
+  }));
+  auditoria(ctx, w, actor, 'event_admins_set', alvo.id, { added: entraram, removed: alvo.adminUids.filter((u) => !novos.includes(u)), total: novos.length });
+  await w.commit();
+  return { ok: true, admins: await fichasDe(ctx, novos) };
 }
 
 async function people(ctx, actor, data) {
@@ -305,8 +350,21 @@ async function list(ctx, actor, data) {
   exigeConta(actor);
   const scope = ['mine', 'going', 'region'].includes(data.scope) ? data.scope : 'region';
   if (scope === 'mine') {
-    const snap = await ctx.db.collection(COL).where('owner_uid', '==', actor.uid).limit(MAX_LIST).get();
-    return { ok: true, events: snap.docs.map((d) => ({ ...vista(d.id, d.data(), { canModerate: true }), role: 'organizer' })) };
+    // Os que criei e os que administro (a lista do dono; só `array-contains`, sem índice composto).
+    const [snap, adm] = await Promise.all([
+      ctx.db.collection(COL).where('owner_uid', '==', actor.uid).limit(MAX_LIST).get(),
+      ctx.db.collection(ADMINS).where('uids', 'array-contains', actor.uid).limit(MAX_LIST).get(),
+    ]);
+    const meus = new Set(snap.docs.map((d) => d.id));
+    const outros = adm.docs.map((d) => d.data()).filter((x) => x.kind === 'person_event' && x.event_id && !meus.has(x.event_id));
+    const docs = outros.length ? await ctx.db.getAll(...outros.map((x) => ctx.db.collection(COL).doc(String(x.event_id)))) : [];
+    return {
+      ok: true,
+      events: [
+        ...snap.docs.map((d) => ({ ...vista(d.id, d.data(), { canModerate: true }), role: 'organizer' })),
+        ...docs.filter((s) => s.exists).map((s) => ({ ...vista(s.id, s.data(), { canModerate: true }), role: 'organizer', admin: true })),
+      ],
+    };
   }
   if (scope === 'going') {
     const snap = await ctx.db.collection(PEOPLE).where('user_id', '==', actor.uid).limit(MAX_LIST).get();
@@ -480,6 +538,7 @@ const ACOES = {
   pe_report: report,
   pe_admin_list: adminList,
   pe_admin_hide: adminHide,
+  pe_admins_set: adminsSet,
   ...Program.ACOES,
 };
 

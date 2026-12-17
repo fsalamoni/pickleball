@@ -1,14 +1,16 @@
 /**
- * OPERAÇÃO DO EVENTO DE CLUBE (flag `event_operations`, docs/59 §9): presença
- * no dia, aviso para um grupo, lembretes automáticos, tarefas da organização e
- * duplicar o evento para a próxima edição.
+ * OPERAÇÃO DO EVENTO (docs/59 §9; docs/65 §4.3): presença no dia, aviso para
+ * um grupo, lembretes automáticos, tarefas simples da organização e duplicar o
+ * evento para a próxima edição. Vale no evento de CLUBE (flag
+ * `event_operations`) e no evento de PESSOA (`data.kind: 'person_event'`, flag
+ * `events_for_all`); no de pessoa, quem respondeu mora em `person_event_people`.
  *
- * `event_ops/club_event_{id}` NÃO tem regra: só este servidor grava (o
+ * `event_ops/{club_event|person_event}_{id}` NÃO tem regra: só este servidor grava (o
  * `firestore.rules` está no teto). As ações entram pela callable `eventManage`
  * (mesmo papel: quem ORGANIZA, decidido por `eventTargets.js`); os lembretes
  * saem da varredura `eventReminders`, com id determinístico (nunca repetem).
  */
-const { resolveTarget } = require('./eventTargets.js');
+const { resolveTarget, colDoAlvo } = require('./eventTargets.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 const FP = require('./eventFinancePolicy.js');
@@ -25,17 +27,38 @@ const HORA = 60 * 60 * 1000;
 const falha = (code, msg) => { throw new FederationError(code, msg); };
 const texto = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
 
-async function flagLigada(ctx) {
+/** A flag de cada evento: o de clube tem a dele; o de pessoa vive atrás de `events_for_all` (docs/65 §4.3). */
+const FLAG = { club_event: 'event_operations', person_event: 'events_for_all' };
+const kindDe = (data) => (data && data.kind === 'person_event' ? 'person_event' : 'club_event');
+
+async function flagLigada(ctx, kind = 'club_event') {
   const s = await ctx.db.collection('platform_settings').doc('global').get();
-  return Boolean(s.exists && (s.data().feature_flags || {}).event_operations === true);
+  return Boolean(s.exists && (s.data().feature_flags || {})[FLAG[kind]] === true);
 }
 
 async function organiza(ctx, actor, data) {
   if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
-  if (!(await flagLigada(ctx))) falha('failed-precondition', 'A operação de eventos não está disponível.');
-  const alvo = await resolveTarget(ctx, actor, { kind: 'club_event', id: data.id });
+  const kind = kindDe(data);
+  if (!(await flagLigada(ctx, kind))) falha('failed-precondition', 'A operação de eventos não está disponível.');
+  const alvo = await resolveTarget(ctx, actor, { kind, id: data.id });
   if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento faz isso.');
   return alvo;
+}
+
+/** Quem respondeu ao evento, no formato das respostas do evento de clube (`event_invites`). */
+async function respostas(ctx, alvo) {
+  if (alvo.kind === 'person_event') {
+    const snap = await ctx.db.collection('person_event_people').where('event_id', '==', alvo.id).get();
+    return snap.docs.map((d) => d.data()).map((p) => ({ user_id: p.user_id, status: p.status }));
+  }
+  const snap = await ctx.db.collection('event_invites').where('event_id', '==', alvo.id).get();
+  return snap.docs.map((d) => d.data());
+}
+
+async function respostaDe(ctx, alvo, uid) {
+  const col = alvo.kind === 'person_event' ? 'person_event_people' : 'event_invites';
+  const s = await ctx.db.collection(col).doc(`${alvo.id}_${uid}`).get();
+  return s.exists ? s.data() : null;
 }
 
 async function lerOps(ctx, key) {
@@ -51,13 +74,13 @@ async function lerOps(ctx, key) {
 }
 
 function base(alvo, ctx) {
-  return { kind: 'club_event', event_id: alvo.id, club_id: alvo.clubId, updated_ms: ctx.now };
+  return { kind: alvo.kind, event_id: alvo.id, club_id: alvo.clubId || null, updated_ms: ctx.now };
 }
 
 function auditoria(ctx, batch, actor, action, alvo, details) {
   batch.set(ctx.db.collection('audit_logs').doc(), {
     log_number: Number(`${ctx.now}${Math.floor(Math.random() * 900 + 100)}`),
-    action, entity_type: 'club_event', entity_id: alvo.id, actor_uid: actor.uid, details, created_at: ctx.Timestamp.fromMillis(ctx.now),
+    action, entity_type: alvo.kind, entity_id: alvo.id, actor_uid: actor.uid, details, created_at: ctx.Timestamp.fromMillis(ctx.now),
   });
 }
 
@@ -79,13 +102,12 @@ async function ops(ctx, actor, data) {
 /** Quem é de cada grupo: as respostas do evento e, para "não pagou", o financeiro ligado. */
 async function destinatarios(ctx, alvo) {
   const [inv, fin, dues] = await Promise.all([
-    ctx.db.collection('event_invites').where('event_id', '==', alvo.id).get(),
+    respostas(ctx, alvo),
     ctx.db.collection('event_finance').doc(alvo.key).get(),
     ctx.db.collection('event_dues').where('target_key', '==', alvo.key).get(),
   ]);
   const por = { all: new Set(), going: new Set(), invited: new Set(), maybe: new Set(), waitlist: new Set(), unpaid: new Set() };
-  inv.docs.forEach((d) => {
-    const x = d.data();
+  inv.forEach((x) => {
     if (!x.user_id || x.status === 'not_going') return;
     por.all.add(x.user_id);
     if (por[x.status]) por[x.status].add(x.user_id);
@@ -139,8 +161,8 @@ async function checkin(ctx, actor, data) {
   const uid = String(data.uid || '').slice(0, 128);
   if (!uid) falha('invalid-argument', 'Escolha quem chegou.');
   const present = data.present !== false;
-  const inv = await ctx.db.collection('event_invites').doc(`${alvo.id}_${uid}`).get();
-  if (present && (!inv.exists || inv.data().status !== 'going')) falha('failed-precondition', 'Só quem confirmou presença entra na lista do dia.');
+  const inv = await respostaDe(ctx, alvo, uid);
+  if (present && (!inv || inv.status !== 'going')) falha('failed-precondition', 'Só quem confirmou presença entra na lista do dia.');
   const ref = ctx.db.collection(COL).doc(alvo.key);
   const res = await ctx.db.runTransaction(async (t) => {
     const s = await t.get(ref);
@@ -203,9 +225,11 @@ async function remindersSet(ctx, actor, data) {
 async function copyFrom(ctx, actor, data) {
   const novo = await organiza(ctx, actor, data);
   if (!novo.owner) falha('permission-denied', 'Só quem criou o evento novo copia os ajustes.');
-  const velho = await resolveTarget(ctx, actor, { kind: 'club_event', id: data.from });
+  // O evento de origem é do MESMO tipo (clube com clube, pessoa com pessoa).
+  const velho = await resolveTarget(ctx, actor, { kind: novo.kind, id: data.from });
   if (!velho.canModerate) falha('permission-denied', 'Você não organiza o evento de origem.');
   if (velho.clubId !== novo.clubId || velho.id === novo.id) falha('invalid-argument', 'Copie de um evento do mesmo clube.');
+  const doc = ctx.db.collection(colDoAlvo(novo)).doc(novo.id);
   const [seats, fin, adm, op, mural] = await Promise.all([
     ctx.db.collection('event_settings').doc(velho.key).get(),
     ctx.db.collection('event_finance').doc(velho.key).get(),
@@ -219,7 +243,7 @@ async function copyFrom(ctx, actor, data) {
   if (mural.exists) {
     const m = WP.normalizeWallSettings(mural.data());
     w.set(ctx.db.collection('walls').doc(novo.key), { ...m, updated_ms: ctx.now, updated_by: actor.uid });
-    w.set(ctx.db.collection('club_events').doc(novo.id), { wall_on: m.enabled }, { merge: true });
+    w.set(doc, { wall_on: m.enabled }, { merge: true });
     copiado.push('wall');
   }
   if (seats.exists) {
@@ -234,20 +258,22 @@ async function copyFrom(ctx, actor, data) {
     if (r.settings) {
       const enabled = fin.data().enabled === true && r.settings.categories.length > 0;
       w.set(ctx.db.collection('event_finance').doc(novo.key), {
-        ...r.settings, enabled, pay_by_ms: null, target_kind: 'club_event', target_id: novo.id, updated_ms: ctx.now, updated_by: actor.uid,
+        ...r.settings, enabled, pay_by_ms: null, target_kind: novo.kind, target_id: novo.id, updated_ms: ctx.now, updated_by: actor.uid,
       });
       // O sinal público do financeiro no documento do evento (como `eventFinance` grava).
-      w.set(ctx.db.collection('club_events').doc(novo.id), { finance_on: enabled }, { merge: true });
+      w.set(doc, { finance_on: enabled }, { merge: true });
       copiado.push('finance');
     }
   }
-  const admins = adm.exists && Array.isArray(adm.data().uids) ? adm.data().uids.filter((u) => u !== novo.doc.created_by) : [];
+  const dono = novo.doc.created_by || novo.doc.owner_uid;
+  const admins = adm.exists && Array.isArray(adm.data().uids) ? adm.data().uids.filter((u) => u !== dono) : [];
   if (admins.length) {
-    const membros = await Promise.all(admins.map((u) => ctx.db.collection('club_members').doc(`${novo.clubId}_${u}`).get()));
-    const ficam = admins.filter((u, i) => membros[i].exists);
+    // No clube, só quem segue membro; o evento de pessoa não tem clube.
+    const membros = novo.clubId ? await Promise.all(admins.map((u) => ctx.db.collection('club_members').doc(`${novo.clubId}_${u}`).get())) : null;
+    const ficam = membros ? admins.filter((u, i) => membros[i].exists) : admins;
     if (ficam.length) {
       w.set(ctx.db.collection('event_admins').doc(novo.key), {
-        kind: 'club_event', event_id: novo.id, club_id: novo.clubId, uids: ficam, updated_ms: ctx.now, updated_by: actor.uid,
+        kind: novo.kind, event_id: novo.id, club_id: novo.clubId || null, uids: ficam, updated_ms: ctx.now, updated_by: actor.uid,
       });
       copiado.push('admins');
     }
@@ -285,7 +311,7 @@ function lembretesDoEvento({ alvo, now, dates, invites, settings, finance, dues 
   const link = alvo.link;
   const vai = invites.filter((i) => i.status === 'going' && i.user_id);
   dates.forEach((dt) => {
-    const ms = msDaData(dt.date_time);
+    const ms = dt.ms || msDaData(dt.date_time);
     if (!ms || ms <= now + 20 * HORA || ms > now + 28 * HORA) return;
     const naoVai = new Set(dt.recusas || []);
     vai.filter((i) => !naoVai.has(i.user_id)).forEach((i) => fila.push({
@@ -313,37 +339,69 @@ function lembretesDoEvento({ alvo, now, dates, invites, settings, finance, dues 
   return fila;
 }
 
-/** Varredura (de hora em hora): os eventos com lembretes ligados. */
+/**
+ * O que a varredura precisa de UM evento com lembretes ligados. O de clube tem
+ * as datas na subcoleção; o de pessoa, uma data só (`starts_ms`), e quem vai
+ * em `person_event_people`. Evento apagado, cancelado ou em rascunho: nada.
+ */
+async function dadosDoLembrete(ctx, doc) {
+  const { db } = ctx;
+  const op = doc.data();
+  const eventId = String(op.event_id);
+  const [fin, dues] = await Promise.all([
+    db.collection('event_finance').doc(doc.id).get(),
+    db.collection('event_dues').where('target_key', '==', doc.id).get(),
+  ]);
+  const comum = { finance: fin.exists ? fin.data() : null, dues: dues.docs.map((d) => d.data()) };
+  if (op.kind === 'person_event') {
+    const ev = await db.collection('person_events').doc(eventId).get();
+    if (!ev.exists || ev.data().status !== 'published' || ev.data().hidden === true) return null;
+    const e = ev.data();
+    const people = await db.collection('person_event_people').where('event_id', '==', eventId).get();
+    return {
+      ...comum,
+      alvo: { id: eventId, title: String(e.title || 'Evento').slice(0, 80), link: `/eventos/${eventId}` },
+      dates: Number(e.starts_ms) ? [{ id: 'inicio', ms: Number(e.starts_ms) }] : [],
+      invites: people.docs.map((d) => d.data()),
+      settings: null,
+    };
+  }
+  const ev = await db.collection('club_events').doc(eventId).get();
+  if (!ev.exists) return null;
+  const e = ev.data();
+  const [dSnap, iSnap, set] = await Promise.all([
+    db.collection('club_events').doc(eventId).collection('dates').get(),
+    db.collection('event_invites').where('event_id', '==', eventId).get(),
+    db.collection('event_settings').doc(doc.id).get(),
+  ]);
+  const proximas = dSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    .filter((d) => { const ms = msDaData(d.date_time); return ms && ms > ctx.now + 20 * HORA && ms <= ctx.now + 28 * HORA; });
+  // Quem disse "não vou" para AQUELA data não recebe o "é amanhã".
+  for (const d of proximas) {
+    const r = await db.collection('club_events').doc(eventId).collection('date_rsvps').where('date_id', '==', d.id).get();
+    d.recusas = r.docs.map((x) => x.data()).filter((x) => x.status === 'not_going').map((x) => x.user_id);
+  }
+  return {
+    ...comum,
+    alvo: { id: eventId, title: String(e.title || 'Evento').slice(0, 80), link: `/clubes/${e.club_id}/eventos/${eventId}` },
+    dates: proximas, invites: iSnap.docs.map((d) => d.data()), settings: set.exists ? set.data() : null,
+  };
+}
+
+/** Varredura (de hora em hora): os eventos com lembretes ligados (cada tipo com a sua flag). */
 async function reminders(ctx) {
-  if (!(await flagLigada(ctx))) return { avisos: 0, desligada: true };
+  const [clube, pessoa] = await Promise.all([flagLigada(ctx, 'club_event'), flagLigada(ctx, 'person_event')]);
+  if (!clube && !pessoa) return { avisos: 0, desligada: true };
   const { db } = ctx;
   const ligados = await db.collection(COL).where('reminders_on', '==', true).get();
   let avisos = 0;
   for (const doc of ligados.docs) {
     const eventId = doc.data().event_id;
+    if (!(doc.data().kind === 'person_event' ? pessoa : clube)) continue;
     try {
-      const ev = await db.collection('club_events').doc(String(eventId)).get();
-      if (!ev.exists) continue;
-      const e = ev.data();
-      const alvo = { id: String(eventId), title: String(e.title || 'Evento').slice(0, 80), link: `/clubes/${e.club_id}/eventos/${eventId}` };
-      const [dSnap, iSnap, set, fin, dues] = await Promise.all([
-        db.collection('club_events').doc(alvo.id).collection('dates').get(),
-        db.collection('event_invites').where('event_id', '==', alvo.id).get(),
-        db.collection('event_settings').doc(doc.id).get(),
-        db.collection('event_finance').doc(doc.id).get(),
-        db.collection('event_dues').where('target_key', '==', doc.id).get(),
-      ]);
-      const proximas = dSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
-        .filter((d) => { const ms = msDaData(d.date_time); return ms && ms > ctx.now + 20 * HORA && ms <= ctx.now + 28 * HORA; });
-      // Quem disse "não vou" para AQUELA data não recebe o "é amanhã".
-      for (const d of proximas) {
-        const r = await db.collection('club_events').doc(alvo.id).collection('date_rsvps').where('date_id', '==', d.id).get();
-        d.recusas = r.docs.map((x) => x.data()).filter((x) => x.status === 'not_going').map((x) => x.user_id);
-      }
-      const fila = lembretesDoEvento({
-        alvo, now: ctx.now, dates: proximas, invites: iSnap.docs.map((d) => d.data()),
-        settings: set.exists ? set.data() : null, finance: fin.exists ? fin.data() : null, dues: dues.docs.map((d) => d.data()),
-      }).filter((a) => a.id.length <= 300 && !a.id.includes('/'));
+      const dados = await dadosDoLembrete(ctx, doc);
+      if (!dados) continue;
+      const fila = lembretesDoEvento({ ...dados, now: ctx.now }).filter((a) => a.id.length <= 300 && !a.id.includes('/'));
       for (let i = 0; i < fila.length; i += 200) {
         const lote = fila.slice(i, i + 200);
         const existe = await Promise.allSettled(lote.map((a) => db.collection('notifications').doc(a.id).get()));

@@ -11,7 +11,7 @@
  *     plataforma; vê quem vê o torneio (rascunho, só a equipe).
  *   - `person_event`: `person_events/{id}`, o evento que qualquer conta cria
  *     (docs/65 §2): as ações `pe_*`, o mural, o convite por link e o
- *     financeiro (a operação e os administradores ainda são só do clube).
+ *     financeiro, a operação do dia e os administradores (docs/65 §4.3).
  *
  * As permissões são as MESMAS das regras do Firestore para ler o documento
  * (`isEventParticipant`, a leitura de `game_days`), mais "quem organiza"
@@ -107,24 +107,30 @@ async function alvoTorneio(ctx, actor, id) {
 
 /**
  * O EVENTO DE PESSOA (`person_events`, docs/65 §2): qualquer conta cria.
- * Organiza o dono (e o admin da plataforma). Rascunho, só quem organiza vê;
- * oculto pelo admin, também; "só convidados", quem tem a ficha em
- * `person_event_people` (convidado ou que respondeu).
+ * Organiza o dono (e o admin da plataforma) e os administradores que o dono
+ * escolheu (`event_admins/person_event_{id}`, docs/65 §4.3). Rascunho, só
+ * quem organiza vê; oculto pelo admin, também; "só convidados", quem tem a
+ * ficha em `person_event_people` (convidado ou que respondeu).
  */
 async function alvoPessoa(ctx, actor, id) {
   const ev = await ler(ctx, 'person_events', id);
   if (!ev) falha('not-found', 'Evento não encontrado.');
   const uid = actor && actor.uid;
-  const eu = uid ? await ler(ctx, 'person_event_people', `${id}_${uid}`) : null;
+  const [eu, extras] = await Promise.all([
+    uid ? ler(ctx, 'person_event_people', `${id}_${uid}`) : null,
+    ler(ctx, 'event_admins', `person_event_${id}`),
+  ]);
   const dono = Boolean(actor && actor.isPlatformAdmin) || Boolean(uid && ev.owner_uid === uid);
+  const adminUids = extras && Array.isArray(extras.uids) ? extras.uids : [];
+  const organiza = dono || Boolean(uid && adminUids.includes(uid));
   const aberto = ev.status !== 'draft' && ev.hidden !== true;
-  const ve = dono || (aberto && (ev.visibility !== 'invite' || Boolean(eu)));
+  const ve = organiza || (aberto && (ev.visibility !== 'invite' || Boolean(eu)));
   return {
     kind: 'person_event', id: String(id), key: `person_event_${id}`, doc: ev, me: eu,
     title: String(ev.title || 'Evento').slice(0, 80),
     clubId: null,
     link: `/eventos/${id}`,
-    canSee: Boolean(uid) && ve, participates: dono || Boolean(eu && eu.status === 'going'), canModerate: dono, owner: dono, adminUids: [],
+    canSee: Boolean(uid) && ve, participates: organiza || Boolean(eu && eu.status === 'going'), canModerate: organiza, owner: dono, adminUids,
   };
 }
 

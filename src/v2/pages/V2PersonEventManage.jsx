@@ -1,6 +1,6 @@
 /**
  * /eventos/:id/gerir — a gestão do EVENTO DE PESSOA (docs/65 §2), fora da
- * página pública. Abas `?aba=geral|programacao|participantes|equipe|tarefas|competicoes|financeiro|pagina` (contrato de link;
+ * página pública. Abas `?aba=geral|programacao|participantes|presenca|avisos|equipe|tarefas|administradores|competicoes|financeiro|pagina` (contrato de link;
  * `programacao` = as atividades, `competicoes` = o torneio do evento com o
  * console dele e os dias de jogo do evento, docs/65 §3):
  * dados e situação (publicar, voltar a rascunho, cancelar, excluir), quem foi
@@ -9,12 +9,15 @@
  * convite por link mora em Participantes (docs/65 §2.4). Quem pode gerir decide o
  * servidor (`pe_get` → `role.organizer`); cada ação é conferida de novo lá.
  * Quem é da EQUIPE (docs/65 §4, `role.staff`) entra só em Equipe e Tarefas;
- * o convidado, só em Equipe, onde aceita ou recusa.
+ * o convidado, só em Equipe, onde aceita ou recusa. Presença, avisos e
+ * lembretes, administradores e duplicar (docs/65 §4.3) são os da operação do
+ * evento de clube, com o alvo `person_event`; só quem criou troca os
+ * administradores e exclui o evento (`role.owner`).
  */
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { CalendarDays, Eye, ListChecks, Palette, Settings, Trophy, Users, UsersRound, Wallet } from 'lucide-react';
+import { Bell, CalendarDays, Copy, Eye, ListChecks, Palette, Settings, ShieldCheck, Trophy, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
 import { t, tk } from '@/core/i18n';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -39,19 +42,29 @@ const PersonEventGameDays = lazy(() => import('@/v2/components/events/person/Per
 // A equipe e o quadro de tarefas (docs/65 §4).
 const EventTeamPanel = lazy(() => import('@/v2/components/events/team/EventTeamPanel'));
 const EventTasksBoard = lazy(() => import('@/v2/components/events/team/EventTasksBoard'));
+// A operação do dia, os administradores e duplicar (docs/65 §4.3).
+const EventCheckinPanel = lazy(() => import('@/v2/components/events/ops/EventCheckinPanel'));
+const EventNoticesPanel = lazy(() => import('@/v2/components/events/ops/EventNoticesPanel'));
+const PersonEventAdmins = lazy(() => import('@/v2/components/events/person/PersonEventAdmins'));
+const PersonEventDuplicateDialog = lazy(() => import('@/v2/components/events/person/PersonEventDuplicateDialog'));
 
 const ABAS = {
   geral: { label: tk('Geral'), icon: Settings, dica: 'evento-gerir-geral' },
   programacao: { label: tk('Programação'), icon: CalendarDays, dica: 'evento-gerir-programacao' },
   participantes: { label: tk('Participantes'), icon: Users, dica: 'evento-gerir-participantes' },
+  presenca: { label: tk('Presença'), icon: UserCheck, dica: 'evento-gerir-presenca' },
+  avisos: { label: tk('Avisos'), icon: Bell, dica: 'evento-gerir-avisos' },
   equipe: { label: tk('Equipe'), icon: UsersRound, dica: 'evento-gerir-equipe' },
   tarefas: { label: tk('Tarefas'), icon: ListChecks, dica: 'evento-gerir-tarefas' },
+  administradores: { label: tk('Administradores'), icon: ShieldCheck, dica: 'evento-gerir-administradores' },
   competicoes: { label: tk('Competições'), icon: Trophy, dica: 'evento-gerir-competicoes' },
   financeiro: { label: tk('Financeiro'), icon: Wallet, dica: 'evento-gerir-financeiro' },
   pagina: { label: tk('Página'), icon: Palette, dica: 'evento-gerir-pagina' },
 };
 const SITUACAO = { going: tk('Vai'), not_going: tk('Não vai'), invited: tk('Convidado, sem resposta') };
 const MAX_CONVITE = 50;
+/** As abas que vivem atrás de `events_for_all` (o servidor confere de novo). */
+const SO_COM_FLAG = ['presenca', 'avisos', 'equipe', 'tarefas', 'administradores'];
 
 const erro = (e, padrao) => toast.error(e?.message || padrao);
 
@@ -71,7 +84,7 @@ export default function V2PersonEventManage() {
   const papel = q.data?.role || {};
   // A equipe do evento de pessoa vive atrás de `events_for_all` (o servidor confere de novo).
   const abas = papel.organizer
-    ? Object.keys(ABAS).filter((a) => (a !== 'financeiro' || financeOn) && (a !== 'competicoes' || eventosOn || temTorneio || temDia) && (!['equipe', 'tarefas'].includes(a) || eventosOn))
+    ? Object.keys(ABAS).filter((a) => (a !== 'financeiro' || financeOn) && (a !== 'competicoes' || eventosOn || temTorneio || temDia) && (!SO_COM_FLAG.includes(a) || eventosOn))
     : staffTabs(papel.staff, eventosOn);
   const aba = abas.includes(params.get('aba')) ? params.get('aba') : abas[0];
 
@@ -107,7 +120,14 @@ export default function V2PersonEventManage() {
           {aba === 'tarefas' && <EventTasksBoard alvo={{ kind: 'person_event', id: ev.id }} />}
         </Suspense>
       )}
-      {aba === 'geral' && <Geral ev={ev} abas={abas} onGo={(a) => setParams({ aba: a }, { replace: true })} />}
+      {['presenca', 'avisos', 'administradores'].includes(aba) && (
+        <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
+          {aba === 'presenca' && <EventCheckinPanel event={ev} kind="person_event" financeOn={financeOn && ev.finance_on === true} />}
+          {aba === 'avisos' && <EventNoticesPanel event={ev} kind="person_event" financeOn={financeOn && ev.finance_on === true} />}
+          {aba === 'administradores' && <PersonEventAdmins ev={ev} admins={papel.admins || []} owner={papel.owner === true} />}
+        </Suspense>
+      )}
+      {aba === 'geral' && <Geral ev={ev} abas={abas} owner={papel.owner === true} podeDuplicar={eventosOn} onGo={(a) => setParams({ aba: a }, { replace: true })} />}
       {aba === 'participantes' && <Participantes ev={ev} />}
       {aba === 'programacao' && (
         <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
@@ -132,12 +152,13 @@ export default function V2PersonEventManage() {
   );
 }
 
-function Geral({ ev, abas, onGo }) {
+function Geral({ ev, abas, owner, podeDuplicar, onGo }) {
   const acao = usePersonEventAction();
   const navigate = useNavigate();
   const [motivo, setMotivo] = useState('');
   const [cancelando, setCancelando] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
+  const [duplicando, setDuplicando] = useState(false);
   const fazer = (action, extra, ok, depois) => acao.mutate({ action, id: ev.id, ...extra }, {
     onSuccess: (r) => { toast.success(ok(r)); depois?.(); },
     onError: (e) => erro(e, t('Não foi possível concluir.')),
@@ -173,7 +194,7 @@ function Geral({ ev, abas, onGo }) {
           </div>
         )}
         {ev.status === 'cancelled' && <p className="text-sm text-gray-600">{t('Evento cancelado: {motivo}', { motivo: ev.cancel_reason || '—' })}</p>}
-        {!temGente && (
+        {owner && !temGente && (
           excluindo ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-red-700">{t('Excluir apaga o evento e a lista de convidados. Não tem volta.')}</span>
@@ -182,7 +203,18 @@ function Geral({ ev, abas, onGo }) {
             </div>
           ) : <V2Button type="button" variant="ghost" size="sm" onClick={() => setExcluindo(true)}>{t('Excluir evento')}</V2Button>
         )}
+        {podeDuplicar && (
+          <div className="border-t border-gray-100 pt-4">
+            <V2Button type="button" variant="secondary" size="sm" onClick={() => setDuplicando(true)}><Copy className="h-4 w-4" aria-hidden="true" /> {t('Duplicar evento')}</V2Button>
+            <p className="mt-1 text-xs text-gray-500">{t('Para a próxima edição: leva os ajustes, não a lista nem os pagamentos.')}</p>
+          </div>
+        )}
       </V2Surface>
+      {duplicando && (
+        <Suspense fallback={null}>
+          <PersonEventDuplicateDialog ev={ev} open={duplicando} onClose={() => setDuplicando(false)} />
+        </Suspense>
+      )}
       <Suspense fallback={null}>
         <EventToolsCard event={ev} kind="person_event" abas={abas} onGo={onGo} />
       </Suspense>

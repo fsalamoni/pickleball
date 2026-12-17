@@ -760,6 +760,10 @@ nenhuma das três, o cartão some. "Duplicar" copia também a escolha do mural
 
 ## 9. Operação do dia (flag `event_operations`, default OFF)
 
+> O evento de PESSOA tem a mesma presença, avisos, lembretes e duplicar desde a
+> parte 4b (flag `events_for_all`, alvo `person_event`): ver
+> [docs/65 §4.3](./65-TORNEIO-PAINEL-E-EVENTO.md).
+
 Ferramentas da organização para o dia a dia do evento de clube, em três abas
 novas de **Gerir evento** e num botão na aba Geral. Tudo mora em
 `event_ops/club_event_{id}` (**sem regra**) e passa pela callable

@@ -616,7 +616,9 @@ recebe —, `status` `invited|active`, `added_ms`; até 60), `team_uids` (as
 contas da equipe), `team_roles[]` (`{ id: 'c_…', name }`, até 10) e `board`
 (`{ mode: 'board'|'list', columns: [{ id, name }] (2–8), done_col }`; ausente =
 A fazer · Fazendo · Feito). Nada antigo foi migrado: `tasks[]` segue lido como
-"Tarefas simples (de antes)".
+"Tarefas simples (de antes)". Desde a parte 4b (docs/65 §4.3) o evento de
+pessoa usa também `checkins`/`checkin_uids`, `notices[]`, `last_notice_ms` e
+`reminders_on`, gravados pelas mesmas ações com `kind: 'person_event'`.
 
 ### `event_tasks/{alvo}__{id}` (2026-12-17, docs/65 §4)
 **Sem regra**: só a `eventManage` (ações `team_*`) lê e grava. Uma tarefa do
@@ -650,6 +652,12 @@ quem foi chamado pelo e-mail e ainda não tem conta, 90 dias) e
 achar), `updated_ms`, `updated_by`. `uids` + `pending` ≤ 10. Apagado com o
 evento; a exclusão de conta tira a pessoa de `uids`. Os dias de jogo do evento
 guardam a cópia em `game_days.event_admin_uids` (abaixo).
+
+Desde 2026-12-17 (docs/65 §4.3, flag `events_for_all`) existe também
+`event_admins/person_event_{id}`: `kind: 'person_event'`, `event_id`,
+`club_id: null`, `uids` (até 10 contas, nunca quem criou), `updated_ms`,
+`updated_by`. Só a ação `pe_admins_set` (de quem criou) grava; apagado com o
+evento.
 
 ### `event_email_invites/club_event_{id}` (2026-12-01, flag `event_invite_links`)
 **Sem regra**: só a função `eventManage` (ações de `functions/eventEmailInvites.js`)
