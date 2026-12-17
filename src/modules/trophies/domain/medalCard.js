@@ -102,7 +102,12 @@ export function buildMedalCard(input = {}) {
 
   return {
     mode, position: degrau?.position || null, headline, saying, dateLabel, where, hostLine,
-    event: { title: event.title || t('Torneio'), subtitle: event.subtitle || '', kind: event.kind || 'torneio', declared: event.declared === true },
+    event: {
+      title: event.title || t('Torneio'), subtitle: event.subtitle || '', kind: event.kind || 'torneio', declared: event.declared === true,
+      // As marcas do patrocínio (docs/65 §5.5): só quem tem logo, no máximo 4.
+      sponsors: (Array.isArray(event.sponsors) ? event.sponsors : []).filter((s) => s && s.logo).slice(0, 4)
+        .map((s) => ({ name: String(s.name || ''), logo: s.logo })),
+    },
     host: input.host && (input.host.name || input.host.logo) ? { name: input.host.name || '', logo: input.host.logo || null, kind: input.host.kind || 'arena' } : null,
     people: pessoas, names: nomes, lines: linhas,
     url, shareText, fileName: `picklerush-${slug || 'cartao'}.png`,

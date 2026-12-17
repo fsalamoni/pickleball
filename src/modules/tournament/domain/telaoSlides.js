@@ -18,6 +18,7 @@
 import { categorizeBoardMatches, toTime } from './tournamentBoard.js';
 import { MATCH_STATUS } from './constants.js';
 import { normalizeCourtNumbers } from '@/core/domain/courtNumbers';
+import { telaoSponsors } from '@/core/domain/sponsors';
 import { isKnockoutStage } from './bracketLayout.js';
 import { normalizePhases } from './phases.js';
 
@@ -202,5 +203,7 @@ export function buildTournamentTelaoSlides(board = {}, { now, windowMinutes, age
 
   const prog = agenda ? agendaSlide(tournamentAgendaRows(board)) : null;
   if (prog) telas.push(prog);
+  // Os patrocinadores com tela própria (docs/65 §5.5): a imagem do telão ou quem apresenta o evento.
+  telaoSponsors(board?.tournament).forEach((s) => telas.push({ key: `patrocinio:${s.id || s.name}`, kind: 'patrocinio', sponsor: s }));
   return telas;
 }

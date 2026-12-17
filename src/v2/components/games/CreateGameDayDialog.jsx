@@ -25,6 +25,8 @@ import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { t } from '@/core/i18n';
 import { useNewSportChoice } from '@/core/lib/useActiveSport';
 import { SportPicker } from '@/v2/components/sports/SportChips';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 
 const EMPTY_FORM = {
   title: '', visibility: GAME_DAY_VISIBILITY.PRIVATE, date: '', time: '',
@@ -212,6 +214,9 @@ export default function CreateGameDayDialog({ open, onOpenChange, onCreated }) {
               <Input value={form.state} onChange={(e) => set('state', e.target.value)} maxLength={2} placeholder="SP" />
             </div>
           </div>
+
+          {/* Prévia do "Como chegar" do dia (docs/66). */}
+          {String(form.location || '').trim() &&<PlaceMap preview title={form.location} query={placeQuery(placeOf(form.location, form.city, form.state))} />}
 
           {showFormatSelect && (
             <div data-dica="dia-de-jogo-formato">

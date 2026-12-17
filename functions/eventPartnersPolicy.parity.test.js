@@ -69,9 +69,10 @@ describe('paridade: parceiros do evento', () => {
       'nada',
     ];
     casos.forEach((x) => expect(c.normalizeTiers(x)).toEqual(s.normalizeTiers(x)));
+    const vazio = { size: 'md', card: false, description: '', image_url: '', link_url: '', offer: false, slots: 0, show_price: false };
     expect(s.normalizeTiers(casos[0]).value).toEqual([
-      { id: 't1', name: 'Master', amount_cents: 500000, counterparts: ['Logo na camiseta', 'Faixa na quadra central'] },
-      { id: 't9', name: 'Ouro', amount_cents: 0, counterparts: [] },
+      { id: 't1', name: 'Master', amount_cents: 500000, counterparts: ['Logo na camiseta', 'Faixa na quadra central'], ...vazio },
+      { id: 't9', name: 'Ouro', amount_cents: 0, counterparts: [], ...vazio },
     ]);
     expect(s.normalizeTiers(casos[1]).error).toMatch(/mesmo nome/);
     const forn = { name: 'Gráfica', type: 'supplier', segment: 'Camisetas' };
@@ -108,5 +109,54 @@ describe('paridade: parceiros do evento', () => {
     ]);
     expect(s.publicSponsors(lista)[0]).toMatchObject({ logo_url: LOGO, link: 'https://banco.com' });
     expect(Object.keys(s.publicSponsors(lista)[0])).not.toContain('contact');
+  });
+
+  it('mesmas imagens, descrição, link, ordem por cota e cotas à venda (docs/65 §5.5)', () => {
+    const BANNER = LOGO.replace('logo.png', 'banner.jpg');
+    const casos = [
+      { name: 'Marca', type: 'sponsor', banner_url: BANNER, banner_alt: '  Faixa  azul ', screen_url: BANNER, description: 'Linha 1  \r\n\r\n\r\n  Linha 2', link_url: 'https://marca.com/promo', link_label: 'Ver ofertas' },
+      { name: 'Marca', type: 'sponsor', banner_url: 'https://evil.com/b.png' },
+      { name: 'Marca', type: 'sponsor', screen_url: 'https://evil.com/b.png' },
+      { name: 'Marca', type: 'sponsor', link_url: 'http://marca.com' },
+      { name: 'Marca', type: 'supplier', banner_url: BANNER, description: 'x', link_url: 'https://a.com' },
+    ];
+    casos.forEach((e) => expect(c.normalizePartner(e)).toEqual(s.normalizePartner(e)));
+    expect(s.normalizePartner(casos[0]).value).toMatchObject({
+      banner_alt: 'Faixa azul', description: 'Linha 1\n\nLinha 2', link_url: 'https://marca.com/promo', link_label: 'Ver ofertas',
+    });
+    expect(s.normalizePartner(casos[1]).error).toMatch(/banner/);
+    expect(s.normalizePartner(casos[2]).error).toMatch(/telão/);
+    expect(s.normalizePartner(casos[3]).error).toMatch(/https/);
+    expect(s.normalizePartner(casos[4]).value).toMatchObject({ banner_url: '', description: '', link_url: '' });
+
+    const cotas = s.normalizeTiers([
+      { name: 'Master', size: 'xl', card: true, offer: true, slots: 1, show_price: true, amount_cents: 500000, description: 'A maior', image_url: LOGO, link_url: 'https://wa.me/5551999', counterparts: ['Nome na quadra'] },
+      { name: 'Ouro', size: 'lg', offer: true, slots: 3 },
+      { name: 'Apoio', size: 'gigante', offer: false },
+    ]).value;
+    expect(c.normalizeTiers(cotas)).toEqual(s.normalizeTiers(cotas));
+    expect(cotas.map((x) => x.size)).toEqual(['xl', 'lg', 'md']);
+    expect(s.normalizeTiers([{ name: 'X1', image_url: 'https://evil.com/a.png' }]).error).toMatch(/imagem da cota/);
+    expect(s.normalizeTiers([{ name: 'X1', link_url: 'ftp://a' }]).error).toMatch(/link da cota/);
+    expect(c.normalizeTiers([{ name: 'X1', link_url: 'ftp://a' }])).toEqual(s.normalizeTiers([{ name: 'X1', link_url: 'ftp://a' }]));
+
+    const parceiros = [
+      { id: 'a', name: 'Zeta', type: 'sponsor', status: 'closed', show_public: true, tier: 'ouro' },
+      { id: 'b', name: 'Alfa', type: 'sponsor', status: 'closed', show_public: true },
+      { id: 'c', name: 'Beta', type: 'sponsor', status: 'finished', show_public: true, tier: 'Master', logo_url: LOGO },
+      { id: 'd', name: 'Gama', type: 'sponsor', status: 'closed', show_public: true, tier: 'Ouro', presents: 'event' },
+      { id: 'e', name: 'Sem vitrine', type: 'sponsor', status: 'closed', tier: 'Ouro' },
+      { id: 'f', name: 'Conversa', type: 'sponsor', status: 'talking', show_public: true, tier: 'Ouro' },
+    ];
+    expect(c.publicSponsors(parceiros, cotas)).toEqual(s.publicSponsors(parceiros, cotas));
+    // Quem apresenta o evento primeiro; depois a ordem das cotas; sem cota por último.
+    expect(s.publicSponsors(parceiros, cotas).map((x) => [x.name, x.tier, x.size, x.card])).toEqual([
+      ['Gama', 'Ouro', 'xl', false], ['Beta', 'Master', 'xl', true], ['Zeta', 'Ouro', 'lg', false], ['Alfa', '', 'md', false],
+    ]);
+    expect(c.publicTierOffers(cotas, parceiros)).toEqual(s.publicTierOffers(cotas, parceiros));
+    // Master: 1 vaga, já fechada; Ouro: 3 vagas, 3 fechados (com e sem vitrine), conversa não conta.
+    expect(s.publicTierOffers(cotas, parceiros).map((x) => [x.name, x.slots, x.left, x.price_cents])).toEqual([
+      ['Master', 1, 0, 500000], ['Ouro', 3, 0, 0],
+    ]);
   });
 });

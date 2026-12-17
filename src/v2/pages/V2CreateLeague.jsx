@@ -39,6 +39,8 @@ import SeasonFields from '@/v2/components/leagues/SeasonFields';
 import PointsFields from '@/v2/components/leagues/PointsFields';
 import { isLadderFormat } from '@/modules/leagues/domain/leagueLadder';
 import { divisionSummary, shortDate } from '@/v2/components/leagues/leagueUi';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 
 const PASSOS = [
   { id: 'org', label: tk('Quem organiza') },
@@ -341,6 +343,8 @@ function Criar() {
             <V2Field label={t('Local dos jogos')} htmlFor="liga-local" hint={t('Opcional. Na liga flexível, cada dupla combina o local.')}>
               <V2Input id="liga-local" value={dados.location} maxLength={160} onChange={(e) => setDados({ ...dados, location: e.target.value })} />
             </V2Field>
+            {/* Prévia do mapa da página da liga (docs/66). */}
+            {String(dados.location || '').trim() && <PlaceMap preview title={dados.location} query={placeQuery(placeOf(dados.location, dados.city, dados.state))} />}
             <div className="space-y-4 rounded-2xl bg-paper p-4">
               <V2Toggle
                 id="liga-lista"

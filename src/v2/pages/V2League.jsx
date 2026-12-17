@@ -22,6 +22,8 @@ import { LEAGUE_ORGANIZER_LABELS } from '@/modules/leagues/domain/leagueAccess';
 import { isDefaultSport, sportLabel } from '@/core/domain/sports';
 import { LEAGUE_STATUS_LABELS, formatMeta } from '@/modules/leagues/domain/leagueFormats';
 import { SEASON_CADENCE_LABELS, normalizeSeason } from '@/modules/leagues/domain/leagueSeason';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 import LeaguesGate from '@/v2/components/leagues/LeaguesGate';
 import LeagueOverview from '@/v2/components/leagues/LeagueOverview';
 import LeagueStandings from '@/v2/components/leagues/LeagueStandings';
@@ -155,10 +157,14 @@ function Liga() {
           { icon: Users, label: t('Organização'), value: organizacao },
         ]}
         note={(
-          <p className="mt-4 flex items-center gap-2 text-sm leading-6 text-gray-300">
-            <Users className="h-4 w-4 text-acid" aria-hidden="true" /> {l.entries_count || 0} {entryNoun(l.format, true)}
-            {l.status === 'open' && ` · ${t('inscrições abertas')}`}
-          </p>
+          <>
+            <p className="mt-4 flex items-center gap-2 text-sm leading-6 text-gray-300">
+              <Users className="h-4 w-4 text-acid" aria-hidden="true" /> {l.entries_count || 0} {entryNoun(l.format, true)}
+              {l.status === 'open' && ` · ${t('inscrições abertas')}`}
+            </p>
+            {/* "Como chegar" ao local da capa (docs/66): a visão geral não repete o local. Só a cidade não vira mapa. */}
+            <PlaceMap compact onDark className="mt-2 text-sm" query={placeQuery(placeOf(l.location, l.city, l.state))} />
+          </>
         )}
         actions={(
           <>

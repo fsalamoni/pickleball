@@ -198,7 +198,7 @@ export default function Telao({ tournamentId: idDoEvento } = {}) {
                           {m.group && <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold text-acid">{m.group}</span>}
                           <ExceptionBadge match={m} />
                         </span>
-                        {m.court && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" /> {courtLabel(m)}{quadraDe(m) ? ` · ${quadraDe(m).name}` : ''}</span>}
+                        {m.court && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" /> {courtLabel(m)}{quadraDe(m) && (quadraDe(m).logo_url ? <img src={quadraDe(m).logo_url} alt={quadraDe(m).name} className="ml-1 h-6 max-w-[5rem] rounded bg-white object-contain px-1" /> : ` · ${quadraDe(m).name}`)}</span>}
                       </div>
                       <div className="space-y-1 text-2xl font-bold">
                         <div className="truncate">{m.side_a_label}</div>

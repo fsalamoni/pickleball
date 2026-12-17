@@ -100,6 +100,8 @@ async function tiersSave(ctx, actor, data) {
   }, { merge: true });
   auditoria(ctx, w, actor, 'event_partner_tiers_set', alvo, { count: r.value.length });
   await w.commit();
+  // A cota decide a ordem e o tamanho na página: a vitrine é refeita.
+  await syncSponsors(ctx, alvo);
   return { ok: true, tiers: r.value };
 }
 
@@ -210,19 +212,25 @@ const torneioId = torneioDoAlvo;
 /**
  * A VITRINE: os patrocinadores que vão a público (`publicSponsors`) são
  * copiados para o documento do evento e para o do torneio dele, no campo
- * `sponsors` — é dali que a página do evento, a do torneio, o telão e o
- * cartão dos campeões leem. Refeita a cada mudança de parceiro e quando o
+ * `sponsors` (e as cotas à venda em `sponsor_offers`) — é dali que a
+ * página do evento, a do torneio, o telão e o cartão dos campeões leem. Refeita a cada mudança de parceiro e quando o
  * torneio entra ou sai do evento. Lista vazia apaga o campo.
  */
 async function syncSponsors(ctx, alvo, opts = {}) {
   if (!alvo || !TOOL_KINDS.includes(alvo.kind)) return [];
-  const sponsors = P.publicSponsors(await parceirosDo(ctx, alvo.key));
-  const valor = sponsors.length ? sponsors : ctx.FieldValue.delete();
+  const [parceiros, cotas] = await Promise.all([parceirosDo(ctx, alvo.key), cotasDo(ctx, alvo.key)]);
+  const sponsors = P.publicSponsors(parceiros, cotas);
+  // As cotas à venda ("Seja patrocinador", docs/65 §5.5) vão junto.
+  const offers = P.publicTierOffers(cotas, parceiros);
+  const vitrine = {
+    sponsors: sponsors.length ? sponsors : ctx.FieldValue.delete(),
+    sponsor_offers: offers.length ? offers : ctx.FieldValue.delete(),
+  };
   const w = ctx.db.batch();
-  w.set(ctx.db.collection(colDoAlvo(alvo)).doc(alvo.id), { sponsors: valor }, { merge: true });
+  w.set(ctx.db.collection(colDoAlvo(alvo)).doc(alvo.id), vitrine, { merge: true });
   const tid = opts.tournamentId === undefined ? await torneioId(ctx, alvo) : opts.tournamentId;
   // O torneio que É o alvo já foi gravado acima (`colDoAlvo` é `tournaments`).
-  if (tid && alvo.kind !== 'tournament') w.set(ctx.db.collection('tournaments').doc(String(tid)), { sponsors: valor }, { merge: true });
+  if (tid && alvo.kind !== 'tournament') w.set(ctx.db.collection('tournaments').doc(String(tid)), vitrine, { merge: true });
   await w.commit();
   return sponsors;
 }

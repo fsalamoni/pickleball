@@ -196,7 +196,7 @@ async function soltarTorneio(ctx, eventId, ev) {
     const s = await ctx.db.collection('tournaments').doc(String(tid)).get();
     if (s.exists && s.data().event_id === String(eventId)) {
       // Solto do evento, o torneio deixa de mostrar os patrocinadores dele.
-      w.update(s.ref, { event_id: ctx.FieldValue.delete(), event_title: ctx.FieldValue.delete(), sponsors: ctx.FieldValue.delete(), updated_at: ts(ctx) });
+      w.update(s.ref, { event_id: ctx.FieldValue.delete(), event_title: ctx.FieldValue.delete(), sponsors: ctx.FieldValue.delete(), sponsor_offers: ctx.FieldValue.delete(), updated_at: ts(ctx) });
     }
   }
   return { w, tid };
