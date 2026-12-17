@@ -24,6 +24,8 @@ function formatDate(value) {
   let d;
   if (typeof value === 'object' && typeof value.toDate === 'function') d = value.toDate();
   else if (typeof value === 'object' && typeof value.seconds === 'number') d = new Date(value.seconds * 1000);
+  // 'AAAA-MM-DD' é o dia, à meia-noite LOCAL (sem o T, seria 21h da véspera no Brasil).
+  else if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) d = new Date(`${value}T00:00:00`);
   else d = new Date(value);
   if (Number.isNaN(d?.getTime?.())) return null;
   return fmtData(d, { day: '2-digit', month: '2-digit', year: 'numeric' });
