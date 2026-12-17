@@ -135,6 +135,18 @@ async function lerDue(ctx, alvo, id) {
   return { ref, due: { id: s.id, ...s.data() } };
 }
 
+/** A conferência do robô para a tela (docs/64 §8b): só o que ele leu e o que não bate. */
+function robo(c) {
+  return {
+    status: c.status, issues: Array.isArray(c.issues) ? c.issues : [], method: c.method || 'text',
+    amount_cents: c.amount_cents == null ? null : c.amount_cents, date: c.date || null, has_e2e: Boolean(c.e2e),
+    key_match: c.key_match == null ? null : c.key_match, name_match: c.name_match == null ? null : c.name_match, at_ms: c.at_ms || 0,
+  };
+}
+
+/** A chave da leitura guardada antes do envio (o caminho do arquivo não vira nome de campo). */
+const chaveDaLeitura = (path) => require('crypto').createHash('sha1').update(String(path)).digest('hex').slice(0, 16);
+
 /** O que a tela recebe de uma participação (sem caminho de arquivo). */
 function paraTela(d, cfg, now) {
   return {
@@ -161,6 +173,7 @@ function paraTela(d, cfg, now) {
       id: p.id, name: p.name || '', amount_cents: p.amount_cents || 0, sent_ms: p.sent_ms || 0, status: p.status,
       reviewed_ms: p.reviewed_ms || null, reviewed_by_name: p.reviewed_by_name || '', reason: p.reason || '',
       purged: Boolean(p.purged_ms),
+      ...(p.check ? { check: robo(p.check) } : {}),
     })),
     proof_pending_cents: P.pendingProofCents(d),
     waived: Boolean(d.waived), waived_reason: d.waived_reason || '',
@@ -448,6 +461,29 @@ async function comprovantesNovos(ctx, actor, due, lista) {
 }
 
 /**
+ * O robô (docs/64 §8b): cada comprovante novo leva a leitura feita na escolha do
+ * arquivo, reavaliada com o valor que a pessoa enviou. O código E2E entra na lista
+ * da participação, para o mesmo Pix em outro comprovante ser apontado.
+ */
+function conferenciasDoEnvio(ctx, due, novos) {
+  const R = require('./proofReader');
+  const leituras = { ...due.proof_checks };
+  const e2es = new Set(Array.isArray(due.e2e_ids) ? due.e2e_ids : []);
+  novos.forEach((p) => {
+    const k = chaveDaLeitura(p.path);
+    const l = leituras[k];
+    delete leituras[k];
+    if (!l) return;
+    const reused = Boolean(l.reused) || Boolean(l.e2e && e2es.has(l.e2e));
+    // eslint-disable-next-line no-unused-vars
+    const { reused: _r, at_ms: atMs, ...lido } = l;
+    Object.assign(p, { check: { ...R.avaliar(lido, { informed_cents: p.amount_cents, now: ctx.now, reused }), at_ms: atMs || ctx.now } });
+    if (l.e2e) e2es.add(l.e2e);
+  });
+  return { proof_checks: leituras, e2e_ids: [...e2es] };
+}
+
+/**
  * "Já paguei": informa (nunca marca como pago). Com `proofs` (docs/64 §8), um ou
  * mais comprovantes, cada um com o valor; obrigatórios quando o financeiro
  * pede (`proof_mode: 'required'`). `proof` (um só, sem valor) é o envio antigo.
@@ -463,6 +499,7 @@ async function declare(ctx, actor, data, { alvo, cfg }) {
   const { novos, hashes } = await comprovantesNovos(ctx, actor, due, lista);
   const patch = { declared_ms: ctx.now, declared_note: texto(data.note, 300), updated_ms: ctx.now };
   if (novos.length) Object.assign(patch, { proofs: [...(due.proofs || []), ...novos], proof_hashes: hashes, ...(alvo.kind === 'tournament' ? { proof_files: true } : {}) });
+  if (novos.length && due.proof_checks) Object.assign(patch, conferenciasDoEnvio(ctx, due, novos));
   if (data.proof) {
     const path = String(data.proof.path || '');
     if (!PROOF_RE(actor.uid).test(path)) falha('invalid-argument', 'Comprovante inválido.');
@@ -494,7 +531,11 @@ async function proofRemove(ctx, actor, data, { alvo, cfg }) {
   if (p.status !== P.PROOF_STATUS.PENDING) falha('failed-precondition', 'Este comprovante já foi conferido pela organização.');
   const { id: _id, ...resto } = due;
   const proofs = (due.proofs || []).filter((x) => x.id !== p.id);
-  const d = comDerivados({ ...resto, proofs, proof_hashes: (due.proof_hashes || []).filter((h) => h !== p.hash), updated_ms: ctx.now });
+  const e2e = p.check && p.check.e2e;
+  const d = comDerivados({
+    ...resto, proofs, proof_hashes: (due.proof_hashes || []).filter((h) => h !== p.hash), updated_ms: ctx.now,
+    ...(e2e ? { e2e_ids: (due.e2e_ids || []).filter((x) => x !== e2e) } : {}),
+  });
   await ref.set(d);
   if (ctx.bucket) await ctx.bucket.file(p.path).delete().catch(() => {});
   return { ok: true, due: paraTela({ id: ref.id, ...d }, cfg, ctx.now) };
@@ -1202,4 +1243,8 @@ async function cleanupFinance(ctx, key) {
   return { dues: s.size, ledger: l.size };
 }
 
-module.exports = { finance, cleanupFinance, SETTINGS, DUES, LEDGER };
+module.exports = {
+  finance, cleanupFinance, SETTINGS, DUES, LEDGER,
+  // Para o robô conferidor (proofCheck.js): as mesmas portas de acesso e de arquivo.
+  contexto, lerDue, dueId, chaveDaLeitura, robo, PROOF_RE, PROOF_MAX_BYTES,
+};

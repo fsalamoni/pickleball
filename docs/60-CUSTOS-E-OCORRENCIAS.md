@@ -63,6 +63,7 @@ por mês além das 3 grátis ≈ US$ 2/mês para as 23).
 | `leagueAutoConfirmWorker` | 60 min | placares pendentes há 72 h | baixo | manter |
 | `eventReminders` | 60 min (min. 20) | eventos com lembrete ligado | baixo | manter |
 | `gamificationChallengeStandings` | 3 h | desafios ativos | baixo | manter |
+| sob demanda: `eventProofCheck` | 1 por arquivo de comprovante escolhido, com a flag `payment_proof_check` | lê 1 arquivo do Storage (até 5 MB) e 1 consulta `array-contains`; 1 GiB por até ~5 s de leitura (imagem) ou menos de 1 s (PDF) | baixo; teto de 30 leituras por participação | manter |
 | diárias (9): `aggregateNpsDaily`, `autoCloseChecklists`, `recomputeSeasonRankingDaily`, `gamificationDailyUpkeep`, `federationMembershipSweep`, `marketSavedSearchAlerts`, `clubAssociationSweep`, `careerReminders`, `tournamentBagDaily` | 1×/dia | varreduras da coleção do assunto (`tournamentBagDaily`: só os torneios com o prazo de pagamento HOJE e só as participações que guardam arquivo de comprovante — docs/64 §8a) | baixo | manter |
 | semanais/mensais/anuais (5): `refreshLadderWeekly`, `gamificationWeeklyDuels`, `gamificationWeeklyDigest`, `recomputeAllClubsMonthly`, `federationRankingRolling` | raras | recálculo amplo | baixo | manter |
 

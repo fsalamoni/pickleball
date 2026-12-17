@@ -1990,6 +1990,23 @@ const ATLETA = {
       ],
     },
     {
+      id: 'comprovante-robo',
+      flags: ['payment_proof_check'],
+      title: tk('O robô que confere o comprovante'),
+      summary: tk('Ao escolher o arquivo do comprovante, a plataforma lê o valor, a data e a chave Pix e avisa na hora se algo não bate.'),
+      keywords: ['comprovante', 'robô', 'conferir', 'pix', 'foto', 'pdf', 'ilegível', 'valor diferente'],
+      blocks: [
+        p(tk('Quando você escolhe o arquivo do comprovante (PDF do banco ou foto), o robô da própria plataforma lê o valor, a data, a chave Pix, o nome de quem recebeu e o código da transação. Nada sai da plataforma.')),
+        list(
+          tk('NÃO DEU PARA LER — tire outra foto, reta e com boa luz, ou envie o PDF do banco.'),
+          tk('VALOR DIFERENTE — o robô mostra o valor que leu e oferece usá-lo no lugar do que você digitou.'),
+          tk('OUTRA CHAVE PIX ou O MESMO PIX JÁ ENVIADO — confira se pagou a organização certa e se escolheu o comprovante certo.'),
+        ),
+        tip(tk('Você sempre pode trocar o arquivo ou tocar em "Enviar assim mesmo". O aviso nunca impede o envio.')),
+        warn(tk('O robô só ajuda: ele não aceita nem recusa e não prova que o comprovante é verdadeiro. Quem confirma o pagamento é a organização, que vê o selo "Conferido pelo robô" em cada comprovante.')),
+      ],
+    },
+    {
       id: 'torneio-financeiro',
       flags: ['tournament_bag'],
       title: tk('Cobrar as inscrições do torneio pela sacola'),

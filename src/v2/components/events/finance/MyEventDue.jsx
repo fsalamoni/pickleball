@@ -9,7 +9,10 @@ import { toast } from 'sonner';
 import { CheckCircle2, Clock, ExternalLink, Plus, X } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useEventFinanceAction } from '@/modules/events/hooks/useEventFinance';
-import { uploadProof } from '@/modules/events/services/eventFinanceService';
+import { checkProof, discardProofUpload, uploadProof } from '@/modules/events/services/eventFinanceService';
+import { robotSenderIssues } from '@/modules/events/domain/proofRobot';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
 import {
   DUE_STATUS, DUE_STATUS_TONES, PROOFS_MAX, DUE_STATUS_LABELS, PAY_METHOD_LABELS, duePixPayload, payWindow, dueStatusLabel, newFinanceId, peoplePayload, suggestPeople, suggestSelection,
 } from '@/modules/events/domain/finance';
@@ -25,6 +28,7 @@ import DuePeople, { peopleLine } from './DuePeople';
 import BagLines from '@/v2/components/tournament/bag/BagLines';
 import { coveredRegs } from '@/modules/tournament/domain/bag';
 import PixPayBox from './PixPayBox';
+import { ProofRobotNote } from './ProofRobot';
 import { safeHttpUrl } from '@/core/domain/externalUrl';
 
 const extrasCents = (xs) => (xs || []).reduce((s, x) => s + (Number(x.qty) || 0) * (Number(x.price_cents) || 0), 0);
@@ -81,11 +85,36 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
     && (my.proofs || []).length < PROOFS_MAX && janela !== 'closed';
   const vagas = my ? PROOFS_MAX - (my.proofs || []).length : 0;
   const mudarLinha = (key, patch) => setLinhas((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const escolherArquivo = (key, file) => setLinhas((ls) => {
+  const robo = useFeatureFlag(FEATURE_FLAG.PAYMENT_PROOF_CHECK);
+  async function conferirArquivo(key, file, valorCents) {
+    // Só vale para a linha que ainda tem ESTE arquivo (a pessoa pode ter trocado no meio).
+    const naMesma = (patch) => setLinhas((ls) => ls.map((l) => (l.key === key && l.file === file ? { ...l, ...patch } : l)));
+    mudarLinha(key, { robo: { checking: true } });
+    let up = null;
+    try {
+      up = await uploadProof(user?.uid, file);
+      naMesma({ up });
+      const check = await checkProof(alvo, up.path, valorCents);
+      naMesma({ robo: { check } });
+    } catch {
+      // Sem leitura (rede, limite): segue como sempre, a organização confere.
+      naMesma({ robo: null });
+    }
+  }
+  function trocarArquivo(key) {
+    const l = linhas.find((x) => x.key === key);
+    if (l?.up) discardProofUpload(l.up.path);
+    mudarLinha(key, { file: null, up: null, robo: null });
+  }
+  const escolherArquivo = (key, file) => {
+    const atual = linhas.find((x) => x.key === key);
+    if (atual?.up) discardProofUpload(atual.up.path);
     // O primeiro arquivo já sugere o valor que falta; a pessoa corrige se pagou em partes.
-    const resto = semComprovante - ls.reduce((s, l) => s + (l.key !== key && parseBrlCents(l.valor) > 0 ? parseBrlCents(l.valor) : 0), 0);
-    return ls.map((l) => (l.key === key ? { ...l, file, valor: l.valor || (file ? reais(resto) : '') } : l));
-  });
+    const resto = semComprovante - linhas.reduce((s2, l) => s2 + (l.key !== key && parseBrlCents(l.valor) > 0 ? parseBrlCents(l.valor) : 0), 0);
+    const valor = atual?.valor || (file ? reais(resto) : '');
+    setLinhas((ls) => ls.map((l) => (l.key === key ? { ...l, file, valor, up: null, robo: null } : l)));
+    if (robo && file) conferirArquivo(key, file, parseBrlCents(valor));
+  };
 
   async function salvarEscolha() {
     try {
@@ -101,11 +130,16 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
     const comArquivo = linhas.filter((l) => l.file);
     if (obrigatorio && !comArquivo.length) { toast.error(t('A organização pede o comprovante do pagamento. Anexe o arquivo.')); return; }
     if (comArquivo.some((l) => !(parseBrlCents(l.valor) > 0))) { toast.error(t('Diga o valor de cada comprovante.')); return; }
+    if (comArquivo.some((l) => l.robo?.checking)) { toast.error(t('Espere a conferência do comprovante terminar.')); return; }
+    if (comArquivo.some((l) => l.robo?.check && !l.robo.accepted && robotSenderIssues(l.robo.check, parseBrlCents(l.valor)).length)) {
+      toast.error(t('Veja o aviso do comprovante: troque o arquivo ou toque em "Enviar assim mesmo".'));
+      return;
+    }
     setEnviando(true);
     try {
       const proofs = [];
       for (const l of comArquivo) {
-        const up = await uploadProof(user?.uid, l.file);
+        const up = l.up || await uploadProof(user?.uid, l.file);
         proofs.push({ ...up, amount_cents: parseBrlCents(l.valor) });
       }
       await acao.mutateAsync({ action: 'declare', note: nota, proofs });
@@ -276,7 +310,18 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
                 <V2Input id={`valor-${alvo.id}-${l.key}`} inputMode="decimal" value={l.valor} onChange={(e) => mudarLinha(l.key, { valor: e.target.value })} placeholder={reais(semComprovante)} />
               </V2Field>
               {linhas.length > 1 && (
-                <V2Button type="button" size="sm" variant="ghost" aria-label={t('Tirar o comprovante {n}', { n: i + 1 })} onClick={() => setLinhas((ls) => ls.filter((x) => x.key !== l.key))}><X className="h-4 w-4" aria-hidden="true" /></V2Button>
+                <V2Button type="button" size="sm" variant="ghost" aria-label={t('Tirar o comprovante {n}', { n: i + 1 })} onClick={() => { if (l.up) discardProofUpload(l.up.path); setLinhas((ls) => ls.filter((x) => x.key !== l.key)); }}><X className="h-4 w-4" aria-hidden="true" /></V2Button>
+              )}
+              {robo && l.robo && (
+                <div className="sm:col-span-3">
+                  <ProofRobotNote
+                    state={l.robo}
+                    typedCents={parseBrlCents(l.valor)}
+                    onReplace={() => trocarArquivo(l.key)}
+                    onAccept={() => mudarLinha(l.key, { robo: { ...l.robo, accepted: true } })}
+                    onUseAmount={(c) => mudarLinha(l.key, { valor: reais(c) })}
+                  />
+                </div>
               )}
             </div>
           ))}

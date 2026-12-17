@@ -5,7 +5,7 @@
  * é o arquivo do comprovante, na pasta PRIVADA de quem paga.
  */
 import { httpsCallable } from 'firebase/functions';
-import { ref as storageRef, uploadBytes } from 'firebase/storage';
+import { deleteObject, ref as storageRef, uploadBytes } from 'firebase/storage';
 import { functions, storage } from '@/core/config/firebase';
 import { validateDocumentFile } from '@/modules/federations/domain/privateData';
 import { t, tk } from '@/core/i18n';
@@ -42,6 +42,28 @@ export async function uploadProof(uid, file) {
   const path = `uploads/${uid}/private/evento/${nome}.${EXT[file.type]}`;
   await uploadBytes(storageRef(storage, path), file, { contentType: file.type });
   return { path, name: String(file.name || '').slice(0, 120) };
+}
+
+/**
+ * O robô conferidor (docs/64 §8b): lê o comprovante já enviado à pasta privada
+ * e devolve o que leu e o que não bate. Falhar aqui nunca impede o envio.
+ */
+export async function checkProof(alvo, path, amountCents) {
+  if (!functions) throw new Error(t('Firebase não está configurado neste ambiente.'));
+  try {
+    const { data } = await httpsCallable(functions, 'eventProofCheck', { timeout: 120_000 })({ kind: alvo.kind, id: alvo.id, path, amount_cents: amountCents || 0 });
+    return data?.check || null;
+  } catch (err) {
+    const e = new Error(mensagem(err));
+    e.code = err?.code;
+    throw e;
+  }
+}
+
+/** Tira da pasta privada o arquivo que a pessoa trocou antes de enviar (melhor esforço). */
+export async function discardProofUpload(path) {
+  if (!storage || !path) return;
+  await deleteObject(storageRef(storage, path)).catch(() => {});
 }
 
 /** Exportação de dados (LGPD): as participações da pessoa em financeiros de evento. */
