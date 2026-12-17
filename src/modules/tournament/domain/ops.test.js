@@ -97,9 +97,9 @@ describe('computeTournamentOps', () => {
     });
     const texts = ops.alerts.map((a) => a.text).join(' | ');
     expect(texts).toContain('aguardando confirmação de pagamento');
-    expect(texts).toContain('já declararam ter pago');
+    expect(texts).toContain('já declarou ter pago');
     expect(texts).toContain('lista de espera');
-    expect(texts).toContain('sem data/horário');
+    expect(texts).toContain('sem data e horário');
   });
 
   it('"sem horário" só conta o que falta jogar e só alerta quem usa horário', () => {

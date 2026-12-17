@@ -12,7 +12,7 @@ import { Send } from 'lucide-react';
 import { useEventNoticePreview, useEventOps, useEventOpsAction } from '@/modules/events/hooks/useEventManage';
 import { EVENT_NOTICE_SEGMENT_LABELS, EVENT_OPS_LIMITS, EVENT_REMINDER_LABELS, TOURNAMENT_NOTICE_SEGMENT_LABELS, noticeSegmentsFor, reminderKindsFor } from '@/modules/events/domain/ops';
 import { V2Button, V2ErrorState, V2Field, V2Select, V2Skeleton, V2Surface, V2Textarea, V2Toggle } from '@/v2/ui/primitives';
-import { t, fmtData } from '@/core/i18n';
+import { t, fmtData, tn } from '@/core/i18n';
 
 export default function EventNoticesPanel({ event, financeOn = false, kind = 'club_event', modalities = [] }) {
   const id = useId();
@@ -58,7 +58,7 @@ export default function EventNoticesPanel({ event, financeOn = false, kind = 'cl
     e.preventDefault();
     try {
       const r = await acao.mutateAsync({ action: 'notify', segment, message, ...(torneio && modalityId ? { modality_id: modalityId } : {}) });
-      toast.success(t('Aviso enviado para {n} pessoa(s)', { n: r.count }));
+      toast.success(tn(r.count, 'Aviso enviado para {n} pessoa', 'Aviso enviado para {n} pessoas'));
       setMessage('');
     } catch (err) {
       toast.error(err.message || t('Não foi possível concluir. Tente de novo.'));
@@ -131,7 +131,7 @@ export default function EventNoticesPanel({ event, financeOn = false, kind = 'cl
           {esperar && <p className="text-sm text-gray-600">{t('Espere alguns minutos entre um aviso e outro.')}</p>}
           <V2Button type="submit" disabled={acao.isPending || esperar || conta === 0 || message.trim().length < 3}>
             <Send className="h-4 w-4" aria-hidden="true" />
-            {conta != null ? t('Enviar para {n} pessoa(s)', { n: conta }) : t('Enviar')}
+            {conta != null ? tn(conta, 'Enviar para {n} pessoa', 'Enviar para {n} pessoas') : t('Enviar')}
           </V2Button>
         </form>
       </V2Surface>
@@ -144,7 +144,7 @@ export default function EventNoticesPanel({ event, financeOn = false, kind = 'cl
               <li key={n.ms} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
                 <span className="font-semibold text-ink">{t(rotulos[n.segment] || 'Aviso')}</span>
                 <span className="text-gray-500">
-                  {t('{n} pessoa(s)', { n: n.count })} · {fmtData(new Date(n.ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                  {tn(n.count, '{n} pessoa', '{n} pessoas')} · {fmtData(new Date(n.ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                 </span>
               </li>
             ))}

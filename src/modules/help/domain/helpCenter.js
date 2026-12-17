@@ -2431,6 +2431,7 @@ const ATLETA = {
           tk('EQUIPE — chame pessoas da plataforma ou de fora dela, com uma ou mais funções (direção, financeiro, mesa, arbitragem, quadras, imprensa, recepção, saúde, voluntário) ou funções criadas por você. Quem tem conta recebe o convite e aceita.'),
           tk('QUEM É DA EQUIPE — vê a equipe e as tarefas e move as próprias tarefas, sem ver o resto da organização.'),
           tk('TAREFAS — com responsáveis, prazo, prioridade, etiquetas e checklist. Veja como quadro (colunas que você nomeia, de 2 a 8) ou como lista. Os modelos prontos de torneio e de evento criam as tarefas com o prazo contado a partir do primeiro dia.'),
+          tk('NO CARTÃO — Editar, Excluir (pede confirmação) e Responsável, para entregar a tarefa a alguém da equipe sem abrir nada. Para mudar de coluna, arraste o cartão (no celular, pela alça ⋮⋮) ou use "Mover para".'),
           tk('PRAZOS — na véspera do prazo, o responsável é avisado. As tarefas de cada pessoa aparecem em Minha área → "Precisa de você".'),
           tk('FECHAMENTO — no fim do Painel, "Fechamento do evento" mostra o que ficou em aberto depois do evento (tarefas, pagamentos, contas, contrapartidas e parcelas) e leva à aba que resolve.'),
           tk('LIGAR E DESLIGAR — em Gerir evento → Geral, "Abas desta gestão" desliga as ferramentas que este evento não usa (programação, presença, avisos, equipe, tarefas, financeiro, parceiros, local, competições). A aba e o cartão do Painel somem para a organização; nada é apagado, e ligar de novo traz tudo de volta.'),

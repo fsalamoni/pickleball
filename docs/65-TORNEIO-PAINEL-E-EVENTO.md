@@ -107,6 +107,33 @@ Painel mostram "—" enquanto a leitura não chegou ou falhou, nunca um zero.
 - Um link `?secao=financeiro` com a sacola desligada (ou no torneio de evento
   de clube) abre a aba Geral, como toda aba que não existe naquele torneio —
   antes abria uma aba em branco.
+- Textos com número dizem singular e plural de verdade ("1 inscrição
+  aguardando…", "1 confirmado") em vez de "inscrição(ões)"; as contas do
+  torneio (Financeiro) falam em sacolas e inscritos, nunca em "participações".
+- A linha do tempo do Painel lê o início e o fim (`starts_at`/`ends_at`,
+  texto `AAAA-MM-DD`) como o DIA local e mostra só o dia (`dayOnly`). 🐞 Até
+  2026-12-17 mostrava "9 de mar., 21:00" para um torneio do dia 10 (meia-noite
+  de Greenwich); o mesmo erro estava em "Meus torneios" e no histórico de
+  participação, que agora usam `instanteDoDiaEmMs`.
+
+### 1.2 Página pública `/p/:id`
+
+Mostra as datas do torneio (`starts_at`/`ends_at`) e, com as inscrições
+abertas, o botão **Inscrever-se no torneio**, que leva a `/torneios/:id` —
+sem conta, o login abre e volta para lá (`?next=`). Antes quem chegava pelo
+link compartilhado não via quando era o torneio nem por onde se inscrever.
+
+A versão para impressão (`/torneios/:id/imprimir`) traz cidade, período e o
+código só quando existe (🐞 a folha saía com "Código: {invite_code}" em todo
+torneio sem código) e diz "Jogos ainda não publicados." na modalidade ainda
+sem sorteio. O período das duas telas é UMA conta,
+`tournamentPeriodLabel` (`tournament/domain/tournamentPeriod.js`).
+
+O local que a organização marca "Mostrar na página" na aba Local
+(`tournaments.venue_public`, gravado só pelo servidor) aparece na Visão geral
+do torneio e na `/p/:id` pelo MESMO `VenueInfo` dos eventos. 🐞 Até
+2026-12-17 a aba oferecia o interruptor, o servidor gravava, e nenhuma tela do
+torneio lia.
 
 ## 2. Evento de pessoa (flag `events_for_all`, default OFF)
 
@@ -318,6 +345,21 @@ moram em `event_ops/{alvo}` (sem regra) e na coleção nova `event_tasks`
   por etiqueta.
 - Quem organiza cria, edita e apaga. O **responsável** move a própria tarefa
   (arrastar ou "Mover para") e marca os itens; o resto da equipe só vê.
+- **No próprio cartão** (2026-12-17), quem pode editar tem **Editar**,
+  **Excluir** (pede confirmação; no diálogo, "Excluir" vira "Confirmar
+  exclusão") e **Responsável**, que distribui a tarefa a uma pessoa da equipe
+  sem abrir nada (a mesma gravação `team_task_save`; com mais de um
+  responsável o campo diz "N pessoas" e escolher troca por uma). Sem equipe, o
+  cartão e o diálogo levam a "Monte a equipe" (`?secao=equipe` no torneio,
+  `?aba=equipe` no evento). 🐞 Antes o cartão inteiro era um botão sem nada
+  dizendo que abria a edição, e quem organiza não achava onde editar e excluir.
+- **Arrastar** é por ponteiro (`useCardDrag`), não pelo arrastar nativo do
+  navegador: com o mouse, o cartão sai depois de 6 px (um clique segue
+  abrindo); no celular, pela alça ⋮⋮ (`touch-action: none`); só o cartão
+  tocado segue o ponteiro, o quadro rola sozinho perto da borda e a coluna sob
+  o ponteiro (`data-coluna`) recebe. 🐞 Com o `draggable` nativo, o arrasto que
+  começava no botão do cartão não pegava (Firefox e celular): o gesto virava
+  seleção de texto das tarefas todas ou rolava o quadro inteiro para o lado.
 - **Modelos prontos** ("Checklist do diretor de torneio", "Checklist de
   evento"): as tarefas entram com prazo contado da primeira data do evento.
 - **Avisos**: responsável novo com conta é avisado; na véspera do prazo a
