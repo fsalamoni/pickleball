@@ -19,6 +19,8 @@ import { V2Avatar, V2BackLink, V2Badge, V2Button, V2EmptyState, V2ErrorState, V2
 import { CompetitionText } from '@/v2/components/competition/CompetitionText';
 import { usePersonEvent, usePersonEventAction } from '@/modules/events/hooks/usePersonEvents';
 import { PERSON_EVENT_REPORT_LABELS, attendState } from '@/modules/events/domain/personEvent';
+import { activityKindLabel } from '@/modules/events/domain/eventSchedule';
+import { gameDayWhenText } from '@/modules/games/domain/gameDay';
 import { PersonEventStatusBadge, organizerLine } from '@/v2/components/events/person/personEventUi';
 
 // As ferramentas que o evento liga (docs/65 §2.4), só com a flag de cada uma.
@@ -50,6 +52,8 @@ export default function V2PersonEvent() {
 
 function Pagina({ dados }) {
   const { event: ev, role, me, people, reported, tournament } = dados;
+  const atividades = ev.schedule || [];
+  const dias = (dados.game_days || []).filter((d) => !d.missing);
   const acao = usePersonEventAction();
   const { copy } = useClipboard();
   const muralOn = useFeatureFlag(FEATURE_FLAG.EVENT_WALL);
@@ -125,6 +129,45 @@ function Pagina({ dados }) {
             </p>
             <V2Button asChild variant="secondary"><Link to={`/torneios/${tournament.id}`}>{t('Modalidades, inscrições e jogos')}</Link></V2Button>
           </div>
+        </V2Surface>
+      )}
+
+      {dias.length > 0 && (
+        <V2Surface data-dica="evento-dias">
+          <h2 className="mb-3 text-lg font-black text-ink">{t('Dias de jogo do evento')}</h2>
+          <ul className="divide-y divide-gray-100">
+            {dias.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="font-bold text-ink">{d.title || t('Dia de jogo')}</p>
+                  <p className="text-xs text-gray-500">{gameDayWhenText(d)}</p>
+                </div>
+                <V2Button asChild variant="secondary" size="sm"><Link to={`/dia-de-jogo/${d.id}`}>{t('Abrir')}</Link></V2Button>
+              </li>
+            ))}
+          </ul>
+        </V2Surface>
+      )}
+
+      {atividades.length > 0 && (
+        <V2Surface data-dica="evento-programacao-publica">
+          <h2 className="mb-3 text-lg font-black text-ink">{t('Programação')}</h2>
+          <ol className="space-y-3">
+            {atividades.map((a) => (
+              <li key={a.id} className="flex gap-3">
+                <span className="w-28 shrink-0 text-xs font-semibold text-gray-500">
+                  {fmtData(a.starts_ms, { dateStyle: 'short', timeStyle: 'short' })}
+                  {a.ends_ms ? ` – ${fmtData(a.ends_ms, { timeStyle: 'short' })}` : ''}
+                </span>
+                <div className="min-w-0">
+                  <p className="font-bold text-ink">{a.title} <span className="text-xs font-semibold text-gray-500">· {activityKindLabel(a)}</span></p>
+                  {a.place && <p className="text-xs text-gray-500">{a.place}</p>}
+                  {a.notes && <p className="text-sm text-gray-600">{a.notes}</p>}
+                  {role.organizer && !a.public && <p className="text-xs text-gray-500">{t('Só a organização vê')}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
         </V2Surface>
       )}
 

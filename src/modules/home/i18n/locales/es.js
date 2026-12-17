@@ -1077,4 +1077,5 @@ export default {
   "Voltar aos atletas": "Volver a los atletas",
   "vs": "vs",
   "vs {nome}": "vs {nome}",
+  "Organizar": "Organizar",
 };

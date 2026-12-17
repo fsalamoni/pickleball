@@ -14,7 +14,7 @@
 import React, { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  ArrowRight, Building2, Dumbbell, Eye, GraduationCap, Landmark, LayoutDashboard,
+  ArrowRight, Building2, ClipboardList, Dumbbell, Eye, GraduationCap, Landmark, LayoutDashboard,
   LayoutGrid, Medal, Pencil, Route, ShoppingBag, Smile, Swords, Trophy, User, Users,
 } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
@@ -64,7 +64,7 @@ import { SECOES } from './UserAreaSections';
 import { t } from '@/core/i18n';
 
 const ICONES = {
-  LayoutGrid, User, Dumbbell, Swords, Trophy, Medal, Route, ShoppingBag, Landmark, Users, GraduationCap, Building2, LayoutDashboard,
+  LayoutGrid, User, Dumbbell, Swords, Trophy, Medal, Route, ShoppingBag, Landmark, Users, GraduationCap, Building2, LayoutDashboard, ClipboardList,
 };
 
 /** `true`/`false` quando a leitura respondeu, `'erro'` quando falhou, `undefined` carregando. */
@@ -134,6 +134,8 @@ export default function UserArea() {
   const mercadoOn = Boolean(flags?.[FEATURE_FLAG.MARKETPLACE]);
   // Carreira (flag `athlete_career`): a seção só consulta quando aberta.
   const carreiraOn = Boolean(flags?.[FEATURE_FLAG.ATHLETE_CAREER]);
+  // Organizar (flag `events_for_all`): a seção só consulta quando aberta.
+  const organizarOn = Boolean(flags?.[FEATURE_FLAG.EVENTS_FOR_ALL]);
   // Os pedidos da dupla (Carreira): só com a flag; falha vai para "ficou de fora".
   const duplasQ = useCareerPartners({ enabled: carreiraOn });
   // O plano ("Como foi?" e prazo de inscrição perto): a mesma chave da página da carreira.
@@ -162,10 +164,11 @@ export default function UserArea() {
     admin: !!isPlatformAdmin,
     mercado: mercadoOn,
     carreira: carreiraOn,
+    organizar: organizarOn,
     federacoes: federacoesOn ? (fedQs.some((q) => q.isError) ? 'erro' : fedMembersQ.isSuccess && fedRolesQ.isSuccess && fedInvitesQ.isSuccess && fedRostersQ.isSuccess && fedAssignmentsQ.isSuccess && fedFinalsQ.isSuccess && fedDirectedQ.isSuccess && fedCallupsQ.isSuccess && fedGrantAppsQ.isSuccess ? temFederacao : undefined) : false,
   }).map((s) => ({ ...s, icon: ICONES[s.icone] })),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [coachQ, isCoach, arenasQ, clubsQ, temConvite, isPlatformAdmin, mercadoOn, carreiraOn, federacoesOn, temFederacao, fedMembersQ.isSuccess, fedRolesQ.isSuccess, fedInvitesQ.isSuccess, fedRostersQ.isSuccess, fedAssignmentsQ.isSuccess, fedFinalsQ.isSuccess, fedDirectedQ.isSuccess, fedFinalsQ.isError, fedDirectedQ.isError, fedCallupsQ.isSuccess, fedGrantAppsQ.isSuccess, fedCallupsQ.isError, fedGrantAppsQ.isError, fedMembersQ.isError, fedChargesQ.isError, fedRolesQ.isError, fedInvitesQ.isError, fedRostersQ.isError, fedAssignmentsQ.isError]);
+  [coachQ, isCoach, arenasQ, clubsQ, temConvite, isPlatformAdmin, mercadoOn, carreiraOn, organizarOn, federacoesOn, temFederacao, fedMembersQ.isSuccess, fedRolesQ.isSuccess, fedInvitesQ.isSuccess, fedRostersQ.isSuccess, fedAssignmentsQ.isSuccess, fedFinalsQ.isSuccess, fedDirectedQ.isSuccess, fedFinalsQ.isError, fedDirectedQ.isError, fedCallupsQ.isSuccess, fedGrantAppsQ.isSuccess, fedCallupsQ.isError, fedGrantAppsQ.isError, fedMembersQ.isError, fedChargesQ.isError, fedRolesQ.isError, fedInvitesQ.isError, fedRostersQ.isError, fedAssignmentsQ.isError]);
 
   const ativa = resolveUserAreaSection(params.get('secao'), secoes);
   const Secao = SECOES[ativa];

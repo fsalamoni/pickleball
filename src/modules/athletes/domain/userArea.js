@@ -32,6 +32,8 @@ export const USER_AREA_SECTION = Object.freeze({
   MERCADO: 'mercado',
   FEDERACOES: 'federacoes',
   CLUBES: 'clubes',
+  /** Organizar (flag `events_for_all`): os eventos que a pessoa organiza e o que espera dela (docs/65 §3.6). */
+  ORGANIZAR: 'organizar',
   PROFESSOR: 'professor',
   ARENAS: 'arenas',
   ADMIN: 'admin',
@@ -63,6 +65,7 @@ const META = Object.freeze([
   { id: S.MERCADO, label: tk('Mercado'), icone: 'ShoppingBag', grupo: 'voce', quem: 'mercado' },
   { id: S.FEDERACOES, label: tk('Federações'), icone: 'Landmark', grupo: 'voce', quem: 'federacoes' },
   { id: S.CLUBES, label: tk('Clubes'), icone: 'Users', grupo: 'voce', quem: 'clubes' },
+  { id: S.ORGANIZAR, label: tk('Organizar'), icone: 'ClipboardList', grupo: 'gestao', quem: 'organizar' },
   { id: S.PROFESSOR, label: tk('Professor'), icone: 'GraduationCap', grupo: 'gestao', quem: 'professor' },
   { id: S.ARENAS, label: tk('Arenas'), icone: 'Building2', grupo: 'gestao', quem: 'arenas' },
   { id: S.ADMIN, label: tk('Admin'), icone: 'LayoutDashboard', grupo: 'gestao', quem: 'admin' },
@@ -71,8 +74,8 @@ const META = Object.freeze([
 const temPapel = (v) => v === true || v === 'erro';
 
 /**
- * @param {{ professor?: boolean|'erro', arenas?: boolean|'erro', clubes?: boolean|'erro', admin?: boolean, mercado?: boolean, federacoes?: boolean|'erro' }} papeis
- *   `carreira` = a flag `athlete_career` ligada; `mercado` = a flag `marketplace` ligada; `federacoes` = a flag `federations` ligada E a pessoa tem filiação ou papel
+ * @param {{ professor?: boolean|'erro', arenas?: boolean|'erro', clubes?: boolean|'erro', admin?: boolean, mercado?: boolean, federacoes?: boolean|'erro', organizar?: boolean }} papeis
+ *   `carreira` = a flag `athlete_career` ligada; `mercado` = a flag `marketplace` ligada; `federacoes` = a flag `federations` ligada E a pessoa tem filiação ou papel; `organizar` = a flag `events_for_all` ligada
  * @returns {Array<{ id: string, label: string, icone: string, grupo: string, dica: string }>}
  */
 export function userAreaSections(papeis = {}) {

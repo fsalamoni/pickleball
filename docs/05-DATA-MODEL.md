@@ -448,7 +448,12 @@ servidor lê), `cancel_reason`, `cancelled_ms`, `published_ms`, `created_ms`,
 (mural ligado, gravado por `eventWall`) e `finance_on` (financeiro salvo,
 gravado por `eventFinance`) e, da parte 3a (docs/65 §3), `tournament_id` (o
 torneio do evento, um só; gravado por `pe_tournament`/`pe_attach_tournament`,
-apagado por `pe_detach_tournament`). O mural (`walls`/`wall_posts`), o financeiro
+apagado por `pe_detach_tournament`) e, da parte 3b, `schedule[]` (a programação,
+até 40: `{ id, kind, title, kind_label?, starts_ms, ends_ms|null, place, notes,
+public }`, ids de `kind` gravados; só `pe_schedule` grava, docs/65 §3.4) e
+`game_day_ids[]` (até 10 dias de jogo ligados ao evento; só
+`pe_game_day_link`/`pe_game_day_unlink` gravam, e o `game_days` não muda,
+docs/65 §3.5). O mural (`walls`/`wall_posts`), o financeiro
 (`event_finance`/`event_dues`/`event_ledger`) e os links
 (`event_invite_links`) usam a chave `person_event_{id}`.
 

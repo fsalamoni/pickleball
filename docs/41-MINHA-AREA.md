@@ -51,7 +51,8 @@ Centro de Treino (`docs/40-CENTRO-DE-TREINO.md`) entra por aqui.
 | | `mercado` — **Mercado**: *Comprando* (Minhas compras, Carrinho com a contagem, Favoritos, Buscas salvas, Vales-presente) e *Vendendo* (Painel de vendas com os anúncios no ar, Novo anúncio, Vendas, Ofertas e Perguntas com o "esperando você"; sem ficha, "Começar a vender") | com a flag `marketplace` |
 | | `clubes` (meus clubes e convites para responder) | membro de clube **ou** quem tem convite pendente |
 | | `carreira` — **Carreira** (`CareerAreaSection`: quantos torneios de fora, pódios e planejados; o último registro com o que falta; "Registrar torneio" e "Ver a linha do tempo") | com a flag `athlete_career` (ver `docs/54-CARREIRA-DO-ATLETA.md`) |
-| **Gerencio** | `professor` | quem tem `coaches/{uid}` |
+| **Gerencio** | `organizar` — **Organizar** (os eventos que organizo por vir, o rascunho em destaque, os que já passaram, "Criar evento" e o atalho para os torneios que organizo; docs/65 §3.6) | com a flag `events_for_all` |
+| | `professor` | quem tem `coaches/{uid}` |
 | | `arenas` | quem gere arena |
 | | `admin` | administrador da plataforma |
 

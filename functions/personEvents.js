@@ -29,6 +29,7 @@ const Wall = require('./eventWall.js');
 const Invite = require('./eventInvite.js');
 const Fin = require('./eventFinance.js');
 const Games = require('./personEventGames.js');
+const Program = require('./personEventProgram.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 
@@ -130,6 +131,9 @@ function vista(id, ev, alvo = null) {
     finance_on: ev.finance_on === true,
     // O torneio dentro do evento (docs/65 §3); o resumo vem em `pe_get`.
     tournament_id: ev.tournament_id || null,
+    // A programação (docs/65 §3.4): quem organiza vê tudo; os outros, só o que vai para a página.
+    schedule: alvo && alvo.canModerate ? (Array.isArray(ev.schedule) ? ev.schedule : []) : P.publicSchedule(ev.schedule),
+    game_day_count: Array.isArray(ev.game_day_ids) ? ev.game_day_ids.length : 0,
   };
   if (alvo && alvo.canModerate) {
     v.hidden_reason = ev.hidden_reason || '';
@@ -270,6 +274,8 @@ async function get(ctx, actor, data) {
     // O torneio do evento: rascunho só quem organiza vê (como a regra do torneio).
     tournament: await Games.resumoDoTorneio(ctx, alvo.id, ev)
       .then((x) => (x && (x.status !== 'draft' || alvo.canModerate) ? x : null)),
+    // Os dias de jogo do evento (docs/65 §3.5): os outros veem só os ativos e públicos.
+    game_days: await Program.diasDoEvento(ctx, ev, Boolean(alvo.canModerate)),
   };
   // Quem vai: para quem organiza sempre; para os outros, se a página mostra.
   if (alvo.canModerate || (ev.page || {}).show_people !== false) {
@@ -468,6 +474,7 @@ const ACOES = {
   pe_report: report,
   pe_admin_list: adminList,
   pe_admin_hide: adminHide,
+  ...Program.ACOES,
 };
 
 module.exports = { ACOES, COL, PEOPLE, MAX_INVITE };

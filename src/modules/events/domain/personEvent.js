@@ -115,3 +115,15 @@ export function fromLocalInput(v) {
   const ms = new Date(v).getTime();
   return Number.isFinite(ms) ? ms : null;
 }
+
+/**
+ * Os eventos que a pessoa organiza, para "Organizar" na Minha área (docs/65
+ * §3.6): os que ainda vão acontecer, do mais perto ao mais longe (cancelado
+ * fica de fora), quantos já passaram e quantos esperam por ela (rascunho).
+ */
+export function organizerEventsView(events, now = Date.now()) {
+  const vivos = (Array.isArray(events) ? events : []).filter((e) => e && e.status !== 'cancelled');
+  const proximos = vivos.filter((e) => !isPersonEventOver(e, now))
+    .sort((a, b) => (Number(a.starts_ms) || Infinity) - (Number(b.starts_ms) || Infinity));
+  return { proximos, passados: vivos.length - proximos.length, rascunhos: proximos.filter((e) => e.status === 'draft').length };
+}

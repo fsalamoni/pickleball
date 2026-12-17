@@ -898,6 +898,8 @@ vira a ficha `source: 'link'` e passa por `pe_attend`. Doc:
 | `pe_tournament` | `functions/personEventGames.js` (docs/65 §3): o torneio do evento (`{ tournament_id }`); com `create`, quem organiza cria o torneio em rascunho (`event_id`, `origin: 'person_event'`, datas do evento, privado se o evento é só para convidados) e a equipe do evento entra em `tournament_admins` (`source: 'person_event'`) |
 | `pe_attach_tournament` | quem criou o torneio (ou admin da plataforma), com a flag: numa transação cria o evento em rascunho com os dados do torneio e liga os dois; recusa arquivado e torneio de evento de clube; já ligado devolve o mesmo evento; auditoria |
 | `pe_detach_tournament` | quem organiza: tira a ligação dos dois lados, sem apagar nada; auditoria. `pe_delete` solta o torneio antes de apagar o evento, e `pe_update` renomeia o espelho `event_title` |
+| `pe_schedule` | quem organiza (`functions/personEventProgram.js`): grava a programação inteira em `person_events.schedule[]` pela régua `normalizeSchedule` (até 40, com nome e hora, fim depois do início; paridade com `eventSchedule.js`); auditoria. `pe_get` entrega só as atividades públicas a quem não organiza (docs/65 §3.4) |
+| `pe_game_day_link` / `pe_game_day_unlink` | quem organiza: põe ou tira um dia de jogo em `person_events.game_day_ids[]` (até 10), só dia que a pessoa criou (ou admin), nunca arquivado nem de clube; **nada é gravado no `game_days`**; auditoria. `pe_get` devolve os dias (`diasDoEvento`): todos a quem organiza, só os públicos aos outros (docs/65 §3.5) |
 
 Exclusão de conta: `person_events` (sem o nome do dono) e
 `person_event_people` (sem o nome) em `accountDeletion.js`.
