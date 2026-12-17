@@ -108,19 +108,23 @@ export function tournamentMoney(finance) {
 }
 
 /**
- * O RESULTADO DE CADA MODALIDADE (docs/65 §5.4): o que as inscrições dela
- * valem (`expected`) e o que já entrou (`received`, pela mesma conta que
- * confirma as inscrições, `coveredRegs`), as outras receitas e as despesas
- * lançadas com a modalidade (`modality_id`, previstas incluídas) e o
- * resultado previsto (inscrições + receitas − despesas). Sacola cancelada não
- * conta; a dispensada vale zero. `unassigned` = as despesas do torneio todo.
- * Sem o financeiro em mãos → `null`.
+ * O RESULTADO DE CADA MODALIDADE (docs/65 §5.4 e §8.6): o que as inscrições
+ * dela valem (`expected`) e o que já entrou (`received`, pela mesma conta que
+ * confirma as inscrições, `coveredRegs`); as receitas e despesas lançadas com a
+ * modalidade (`modality_id`), separadas em REALIZADAS (`income`/`expense`) e
+ * PREVISTAS (`planned_income`/`planned_expense`, o orçamento — a previsão não
+ * entra no saldo, como nas contas do evento). `realized` = o que já aconteceu
+ * (recebido + receitas − despesas); `result` = o resultado previsto
+ * (inscrições + todas as receitas − todas as despesas). Sacola cancelada não
+ * conta; a dispensada vale zero. `unassigned` = as despesas do torneio todo
+ * (previstas incluídas). Sem o financeiro em mãos → `null`.
  */
 export function modalityResults(finance, modalities = []) {
   if (!finance || !Array.isArray(finance.dues)) return null;
-  const linhas = new Map(modalities.map((m) => [m.id, { id: m.id, name: m.name || '', expected: 0, received: 0, income: 0, expense: 0 }]));
+  const nova = (id, name = '') => ({ id, name, expected: 0, received: 0, income: 0, expense: 0, planned_income: 0, planned_expense: 0 });
+  const linhas = new Map(modalities.map((m) => [m.id, nova(m.id, m.name || '')]));
   const da = (id) => {
-    if (!linhas.has(id)) linhas.set(id, { id, name: '', expected: 0, received: 0, income: 0, expense: 0 });
+    if (!linhas.has(id)) linhas.set(id, nova(id));
     return linhas.get(id);
   };
   for (const d of finance.dues) {
@@ -140,11 +144,17 @@ export function modalityResults(finance, modalities = []) {
     const v = Number(e.amount_cents) || 0;
     if (!e.modality_id) { if (e.kind === 'expense') unassigned += v; continue; }
     const r = da(e.modality_id);
-    if (e.kind === 'expense') r.expense += v; else r.income += v;
+    const desp = e.kind === 'expense';
+    if (e.planned) r[desp ? 'planned_expense' : 'planned_income'] += v;
+    else r[desp ? 'expense' : 'income'] += v;
   }
   const rows = [...linhas.values()]
-    .filter((r) => r.expected || r.income || r.expense)
-    .map((r) => ({ ...r, result: r.expected + r.income - r.expense }));
+    .filter((r) => r.expected || r.income || r.expense || r.planned_income || r.planned_expense)
+    .map((r) => ({
+      ...r,
+      realized: r.received + r.income - r.expense,
+      result: r.expected + r.income + r.planned_income - r.expense - r.planned_expense,
+    }));
   return { rows, unassigned };
 }
 

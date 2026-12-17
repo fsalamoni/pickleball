@@ -55,6 +55,29 @@ describe('paridade: parceiros do evento', () => {
     expect(c.PARTNER_PRESENTS).toEqual(s.PRESENTS);
     expect(c.PARTNER_PUBLIC_STATUS).toEqual(s.PUBLIC_STATUS);
     expect(Object.keys(c.PARTNER_PRESENTS_LABELS)).toEqual(s.PRESENTS);
+    expect(c.PARTNER_SEGMENT_TYPES).toEqual(s.SEGMENT_TYPES);
+  });
+
+  it('mesmas cotas de patrocínio e a categoria do fornecedor (docs/65 §8.5)', () => {
+    const casos = [
+      [{ name: 'Master', amount_cents: 500000, counterparts: ['Logo na camiseta', { text: 'Faixa na quadra central' }, ''] }, { name: 'Ouro', id: 't9' }],
+      [{ name: 'Ouro' }, { name: 'ouro' }],
+      [{ name: 'x' }],
+      [{ name: 'Prata', counterparts: ['ok'] }],
+      [{ name: 'Prata', counterparts: Array.from({ length: 11 }, (_, i) => `Item ${i}`) }],
+      Array.from({ length: 11 }, (_, i) => ({ name: `Cota ${i}` })),
+      'nada',
+    ];
+    casos.forEach((x) => expect(c.normalizeTiers(x)).toEqual(s.normalizeTiers(x)));
+    expect(s.normalizeTiers(casos[0]).value).toEqual([
+      { id: 't1', name: 'Master', amount_cents: 500000, counterparts: ['Logo na camiseta', 'Faixa na quadra central'] },
+      { id: 't9', name: 'Ouro', amount_cents: 0, counterparts: [] },
+    ]);
+    expect(s.normalizeTiers(casos[1]).error).toMatch(/mesmo nome/);
+    const forn = { name: 'Gráfica', type: 'supplier', segment: 'Camisetas' };
+    expect(c.normalizePartner(forn)).toEqual(s.normalizePartner(forn));
+    expect(s.normalizePartner(forn).value.segment).toBe('Camisetas');
+    expect(s.normalizePartner({ ...forn, type: 'sponsor' }).value.segment).toBe('');
   });
 
   it('mesma normalização, edição, situação, resumo e lançamentos', () => {

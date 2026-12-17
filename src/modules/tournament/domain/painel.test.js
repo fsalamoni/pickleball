@@ -107,9 +107,18 @@ describe('resultado por modalidade', () => {
     const r = modalityResults(finance, [{ id: 'm1', name: 'Mista' }, { id: 'm2', name: 'Dupla' }, { id: 'm3', name: 'Vazia' }]);
     expect(r.unassigned).toBe(4000);
     expect(r.rows).toEqual([
-      { id: 'm1', name: 'Mista', expected: 10000, received: 10000, income: 0, expense: 5000, result: 5000 },
-      { id: 'm2', name: 'Dupla', expected: 7500, received: 0, income: 1500, expense: 0, result: 9000 },
+      { id: 'm1', name: 'Mista', expected: 10000, received: 10000, income: 0, expense: 3000, planned_income: 0, planned_expense: 2000, realized: 7000, result: 5000 },
+      { id: 'm2', name: 'Dupla', expected: 7500, received: 0, income: 1500, expense: 0, planned_income: 0, planned_expense: 0, realized: 1500, result: 9000 },
     ]);
     expect(modalityResults(null, [])).toBeNull();
+  });
+  it('o orçamento: só previsões também abrem a linha, e a receita prevista entra só no resultado previsto', () => {
+    const r = modalityResults({ dues: [], ledger: [
+      { kind: 'income', amount_cents: 20000, modality_id: 'm1', status: 'posted', planned: true },
+      { kind: 'expense', amount_cents: 8000, modality_id: 'm1', status: 'posted', planned: true },
+    ] }, [{ id: 'm1', name: 'Mista' }]);
+    expect(r.rows).toEqual([
+      { id: 'm1', name: 'Mista', expected: 0, received: 0, income: 0, expense: 0, planned_income: 20000, planned_expense: 8000, realized: 0, result: 12000 },
+    ]);
   });
 });

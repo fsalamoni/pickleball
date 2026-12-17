@@ -2624,4 +2624,9 @@ export default {
   "Despesas do torneio todo, sem modalidade: {valor}.": "Gastos de todo el torneo, sin modalidad: {valor}.",
   "Para ver o custo de cada modalidade, escolha a modalidade ao lançar a despesa.": "Para ver el costo de cada modalidad, elige la modalidad al registrar el gasto.",
   "Resultado previsto": "Resultado previsto",
+  "Receita prevista": "Ingresos previstos",
+  "Despesas pagas": "Gastos pagados",
+  "Despesas previstas": "Gastos previstos",
+  "Resultado até agora": "Resultado hasta ahora",
+  "Para o orçamento de cada modalidade, lance a receita ou a despesa como prevista e escolha a modalidade.": "Para el presupuesto de cada modalidad, registre el ingreso o el gasto como previsto y elija la modalidad.",
 };

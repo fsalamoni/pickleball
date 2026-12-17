@@ -75,7 +75,30 @@ async function list(ctx, actor, data) {
   const docs = await parceirosDo(ctx, alvo.key);
   const partners = docs.map(paraTela).sort((a, b) => P.TYPES.indexOf(a.type) - P.TYPES.indexOf(b.type) || String(a.name).localeCompare(String(b.name), 'pt-BR'));
   // O torneio do evento: a tela oferece as modalidades dele em "Apresenta uma modalidade".
-  return { ok: true, partners, summary: P.partnersSummary(partners, hojeBR(ctx.now)), accounts_closed: fechadas, tournament_id: await torneioId(ctx, alvo) };
+  return {
+    ok: true, partners, summary: P.partnersSummary(partners, hojeBR(ctx.now)), accounts_closed: fechadas,
+    tournament_id: await torneioId(ctx, alvo), tiers: await cotasDo(ctx, alvo.key),
+  };
+}
+
+/** As cotas de patrocínio do evento (docs/65 §8.5), em `event_ops.partner_tiers`. */
+async function cotasDo(ctx, key) {
+  const s = await ctx.db.collection('event_ops').doc(key).get();
+  const r = P.normalizeTiers(s.exists ? s.data().partner_tiers : []);
+  return r.error ? [] : r.value;
+}
+
+async function tiersSave(ctx, actor, data) {
+  const { alvo } = await acesso(ctx, actor, data);
+  const r = P.normalizeTiers(data.tiers);
+  if (r.error) falha('invalid-argument', r.error);
+  const w = ctx.db.batch();
+  w.set(ctx.db.collection('event_ops').doc(alvo.key), {
+    kind: alvo.kind, event_id: alvo.id, club_id: alvo.clubId || null, partner_tiers: r.value, updated_ms: ctx.now,
+  }, { merge: true });
+  auditoria(ctx, w, actor, 'event_partner_tiers_set', alvo, { count: r.value.length });
+  await w.commit();
+  return { ok: true, tiers: r.value };
 }
 
 async function save(ctx, actor, data) {
@@ -269,6 +292,13 @@ async function copiarParceiros(ctx, velho, novo) {
       responsible_name: '', created_ms: ctx.now, updated_ms: ctx.now,
     }]);
   });
+  // As cotas são AJUSTE do evento (nome, valor e contrapartidas): vão junto.
+  const cotas = await cotasDo(ctx, velho.key);
+  if (cotas.length) {
+    escritas.push([ctx.db.collection('event_ops').doc(novo.key), {
+      kind: novo.kind, event_id: novo.id, club_id: novo.clubId || null, partner_tiers: cotas, updated_ms: ctx.now,
+    }, { merge: true }]);
+  }
   return escritas;
 }
 
@@ -285,6 +315,7 @@ const ACOES = {
   partner_pay: pay,
   partner_counterpart: counterpart,
   partner_report: report,
+  partner_tiers_save: tiersSave,
 };
 
 module.exports = { ACOES, entradasDasContas, cleanupPartners, patchPartner, syncSponsors, copiarParceiros, COL };
