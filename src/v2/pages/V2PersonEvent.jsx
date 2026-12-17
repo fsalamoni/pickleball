@@ -19,6 +19,7 @@ import { V2Avatar, V2BackLink, V2Badge, V2Button, V2EmptyState, V2ErrorState, V2
 import { CompetitionText } from '@/v2/components/competition/CompetitionText';
 import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
 import VenueInfo from '@/v2/components/events/venue/VenueInfo';
+import { placeOf } from '@/core/domain/maps';
 import { usePersonEvent, usePersonEventAction } from '@/modules/events/hooks/usePersonEvents';
 import { PERSON_EVENT_REPORT_LABELS, attendState } from '@/modules/events/domain/personEvent';
 import { activityKindLabel } from '@/modules/events/domain/eventSchedule';
@@ -130,7 +131,7 @@ function Pagina({ dados }) {
 
       <SponsorsStrip doc={ev} />
 
-      <VenueInfo doc={ev} />
+      <VenueInfo doc={ev} fallback={placeOf(ev.venue, ev.city, ev.state)} />
 
       {tournament && (
         <V2Surface data-dica="evento-torneio">

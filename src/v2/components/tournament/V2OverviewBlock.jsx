@@ -63,6 +63,7 @@ import { CompetitionAbout } from '@/v2/components/competition/CompetitionText';
 import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
 import TournamentAwardsShowcase from '@/v2/components/tournament/awards/TournamentAwardsShowcase';
 import VenueInfo from '@/v2/components/events/venue/VenueInfo';
+import { placeOf } from '@/core/domain/maps';
 import { modalitySponsor } from '@/core/domain/sponsors';
 import { useHashScroll } from '@/v2/ui/useHashScroll';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
@@ -242,7 +243,7 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
 
         <SponsorsStrip doc={tournament} />
         {/* O local que a organização marcou "Mostrar na página" (aba Local). */}
-        <VenueInfo doc={tournament} />
+        <VenueInfo doc={tournament} fallback={placeOf(tournament.venue, tournament.city, tournament.state)} />
         <TournamentAwardsShowcase tournament={tournament} modalities={modalities} />
 
         <TiebreakCard tournament={tournament} modalities={modalities} modalitiesFailed={modalitiesFailed} />

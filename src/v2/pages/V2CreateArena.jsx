@@ -7,6 +7,8 @@ import { useCreateArena } from '@/modules/arenas/hooks/useArenas';
 import { V2Button, V2Field, V2Input, V2SectionHeader, V2Surface, V2Textarea, V2BackLink, V2Page, HERO_TITLE } from '@/v2/ui/primitives';
 import { useRoleConsent } from '@/v2/components/legal/useRoleConsent';
 import { t } from '@/core/i18n';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 
 const INITIAL = {
   name: '', description: '', address: '', neighborhood: '', city: '', state: '',
@@ -77,6 +79,10 @@ function V2CreateArenaContent() {
             <V2Field label={t('Cidade')}><V2Input value={form.city} onChange={set('city')} /></V2Field>
             <V2Field label={t('UF')}><V2Input value={form.state} onChange={set('state')} maxLength={2} /></V2Field>
           </div>
+          {/* Prévia do mapa de "Como chegar" da página da arena (docs/66). */}
+          {String(form.address || '').trim() && (
+            <PlaceMap preview title={form.name} query={placeQuery({ ...placeOf(form.name, form.city, form.state), address: form.address, extra: [form.neighborhood] })} />
+          )}
 
           <V2SectionHeader eyebrow={t('Operação')} title={t('Quadras e horários')} titleClassName="text-xl" />
           <div data-dica="arena-criar-quadras" className="grid gap-4 sm:grid-cols-2">
