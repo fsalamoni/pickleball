@@ -2,22 +2,27 @@
  * TAREFAS do evento em QUADRO (kanban) ou LISTA (docs/65 §4.2): colunas que
  * quem organiza renomeia, cria (até 8), reordena e diz qual é "feito";
  * responsáveis da equipe, prazo, prioridade, etiquetas, subitens e histórico.
- * Mover: arrastar no computador ou "Mover para…" em qualquer aparelho (teclado
- * e leitor de tela). Cada pessoa escolhe ver em quadro ou lista (no navegador,
+ * Mover: arrastar o cartão (mouse) ou a alça (dedo), ou "Mover para…" em
+ * qualquer aparelho (teclado e leitor de tela) — `useCardDrag`. No cartão,
+ * quem pode editar tem Editar, Excluir (com confirmação) e "Responsável" para
+ * distribuir a tarefa à equipe sem abrir nada. Cada pessoa escolhe ver em quadro ou lista (no navegador,
  * por conta). Quem é da equipe vê tudo e move as suas; quem organiza faz tudo.
  */
 import React, { lazy, Suspense, useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { AlertTriangle, CalendarClock, ClipboardList, LayoutGrid, LayoutTemplate, List, Plus, Settings2 } from 'lucide-react';
+import { AlertTriangle, CalendarClock, ClipboardList, GripVertical, LayoutGrid, LayoutTemplate, List, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
 import { fmtData, fmtMoeda, t } from '@/core/i18n';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { readViewPreference, writeViewPreference } from '@/core/lib/viewPreference';
 import { useEventTeam, useEventTeamAction } from '@/modules/events/hooks/useEventTeam';
 import {
-  TASK_PRIORITY_LABELS, TASK_TEMPLATES, TASK_TEMPLATE_LABELS, filterTasks, isTaskOverdue, sortTasks, taskCostSummary, taskPowers,
+  TASK_PRIORITY_LABELS, TASK_TEMPLATES, TASK_TEMPLATE_LABELS, filterTasks, isTaskOverdue, normalizeTask, sortTasks, taskCostSummary, taskPowers,
 } from '@/modules/events/domain/eventTeam';
 import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2FilterChip, V2Select, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
 import { useToolText } from '@/v2/components/events/toolKind';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useCardDrag } from './useCardDrag';
 
 const TaskDialog = lazy(() => import('./TaskDialog'));
 const BoardSettingsDialog = lazy(() => import('./BoardSettingsDialog'));
@@ -45,8 +50,13 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
   const [aberta, setAberta] = useState(null); // null | 'nova' | tarefa
   const [config, setConfig] = useState(false);
   const [modelos, setModelos] = useState(false);
-  const [arrastando, setArrastando] = useState(null);
+  const [excluir, setExcluir] = useState(null);
   const hoje = hojeISO();
+  const mover = (x, col) => {
+    if (!col || col === x.col) return;
+    acao.mutate({ action: 'team_task_move', task_id: x.id, col }, { onError: erro });
+  };
+  const drag = useCardDrag({ onDrop: mover });
 
   const d = q.data;
   const etiquetas = useMemo(() => [...new Set((d?.tasks || []).flatMap((x) => x.labels))].sort(), [d]);
@@ -59,10 +69,20 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
   const nomes = Object.fromEntries(d.team.map((m) => [m.id, m.name]));
   const poder = taskPowers(d);
   const podeMover = poder.move;
-  const mover = (x, col) => {
-    if (col === x.col) return;
-    acao.mutate({ action: 'team_task_move', task_id: x.id, col }, { onError: erro });
+  // Distribuir: troca o responsável direto no cartão (a mesma gravação do diálogo).
+  const distribuir = (x, membro) => {
+    const n = normalizeTask({ ...x, assignees: membro ? [membro] : [] }, { memberIds: d.team.map((m) => m.id), colIds: d.board.columns.map((c) => c.id) });
+    if (n.error) { toast.error(t(n.error)); return; }
+    acao.mutate({ action: 'team_task_save', task_id: x.id, task: n.value }, {
+      onSuccess: () => toast.success(membro ? t('Tarefa entregue a {nome}.', { nome: nomes[membro] || '' }) : t('Tarefa ficou sem responsável.')),
+      onError: erro,
+    });
   };
+  const apagar = () => acao.mutate({ action: 'team_task_delete', task_id: excluir.id }, {
+    onSuccess: () => { toast.success(t('Tarefa excluída.')); setExcluir(null); },
+    onError: erro,
+  });
+  const linkEquipe = { search: alvo?.kind === 'tournament' ? '?secao=equipe' : '?aba=equipe' };
   const visiveis = sortTasks(filterTasks(d.tasks, { filter: filtro, me: d.me, person: pessoa, label: etiqueta, modality: modalidade, today: hoje, doneCol: d.board.done_col }));
   const modalidades = d.modalities || [];
   const nomeDaModalidade = Object.fromEntries(modalidades.map((m) => [m.id, m.name]));
@@ -79,11 +99,20 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
     return (
       <li
         key={x.id}
-        draggable={podeMover(x)}
-        onDragStart={() => setArrastando(x)}
-        onDragEnd={() => setArrastando(null)}
-        className="rounded-2xl border border-gray-100 bg-white p-3 shadow-sm"
+        onPointerDown={podeMover(x) && modo === 'board' ? drag.iniciar(x) : undefined}
+        onClickCapture={drag.cliqueCapturado}
+        className={`select-none rounded-2xl border border-gray-100 bg-white p-3 shadow-sm ${drag.arrastando?.id === x.id ? 'opacity-40' : ''}`}
       >
+        {podeMover(x) && modo === 'board' && (
+          <span
+            role="presentation"
+            title={t('Arraste para outra coluna')}
+            onPointerDown={drag.iniciar(x, { alca: true })}
+            className="float-right -mr-1 -mt-1 flex h-9 w-9 cursor-grab touch-none items-center justify-center rounded-xl text-gray-500 hover:bg-paper"
+          >
+            <GripVertical className="h-4 w-4" aria-hidden="true" />
+          </span>
+        )}
         <button type="button" className="block w-full text-left" onClick={() => setAberta(x)}>
           <span className={`block text-sm font-semibold ${x.col === d.board.done_col ? 'text-gray-500 line-through' : 'text-ink'}`}>{x.title}</span>
           <span className="mt-2 flex flex-wrap items-center gap-1">
@@ -104,13 +133,43 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
             {x.assignees.length ? x.assignees.map((a) => nomes[a] || t('Pessoa que saiu')).join(', ') : t('Sem responsável')}
           </span>
         </button>
-        {podeMover(x) && (
-          <label className="mt-2 flex items-center gap-2 text-xs text-gray-500">
-            <span className="shrink-0">{t('Mover para')}</span>
-            <V2Select className="h-9 py-1 text-xs" value={x.col} disabled={acao.isPending} onChange={(e) => mover(x, e.target.value)}>
-              {d.board.columns.map((c) => <option key={c.id} value={c.id}>{t(c.name)}</option>)}
-            </V2Select>
-          </label>
+        {(podeMover(x) || poder.edita(x)) && (
+          <div className="mt-2 space-y-2">
+            {poder.edita(x) && d.team.length > 0 && (
+              <label className="flex items-center gap-2 text-xs text-gray-500">
+                <span className="w-20 shrink-0">{t('Responsável')}</span>
+                <V2Select
+                  className="h-9 py-1 text-xs"
+                  value={x.assignees.length > 1 ? '__varios' : (x.assignees[0] || '')}
+                  disabled={acao.isPending}
+                  onChange={(e) => distribuir(x, e.target.value)}
+                >
+                  <option value="">{t('Sem responsável')}</option>
+                  {x.assignees.length > 1 && <option value="__varios" disabled>{t('{n} pessoas', { n: x.assignees.length })}</option>}
+                  {d.team.filter((m) => m.status === 'active' || x.assignees.includes(m.id)).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </V2Select>
+              </label>
+            )}
+            {poder.edita(x) && d.team.length === 0 && (
+              <p className="text-xs text-gray-500">
+                <Link to={linkEquipe} className="font-semibold text-ink underline">{t('Monte a equipe')}</Link> {t('para distribuir as tarefas.')}
+              </p>
+            )}
+            {podeMover(x) && (
+              <label className="flex items-center gap-2 text-xs text-gray-500">
+                <span className="w-20 shrink-0">{t('Mover para')}</span>
+                <V2Select className="h-9 py-1 text-xs" value={x.col} disabled={acao.isPending} onChange={(e) => mover(x, e.target.value)}>
+                  {d.board.columns.map((c) => <option key={c.id} value={c.id}>{t(c.name)}</option>)}
+                </V2Select>
+              </label>
+            )}
+            {poder.edita(x) && (
+              <div className="flex justify-end gap-1">
+                <V2Button type="button" variant="ghost" size="sm" aria-label={t('Editar a tarefa {tarefa}', { tarefa: x.title })} onClick={() => setAberta(x)}><Pencil className="h-4 w-4" aria-hidden="true" /> {t('Editar')}</V2Button>
+                <V2Button type="button" variant="ghost" size="sm" aria-label={t('Excluir a tarefa {tarefa}', { tarefa: x.title })} disabled={acao.isPending} onClick={() => setExcluir(x)}><Trash2 className="h-4 w-4" aria-hidden="true" /> {t('Excluir')}</V2Button>
+              </div>
+            )}
+          </div>
         )}
       </li>
     );
@@ -187,16 +246,15 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
           {d.org && !d.event_day && <p className="text-center text-xs text-gray-500">{tt('O evento ainda não tem data: as tarefas do modelo entram sem prazo.')}</p>}
         </V2Surface>
       ) : modo === 'board' ? (
-        <div className="grid auto-cols-[minmax(16rem,1fr)] grid-flow-col gap-3 overflow-x-auto pb-2">
+        <div ref={drag.quadro} className="grid auto-cols-[minmax(16rem,1fr)] grid-flow-col gap-3 overflow-x-auto pb-2">
           {d.board.columns.map((c) => {
             const daColuna = visiveis.filter((x) => x.col === c.id);
             return (
               <section
                 key={c.id}
                 aria-label={t(c.name)}
-                className={`rounded-3xl bg-paper p-3 ${arrastando && arrastando.col !== c.id ? 'ring-2 ring-acid/50' : ''}`}
-                onDragOver={(e) => { if (arrastando) e.preventDefault(); }}
-                onDrop={(e) => { e.preventDefault(); if (arrastando) mover(arrastando, c.id); setArrastando(null); }}
+                data-coluna={c.id}
+                className={`rounded-3xl bg-paper p-3 ${drag.arrastando && drag.arrastando.col !== c.id ? `ring-2 ${drag.sobre === c.id ? 'ring-acid' : 'ring-acid/40'}` : ''}`}
               >
                 <h3 className="mb-2 flex items-center justify-between px-1 text-sm font-black text-ink">
                   {t(c.name)} <span className="text-xs font-semibold text-gray-500">{daColuna.length}</span>
@@ -231,8 +289,23 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
         </details>
       )}
 
+      {drag.arrastando && (
+        <div ref={drag.fantasma} aria-hidden="true" className="pointer-events-none fixed left-0 top-0 z-50 max-w-[16rem] rounded-2xl border border-gray-100 bg-white p-3 text-sm font-semibold text-ink shadow-lg">
+          {drag.arrastando.title}
+        </div>
+      )}
+      <ConfirmDialog
+        open={Boolean(excluir)}
+        onOpenChange={(o) => { if (!o) setExcluir(null); }}
+        title={t('Excluir a tarefa?')}
+        description={excluir ? t('"{tarefa}" sai do quadro de todos. Não dá para desfazer.', { tarefa: excluir.title }) : ''}
+        confirmLabel={t('Excluir')}
+        destructive
+        loading={acao.isPending}
+        onConfirm={apagar}
+      />
       <Suspense fallback={null}>
-        {aberta !== null && <TaskDialog d={d} acao={acao} alvo={alvo} tarefa={aberta === 'nova' ? null : aberta} onClose={() => setAberta(null)} />}
+        {aberta !== null && <TaskDialog d={d} acao={acao} alvo={alvo} linkEquipe={linkEquipe} tarefa={aberta === 'nova' ? null : aberta} onClose={() => setAberta(null)} />}
         {config && <BoardSettingsDialog board={d.board} acao={acao} onClose={() => setConfig(false)} />}
         {modelos && <TaskTemplatesDialog d={d} acao={acao} onClose={() => setModelos(false)} />}
       </Suspense>
