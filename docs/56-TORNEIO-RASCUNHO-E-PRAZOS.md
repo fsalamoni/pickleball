@@ -94,7 +94,7 @@ de **paridade** (`functions/tournamentSchedule.test.js`).
   campos de data e hora (`RegistrationScheduleFields`, `data-dica="torneio-prazos"`),
   com a explicação de que nasce rascunho.
 - **Configurações → Datas operacionais** (`TournamentAdminTab`): os mesmos
-  campos; salvar acerta o status pelas datas. **Status da operação**: em
+  campos; salvar acerta o status pelas datas. **Situação do torneio** (antes "Status da operação"): em
   rascunho, a faixa de publicar (`PublishTournamentBanner`, `data-dica="torneio-publicar"`);
   publicado, "Abrir inscrições agora" / "Encerrar inscrições agora" (o abrir
   trava com o encerramento vencido, dizendo como reabrir), "Voltar para

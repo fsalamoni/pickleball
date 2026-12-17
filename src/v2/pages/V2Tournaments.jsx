@@ -25,6 +25,7 @@ import {
   V2Surface, V2ErrorState, V2Page,
 } from '@/v2/ui/primitives';
 import { t, fmtData } from '@/core/i18n';
+import { placeLine, resolvedPlace } from '@/core/domain/venuePlace';
 import CompetitionCard from '@/v2/components/competition/CompetitionCard';
 import { CompetitionTabs } from '@/v2/components/competition/CompetitionNav';
 import { TournamentSanctionBadge } from '@/v2/components/federations/FedTags';
@@ -184,7 +185,8 @@ export default function V2Tournaments() {
 
 function TournamentCard({ tournament, distancia = null }) {
   const dateRange = formatDateRange(tournament.starts_at, tournament.ends_at);
-  const location = tournament.city ? `${tournament.city}${tournament.state ? ` / ${tournament.state}` : ''}` : t('Local a definir');
+  // O local que vale é o da aba Local, quando publicado (docs/66 §5).
+  const location = placeLine(resolvedPlace(tournament)) || t('Local a definir');
 
   return (
     <CompetitionCard

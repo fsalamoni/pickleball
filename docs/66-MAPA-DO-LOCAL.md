@@ -72,3 +72,23 @@ para o lugar errado. Com só cidade/UF, nada aparece (e a prévia pede o endere�
 - Sem prévia no diálogo de data do evento de clube nem no de criar/configurar dia
   de jogo: o mapa aparece na página assim que o local é salvo.
 - Sem mapa grande no dia de jogo (só os links), pelo motivo da §1.
+
+## 6. O local que vale: a aba Local (2026-12-17)
+
+O torneio tinha dois locais: o da aba Geral (`venue`, `city`, `state`) e o da
+aba Local (`venue_public`, gravado pelo servidor quando quem organiza marca
+"Mostrar na página"). A capa lia um, o cartão do mapa o outro. Agora é UMA
+conta, `src/core/domain/venuePlace.js`:
+
+- `resolvedPlace(doc)` — a aba Local vale quando tem nome, endereço ou cidade;
+  senão, os campos do documento. A aba Local não pergunta a UF: ela vem do
+  documento quando a cidade é a mesma. `source: 'local' | 'doc' | null`.
+- `placeLine` (capa, listas, cartão de compartilhar, página pública),
+  `placeFullLine` (calendário .ics, impressão), `placeCityText` ("Torres / RS").
+- `VenueInfo` mostra a aba Local (com a UF do documento) e o mapa leva a UF na
+  busca — sem ela, "Praia Grande" caía em São Paulo.
+
+Na aba Geral, com a aba Local publicada, o campo "Local (quadra/clube)" vira o
+aviso "Local na página: …" com "Editar na aba Local"; a cidade e a UF da aba
+Geral seguem valendo para a busca por região. Nada foi migrado: torneio sem
+aba Local publicada mostra o da aba Geral, como antes.

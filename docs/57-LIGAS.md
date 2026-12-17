@@ -487,7 +487,7 @@ módulos importa do outro):
 |---|---|---|---|
 | `CompetitionHero` | a capa (ícone, título, selos, três fatos, nota, ações) | `V2Tournament` | `V2League` |
 | `CompetitionTabs` | a barra de abas em pílula (teclado pelas setas) | abas do torneio e "Públicos / Meus" | abas da liga e "Abertas / Minhas" |
-| `CompetitionAdminHeader` + `CompetitionAdminHub` | o cabeçalho compacto da gestão e a faixa "Hub administrativo" | `V2TournamentAdmin` | `V2LeagueAdmin` |
+| `CompetitionAdminHeader` + `CompetitionAdminHub` | o cabeçalho compacto da gestão; a faixa escura só aparece onde explica algo (torneio de evento, equipe — docs/26 §25) | `V2TournamentAdmin` | `V2LeagueAdmin` |
 | `CompetitionCard` | o cartão da lista | `V2Tournaments` | `V2Leagues` |
 | `CompetitionCreateHero` + `CompetitionStepper` + `CompetitionWizardFooter` | a coluna com a prévia, os passos e Cancelar/Voltar/Avançar/Criar da criação | `V2CreateTournament` | `V2CreateLeague` |
 | `CompetitionOverview` (`SummaryTile`, `InfoSurface`, `RankingRule`, `CapacityBar`, `CriteriaCard`) | as peças da visão geral e o cartão escuro "Critério de classificação" | `V2OverviewBlock` | `LeagueOverview` |

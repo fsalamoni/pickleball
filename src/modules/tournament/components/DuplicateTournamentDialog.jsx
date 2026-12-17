@@ -121,7 +121,7 @@ export default function DuplicateTournamentDialog({ tournament, open, onClose })
         <DialogHeader>
           <DialogTitle>{t('Duplicar torneio')}</DialogTitle>
           <DialogDescription>
-            {t('Gera uma cópia como rascunho. O sorteio (grupos, jogos e ranking) nunca é copiado.')}
+            {t('Gera uma cópia como rascunho. O sorteio (grupos, jogos e classificação) nunca é copiado.')}
           </DialogDescription>
         </DialogHeader>
 

@@ -36,7 +36,8 @@ function unidade(modality, n) {
  * Vale para qualquer pessoa, em qualquer escolha do torneio.
  */
 export function ModalitySeatsSummary({ seats, modality, className }) {
-  const detalhe = [
+  // Tudo confirmado: o detalhe só repetiria o número de cima.
+  const detalhe = seats.pending === 0 && seats.waitlist === 0 ? '' : [
     tn(seats.confirmed, '{n} confirmada', '{n} confirmadas'),
     seats.pending > 0 && t('{n} aguardando pagamento ou confirmação', { n: seats.pending }),
     seats.waitlist > 0 && t('{n} na lista de espera', { n: seats.waitlist }),
@@ -45,10 +46,10 @@ export function ModalitySeatsSummary({ seats, modality, className }) {
     <div className={className} data-dica="modalidade-vagas">
       <p className="text-sm font-semibold text-ink">
         {seats.unlimited
-          ? t('Inscritos: {n} {unidade} · sem limite de vagas', { n: seats.occupied, unidade: unidade(modality, seats.occupied) })
+          ? t('{n} {unidade} · sem limite de vagas', { n: seats.occupied, unidade: unidade(modality, seats.occupied) })
           : tn(seats.free, '{ocupadas} de {max} vagas ocupadas · {n} livre', '{ocupadas} de {max} vagas ocupadas · {n} livres', { ocupadas: seats.occupied, max: seats.max })}
       </p>
-      <p className="mt-0.5 text-xs text-gray-500">{detalhe}</p>
+      {detalhe && <p className="mt-0.5 text-xs text-gray-500">{detalhe}</p>}
     </div>
   );
 }
@@ -89,7 +90,8 @@ export default function ModalityRegistrants({ tournament, modality, query, visib
     : hidden > 0
       ? (showsNames
         ? tn(hidden, 'Mais {n} inscrição aguardando pagamento ou na lista de espera.', 'Mais {n} inscrições aguardando pagamento ou na lista de espera.')
-        : tn(hidden, 'A organização mostra só os números: {n} inscrição sem os nomes.', 'A organização mostra só os números: {n} inscrições sem os nomes.'))
+        // Sem nenhum nome à mostra, a frase de baixo da lista já diz isso.
+        : items.length ? tn(hidden, 'A organização mostra só os números: {n} inscrição sem os nomes.', 'A organização mostra só os números: {n} inscrições sem os nomes.') : null)
       : null;
 
   return (
@@ -117,7 +119,7 @@ export default function ModalityRegistrants({ tournament, modality, query, visib
             ? t('Ainda não há inscritos nesta modalidade.')
             : showsNames
               ? t('Os nomes aparecem aqui quando as inscrições forem confirmadas.')
-              : t('Os nomes não estão à mostra nesta modalidade.')}
+              : t('A organização mostra só os números das inscrições, sem os nomes.')}
         </p>
       ) : (
         <ul className="space-y-2">

@@ -148,7 +148,7 @@ export default function V2ParticipationHistoryCard() {
           <History className="h-5 w-5 text-ink" /> {t('Histórico de participações')}
         </h3>
         <p className="mt-1 text-sm text-gray-500">
-          {t('Torneios em que você se inscreveu, com as modalidades, sua dupla e a posição no ranking de cada competição.')}
+          {t('Torneios em que você se inscreveu, com as modalidades, sua dupla e a sua posição na classificação de cada competição.')}
         </p>
       </div>
       <div className="p-5 sm:p-6">

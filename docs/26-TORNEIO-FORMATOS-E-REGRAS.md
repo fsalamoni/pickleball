@@ -1339,3 +1339,53 @@ com a categoria (`registrationLevelGaps`): "acima — é permitido" em cinza e
 organiza inscreve abaixo, decisão do Flavio de 2026-12-17).
 
 Testes: `registrationTransfer.test.js`.
+
+## 25. A página do torneio sem repetição, e "Classificação" (2026-12-17)
+
+Pedido do Flavio, com a página de um torneio real na mão: o local da capa era
+o da aba Geral e não o da aba Local; o segundo cartão repetia local, datas,
+prazo e acesso com a frase "Tudo o que atletas e organização precisam ler
+primeiro" (que, numa página publicada, só passa insegurança); e o cartão do
+desempate dizia "Como o **ranking** é calculado" — o que ele explica é a
+**classificação** da competição.
+
+**O nome certo.** A ordem dos inscritos dentro de um torneio é a
+**classificação** (em inglês, *standings*); "ranking" é a lista da
+plataforma entre torneios (docs/18). Os regulamentos brasileiros falam em
+"classificação" e "critérios de desempate", e as regras oficiais chamam a
+ordem do grupo de *standings* e os critérios de *tiebreakers* (USA Pickleball,
+regra 12.C.4; Pickleball Canada 2026). Por isso: a aba `?tab=ranking` se chama
+**Classificação** (o valor da URL segue, é contrato), o cartão é "Como a
+classificação é definida" (`TiebreakCard`), e os textos de duplicar, arquivar,
+inscrições e histórico dizem "classificação". Quando **todas** as modalidades
+são chave (mata-mata) e nenhuma é de equipes, o cartão não lista critérios de
+desempate: diz que avança quem vence cada jogo, até a final.
+
+**Uma informação, um lugar.**
+
+| O quê | Onde fica | Saiu de |
+|---|---|---|
+| Local | capa (fato "Local", link para o cartão) + cartão Local da Visão geral (mapa) | "Local da competição" do cartão escuro |
+| Datas | capa (`tournamentPeriodLabel`, "17 – 18 de jan. de 2027", `formatRange` no idioma ativo) | "Datas" do cartão escuro |
+| Inscrições | selo de situação + fato "Inscrições" ("Até qua., 06 de jan., 20:42", `registrationFactText`) | "Inscrições até" do cartão escuro e a nota "Inscrições abertas até…" |
+| Acesso (público/privado) | só quem organiza vê o selo, e a aba Geral | selo para todos + "Acesso" do cartão escuro |
+| Modalidades | a lista da Visão geral | os atalhos sob a capa (seguem nas OUTRAS abas) e o quadro "Modalidades" |
+| Texto completo | "Sobre o torneio", só quando há mais que o primeiro parágrafo (`textSummary().more`) | — |
+
+O cartão escuro da Visão geral ficou com o que a capa não diz: quantas
+inscrições confirmadas (falha de leitura é "—", nunca zero) e as regras do
+jogo. A liga recebeu a mesma limpeza (`LeagueOverview`: saíram o título, as
+inscrições, o acesso, o local e a pontuação, que o cartão do critério já
+mostra). Na gestão, a faixa escura "Hub administrativo · Controle a operação
+do torneio/da temporada" saiu para quem organiza (o cabeçalho "Gestão do
+torneio/da liga" já diz onde a pessoa está; ela fica no torneio de evento e
+para a equipe, onde explica algo), e a aba Geral perdeu os três números que
+repetiam o selo, o campo Acesso e a aba Equipe ("Dados do torneio" e
+"Situação do torneio" no lugar dos títulos de antes).
+
+**Inscritos da modalidade** (§23): a linha das vagas não repete "Inscritos:"
+(o título já diz), o detalhe "N confirmadas" só aparece quando há pendente ou
+lista de espera, e "só os números" é dito uma vez.
+
+O local é UMA conta, `resolvedPlace` (docs/66 §6). Testes:
+`venuePlace.test.js`, `tournamentPeriod.test.js`.

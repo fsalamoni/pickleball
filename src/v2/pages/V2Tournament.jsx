@@ -28,40 +28,18 @@ import { V2TournamentGallery } from '@/v2/components/tournament/V2Gallery';
 import { V2Badge, V2EmptyState, V2ErrorState, V2Skeleton, V2Surface, V2BackLink, V2Page } from '@/v2/ui/primitives';
 import { CompetitionHero, HERO_ACTION, HERO_ACTION_PRIMARY, HERO_CHIP, HeroAdminChip } from '@/v2/components/competition/CompetitionHero';
 import { CompetitionTabs } from '@/v2/components/competition/CompetitionNav';
-import { t, fmtData } from '@/core/i18n';
+import { t } from '@/core/i18n';
+import { tournamentPeriodLabel } from '@/modules/tournament/domain/tournamentPeriod';
 import { stripMarkdown, textSummary } from '@/core/domain/richText';
 import { TournamentSanctionBadge } from '@/v2/components/federations/FedTags';
 import ClubTournamentBadge from '@/v2/components/clubs/ClubTournamentBadge';
-import { PublishTournamentBanner, RegistrationWindowNote, formatInstant } from '@/v2/components/tournament/RegistrationSchedule';
+import { PublishTournamentBanner, RegistrationWindowNote, registrationFactText } from '@/v2/components/tournament/RegistrationSchedule';
+import { placeFullLine, placeLine, resolvedPlace } from '@/core/domain/venuePlace';
 import { effectiveTournamentStatus } from '@/modules/tournament/domain/registrationWindow';
 import TournamentIntegrityNotice from '@/v2/components/federations/integrity/TournamentIntegrityNotice';
 import { TournamentRefereeCrew } from '@/v2/components/federations/referees/RefereesPublic';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 import { FINDER_MIN_MODALITIES } from '@/modules/tournament/domain/modalityFinder';
-
-function parseDate(value) {
-  if (!value) return null;
-  try {
-    const date = typeof value === 'string' ? new Date(`${value}T00:00:00`) : value?.toDate ? value.toDate() : new Date(value);
-    return Number.isNaN(date.getTime()) ? null : date;
-  } catch {
-    return null;
-  }
-}
-
-function formatDate(value) {
-  const d = parseDate(value);
-  return d ? fmtData(d, { day: '2-digit', month: 'short', year: 'numeric' }) : null;
-}
-
-function formatDateRange(start, end) {
-  const s = parseDate(start);
-  const e = parseDate(end);
-  if (!s && !e) return null;
-  const fmt = (v) => fmtData(v, { day: '2-digit', month: 'short', year: 'numeric' });
-  if (s && e) return s.toDateString() === e.toDateString() ? fmt(s) : `${fmt(s)} a ${fmt(e)}`;
-  return fmt(s || e);
-}
 
 export default function V2Tournament() {
   const { tournamentId, tab = 'visao-geral' } = useParams();
@@ -138,11 +116,12 @@ export default function V2Tournament() {
   const showGallery = modalityPagesOn && galleryOn;
   const isPublic = (tournament.visibility || TOURNAMENT_VISIBILITY.PRIVATE) === TOURNAMENT_VISIBILITY.PUBLIC;
   const publicUrl = typeof window !== 'undefined' ? `${window.location.origin}/p/${tournament.id}` : '';
-  const dateRange = formatDateRange(tournament.starts_at, tournament.ends_at);
-  const deadline = formatInstant(tournament.registration_closes_ms) || formatDate(tournament.registration_deadline);
+  const dateRange = tournamentPeriodLabel(tournament);
   const isDraft = tournament.status === TOURNAMENT_STATUS.DRAFT;
   const statusAgora = effectiveTournamentStatus(tournament);
-  const location = tournament.city ? `${tournament.city}${tournament.state ? ` / ${tournament.state}` : ''}` : t('Local a definir');
+  // O local que vale é o da aba Local, quando publicado (docs/66 §5).
+  const lugar = resolvedPlace(tournament);
+  const location = placeLine(lugar);
 
   const toDateSafe = (v) => {
     if (!v) return null;
@@ -159,7 +138,7 @@ export default function V2Tournament() {
       start, end,
       title: tournament.name,
       description: stripMarkdown(tournament.description) || t('Torneio'),
-      location: location !== t('Local a definir') ? location : '',
+      location: placeFullLine(lugar),
       url: publicUrl,
     });
     if (!content) return;
@@ -196,7 +175,8 @@ export default function V2Tournament() {
     ...(personalOn && eu ? [{ value: 'minha-participacao', label: t('Minha participação'), icon: CalendarClock }] : []),
     { value: 'visao-geral', label: t('Visão geral') },
     { value: 'jogos', label: t('Jogos') },
-    { value: 'ranking', label: t('Ranking') },
+    // O valor 'ranking' é endereço gravado em links; o nome é o certo.
+    { value: 'ranking', label: t('Classificação') },
     ...(personalOn ? [{ value: 'acompanhar', label: t('Acompanhar'), icon: Users }] : []),
     ...(showGallery ? [{ value: 'fotos', label: t('Fotos'), icon: Images }] : []),
     // Aba "Admin" embutida só quando o console dedicado está desligado.
@@ -227,21 +207,29 @@ export default function V2Tournament() {
       <CompetitionHero
         icon={Trophy}
         title={tournament.name}
-        description={capa.summary || t('Acompanhe as modalidades, os jogos e o ranking do torneio.')}
+        description={capa.summary || t('Acompanhe as modalidades, os jogos e a classificação do torneio.')}
         moreTo={capa.more ? `/torneios/${tournament.id}/visao-geral#torneio-sobre` : undefined}
         chips={(
           <>
             <span className={HERO_CHIP}>{TOURNAMENT_STATUS_LABELS[statusAgora] || statusAgora}</span>
-            <span className={HERO_CHIP}>{TOURNAMENT_VISIBILITY_LABELS[tournament.visibility || TOURNAMENT_VISIBILITY.PRIVATE]}</span>
+            {/* Público/privado é configuração: só quem organiza precisa ver. */}
+            {isAdmin && <span className={HERO_CHIP}>{TOURNAMENT_VISIBILITY_LABELS[tournament.visibility || TOURNAMENT_VISIBILITY.PRIVATE]}</span>}
             {isAdmin && <HeroAdminChip />}
             <TournamentSanctionBadge tournament={tournament} />
             <ClubTournamentBadge tournament={tournament} />
           </>
         )}
         facts={[
-          { icon: MapPin, label: t('Local'), value: location },
+          {
+            icon: MapPin,
+            label: t('Local'),
+            // Com nome ou endereço, a Visão geral tem o cartão com o mapa.
+            value: location && (lugar.name || lugar.address)
+              ? <Link to={`/torneios/${tournament.id}/visao-geral#torneio-local`} className="underline decoration-white/30 underline-offset-4 hover:decoration-white">{location}</Link>
+              : location || t('A definir'),
+          },
           { icon: Calendar, label: t('Datas'), value: dateRange || t('A definir') },
-          { icon: Hash, label: t('Inscrições até'), value: deadline || t('A definir') },
+          { icon: Hash, label: t('Inscrições'), value: registrationFactText(tournament) },
         ]}
         note={<RegistrationWindowNote tournament={tournament} className="mt-4 text-sm leading-6 text-gray-300" />}
         actions={(
@@ -285,15 +273,15 @@ export default function V2Tournament() {
 
       <TournamentIntegrityNotice tournament={tournament} className="mt-6" />
 
-      {/* Modalities */}
-      {muitasModalidades && (
+      {/* Atalhos para as modalidades nas outras abas: a Visão geral já as lista. */}
+      {activeTab !== 'visao-geral' && muitasModalidades && (
         <div className="mt-6">
           <button type="button" onClick={() => goTab('visao-geral')} className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-ink hover:border-ink coarse:min-h-11">
             {t('{n} modalidades', { n: modalities.length })} · <span className="underline">{t('Ver e filtrar')}</span>
           </button>
         </div>
       )}
-      {!muitasModalidades && modalities.length > 0 && (
+      {activeTab !== 'visao-geral' && !muitasModalidades && modalities.length > 0 && (
         <div className="mt-6 flex flex-wrap gap-2">
           {modalities.map((m) => (
             <Link key={m.id} to={`/torneios/${tournamentId}/modalidades/${m.id}`}>

@@ -755,7 +755,7 @@ function RegistrationEditDialog({
         <DialogHeader>
           <DialogTitle>{t('Editar dados da inscrição')}</DialogTitle>
           <DialogDescription>
-            {t('Os nomes aparecem por referência nos grupos, jogos e ranking — a edição reflete em todos. Para trocar um inscrito provisório pelo atleta que se cadastrou, escolha a conta dele.')}
+            {t('Os nomes aparecem por referência nos grupos, jogos e classificação — a edição reflete em todos. Para trocar um inscrito provisório pelo atleta que se cadastrou, escolha a conta dele.')}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">

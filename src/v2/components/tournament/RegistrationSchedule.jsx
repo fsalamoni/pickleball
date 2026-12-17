@@ -14,6 +14,7 @@ import {
   REG_WINDOW, instante, isPaymentOpen, localInputToMs, msToLocalInput, publishOutcome, registrationWindow, scheduleProblems,
 } from '@/modules/tournament/domain/registrationWindow';
 import { t, fmtData } from '@/core/i18n';
+import { instanteDoDiaEmMs } from '@/core/domain/instant';
 
 /** "sex., 14 de nov., 19:00" na língua de quem lê. */
 export function formatInstant(ms) {
@@ -152,9 +153,32 @@ export function PublishTournamentBanner({ tournament, compact = false }) {
   );
 }
 
-/** A linha de prazos, com ícone, para a página do torneio. */
+/**
+ * O valor curto das inscrições para a capa ("Até 20/01 18:00" — o selo da capa já diz "Inscrições abertas" —,
+ * "Abrem 05/01 09:00", "Encerradas"). A capa diz isso UMA vez: antes eram o
+ * quadro "Inscrições até", a linha "Inscrições abertas até…" logo abaixo e o
+ * mesmo prazo de novo na Visão geral.
+ */
+export function registrationFactText(tournament, agora = Date.now()) {
+  const janela = registrationWindow(tournament, agora);
+  const abre = formatInstant(tournament?.registration_opens_ms);
+  const fecha = formatInstant(tournament?.registration_closes_ms) || formatDayOnly(tournament?.registration_deadline);
+  if (janela === REG_WINDOW.DRAFT) return fecha ? t('Até {quando}', { quando: fecha }) : t('A definir');
+  if (janela === REG_WINDOW.SOON) return abre ? t('Abrem {quando}', { quando: abre }) : t('Ainda não abriram');
+  if (janela === REG_WINDOW.OPEN) return fecha ? t('Até {quando}', { quando: fecha }) : t('Abertas');
+  return t('Encerradas');
+}
+
+/** O prazo antigo, só com o dia ('AAAA-MM-DD'), no dia local (nunca UTC). */
+function formatDayOnly(v) {
+  const ms = instanteDoDiaEmMs(v);
+  return !Number.isFinite(ms) ? '' : fmtData(new Date(ms), { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+/** Na capa, abaixo das inscrições: só o prazo de pagamento, quando ainda vale. */
 export function RegistrationWindowNote({ tournament, className }) {
-  const texto = registrationWindowText(tournament);
+  const paga = formatInstant(tournament?.payment_deadline_ms);
+  const texto = paga && isPaymentOpen(tournament) ? t('Pagamento até {quando}.', { quando: paga }) : '';
   if (!texto || tournament?.status === TOURNAMENT_STATUS.DRAFT) return null;
   return (
     <p className={className}>

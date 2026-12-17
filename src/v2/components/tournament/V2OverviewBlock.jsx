@@ -3,13 +3,7 @@ import { sportOf } from '@/core/domain/sports';
 import { SportBadges } from '@/v2/components/sports/SportChips';
 import { Link } from 'react-router-dom';
 import {
-  Calendar,
-  Clock,
-  Globe,
   Info,
-  MapPin,
-  ShieldCheck,
-  Sparkles,
   Trophy,
   Plus,
   Users,
@@ -54,10 +48,11 @@ import { rolarAte } from '@/v2/ui/rolarAte';
 import { V2Badge, V2Button, V2ErrorState, V2Surface } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
 import { isPaymentOpen, modalityBlockReason } from '@/modules/tournament/domain/registrationWindow';
-import { formatInstant } from './RegistrationSchedule';
 import { describeTiebreakOrder } from '@/core/domain/tiebreak';
-import { tournamentTiebreakSummary } from '@/modules/tournament/domain/tournamentTiebreak';
-import { t, fmtData } from '@/core/i18n';
+import { isTeamModality, tournamentTiebreakSummary } from '@/modules/tournament/domain/tournamentTiebreak';
+import { BRACKET_FORMATS, normalizePhases } from '@/modules/tournament/domain/phases';
+import { textSummary } from '@/core/domain/richText';
+import { t } from '@/core/i18n';
 import { CompetitionAbout } from '@/v2/components/competition/CompetitionText';
 import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
 import TournamentAwardsShowcase from '@/v2/components/tournament/awards/TournamentAwardsShowcase';
@@ -67,26 +62,11 @@ import { modalitySponsor } from '@/core/domain/sponsors';
 import { useHashScroll } from '@/v2/ui/useHashScroll';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 import {
-  CapacityBar, CriteriaCard, InfoSurface, RankingRule, SummaryTile, ruleOrder,
+  CapacityBar, CriteriaCard, RankingRule, SummaryTile, ruleOrder,
 } from '@/v2/components/competition/CompetitionOverview';
 
 // O explorador só baixa quando a flag está ligada (docs/63).
 const ModalityFinder = lazy(() => import('./ModalityFinder'));
-
-function formatDate(value) {
-  if (!value) return null;
-  try {
-    const date = typeof value === 'string'
-      ? new Date(`${value}T00:00:00`)
-      : value?.toDate
-        ? value.toDate()
-        : new Date(value);
-    if (Number.isNaN(date.getTime())) return null;
-    return fmtData(date, { dateStyle: 'short' });
-  } catch {
-    return null;
-  }
-}
 
 function formatBRL(cents) {
   const value = Number(cents || 0) / 100;
@@ -104,8 +84,20 @@ function TiebreakCard({ tournament, modalities, modalitiesFailed }) {
   // Torneio antigo sem a ordem nas regras gerais: a ordem pode estar nas fases,
   // e sem as modalidades não dá para afirmar qual vale.
   const incerto = modalitiesFailed && resumo.source !== 'tournament';
+  // Tudo em chave (mata-mata): não há tabela, avança quem vence o jogo.
+  const fases = modalitiesFailed ? [] : modalities.filter((m) => !isTeamModality(m)).flatMap((m) => normalizePhases(m.stages));
+  const soChave = !resumo.hasTeamModality && fases.length > 0 && fases.every((f) => BRACKET_FORMATS.has(f.type));
+  if (soChave) {
+    return (
+      <CriteriaCard
+        title={t('Como a classificação é definida')}
+        description={t('Todas as modalidades são em chave (mata-mata): avança quem vence cada jogo, até a final. Não há tabela de pontos nem critério de desempate.')}
+        dica="torneio-criterio"
+      />
+    );
+  }
   return (
-    <CriteriaCard title={t('Como o ranking é calculado.')} dica="torneio-criterio">
+    <CriteriaCard title={t('Como a classificação é definida')} dica="torneio-criterio">
       {incerto ? (
         <p className="mt-3 text-sm leading-7 text-white/60 sm:text-base" role="status">
           {t('Não deu para carregar as modalidades agora, então não dá para mostrar a ordem de desempate deste torneio. Recarregue a página para tentar de novo.')}
@@ -113,7 +105,7 @@ function TiebreakCard({ tournament, modalities, modalitiesFailed }) {
       ) : resumo.uniform ? (
         <>
           <p className="mt-3 text-sm leading-7 text-white/60 sm:text-base">
-            {t('A mesma ordem vale em todas as modalidades do torneio. Quando um critério separa os empatados, os que continuam empatados são comparados de novo, só entre eles.')}
+            {t('A tabela de cada grupo ordena os inscritos por estes critérios, nesta ordem: o seguinte só conta quando o anterior empata, e quem continua empatado é comparado de novo, só entre si. A mesma ordem vale em todas as modalidades, em quem avança de fase e no pódio.')}
           </p>
           <ol className="mt-6 space-y-3">
             {describeTiebreakOrder(resumo.order).map((c) => (
@@ -188,9 +180,6 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
     />
   );
 
-  const startsAt = formatDate(tournament.starts_at);
-  const endsAt = formatDate(tournament.ends_at);
-  const deadline = formatInstant(tournament.registration_closes_ms) || formatDate(tournament.registration_deadline);
 
   const infoModality = modalities.find((m) => m.id === infoModalityId) || null;
   const registerModality = modalities.find((m) => m.id === registerModalityId) || null;
@@ -200,52 +189,37 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
   const isPublic = (tournament.visibility || TOURNAMENT_VISIBILITY.PRIVATE) === TOURNAMENT_VISIBILITY.PUBLIC;
   const confirmedRegistrations = registrations.filter(isActiveRegistration).length;
 
-  const datesText = startsAt || endsAt
-    ? (startsAt && endsAt ? (startsAt === endsAt ? startsAt : `${startsAt} a ${endsAt}`) : startsAt || endsAt)
-    : t('Período ainda não definido.');
+  // A capa mostra o primeiro parágrafo; o texto inteiro só aparece aqui
+  // quando há mais que isso (senão seria a mesma frase duas vezes).
+  const sobreCompleto = textSummary(tournament.description).more;
 
   return (
     <div className="space-y-6">
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.1fr,0.9fr]">
+      <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.1fr,0.9fr]">
+        {/* O que a capa NÃO diz: quantos já se inscreveram, a regra do jogo e
+            o texto completo. Local, datas, prazos e acesso ficam só na capa
+            (docs/26 §21) — antes este cartão repetia todos eles. */}
         <V2Surface className="bg-mesh shadow-glow">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs font-bold text-acid">
-            <Sparkles className="h-3.5 w-3.5" /> {t('Visão geral do torneio')}
-          </div>
-          <h3 className="mt-5 font-display text-3xl font-bold text-white">{t('Tudo o que atletas e organização precisam ler primeiro')}</h3>
-          <p className="mt-3 max-w-2xl text-sm leading-7 text-white/70 sm:text-base">
-            {t('Datas, local, regra esportiva e contexto das modalidades do torneio.')}
-          </p>
-
-          <div className="mt-8 grid gap-3 sm:grid-cols-3">
-            <SummaryTile icon={Trophy} label={t('Modalidades')} value={modalities.length} description={t('frentes esportivas ativas neste torneio')} />
-            <SummaryTile icon={Users} label={t('Inscrições confirmadas')} value={confirmedRegistrations} description={t('confirmadas até agora neste torneio')} />
+          <div className="grid gap-3 sm:grid-cols-2">
             <SummaryTile
-              icon={isPublic ? Globe : ShieldCheck}
-              label={t('Acesso')}
-              value={isPublic ? t('Público') : t('Privado')}
-              description={isPublic ? t('qualquer atleta pode explorar e seguir para inscrição') : t('exige código para liberar as modalidades')}
+              icon={Users}
+              label={t('Inscrições confirmadas')}
+              value={registrationsFailed ? '—' : confirmedRegistrations}
+              description={registrationsFailed ? t('Não deu para contar agora.') : t('somando todas as modalidades')}
             />
-          </div>
-
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <InfoSurface icon={Calendar} title={t('Datas do torneio')} description={datesText} />
-            <InfoSurface icon={Clock} title={t('Inscrições até')} description={deadline || t('Prazo ainda não definido pelo admin.')} />
-            <InfoSurface icon={MapPin} title={t('Local da competição')} description={tournament.venue || t('Quadra ou clube ainda não informado.')} />
-            <InfoSurface
+            <SummaryTile
               icon={Trophy}
-              title={t('Regras-base do torneio')}
-              description={RULESET_LABELS[tournament.scoring?.ruleset || tournament.ruleset]
-                ? t('{v1} · a pontuação é definida dentro de cada modalidade e fase', { v1: RULESET_LABELS[tournament.scoring?.ruleset || tournament.ruleset] })
-                : t('A pontuação é definida dentro de cada modalidade e fase')}
+              label={t('Regras do jogo')}
+              value={RULESET_LABELS[tournament.scoring?.ruleset || tournament.ruleset] || t('Oficiais do esporte')}
+              description={t('a pontuação está em cada modalidade')}
             />
           </div>
-
-          <CompetitionAbout id="torneio-sobre" title={t('Sobre o torneio')} text={tournament.description} />
+          {sobreCompleto && <CompetitionAbout id="torneio-sobre" title={t('Sobre o torneio')} text={tournament.description} />}
         </V2Surface>
 
         <SponsorsStrip doc={tournament} />
         {/* O local que a organização marcou "Mostrar na página" (aba Local). */}
-        <VenueInfo doc={tournament} fallback={placeOf(tournament.venue, tournament.city, tournament.state)} />
+        <VenueInfo id="torneio-local" doc={tournament} fallback={placeOf(tournament.venue, tournament.city, tournament.state)} />
         <TournamentAwardsShowcase tournament={tournament} modalities={modalities} />
 
         <TiebreakCard tournament={tournament} modalities={modalities} modalitiesFailed={modalitiesFailed} />
@@ -259,9 +233,6 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
           <div>
             <div className="font-display text-xs font-bold uppercase tracking-widest text-gray-500">{t('Modalidades')}</div>
             <h3 className="mt-2 font-display text-2xl font-bold text-ink">{t('Escolha onde jogar ou o que acompanhar')}</h3>
-            <p className="mt-1 max-w-3xl text-sm leading-6 text-gray-500">
-              {t('Cada card mostra formato, nível, capacidade e ação disponível para cada modalidade.')}
-            </p>
           </div>
           {!isPublic && !hasPrivateAccess && !isAdmin && (
             <div className="rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
@@ -276,8 +247,8 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
           <V2Surface className="text-center">
             <p className="py-6 text-sm text-gray-500">
               {isAdmin
-                ? t('Vá em "Admin" para criar a primeira modalidade e abrir a experiência competitiva do torneio.')
-                : t('O admin ainda não cadastrou modalidades para este torneio.')}
+                ? t('Crie a primeira modalidade em "Gerenciar torneio" → Modalidades.')
+                : t('A organização ainda não cadastrou as modalidades deste torneio.')}
             </p>
           </V2Surface>
         ) : finderOn ? (
