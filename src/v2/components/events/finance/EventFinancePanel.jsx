@@ -59,10 +59,10 @@ export default function EventFinancePanel({ alvo, title, party, self, view }) {
         {minha}
         {summary && (
           <p className="text-sm text-gray-600">
-            {t('{n} participações · esperado {esperado} · recebido {recebido}', { n: summary.people, esperado: formatBrlCents(summary.expected_cents), recebido: formatBrlCents(summary.received_cents) })}
+            {t(torneio ? '{n} sacolas · esperado {esperado} · recebido {recebido}' : '{n} participações · esperado {esperado} · recebido {recebido}', { n: summary.people, esperado: formatBrlCents(summary.expected_cents), recebido: formatBrlCents(summary.received_cents) })}
           </p>
         )}
-        <EventClosingSummary closing={closing} />
+        <EventClosingSummary closing={closing} torneio={torneio} />
       </div>
     );
   }

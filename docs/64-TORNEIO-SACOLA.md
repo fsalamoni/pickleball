@@ -102,6 +102,12 @@ torneio (comentário `ponytail:` no código).
 Com a flag desligada, ou com a sacola desligada no torneio, tudo volta ao
 pagamento por inscrição de sempre; nada é apagado nem migrado.
 
+No torneio as telas do financeiro falam a língua do torneio (`alvo.kind ===
+'tournament'`): "sacolas" e "inscrições" no lugar de "participações", "os
+inscritos" no lugar de "quem participa", "contas do torneio" (resumo,
+tesoureiros, quem vê o resumo, prestação e fechamento). 🐞 Até 2026-12-17
+essas telas diziam "participações" e "resto do evento" dentro do torneio.
+
 ## 6. O que não pode regredir
 
 1. **Dinheiro só no servidor**: preço, cobertura e situação da inscrição saem

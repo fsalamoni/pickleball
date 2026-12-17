@@ -179,7 +179,7 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
 
       <section className="space-y-3">
         <h3 className="text-sm font-bold text-ink">{t('Tesoureiros')}</h3>
-        <p className="text-xs text-gray-500">{t('Confirmam pagamentos e montam participações, sem mexer no resto do evento.')}</p>
+        <p className="text-xs text-gray-500">{torneio ? t('Confirmam os pagamentos das sacolas, sem mexer no resto do torneio.') : t('Confirmam pagamentos e montam participações, sem mexer no resto do evento.')}</p>
         <PersonPicker id={`fin-tes-${alvo.id}`} multiple max={TREASURERS_MAX} rotulo={t('Tesoureiros')} selecionados={form.treasurers} onChange={(l) => setForm((f) => ({ ...f, treasurers: l }))} diretorio="todos" />
       </section>
 
@@ -188,7 +188,7 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
         {TRANSPARENCY.map((v) => (
           <label key={v} className="flex items-center gap-2 text-sm text-ink">
             <input type="radio" name={`fin-transp-${alvo.id}`} value={v} checked={form.transparency === v} onChange={() => setForm((f) => ({ ...f, transparency: v }))} className="h-4 w-4" />
-            {t(TRANSPARENCY_LABELS[v])}
+            {torneio && v === 'participants' ? t('Os inscritos também veem o resumo (nunca quem pagou o quê)') : t(TRANSPARENCY_LABELS[v])}
           </label>
         ))}
       </fieldset>

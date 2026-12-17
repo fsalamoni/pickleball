@@ -22,7 +22,7 @@ import { t, fmtData } from '@/core/i18n';
 
 const dataHora = (ms) => (ms ? fmtData(new Date(ms), { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
-function PorCategoria({ titulo, kind, mapa }) {
+function PorCategoria({ titulo, kind, mapa, torneio = false }) {
   const linhas = Object.entries(mapa || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   if (!linhas.length) return null;
   return (
@@ -30,7 +30,7 @@ function PorCategoria({ titulo, kind, mapa }) {
       <p className="mb-1 text-xs font-bold uppercase tracking-wider text-gray-500">{titulo}</p>
       <ul className="divide-y divide-gray-50 text-sm">
         {linhas.map(([cat, v]) => (
-          <li key={cat} className="flex justify-between gap-2 py-1"><span className="text-gray-700">{categoryLabel(kind, cat)}</span><span className="tabular-nums font-semibold text-ink">{formatBrlCents(v)}</span></li>
+          <li key={cat} className="flex justify-between gap-2 py-1"><span className="text-gray-700">{torneio && cat === 'participations' ? t('Inscrições') : categoryLabel(kind, cat)}</span><span className="tabular-nums font-semibold text-ink">{formatBrlCents(v)}</span></li>
         ))}
       </ul>
     </div>
@@ -38,7 +38,7 @@ function PorCategoria({ titulo, kind, mapa }) {
 }
 
 /** O fechamento como todos o veem: totais, categorias, o saldo e o destino. Nunca quem pagou o quê. */
-export function EventClosingSummary({ closing }) {
+export function EventClosingSummary({ closing, torneio = false }) {
   if (!closing) return null;
   const c = closing;
   const entrou = (c.participations_cents || 0) + (c.other_income_cents || 0);
@@ -49,12 +49,12 @@ export function EventClosingSummary({ closing }) {
         <V2Badge tone="ink"><Lock className="h-3 w-3" />{t('Fechada em {d}', { d: dataHora(c.closed_ms) })}</V2Badge>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <V2StatCard label={t('Entrou')} value={formatBrlCents(entrou)} hint={t('{n} participações', { n: c.people || 0 })} />
+        <V2StatCard label={t('Entrou')} value={formatBrlCents(entrou)} hint={t(torneio ? '{n} sacolas' : '{n} participações', { n: c.people || 0 })} />
         <V2StatCard label={t('Saiu')} value={formatBrlCents(c.expense_cents || 0)} />
         <V2StatCard label={t('Saldo')} value={formatBrlCents(c.balance_cents || 0)} accent="acid" />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <PorCategoria titulo={t('Receitas')} kind="income" mapa={{ participations: c.participations_cents || 0, ...(c.income_by_category || {}) }} />
+        <PorCategoria titulo={t('Receitas')} kind="income" torneio={torneio} mapa={{ participations: c.participations_cents || 0, ...(c.income_by_category || {}) }} />
         <PorCategoria titulo={t('Despesas')} kind="expense" mapa={c.expense_by_category} />
       </div>
       {c.destination && c.destination !== 'none' && <p className="text-sm text-gray-700"><span className="font-semibold">{t('O que sobrou')}: </span>{t(CLOSE_DESTINATION_LABELS[c.destination] || '')}</p>}
@@ -133,6 +133,7 @@ function Rateio({ alvo, settings, dues, ledger, split, fechado }) {
 
 function Fechar({ alvo, accounts, ledger, aberto, onFechar }) {
   const acao = useEventFinanceAction(alvo);
+  const torneio = alvo.kind === 'tournament';
   const [destino, setDestino] = useState('');
   const [nota, setNota] = useState('');
   const r = normalizeClosing({ destination: destino, note: nota }, accounts);
@@ -141,8 +142,8 @@ function Fechar({ alvo, accounts, ledger, aberto, onFechar }) {
   return (
     <Dialog open={aberto} onOpenChange={(o) => { if (!o) onFechar(); }}>
       <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
-        <DialogTitle>{t('Fechar as contas do evento')}</DialogTitle>
-        <DialogDescription>{t('Fechadas, nada muda: nem pagamento, nem lançamento, nem participação. Dá para reabrir, com motivo.')}</DialogDescription>
+        <DialogTitle>{torneio ? t('Fechar as contas do torneio') : t('Fechar as contas do evento')}</DialogTitle>
+        <DialogDescription>{torneio ? t('Fechadas, nada muda: nem pagamento, nem lançamento, nem sacola. Dá para reabrir, com motivo.') : t('Fechadas, nada muda: nem pagamento, nem lançamento, nem participação. Dá para reabrir, com motivo.')}</DialogDescription>
         <div className="space-y-4">
           <p className="text-sm text-gray-700">{t('Saldo: {v}', { v: formatBrlCents(accounts.balance_cents || 0) })}</p>
           {accounts.to_receive_cents > 0 && <p className="text-sm text-amber-700">{t('Ainda falta receber {v}: fica de fora do fechamento.', { v: formatBrlCents(accounts.to_receive_cents) })}</p>}
@@ -156,7 +157,7 @@ function Fechar({ alvo, accounts, ledger, aberto, onFechar }) {
               </V2Select>
             </V2Field>
           )}
-          <V2Field label={t('Nota para quem participou (opcional)')} htmlFor="fechar-nota" error={r.error && destino ? t(r.error) : undefined}>
+          <V2Field label={torneio ? t('Nota para os inscritos (opcional)') : t('Nota para quem participou (opcional)')} htmlFor="fechar-nota" error={r.error && destino ? t(r.error) : undefined}>
             <V2Textarea id="fechar-nota" rows={3} maxLength={CLOSE_NOTE_MAX} value={nota} onChange={(e) => setNota(e.target.value)} />
           </V2Field>
           <div className="flex justify-end gap-2">
@@ -176,18 +177,20 @@ export default function EventAccountsPanel({ alvo, data }) {
   const [reabrir, setReabrir] = useState(false);
   const [motivo, setMotivo] = useState('');
   const a = accounts;
+  // No torneio o dinheiro é a sacola de cada atleta (docs/64): fala-se em inscrições e sacolas, não em participações.
+  const torneio = alvo.kind === 'tournament';
   return (
     <div className="space-y-4" data-dica="evento-financeiro-contas">
-      {closing ? <EventClosingSummary closing={closing} /> : (
+      {closing ? <EventClosingSummary closing={closing} torneio={torneio} /> : (
         <V2Surface className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-4">
-            <V2StatCard label={t('Participações recebidas')} value={formatBrlCents(a.participations_cents || 0)} hint={a.to_receive_cents ? t('falta receber {v}', { v: formatBrlCents(a.to_receive_cents) }) : undefined} />
+            <V2StatCard label={torneio ? t('Inscrições recebidas') : t('Participações recebidas')} value={formatBrlCents(a.participations_cents || 0)} hint={a.to_receive_cents ? t('falta receber {v}', { v: formatBrlCents(a.to_receive_cents) }) : undefined} />
             <V2StatCard label={t('Outras receitas')} value={formatBrlCents(a.other_income_cents || 0)} />
             <V2StatCard label={t('Despesas')} value={formatBrlCents(a.expense_cents || 0)} />
             <V2StatCard label={t('Saldo')} value={formatBrlCents(a.balance_cents || 0)} accent="acid" hint={t('previsto {v}', { v: formatBrlCents(a.expected_balance_cents || 0) })} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <PorCategoria titulo={t('Receitas')} kind="income" mapa={{ participations: a.participations_cents || 0, ...(a.income_by_category || {}) }} />
+            <PorCategoria titulo={t('Receitas')} kind="income" torneio={torneio} mapa={{ participations: a.participations_cents || 0, ...(a.income_by_category || {}) }} />
             <PorCategoria titulo={t('Despesas')} kind="expense" mapa={a.expense_by_category} />
           </div>
           {(a.planned_income_cents > 0 || a.planned_expense_cents > 0) && (
@@ -203,7 +206,7 @@ export default function EventAccountsPanel({ alvo, data }) {
             : <V2Button type="button" onClick={() => setFechar(true)} data-dica="evento-financeiro-fechar"><Lock className="h-4 w-4" />{t('Fechar as contas')}</V2Button>}
         </div>
       )}
-      {!role.organizer && !closing && <p className="text-xs text-gray-500">{t('Quem organiza o evento fecha as contas.')}</p>}
+      {!role.organizer && !closing && <p className="text-xs text-gray-500">{torneio ? t('Quem organiza o torneio fecha as contas.') : t('Quem organiza o evento fecha as contas.')}</p>}
       {hist.length > 0 && (
         <div>
           <p className="mb-1 text-xs font-bold uppercase tracking-wider text-gray-500">{t('Histórico')}</p>
@@ -215,7 +218,7 @@ export default function EventAccountsPanel({ alvo, data }) {
         </div>
       )}
       {fechar && <Fechar alvo={alvo} accounts={a} ledger={ledger} aberto={fechar} onFechar={() => setFechar(false)} />}
-      <ConfirmDialog open={reabrir} onOpenChange={setReabrir} title={t('Reabrir as contas?')} description={t('Pagamentos, lançamentos e participações voltam a poder mudar. O fechamento fica no histórico.')} confirmLabel={t('Reabrir')} loading={acao.isPending} confirmDisabled={!motivoOk(motivo)}
+      <ConfirmDialog open={reabrir} onOpenChange={setReabrir} title={t('Reabrir as contas?')} description={torneio ? t('Pagamentos, lançamentos e sacolas voltam a poder mudar. O fechamento fica no histórico.') : t('Pagamentos, lançamentos e participações voltam a poder mudar. O fechamento fica no histórico.')} confirmLabel={t('Reabrir')} loading={acao.isPending} confirmDisabled={!motivoOk(motivo)}
         onConfirm={() => acao.mutate({ action: 'reopen_accounts', reason: motivo }, { onSuccess: () => { toast.success(t('Contas reabertas.')); setReabrir(false); }, onError: (e) => toast.error(e.message) })}>
         <ReasonField id="reabrir-motivo" value={motivo} onChange={setMotivo} />
       </ConfirmDialog>
