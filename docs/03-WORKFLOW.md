@@ -528,7 +528,7 @@ Quando user reporta "feature X não funciona":
 ### 7.2 Testes de navegador (Playwright)
 
 `npm run e2e` (`scripts/e2e.sh`) monta o build deste código apontando para os
-**emuladores** de Auth, Firestore e **funções** (projeto `demo-picklerush`,
+**emuladores** de Auth, Firestore, Storage e **funções** (projeto `demo-picklerush`,
 nada toca produção), serve com `vite preview` e roda `tests/e2e/` em Chromium
 de computador e de celular (Pixel 5). É o mesmo comando do job `e2e` do CI.
 Precisa de Java e do Chromium do Playwright (`npm run e2e:install`); as
@@ -547,7 +547,7 @@ nele (`Playwright does not support chromium on ubuntu26.04-x64`). Voltar a
 |---|---|
 | `public-routes.spec.js` | o site abre, `/login` tem o formulário, rota fechada leva ao login. Também roda no **site no ar** depois de cada deploy |
 | `acessibilidade.spec.js` | axe (WCAG 2.1 AA) em `/` e `/login`: violação séria ou crítica reprova |
-| `logado.spec.js` (`@emuladores`) | cria uma conta no emulador (Auth REST + `users/{uid}` completo, para o assistente de cadastro não abrir), entra pelo formulário e abre as telas principais: cada uma tem de mostrar o título, sem a tela de erro e sem exceção na página |
+| `logado.spec.js` (`@emuladores`) | cria uma conta no emulador (Auth REST + `users/{uid}` completo, para o assistente de cadastro não abrir), entra pelo formulário e abre as telas principais: cada uma tem de mostrar o título, sem a tela de erro e sem exceção na página; também o patrocínio do torneio de ponta a ponta (sobe logo, banner e imagem do telão pelo Storage do emulador e confere que elas carregam na página, na ficha, no telão e em `/p/:id` sem login — docs/65 §5.5) |
 | `convite.spec.js` (`@emuladores`) | quem chega por um link de convite SEM conta (dia de jogo, evento de clube, clube com `?invite=`): abre o link, cria a conta pelo formulário, aceita os documentos, completa o cadastro inteiro e volta ao convite para entrar no dia / confirmar presença / entrar no clube — com o link gerado pela função `eventInvite` no emulador |
 | `funcoes.spec.js` (`@emuladores`, sem tela, só no projeto de computador) | o emulador de funções carrega **todas** as exportações de `functions/index.js`, e a filiação a uma federação vai de ponta a ponta (pedir, aprovar, "Já paguei" pela regra, confirmar, verificação pública) — ver `docs/47` §10.4 |
 

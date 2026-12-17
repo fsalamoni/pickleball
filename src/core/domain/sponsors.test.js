@@ -11,6 +11,10 @@ describe('vitrine de patrocínio', () => {
   it('a régua da logo é a mesma do servidor e do cadastro', () => {
     expect(String(SPONSOR_LOGO_RE)).toBe(String(PARTNER_LOGO_RE));
     expect(SERVIDOR.publicSponsors([{ name: 'A', type: 'sponsor', status: 'closed', show_public: true, logo_url: LOGO }])[0].logo_url).toBe(LOGO);
+    // O link do emulador do Storage só vale no build dos testes de navegador, nunca aqui.
+    const EMULADOR = 'http://localhost:9199/v0/b/x.appspot.com/o/uploads%2Fu1%2Fpatrocinio%2Fa.png?alt=media';
+    expect(SPONSOR_LOGO_RE.test(EMULADOR)).toBe(false);
+    expect(SERVIDOR.publicSponsors([{ name: 'A', type: 'sponsor', status: 'closed', show_public: true, logo_url: EMULADOR }])[0].logo_url).toBe('');
   });
 
   it('confere de novo o que vem do documento (o evento de clube é gravável por quem participa)', () => {

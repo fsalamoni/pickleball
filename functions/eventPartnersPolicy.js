@@ -39,8 +39,15 @@ const PUBLIC_TYPES = Object.freeze(['sponsor', 'supporter', 'institutional', 'me
 const PRESENTS = Object.freeze(['', 'event', 'modality', 'court']);
 /** Só o acordo fechado vai a público (conversa e proposta não). */
 const PUBLIC_STATUS = Object.freeze(['closed', 'delivered', 'finished']);
-/** A logo só pode ser uma imagem enviada à pasta `uploads/{uid}/patrocinio/` deste projeto. */
-const LOGO_RE = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[^/?#]+\/o\/uploads%2F[A-Za-z0-9_-]+%2Fpatrocinio%2F[^\s]+$/;
+/**
+ * A logo só pode ser uma imagem enviada à pasta `uploads/{uid}/patrocinio/` deste projeto. No
+ * emulador de funções (`FUNCTIONS_EMULATOR`, nunca em produção) vale também o link do emulador do
+ * Storage, o que os testes de navegador sobem (paridade com `core/domain/sponsors.js`).
+ */
+const STORAGE_HOST = process.env.FUNCTIONS_EMULATOR === 'true'
+  ? String.raw`(?:https:\/\/firebasestorage\.googleapis\.com|http:\/\/(?:localhost|127\.0\.0\.1):9199)`
+  : String.raw`https:\/\/firebasestorage\.googleapis\.com`;
+const LOGO_RE = new RegExp(String.raw`^${STORAGE_HOST}\/v0\/b\/[^/?#]+\/o\/uploads%2F[A-Za-z0-9_-]+%2Fpatrocinio%2F[^\s]+$`);
 
 const str = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
 const txt = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
