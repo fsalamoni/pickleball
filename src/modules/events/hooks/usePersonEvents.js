@@ -96,7 +96,15 @@ export function useAdminPersonEvents({ enabled = true } = {}) {
 export async function collectPersonEventsExport() {
   try {
     const [mine, going] = await Promise.all([manageAction('pe_list', { scope: 'mine' }), manageAction('pe_list', { scope: 'going' })]);
-    return { personEvents: { organized: mine.events || [], answered: going.events || [] }, incomplete: [] };
+    // As tarefas abertas e os convites de equipe (docs/65 §4): falhando, o resto sai e a falha é dita.
+    const equipe = await manageAction('team_mine').catch(() => null);
+    return {
+      personEvents: {
+        organized: mine.events || [], answered: going.events || [],
+        ...(equipe ? { staff_tasks: equipe.tasks || [], staff_invites: equipe.invites || [] } : {}),
+      },
+      incomplete: equipe ? [] : ['Tarefas de evento'],
+    };
   } catch (_) {
     return { personEvents: undefined, incomplete: ['Eventos'] };
   }

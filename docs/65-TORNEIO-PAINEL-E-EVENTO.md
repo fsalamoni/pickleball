@@ -606,6 +606,11 @@ ou não carregou aparece em "Não deu para conferir" — nunca "tudo certo".
 - Impressão do torneio (`PrintTournament`): os patrocinadores (`sponsorsOf`)
   saem no cabeçalho da folha e "Apresentada por" em cada modalidade
   patrocinada (`modalitySponsor`) — só o nome, como na vitrine.
+- Exportação de conta (Configurações → baixar meus dados): os eventos de
+  pessoa que organiza e respondeu e, agora, as tarefas abertas e os convites
+  de equipe (`team_mine`, `collectPersonEventsExport`); falhando, a parte
+  sai em "incompleto". A exclusão de conta já cobria eventos, tarefas,
+  parceiros e pedidos de quadra (`functions/accountDeletion.js`).
 
 ### 7.4 Ligar e desligar cada aba do evento
 
