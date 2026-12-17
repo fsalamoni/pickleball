@@ -22,6 +22,8 @@
  *   - `games_tournament`: o torneio do evento, com as modalidades (`eventGames.js`).
  *   - `planner_*`: o rascunho do "Sugerir modalidades" e a pergunta do turno
  *     a quem participa (`eventPlanner.js`, flag `format_planner`).
+ *   - `pe_*`: o evento de PESSOA, que qualquer conta cria (`personEvents.js`,
+ *     flag `events_for_all`, docs/65 §2).
  */
 const { resolveTarget } = require('./eventTargets.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
@@ -195,6 +197,8 @@ const ACOES = {
   ...Games.ACOES,
   // O rascunho do "Sugerir modalidades" e a pergunta do turno (`eventPlanner.js`, docs/61 §12.5).
   ...require('./eventPlanner.js').ACOES,
+  // O evento de PESSOA: qualquer conta cria (`personEvents.js`, docs/65 §2).
+  ...require('./personEvents.js').ACOES,
 };
 
 async function manage(ctx, actor, data = {}) {

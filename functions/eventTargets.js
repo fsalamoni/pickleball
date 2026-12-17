@@ -9,6 +9,8 @@
  *   - `tournament`: `tournaments/{id}` — só o FINANCEIRO (a sacola, docs/64).
  *     Organiza o criador, quem está em `tournament_admins` e o admin da
  *     plataforma; vê quem vê o torneio (rascunho, só a equipe).
+ *   - `person_event`: `person_events/{id}`, o evento que qualquer conta cria
+ *     (docs/65 §2). Por enquanto só as ações `pe_*` o aceitam.
  *
  * As permissões são as MESMAS das regras do Firestore para ler o documento
  * (`isEventParticipant`, a leitura de `game_days`), mais "quem organiza"
@@ -103,12 +105,36 @@ async function alvoTorneio(ctx, actor, id) {
 }
 
 /**
+ * O EVENTO DE PESSOA (`person_events`, docs/65 §2): qualquer conta cria.
+ * Organiza o dono (e o admin da plataforma). Rascunho, só quem organiza vê;
+ * oculto pelo admin, também; "só convidados", quem tem a ficha em
+ * `person_event_people` (convidado ou que respondeu).
+ */
+async function alvoPessoa(ctx, actor, id) {
+  const ev = await ler(ctx, 'person_events', id);
+  if (!ev) falha('not-found', 'Evento não encontrado.');
+  const uid = actor && actor.uid;
+  const eu = uid ? await ler(ctx, 'person_event_people', `${id}_${uid}`) : null;
+  const dono = Boolean(actor && actor.isPlatformAdmin) || Boolean(uid && ev.owner_uid === uid);
+  const aberto = ev.status !== 'draft' && ev.hidden !== true;
+  const ve = dono || (aberto && (ev.visibility !== 'invite' || Boolean(eu)));
+  return {
+    kind: 'person_event', id: String(id), key: `person_event_${id}`, doc: ev, me: eu,
+    title: String(ev.title || 'Evento').slice(0, 80),
+    clubId: null,
+    link: `/eventos/${id}`,
+    canSee: Boolean(uid) && ve, participates: dono || Boolean(eu && eu.status === 'going'), canModerate: dono, owner: dono, adminUids: [],
+  };
+}
+
+/**
  * O alvo, com o que QUEM CHAMA pode: `canSee` (ler), `participates` (é do
  * evento: convidado, inscrito, membro) e `canModerate` (organiza).
  */
 async function resolveTarget(ctx, actor, { kind, id } = {}, kinds = KINDS) {
   if (!kinds.includes(kind) || !id || String(id).includes('/')) falha('invalid-argument', 'Evento inválido.');
   if (kind === 'tournament') return alvoTorneio(ctx, actor, id);
+  if (kind === 'person_event') return alvoPessoa(ctx, actor, id);
   return kind === 'club_event' ? alvoEvento(ctx, actor, id) : alvoDia(ctx, actor, id);
 }
 
