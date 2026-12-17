@@ -2722,4 +2722,12 @@ export default {
   "{n} inscrita(s), sem limite": "{n} signed up, no limit",
   "{occupiedCount}/{max_entries} ocupadas · {livres} livre(s)": "{occupiedCount}/{max_entries} taken · {livres} free",
   " · {n} aguardando": " · {n} waiting",
+  "Nenhuma inscrição aguardando pagamento agora.": "No registrations awaiting payment right now.",
+  "Ninguém na lista de espera agora.": "Nobody on the waitlist right now.",
+  "Mostrar inscrições": "Show registrations",
+  "Com a sacola ligada, a inscrição se confirma sozinha quando o pagamento da sacola é registrado na aba Financeiro.": "With the bag on, a registration confirms itself when the bag payment is recorded in the Finance tab.",
+  "Não foi possível carregar as inscrições.": "Could not load the registrations.",
+  "{n} aguardando pagamento": "{n} awaiting payment",
+  "Aguardando pagamento": "Awaiting payment",
+  "Todas": "All",
 };

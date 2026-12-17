@@ -10,9 +10,11 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 
 vi.mock('@/v2/components/competition/CompetitionHero', () => ({ CompetitionAdminHub: () => null }));
-vi.mock('@/v2/components/tournament/V2TournamentOpsTab', () => ({ default: () => <p>aba-resumo</p> }));
+vi.mock('@/v2/components/tournament/V2TournamentOpsTab', () => ({
+  default: ({ onNavigate }) => <p>aba-resumo<button type="button" onClick={() => onNavigate('inscricoes', 'pagamento')}>Resolver</button></p>,
+}));
 vi.mock('@/v2/components/tournament/V2TournamentModalitiesTab', () => ({ default: () => <p>aba-modalidades</p> }));
-vi.mock('@/v2/components/tournament/V2TournamentRegistrationsTab', () => ({ default: () => <p>aba-inscricoes</p> }));
+vi.mock('@/v2/components/tournament/V2TournamentRegistrationsTab', () => ({ default: ({ foco }) => <p>aba-inscricoes foco:{foco || 'nenhum'}</p> }));
 vi.mock('@/v2/components/tournament/V2TournamentDrawTab', () => ({ default: () => <p>aba-sorteio</p> }));
 vi.mock('@/v2/components/tournament/V2MatchesBlock', () => ({ V2TournamentMatches: () => <p>aba-resultados</p> }));
 vi.mock('@/modules/tournament/components/TournamentAdminTab', () => ({ default: () => <p>aba-geral</p> }));
@@ -56,6 +58,19 @@ describe('aba da gestão do torneio no endereço', () => {
     expect(el.textContent).toContain('aba-sorteio');
     clicar('Inscrições');
     expect(el.textContent).toContain('aba-inscricoes');
+    expect(local.search).toBe('?secao=inscricoes');
+  });
+
+  // 🐞 2026-12-17: o "Resolver" do pagamento pendente abria Inscrições com tudo
+  // recolhido. Agora leva o foco junto, e trocar de aba à mão o tira.
+  it('"Resolver" do Painel abre a aba filtrada (`?foco=`)', () => {
+    montar('/torneios/t1/gerenciar');
+    clicar('Resolver');
+    expect(el.textContent).toContain('aba-inscricoes foco:pagamento');
+    expect(local.search).toBe('?secao=inscricoes&foco=pagamento');
+    clicar('Sorteio');
+    clicar('Inscrições');
+    expect(el.textContent).toContain('foco:nenhum');
     expect(local.search).toBe('?secao=inscricoes');
   });
 

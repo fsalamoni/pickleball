@@ -2722,4 +2722,12 @@ export default {
   "{n} inscrita(s), sem limite": "{n} inscrita(s), sin límite",
   "{occupiedCount}/{max_entries} ocupadas · {livres} livre(s)": "{occupiedCount}/{max_entries} ocupadas · {livres} libre(s)",
   " · {n} aguardando": " · {n} esperando",
+  "Nenhuma inscrição aguardando pagamento agora.": "Ninguna inscripción esperando pago ahora.",
+  "Ninguém na lista de espera agora.": "Nadie en la lista de espera ahora.",
+  "Mostrar inscrições": "Mostrar inscripciones",
+  "Com a sacola ligada, a inscrição se confirma sozinha quando o pagamento da sacola é registrado na aba Financeiro.": "Con la bolsa activada, la inscripción se confirma sola cuando el pago de la bolsa se registra en la pestaña Finanzas.",
+  "Não foi possível carregar as inscrições.": "No se pudieron cargar las inscripciones.",
+  "{n} aguardando pagamento": "{n} esperando pago",
+  "Aguardando pagamento": "Esperando pago",
+  "Todas": "Todas",
 };
