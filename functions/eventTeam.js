@@ -11,7 +11,7 @@
  * equipe e as tarefas e move as SUAS. Flag: `event_operations` no evento de
  * clube e `events_for_all` no evento de pessoa.
  */
-const { resolveTarget } = require('./eventTargets.js');
+const { resolveTarget, colDoAlvo } = require('./eventTargets.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 const P = require('./eventTeamPolicy.js');
@@ -398,6 +398,35 @@ async function dueReminders(ctx) {
   return { avisos, tarefas: snap.size };
 }
 
+/**
+ * "PRECISA DE VOCÊ" (Minha área, docs/65 §4.4): as tarefas abertas em que a
+ * pessoa é responsável e os convites para equipes que ela ainda não
+ * respondeu, de todos os eventos (só dos tipos com a flag ligada). Sem `id`:
+ * cada linha leva o link para a aba que resolve. Quem chama só vê o seu.
+ */
+async function mine(ctx, actor) {
+  if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
+  const s = await ctx.db.collection('platform_settings').doc('global').get();
+  const flags = (s.exists && s.data().feature_flags) || {};
+  const ligado = (kind) => flags[FLAG[kind]] === true;
+  if (!ligado('club_event') && !ligado('person_event')) return { ok: true, tasks: [], invites: [] };
+  const [tSnap, oSnap] = await Promise.all([
+    ctx.db.collection(TASKS).where('assignee_uids', 'array-contains', actor.uid).limit(300).get(),
+    ctx.db.collection(OPS).where('team_uids', 'array-contains', actor.uid).limit(100).get(),
+  ]);
+  const tasks = tSnap.docs.map((d) => d.data()).filter((x) => x.done !== true && ligado(x.kind))
+    .map((x) => ({ title: x.title, due: x.due || null, priority: x.priority || 'normal', event: x.title_event || '', link: x.link || '' }))
+    .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+  const pendentes = oSnap.docs.map((d) => d.data()).filter((d) => ligado(d.kind)
+    && (d.team || []).some((m) => m.uid === actor.uid && m.status === 'invited'));
+  const invites = await Promise.all(pendentes.map(async (d) => {
+    const alvo = { kind: d.kind, id: d.event_id, clubId: d.club_id || null };
+    const ev = await ctx.db.collection(colDoAlvo(alvo)).doc(d.event_id).get();
+    return ev.exists ? { event: ev.data().title || '', link: linkDaEquipe(alvo) } : null;
+  }));
+  return { ok: true, tasks, invites: invites.filter(Boolean) };
+}
+
 /** O evento foi APAGADO: as tarefas saem junto (a equipe mora no `event_ops`, que sai com ele). */
 async function cleanupTasks(ctx, key) {
   const docs = await tarefasDo(ctx, key);
@@ -427,6 +456,7 @@ function patchTask(d, uid) {
 
 const ACOES = {
   team_get: get,
+  team_mine: mine,
   team_member_save: memberSave,
   team_member_remove: memberRemove,
   team_respond: respond,

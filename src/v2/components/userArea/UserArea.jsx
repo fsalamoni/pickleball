@@ -31,6 +31,8 @@ import { useMyClubAssociations } from '@/modules/clubs/hooks/useClubAssociation'
 import { myClubPending } from '@/modules/clubs/domain/memberPending';
 import { myLeaguePending } from '@/modules/leagues/domain/leaguePending';
 import { useMyEventDues } from '@/modules/events/hooks/useEventFinance';
+import { useMyEventWork } from '@/modules/events/hooks/useEventTeam';
+import { myEventWork } from '@/modules/events/domain/eventPanel';
 import { useLeaguesVisible, useMyLeagues } from '@/modules/leagues/hooks/useLeagues';
 import { useTrainingInbox } from '@/modules/training/hooks/useTrainingShares';
 import { useCoachTrainingQuestions, useMyTrainingQuestions } from '@/modules/training/hooks/useTrainingQuestions';
@@ -71,6 +73,11 @@ const ICONES = {
 const papelDe = (q, sim) => (q.isError ? 'erro' : q.isSuccess ? sim : undefined);
 
 /** A dupla e o plano da carreira numa fonte só; as duas desconhecidas = `undefined` (nunca zero). */
+/** Hoje no relógio do aparelho (`AAAA-MM-DD`), como o quadro de tarefas compara os prazos. */
+const hojeLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 const juntaCarreira = (dupla, plano) => (dupla || plano ? { ...(dupla || {}), ...(plano || {}) } : undefined);
 
 export default function UserArea() {
@@ -136,6 +143,9 @@ export default function UserArea() {
   const carreiraOn = Boolean(flags?.[FEATURE_FLAG.ATHLETE_CAREER]);
   // Organizar (flag `events_for_all`): a seção só consulta quando aberta.
   const organizarOn = Boolean(flags?.[FEATURE_FLAG.EVENTS_FOR_ALL]);
+  // Equipes de evento (docs/65 §4.4): as minhas tarefas atrasadas ou de hoje e os convites sem resposta.
+  const eventWorkOn = organizarOn || Boolean(flags?.[FEATURE_FLAG.EVENT_OPERATIONS]);
+  const eventWorkQ = useMyEventWork({ enabled: eventWorkOn });
   // Os pedidos da dupla (Carreira): só com a flag; falha vai para "ficou de fora".
   const duplasQ = useCareerPartners({ enabled: carreiraOn });
   // O plano ("Como foi?" e prazo de inscrição perto): a mesma chave da página da carreira.
@@ -193,6 +203,7 @@ export default function UserArea() {
     convitesClube: clubInvitesQ.isSuccess ? clubInvitesQ.data : undefined,
     convitesEvento: eventInvitesQ.isSuccess ? eventInvitesQ.data : undefined,
     eventosAPagar: eventFinanceOn && eventDuesQ.isSuccess ? eventDuesQ.data?.items : undefined,
+    eventosEquipe: eventWorkOn && eventWorkQ.isSuccess ? myEventWork(eventWorkQ.data, hojeLocal()) : undefined,
     duvidasEsperando,
     treinosNaoLidos: trainingOn && inboxQ.isSuccess ? unreadCount(inboxQ.data || []) : undefined,
     balancosPendentes: balancos.isSuccess ? balancos.pending.length : undefined,
@@ -223,6 +234,7 @@ export default function UserArea() {
     carreiraOn && carreiraEvQ.isError && t('os seus torneios planejados'),
     ligasOn && ligasQ.isError && t('as suas ligas'),
     eventFinanceOn && eventDuesQ.isError && t('os pagamentos de eventos'),
+    eventWorkOn && eventWorkQ.isError && t('as suas tarefas de eventos'),
     mercadoOn && mercadoQs.some((q) => q.isError) && t('as suas compras e vendas no Mercado'),
     federacoesOn && fedQs.some((q) => q.isError) && t('as suas federações'),
     // Um clube que não pôde ser lido (`incomplete`) também fica de fora dos números: dizer, não calar.
@@ -236,6 +248,7 @@ export default function UserArea() {
     if (balancos.isError) balancos.refetch();
     if (duplasQ.isError) duplasQ.refetch();
     if (ligasQ.isError) ligasQ.refetch();
+    if (eventWorkQ.isError) eventWorkQ.refetch();
   };
 
   const ctx = { uid, userProfile, isCoach, coachQ, arenasQ, arenaSummary, clubsQ, clubAssocQ: clubAssocOn ? clubAssocQ : null, clubInvitesQ, eventInvitesQ, lessonsQ, inboxQ, irPara, secoes, mercado: { sellerKey, sellerQ, sellerOrdersQ, sellerOffersQ, sellerQuestionsQ, myOrdersQ }, federacoes: { membersQ: fedMembersQ, chargesQ: fedChargesQ, rolesQ: fedRolesQ, invitesQ: fedInvitesQ, dependentsQ: fedDependentsQ, credentialsQ: fedCredentialsQ, transfersQ: fedTransfersQ, rostersQ: fedRostersQ, assignmentsQ: fedAssignmentsQ, finalsQ: fedFinalsQ, directedQ: fedDirectedQ, callupsQ: fedCallupsQ, grantAppsQ: fedGrantAppsQ, coachLicQ: fedCoachLicQ } };

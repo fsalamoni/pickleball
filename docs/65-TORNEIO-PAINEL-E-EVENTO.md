@@ -12,7 +12,7 @@
 | 1 | Painel do torneio (também no básico) | ✅ no código |
 | 2 | Evento de pessoa (`person_events`, flag `events_for_all`) | ✅ no código: 2a (o evento, §2) e 2b (mural, convite por link e financeiro nele, §2.4); operação do dia e equipe vêm na parte 4 |
 | 3 | Torneio básico ou com ferramentas de evento | ✅ no código: 3a (o torneio dentro do evento, §3) e 3b (programação §3.4, dias de jogo §3.5, "Organizar" na Minha área §3.6) |
-| 4 | Equipe, funções e tarefas (quadro ou lista) | 🟡 4a no código (equipe e quadro de tarefas, §4); 4b no código (presença, avisos, lembretes, administradores e duplicar no evento de pessoa, §4.3); 4c ("Precisa de você", Painel com cartões) a fazer |
+| 4 | Equipe, funções e tarefas (quadro ou lista) | 🟡 4a no código (equipe e quadro de tarefas, §4); 4b no código (presença, avisos, lembretes, administradores e duplicar no evento de pessoa, §4.3); 4c no código (Painel com cartões e "Precisa de você", §4.4) |
 | 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | ⏳ |
 | 6 | Local e reservas na arena | ⏳ |
 | 7 | Duplicar, fechamento, ajuda e revisão | ⏳ |
@@ -318,3 +318,45 @@ com o alvo `person_event`:
 
 **Testes (4b)**: `functions/personEventOps.test.js` (administradores,
 presença, avisos, lembrete, duplicar) e `EventOpsPanels.runtime.test.jsx`.
+
+### 4.4 Painel do evento e "Precisa de você" (parte 4c)
+
+**Painel** (`?aba=painel`, a primeira aba de "Gerir evento" para quem
+organiza): no evento de clube com `event_operations`, no evento de pessoa com
+`events_for_all`. Sem a flag a primeira aba segue sendo "Dados do evento" /
+"Geral", como antes. É o `EventPanel` (`src/v2/components/events/panel/`,
+carregado sob demanda): um cartão por ferramenta, cada um com os números da
+aba e o botão **Abrir**, que leva à aba.
+
+- Os cartões são `participantes`, `presenca`, `tarefas`, `equipe`,
+  `financeiro`, `programacao` e `competicoes` (`PANEL_CARDS`, mesma lista no
+  servidor, com teste de paridade). Só aparece o cartão cuja aba a pessoa vê
+  (`panelCards`); o financeiro, só com a flag e o financeiro do evento ligado.
+  No evento de clube não há abas Programação e Competições, então esses
+  cartões não aparecem.
+- Cada cartão lê o MESMO que a aba lê (respostas, presença do `event_ops`,
+  quadro de tarefas, equipe, resumo do financeiro) e é montado só quando
+  aparece: cartão escondido não consulta. Falha de leitura é dita no cartão,
+  com "tentar de novo".
+- **Personalizar** (quem organiza): liga/desliga e ordena os cartões para
+  toda a organização do evento. Grava `event_ops.panel` pela ação
+  `panel_set` da `eventManage` (só quem organiza; `panel: null` volta ao
+  padrão, todos na ordem do catálogo). Duplicar o evento copia a escolha.
+- **Esconder só para mim**: cada pessoa esconde um cartão no próprio
+  navegador (`viewPreference` `evento:{kind}_{id}:painel:ocultos`, zero
+  banco); "Mostrar os cartões que você escondeu" desfaz.
+
+**"Precisa de você"** (Minha área): a ação `team_mine` da `eventManage`
+devolve, de quem chama, as tarefas abertas em que é responsável
+(`event_tasks.assignee_uids`) e os convites para a equipe ainda sem resposta
+(`event_ops.team_uids`), só dos eventos cuja flag está ligada. A faixa ganha
+"tarefas de evento atrasadas ou para hoje" e "convites para a equipe de um
+evento" (`userAreaPending`, fonte `eventosEquipe` montada por
+`myEventWork`); a seção **Organizar** ganha o bloco "Minhas tarefas de
+evento" com os convites e até 20 tarefas (atrasada / hoje / prazo). Fonte que
+falhou é dita, nunca vira "nada para fazer".
+
+**Testes (4c)**: `functions/personEventOps.test.js` (`panel_set`,
+`team_mine`), `src/modules/events/domain/eventPanel.test.js`,
+`src/modules/athletes/domain/userArea.test.js` e
+`EventPanel.runtime.test.jsx`.

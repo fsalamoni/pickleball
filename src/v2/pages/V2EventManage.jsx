@@ -14,7 +14,7 @@
  */
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Bell, CalendarDays, Copy, ExternalLink, Info, ListChecks, Lock, Pencil, ShieldCheck, Swords, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
+import { Bell, CalendarDays, Copy, ExternalLink, Info, LayoutDashboard, ListChecks, Lock, Pencil, ShieldCheck, Swords, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
 import { useClubEvent } from '@/modules/clubs/hooks/useClubs';
 import { useEventRole } from '@/modules/events/hooks/useEventManage';
 import { eventManageTabsWithGames, resolveManageTab } from '@/modules/events/domain/manage';
@@ -29,6 +29,7 @@ import { FEATURE_FLAG } from '@/core/featureFlags';
 import { plainTextExcerpt } from '@/core/domain/richText';
 import { t, fmtData } from '@/core/i18n';
 
+const EventPanel = lazy(() => import('@/v2/components/events/panel/EventPanel'));
 const EventAdminsPanel = lazy(() => import('@/v2/components/events/EventAdminsPanel'));
 const EventToolsCard = lazy(() => import('@/v2/components/events/EventToolsCard'));
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
@@ -42,6 +43,8 @@ const EventGamesPanel = lazy(() => import('@/v2/components/events/games/EventGam
 
 // A âncora de cada aba é escrita por extenso: as dicas guiadas conferem que ela existe (`dicas.test.js`).
 const ROTULOS = {
+  // O painel do evento (docs/65 §4.4): os cartões de cada ferramenta ligada.
+  painel: { label: 'Painel', icon: LayoutDashboard, dica: 'evento-gerir-painel' },
   geral: { label: 'Dados do evento', icon: Info, dica: 'evento-gerir-geral' },
   datas: { label: 'Datas', icon: CalendarDays, dica: 'evento-gerir-datas' },
   // Com os jogos do evento (flag `event_games`, docs/59 §12) a aba Datas vira Jogos.
@@ -140,6 +143,11 @@ export default function V2EventManage() {
       />
 
       <div className="mt-6 space-y-4">
+        {aba === 'painel' && (
+          <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
+            <EventPanel alvo={{ kind: 'club_event', id: event.id }} event={event} abas={abas} financeOn={financeOn} onGo={setAba} />
+          </Suspense>
+        )}
         {aba === 'geral' && (
           <V2Surface className="space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-3">

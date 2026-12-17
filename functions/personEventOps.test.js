@@ -125,3 +125,47 @@ describe('operação do dia no evento de pessoa', () => {
     expect(doc(db, `event_ops/person_event_${novo}`)).toMatchObject({ kind: PE, reminders_on: true });
   });
 });
+
+describe('painel do evento e "Precisa de você" (docs/65 §4.4)', () => {
+  it('quem organiza escolhe os cartões e a ordem; só ids conhecidos; null volta ao padrão; duplicar leva junto', async () => {
+    const db = cenario();
+    const id = await publicado(db);
+    expect((await chamar(db, 'dono', { action: 'ops', kind: PE, id })).panel).toBeNull();
+    await expect(chamar(db, 'bia', { action: 'panel_set', kind: PE, id, panel: ['tarefas'] })).rejects.toThrow(/organiza/);
+    await expect(chamar(db, 'dono', { action: 'panel_set', kind: PE, id, panel: 'tarefas' })).rejects.toThrow(/cartões/);
+    const r = await chamar(db, 'dono', { action: 'panel_set', kind: PE, id, panel: ['tarefas', 'inventado', 'participantes', 'tarefas'] });
+    expect(r.panel).toEqual(['tarefas', 'participantes']);
+    expect((await chamar(db, 'dono', { action: 'ops', kind: PE, id })).panel).toEqual(['tarefas', 'participantes']);
+    const { id: novo } = await chamar(db, 'dono', { action: 'pe_create', event: { title: 'Festa 2', starts_ms: NOW + 400 * HORA } });
+    expect((await chamar(db, 'dono', { action: 'copy_from', kind: PE, id: novo, from: id })).copied).toEqual(['ops']);
+    expect(doc(db, `event_ops/person_event_${novo}`).panel).toEqual(['tarefas', 'participantes']);
+    await chamar(db, 'dono', { action: 'panel_set', kind: PE, id, panel: null });
+    expect((await chamar(db, 'dono', { action: 'ops', kind: PE, id })).panel).toBeNull();
+    expect(O.PANEL_CARDS).toEqual(['participantes', 'presenca', 'tarefas', 'equipe', 'financeiro', 'programacao', 'competicoes']);
+  });
+
+  it('team_mine: só as minhas tarefas abertas (do prazo mais perto) e os convites de equipe sem resposta', async () => {
+    const db = cenario();
+    db.store.docs.set('athlete_profiles/bia', { name: 'Bia' });
+    db.store.docs.set('athlete_profiles/caio', { name: 'Caio' });
+    const id = await publicado(db);
+    const k = { kind: PE, id };
+    await chamar(db, 'dono', { action: 'team_member_save', ...k, member: { uid: 'bia', name: 'Bia', roles: ['volunteer'] } });
+    await chamar(db, 'dono', { action: 'team_member_save', ...k, member: { uid: 'caio', name: 'Caio', roles: ['courts'] } });
+    await chamar(db, 'bia', { action: 'team_respond', ...k, accept: true });
+    await chamar(db, 'dono', { action: 'team_task_save', ...k, task: { title: 'Bolas', assignees: ['u_bia'], due: '2026-12-20' } });
+    await chamar(db, 'dono', { action: 'team_task_save', ...k, task: { title: 'Troféus', assignees: ['u_bia'], due: '2026-12-10' } });
+    await chamar(db, 'dono', { action: 'team_task_save', ...k, task: { title: 'Som', assignees: ['u_bia'] } });
+    const g = await chamar(db, 'dono', { action: 'team_get', ...k });
+    await chamar(db, 'bia', { action: 'team_task_move', ...k, task_id: g.tasks.find((x) => x.title === 'Som').id, col: 'done' });
+    const bia = await chamar(db, 'bia', { action: 'team_mine' });
+    expect(bia.tasks.map((x) => x.title)).toEqual(['Troféus', 'Bolas']);
+    expect(bia.tasks[0]).toMatchObject({ event: 'Festa', link: `/eventos/${id}/gerir?aba=tarefas`, due: '2026-12-10' });
+    expect(bia.invites).toEqual([]);
+    const caio = await chamar(db, 'caio', { action: 'team_mine' });
+    expect(caio).toMatchObject({ tasks: [], invites: [{ event: 'Festa', link: `/eventos/${id}/gerir?aba=equipe` }] });
+    db.store.docs.set('platform_settings/global', { feature_flags: {} });
+    expect(await chamar(db, 'bia', { action: 'team_mine' })).toMatchObject({ tasks: [], invites: [] });
+    await expect(M.manage(ctx(db), null, { action: 'team_mine' })).rejects.toThrow(/Entre/);
+  });
+});

@@ -23,6 +23,17 @@ const LIMITS = Object.freeze({ TASKS_MAX: 60, TASK_TEXT_MAX: 120, WHO_MAX: 40, N
 /** Para quem vai o aviso. Gravado no histórico: nunca renomeie. */
 const SEGMENTS = Object.freeze(['all', 'going', 'invited', 'maybe', 'waitlist', 'unpaid']);
 const HORA = 60 * 60 * 1000;
+/**
+ * Os cartões do PAINEL do evento (docs/65 §4.4), na ordem padrão. Gravados na
+ * escolha de quem organiza (`event_ops.panel`): nunca renomeie. Cópia em
+ * `src/modules/events/domain/eventPanel.js` (paridade em `personEventOps.test.js`).
+ */
+const PANEL_CARDS = Object.freeze(['participantes', 'presenca', 'tarefas', 'equipe', 'financeiro', 'programacao', 'competicoes']);
+/** A escolha gravada: só ids conhecidos, sem repetir; `null` = o padrão (todos, na ordem). */
+function normalizePanel(v) {
+  if (!Array.isArray(v)) return null;
+  return [...new Set(v.map(String).filter((x) => PANEL_CARDS.includes(x)))];
+}
 
 const falha = (code, msg) => { throw new FederationError(code, msg); };
 const texto = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
@@ -70,6 +81,7 @@ async function lerOps(ctx, key) {
     notices: Array.isArray(d.notices) ? d.notices : [],
     reminders_on: d.reminders_on === true,
     last_notice_ms: Number(d.last_notice_ms) || 0,
+    panel: normalizePanel(d.panel),
   };
 }
 
@@ -91,6 +103,7 @@ function paraTela(ops) {
     notices: ops.notices.map((n) => ({ ms: n.ms, segment: n.segment, count: n.count })),
     reminders_on: ops.reminders_on,
     next_notice_ms: ops.last_notice_ms ? ops.last_notice_ms + LIMITS.NOTICE_GAP_MS : 0,
+    panel: ops.panel,
   };
 }
 
@@ -216,6 +229,22 @@ async function remindersSet(ctx, actor, data) {
 }
 
 /**
+ * PAINEL (docs/65 §4.4): quais cartões aparecem e em que ordem, para o evento.
+ * `panel: null` volta ao padrão. Cada pessoa ainda esconde um cartão só para
+ * si, no navegador (zero banco).
+ */
+async function panelSet(ctx, actor, data) {
+  const alvo = await organiza(ctx, actor, data);
+  const panel = data.panel === null ? null : normalizePanel(data.panel);
+  if (data.panel !== null && !panel) falha('invalid-argument', 'Escolha os cartões do painel.');
+  const w = ctx.db.batch();
+  w.set(ctx.db.collection(COL).doc(alvo.key), { ...base(alvo, ctx), panel }, { merge: true });
+  auditoria(ctx, w, actor, 'event_panel_set', alvo, { panel });
+  await w.commit();
+  return { ok: true, panel };
+}
+
+/**
  * DUPLICAR: o evento novo já foi criado pela tela (`createClubEvent`, como
  * qualquer evento); aqui ele recebe os AJUSTES do anterior — vagas e
  * acompanhantes, o financeiro (categorias, extras, Pix, tesoureiros), os
@@ -278,10 +307,11 @@ async function copyFrom(ctx, actor, data) {
       copiado.push('admins');
     }
   }
-  if (op.reminders_on || op.tasks.length) {
+  if (op.reminders_on || op.tasks.length || op.panel) {
     w.set(ctx.db.collection(COL).doc(novo.key), {
       ...base(novo, ctx), reminders_on: op.reminders_on,
       tasks: op.tasks.map((x) => ({ id: x.id, text: x.text, who: x.who || '', done: false })),
+      ...(op.panel ? { panel: op.panel } : {}),
     }, { merge: true });
     copiado.push('ops');
   }
@@ -441,7 +471,8 @@ const ACOES = {
   task_toggle: taskToggle,
   task_remove: taskRemove,
   reminders_set: remindersSet,
+  panel_set: panelSet,
   copy_from: copyFrom,
 };
 
-module.exports = { ACOES, reminders, cleanupOps, lembretesDoEvento, msDaData, COL, LIMITS, SEGMENTS };
+module.exports = { ACOES, reminders, cleanupOps, lembretesDoEvento, msDaData, COL, LIMITS, SEGMENTS, PANEL_CARDS, normalizePanel };

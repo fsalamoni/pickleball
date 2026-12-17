@@ -140,6 +140,7 @@ const numero = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : undefin
  *   clubesAssociados?: { pagar?: number, vencendo?: number, vencida?: number, convocacoes?: number, eleicoes?: number, sancoes?: number },
  *   federacoes?: { pagar?: number, vencendo?: number, vencida?: number, convites?: number, escalas?: number, finais?: number, diretor?: number, convocacoes?: number, licenca?: number },
  *   carreira?: { convites?: number, visoes?: number, comoFoi?: number, comoFoiEvento?: string|null, prazos?: number, prazoEvento?: string|null },
+ *   eventosEquipe?: { atrasadas: number, hoje: number, link: string|null, evento: string|null, convites: Array<{ event: string, link: string }> },
  * }} fontes cada uma `undefined` quando não carregou ou falhou
  * @returns {Array<{ id: string, count: number, label: string, detalhe?: string, to?: string, secao?: string }>}
  */
@@ -203,6 +204,28 @@ export function userAreaPending(fontes = {}) {
       ...(primeiro?.link ? { to: primeiro.link } : { secao: S.TORNEIOS }),
       detalhe: sacolas.length === 1 ? primeiro?.title || undefined : undefined,
       label: tn(sacolas.length, '{n} torneio esperando o seu pagamento', '{n} torneios esperando o seu pagamento'),
+    });
+  }
+
+  // Equipes de evento (docs/65 §4.4, `myEventWork`): tarefas minhas atrasadas ou de hoje e convites sem resposta.
+  const eq = fontes.eventosEquipe;
+  const urgentes = (numero(eq?.atrasadas) || 0) + (numero(eq?.hoje) || 0);
+  if (urgentes) {
+    itens.push({
+      id: 'eventos:tarefas', count: urgentes,
+      ...(eq.link ? { to: eq.link } : { secao: S.ORGANIZAR }),
+      detalhe: eq.evento || undefined,
+      label: numero(eq.atrasadas)
+        ? tn(urgentes, '{n} tarefa de evento atrasada ou para hoje', '{n} tarefas de evento atrasadas ou para hoje')
+        : tn(urgentes, '{n} tarefa de evento para hoje', '{n} tarefas de evento para hoje'),
+    });
+  }
+  const convEq = lista(eq?.convites);
+  if (convEq?.length) {
+    itens.push({
+      id: 'eventos:equipe', count: convEq.length, to: convEq[0].link,
+      detalhe: convEq.length === 1 ? convEq[0].event || undefined : undefined,
+      label: tn(convEq.length, '{n} convite para a equipe de um evento', '{n} convites para equipes de eventos'),
     });
   }
 

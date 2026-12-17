@@ -17,7 +17,7 @@
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Bell, CalendarDays, Copy, Eye, ListChecks, Palette, Settings, ShieldCheck, Trophy, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
+import { Bell, CalendarDays, Copy, Eye, LayoutDashboard, ListChecks, Palette, Settings, ShieldCheck, Trophy, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
 import { t, tk } from '@/core/i18n';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -31,6 +31,7 @@ import PersonEventForm from '@/v2/components/events/person/PersonEventForm';
 import { PersonEventStatusBadge } from '@/v2/components/events/person/personEventUi';
 
 // As ferramentas do evento (docs/65 §2.4): as mesmas do evento de clube, só com a flag de cada uma.
+const EventPanel = lazy(() => import('@/v2/components/events/panel/EventPanel'));
 const EventToolsCard = lazy(() => import('@/v2/components/events/EventToolsCard'));
 const EventInviteLinkPanel = lazy(() => import('@/v2/components/events/EventInviteLinkPanel'));
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
@@ -49,6 +50,7 @@ const PersonEventAdmins = lazy(() => import('@/v2/components/events/person/Perso
 const PersonEventDuplicateDialog = lazy(() => import('@/v2/components/events/person/PersonEventDuplicateDialog'));
 
 const ABAS = {
+  painel: { label: tk('Painel'), icon: LayoutDashboard, dica: 'evento-gerir-painel' },
   geral: { label: tk('Geral'), icon: Settings, dica: 'evento-gerir-geral' },
   programacao: { label: tk('Programação'), icon: CalendarDays, dica: 'evento-gerir-programacao' },
   participantes: { label: tk('Participantes'), icon: Users, dica: 'evento-gerir-participantes' },
@@ -64,7 +66,7 @@ const ABAS = {
 const SITUACAO = { going: tk('Vai'), not_going: tk('Não vai'), invited: tk('Convidado, sem resposta') };
 const MAX_CONVITE = 50;
 /** As abas que vivem atrás de `events_for_all` (o servidor confere de novo). */
-const SO_COM_FLAG = ['presenca', 'avisos', 'equipe', 'tarefas', 'administradores'];
+const SO_COM_FLAG = ['painel', 'presenca', 'avisos', 'equipe', 'tarefas', 'administradores'];
 
 const erro = (e, padrao) => toast.error(e?.message || padrao);
 
@@ -114,6 +116,11 @@ export default function V2PersonEventManage() {
         activeValue={aba}
         onSelect={(x) => setParams(x.value === abas[0] ? {} : { aba: x.value }, { replace: true })}
       />
+      {aba === 'painel' && (
+        <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
+          <EventPanel alvo={{ kind: 'person_event', id: ev.id }} event={ev} abas={abas} financeOn={financeOn} onGo={(a) => setParams({ aba: a }, { replace: true })} />
+        </Suspense>
+      )}
       {['equipe', 'tarefas'].includes(aba) && (
         <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
           {aba === 'equipe' && <EventTeamPanel alvo={{ kind: 'person_event', id: ev.id }} />}

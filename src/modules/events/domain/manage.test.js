@@ -9,7 +9,7 @@ describe('abas de "Gerir evento"', () => {
   it('a organização vê as ligadas; o tesoureiro só o financeiro; quem participa, nada', () => {
     expect(eventManageTabs({ organizer: true }, { adminsOn: true, financeOn: true, opsOn: true })).toEqual(EVENT_MANAGE_TABS);
     expect(eventManageTabs({ organizer: true })).toEqual(['geral', 'datas', 'participantes']);
-    expect(eventManageTabs({ organizer: true }, { opsOn: true })).toEqual(['geral', 'datas', 'participantes', 'equipe', 'presenca', 'avisos', 'tarefas']);
+    expect(eventManageTabs({ organizer: true }, { opsOn: true })).toEqual(['painel', 'geral', 'datas', 'participantes', 'equipe', 'presenca', 'avisos', 'tarefas']);
     expect(eventManageTabs({ treasurer: true }, { financeOn: true, opsOn: true })).toEqual(['financeiro']);
     expect(eventManageTabs({ treasurer: true }, { financeOn: true })).toEqual(['financeiro']);
     expect(eventManageTabs({ treasurer: true }, { financeOn: false })).toEqual([]);

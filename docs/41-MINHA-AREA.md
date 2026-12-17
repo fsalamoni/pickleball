@@ -27,7 +27,11 @@ Centro de Treino (`docs/40-CENTRO-DE-TREINO.md`) entra por aqui.
    esperam a confirmação (`myLeaguePending`, com alguma flag `leagues_*`), os
    eventos em que ainda falta pagar e não houve "Já paguei" (`eventosAPagar`,
    ação `pending` da `eventFinance`, com a flag `event_finance` — leva ao
-   financeiro do evento de prazo mais perto, `docs/59-EVENTOS.md` §10), e —
+   financeiro do evento de prazo mais perto, `docs/59-EVENTOS.md` §10), as
+   tarefas de evento atrasadas ou para hoje e os convites para a equipe de um
+   evento (`eventosEquipe`, ação `team_mine` da `eventManage`, com
+   `event_operations` ou `events_for_all` — leva ao quadro do evento,
+   `docs/65-TORNEIO-PAINEL-E-EVENTO.md` §4.4), e —
    com a flag `marketplace` — o **Mercado**
    (`marketPendingCounts`): vendas esperando o vendedor (`placed`,
    `payment_review`, `paid`, `ready`, a mesma conta do Resumo de
@@ -51,7 +55,7 @@ Centro de Treino (`docs/40-CENTRO-DE-TREINO.md`) entra por aqui.
 | | `mercado` — **Mercado**: *Comprando* (Minhas compras, Carrinho com a contagem, Favoritos, Buscas salvas, Vales-presente) e *Vendendo* (Painel de vendas com os anúncios no ar, Novo anúncio, Vendas, Ofertas e Perguntas com o "esperando você"; sem ficha, "Começar a vender") | com a flag `marketplace` |
 | | `clubes` (meus clubes e convites para responder) | membro de clube **ou** quem tem convite pendente |
 | | `carreira` — **Carreira** (`CareerAreaSection`: quantos torneios de fora, pódios e planejados; o último registro com o que falta; "Registrar torneio" e "Ver a linha do tempo") | com a flag `athlete_career` (ver `docs/54-CARREIRA-DO-ATLETA.md`) |
-| **Gerencio** | `organizar` — **Organizar** (os eventos que organizo por vir, o rascunho em destaque, os que já passaram, "Criar evento" e o atalho para os torneios que organizo; docs/65 §3.6) | com a flag `events_for_all` |
+| **Gerencio** | `organizar` — **Organizar** (os eventos que organizo por vir, o rascunho em destaque, os que já passaram, "Criar evento" e o atalho para os torneios que organizo; docs/65 §3.6) e, no topo, "Minhas tarefas de evento" (os convites para a equipe e até 20 tarefas abertas, docs/65 §4.4) | com a flag `events_for_all` |
 | | `professor` | quem tem `coaches/{uid}` |
 | | `arenas` | quem gere arena |
 | | `admin` | administrador da plataforma |

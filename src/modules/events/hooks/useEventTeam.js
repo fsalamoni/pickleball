@@ -16,6 +16,16 @@ export function useEventTeam(alvo, { enabled = true } = {}) {
   });
 }
 
+/** "Precisa de você" (Minha área): as minhas tarefas abertas e os convites de equipe, de todos os eventos. */
+export function useMyEventWork({ enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['eventTeam', 'mine'],
+    queryFn: () => manageAction('team_mine'),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 /** Uma ação (`team_member_save`, `team_task_move`, …); recarrega a equipe e o papel ao terminar. */
 export function useEventTeamAction(alvo) {
   const qc = useQueryClient();
@@ -23,6 +33,7 @@ export function useEventTeamAction(alvo) {
     mutationFn: ({ action, ...data }) => manageAction(action, { kind: alvo.kind, id: alvo.id, ...data }),
     onSuccess: (_r, vars) => {
       qc.invalidateQueries({ queryKey: chave(alvo) });
+      qc.invalidateQueries({ queryKey: ['eventTeam', 'mine'] });
       if (vars.action === 'team_respond' || vars.action === 'team_member_remove') {
         qc.invalidateQueries({ queryKey: ['eventManage', 'role', alvo.id] });
         qc.invalidateQueries({ queryKey: ['personEvents', 'one', alvo.id] });
