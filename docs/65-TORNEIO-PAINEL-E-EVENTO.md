@@ -656,7 +656,24 @@ descrição, link, ordem por cota e cotas à venda nos dois lados),
 `src/core/domain/sponsors.test.js`, `tournament/domain/telaoSlides.test.js`,
 `trophies/domain/medalCard.test.js`,
 `v2/components/events/partners/PartnerTiers.runtime.test.jsx` e
-`v2/components/sponsors/SponsorsStrip.runtime.test.jsx`.
+`v2/components/sponsors/SponsorsStrip.runtime.test.jsx`. De ponta a ponta,
+no navegador (`tests/e2e/logado.spec.js`, "⭐ patrocínio", computador e
+celular): com `tournament_org_tools` e `event_partners` ligadas, quem organiza
+cadastra o patrocinador pelo formulário SUBINDO logo, banner e imagem do
+telão (Storage no emulador), e as imagens CARREGAM na Visão geral do torneio,
+na ficha (descrição e link), na tela "Patrocinadores" do telão e em `/p/:id`
+aberta por quem não entrou. Para isso a régua `LOGO_RE` aceita também o link
+do emulador do Storage, mas só no build dos testes
+(`VITE_FIREBASE_USE_EMULATORS`) e no emulador de funções
+(`FUNCTIONS_EMULATOR`) — em produção, só `firebasestorage.googleapis.com`
+(há teste).
+
+**Como ligar** (o que precisa estar valendo para a aba aparecer): as flags
+`event_partners` e, no torneio, `tournament_org_tools` (Painel admin →
+Funcionalidades), e o torneio com "Ferramentas de organização" (na criação
+ou na aba Geral, `TournamentOrgToolsCard`). Aí a gestão do torneio ganha
+"Patrocínio e fornecedores" (`?secao=parceiros`). No evento de clube ou de
+pessoa basta `event_partners` (aba Parceiros de "Gerir evento").
 
 ## 6. Local e reservas (parte 6, flag `event_venue`, default OFF)
 

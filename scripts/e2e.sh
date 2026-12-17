@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Testes de navegador (Playwright) contra o build DESTE código, com Auth,
+# Testes de navegador (Playwright) contra o build DESTE código, com Auth, Storage,
 # Firestore e as funções de servidor nos emuladores — nada toca produção. É o
 # que o CI roda em todo PR. Argumentos extras vão para o `playwright test`.
 #   npm run e2e                      # tudo
@@ -19,5 +19,5 @@ export VITE_FIREBASE_USE_EMULATORS=true
 
 [ -d functions/node_modules ] || npm --prefix functions ci --no-audit --no-fund
 npx vite build
-npx --yes firebase-tools@13 emulators:exec --only auth,firestore,functions --project demo-picklerush \
+npx --yes firebase-tools@13 emulators:exec --only auth,firestore,functions,storage --project demo-picklerush \
   "E2E_EMULADORES=1 npx playwright test $*"
