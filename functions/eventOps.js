@@ -10,7 +10,9 @@
  * (mesmo papel: quem ORGANIZA, decidido por `eventTargets.js`); os lembretes
  * saem da varredura `eventReminders`, com id determinístico (nunca repetem).
  */
-const { resolveTarget, colDoAlvo } = require('./eventTargets.js');
+const {
+  resolveTarget, colDoAlvo, TOOL_KINDS, toolKind, toolsOn, inscritosDoTorneio,
+} = require('./eventTargets.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 const FP = require('./eventFinancePolicy.js');
@@ -49,12 +51,18 @@ const falha = (code, msg) => { throw new FederationError(code, msg); };
 const texto = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
 
 /** A flag de cada evento: o de clube tem a dele; o de pessoa vive atrás de `events_for_all` (docs/65 §4.3). */
-const FLAG = { club_event: 'event_operations', person_event: 'events_for_all' };
-const kindDe = (data) => (data && data.kind === 'person_event' ? 'person_event' : 'club_event');
+/** No torneio, a `tournament_org_tools` libera todas as ferramentas (`toolsOn`, docs/65 §10). */
+const FLAG = { club_event: 'event_operations', person_event: 'events_for_all', tournament: 'tournament_org_tools' };
+const kindDe = toolKind;
+const ligadaEm = (flags, kind) => toolsOn(flags, kind, FLAG[kind] || FLAG.club_event);
+
+async function flagsGlobais(ctx) {
+  const s = await ctx.db.collection('platform_settings').doc('global').get();
+  return (s.exists && s.data().feature_flags) || {};
+}
 
 async function flagLigada(ctx, kind = 'club_event') {
-  const s = await ctx.db.collection('platform_settings').doc('global').get();
-  return Boolean(s.exists && (s.data().feature_flags || {})[FLAG[kind]] === true);
+  return ligadaEm(await flagsGlobais(ctx), kind);
 }
 
 /**
@@ -65,7 +73,7 @@ async function organiza(ctx, actor, data, { grant = null } = {}) {
   if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
   const kind = kindDe(data);
   if (!(await flagLigada(ctx, kind))) falha('failed-precondition', 'A operação de eventos não está disponível.');
-  const alvo = await resolveTarget(ctx, actor, { kind, id: data.id });
+  const alvo = await resolveTarget(ctx, actor, { kind, id: data.id }, TOOL_KINDS);
   if (!alvo.canModerate && !(grant && await require('./eventTeam.js').concede(ctx, alvo.key, actor.uid, grant))) {
     falha('permission-denied', 'Só quem organiza o evento faz isso.');
   }
@@ -74,6 +82,8 @@ async function organiza(ctx, actor, data, { grant = null } = {}) {
 
 /** Quem respondeu ao evento, no formato das respostas do evento de clube (`event_invites`). */
 async function respostas(ctx, alvo) {
+  // No torneio não há convite nem resposta: quem "vai" são os INSCRITOS.
+  if (alvo.kind === 'tournament') return inscritosDoTorneio(ctx, alvo.id);
   if (alvo.kind === 'person_event') {
     const snap = await ctx.db.collection('person_event_people').where('event_id', '==', alvo.id).get();
     return snap.docs.map((d) => d.data()).map((p) => ({ user_id: p.user_id, status: p.status }));
@@ -83,6 +93,7 @@ async function respostas(ctx, alvo) {
 }
 
 async function respostaDe(ctx, alvo, uid) {
+  if (alvo.kind === 'tournament') return (await inscritosDoTorneio(ctx, alvo.id)).find((x) => x.user_id === uid) || null;
   const col = alvo.kind === 'person_event' ? 'person_event_people' : 'event_invites';
   const s = await ctx.db.collection(col).doc(`${alvo.id}_${uid}`).get();
   return s.exists ? s.data() : null;
@@ -132,8 +143,12 @@ async function ops(ctx, actor, data) {
   return { ok: true, ...paraTela(await lerOps(ctx, alvo.key)) };
 }
 
-/** Quem é de cada grupo: as respostas do evento e, para "não pagou", o financeiro ligado. */
-async function destinatarios(ctx, alvo) {
+/**
+ * Quem é de cada grupo: as respostas do evento e, para "não pagou", o
+ * financeiro ligado. No torneio, `modalityId` recorta os grupos aos inscritos
+ * daquela modalidade ("avisar só a Dupla Mista 4.0").
+ */
+async function destinatarios(ctx, alvo, modalityId = '') {
   const [inv, fin, dues] = await Promise.all([
     respostas(ctx, alvo),
     ctx.db.collection('event_finance').doc(alvo.key).get(),
@@ -148,12 +163,25 @@ async function destinatarios(ctx, alvo) {
   if (fin.exists && fin.data().enabled === true) {
     dues.docs.forEach((d) => { const x = d.data(); if (x.payer_uid && FP.dueBalance(x) > 0) por.unpaid.add(x.payer_uid); });
   }
+  if (alvo.kind === 'tournament' && modalityId) {
+    const daModalidade = new Set(inv.filter((x) => x.modality_id === modalityId).map((x) => x.user_id));
+    Object.keys(por).forEach((k) => { por[k] = new Set([...por[k]].filter((u) => daModalidade.has(u))); });
+  }
   return por;
+}
+
+/** A modalidade pedida (só no torneio), conferida contra o próprio torneio. */
+async function modalidadePedida(ctx, alvo, data) {
+  const id = String((data && data.modality_id) || '').slice(0, 128);
+  if (!id || alvo.kind !== 'tournament') return '';
+  const m = await ctx.db.collection('tournament_modalities').doc(id).get();
+  if (!m.exists || String(m.data().tournament_id) !== alvo.id) falha('invalid-argument', 'Modalidade inválida.');
+  return id;
 }
 
 async function noticePreview(ctx, actor, data) {
   const alvo = await organiza(ctx, actor, data);
-  const por = await destinatarios(ctx, alvo);
+  const por = await destinatarios(ctx, alvo, await modalidadePedida(ctx, alvo, data));
   return { ok: true, counts: Object.fromEntries(SEGMENTS.map((s) => [s, por[s].size])) };
 }
 
@@ -166,10 +194,12 @@ async function notify(ctx, actor, data) {
   if (atual.last_notice_ms && ctx.now - atual.last_notice_ms < LIMITS.NOTICE_GAP_MS) {
     falha('resource-exhausted', 'Espere alguns minutos entre um aviso e outro.');
   }
-  const por = await destinatarios(ctx, alvo);
+  const por = await destinatarios(ctx, alvo, await modalidadePedida(ctx, alvo, data));
   const uids = [...por[data.segment]].filter((u) => u !== actor.uid);
   if (!uids.length) falha('failed-precondition', 'Ninguém neste grupo para avisar.');
-  const title = tx('Aviso do evento "{evento}"', { evento: alvo.title });
+  const title = alvo.kind === 'tournament'
+    ? tx('Aviso do torneio "{torneio}"', { torneio: alvo.title })
+    : tx('Aviso do evento "{evento}"', { evento: alvo.title });
   // O texto é da organização: vai como está; só o título é traduzido.
   const i18n = i18nDoAviso({ title });
   for (let i = 0; i < uids.length; i += 400) {
@@ -193,8 +223,13 @@ async function notify(ctx, actor, data) {
  * A lista do dia para quem marca a presença sem organizar (docs/65 §8.4):
  * quem confirmou, com nome e foto, e as marcas — nada de contato nem pagamento.
  */
+const semPresencaNoTorneio = (alvo) => {
+  if (alvo.kind === 'tournament') falha('failed-precondition', 'No torneio, a presença é o check-in das inscrições.');
+};
+
 async function checkinPeople(ctx, actor, data) {
   const alvo = await organiza(ctx, actor, data, { grant: 'checkin' });
+  semPresencaNoTorneio(alvo);
   const pessoa = alvo.kind === 'person_event'
     ? (p) => ({ user_id: p.user_id, user_name: p.name || 'Atleta', user_photo: p.photo || '', status: p.status })
     : (p) => ({ user_id: p.user_id, user_name: p.user_name || 'Atleta', user_photo: p.user_photo || '', status: p.status, party_count: Array.isArray(p.party) ? p.party.length : 0 });
@@ -207,6 +242,7 @@ async function checkinPeople(ctx, actor, data) {
 
 async function checkin(ctx, actor, data) {
   const alvo = await organiza(ctx, actor, data, { grant: 'checkin' });
+  semPresencaNoTorneio(alvo);
   const uid = String(data.uid || '').slice(0, 128);
   if (!uid) falha('invalid-argument', 'Escolha quem chegou.');
   const present = data.present !== false;
@@ -312,9 +348,11 @@ const INCLUDE = Object.freeze(['team', 'board', 'partners', 'venue']);
 
 async function copyFrom(ctx, actor, data) {
   const novo = await organiza(ctx, actor, data);
+  // O torneio tem a sacola (preço por quantidade) no financeiro: copiar por aqui a perderia.
+  if (novo.kind === 'tournament') falha('failed-precondition', 'O torneio não copia ajustes por aqui.');
   if (!novo.owner) falha('permission-denied', 'Só quem criou o evento novo copia os ajustes.');
   // O evento de origem é do MESMO tipo (clube com clube, pessoa com pessoa).
-  const velho = await resolveTarget(ctx, actor, { kind: novo.kind, id: data.from });
+  const velho = await resolveTarget(ctx, actor, { kind: novo.kind, id: data.from }, TOOL_KINDS);
   if (!velho.canModerate) falha('permission-denied', 'Você não organiza o evento de origem.');
   if (velho.clubId !== novo.clubId || velho.id === novo.id) falha('invalid-argument', 'Copie de um evento do mesmo clube.');
   const doc = ctx.db.collection(colDoAlvo(novo)).doc(novo.id);
@@ -424,6 +462,7 @@ function lembretesDoEvento({ alvo, now, dates, invites, settings, finance, dues,
   const fila = [];
   const desligado = new Set(normalizeRemindersOff(off));
   const link = alvo.link;
+  const pagar = alvo.payLink || `${link}?aba=financeiro`;
   const vai = invites.filter((i) => i.status === 'going' && i.user_id);
   (desligado.has('amanha') ? [] : dates).forEach((dt) => {
     const ms = dt.ms || msDaData(dt.date_time);
@@ -448,7 +487,7 @@ function lembretesDoEvento({ alvo, now, dates, invites, settings, finance, dues,
     dues.filter((d) => d.payer_uid && FP.dueBalance(d) > 0 && !d.declared_ms).forEach((d) => fila.push({
       id: `evr_${alvo.id}_${d.payer_uid}_pagar_${prazo}`, uid: d.payer_uid,
       title: tx('Pagamento do evento {evento}', { evento: alvo.title }),
-      message: tx('O prazo de pagamento termina em breve. O Pix está na página do evento.'), link: `${link}?aba=financeiro`,
+      message: tx('O prazo de pagamento termina em breve. O Pix está na página do evento.'), link: pagar,
     }));
   }
   return fila;
@@ -468,6 +507,22 @@ async function dadosDoLembrete(ctx, doc) {
     db.collection('event_dues').where('target_key', '==', doc.id).get(),
   ]);
   const comum = { finance: fin.exists ? fin.data() : null, dues: dues.docs.map((d) => d.data()), off: op.reminders_off };
+  if (op.kind === 'tournament') {
+    const ev = await db.collection('tournaments').doc(eventId).get();
+    if (!ev.exists) return null;
+    const e = ev.data();
+    if (['draft', 'cancelled', 'finished'].includes(e.status) || e.archived === true) return null;
+    // O 1º dia às 8 h de Brasília: o "é amanhã" sai na véspera, de manhã à noite.
+    const dia = String(e.starts_at || '').slice(0, 10);
+    const ms = /^\d{4}-\d{2}-\d{2}$/.test(dia) ? msDaData(`${dia}T08:00`) : null;
+    return {
+      ...comum,
+      alvo: { id: eventId, title: String(e.name || 'Torneio').slice(0, 80), link: `/torneios/${eventId}`, payLink: `/torneios/${eventId}` },
+      dates: ms ? [{ id: 'inicio', ms }] : [],
+      invites: await inscritosDoTorneio(ctx, eventId),
+      settings: null,
+    };
+  }
   if (op.kind === 'person_event') {
     const ev = await db.collection('person_events').doc(eventId).get();
     if (!ev.exists || ev.data().status !== 'published' || ev.data().hidden === true) return null;
@@ -505,14 +560,14 @@ async function dadosDoLembrete(ctx, doc) {
 
 /** Varredura (de hora em hora): os eventos com lembretes ligados (cada tipo com a sua flag). */
 async function reminders(ctx) {
-  const [clube, pessoa] = await Promise.all([flagLigada(ctx, 'club_event'), flagLigada(ctx, 'person_event')]);
-  if (!clube && !pessoa) return { avisos: 0, desligada: true };
+  const flags = await flagsGlobais(ctx);
+  if (!TOOL_KINDS.some((k) => ligadaEm(flags, k))) return { avisos: 0, desligada: true };
   const { db } = ctx;
   const ligados = await db.collection(COL).where('reminders_on', '==', true).get();
   let avisos = 0;
   for (const doc of ligados.docs) {
     const eventId = doc.data().event_id;
-    if (!(doc.data().kind === 'person_event' ? pessoa : clube)) continue;
+    if (!ligadaEm(flags, doc.data().kind || 'club_event')) continue;
     try {
       const dados = await dadosDoLembrete(ctx, doc);
       if (!dados) continue;

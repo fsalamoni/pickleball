@@ -13,7 +13,9 @@
  *
  * Flag: `event_partners` (no evento de pessoa, também `events_for_all`).
  */
-const { resolveTarget, colDoAlvo } = require('./eventTargets.js');
+const {
+  resolveTarget, colDoAlvo, TOOL_KINDS, toolKind, toolsOn, torneioDoAlvo, inscritosDoTorneio,
+} = require('./eventTargets.js');
 const { FederationError } = require('./federations.js');
 const P = require('./eventPartnersPolicy.js');
 
@@ -24,8 +26,8 @@ const hojeBR = (ms) => new Date(Number(ms) - 3 * 3600000).toISOString().slice(0,
 
 async function flagsLigadas(ctx, kind) {
   const s = await ctx.db.collection('platform_settings').doc('global').get();
-  const f = (s.exists && s.data().feature_flags) || {};
-  return f.event_partners === true && (kind !== 'person_event' || f.events_for_all === true);
+  // No torneio, a `tournament_org_tools` libera todas as ferramentas (docs/65 §10).
+  return toolsOn((s.exists && s.data().feature_flags) || {}, kind, 'event_partners');
 }
 
 async function nomeDe(ctx, uid) {
@@ -38,9 +40,9 @@ async function nomeDe(ctx, uid) {
 /** Só quem organiza; devolve o alvo e se as contas do evento estão fechadas. */
 async function acesso(ctx, actor, data) {
   if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
-  const kind = data.kind === 'person_event' ? 'person_event' : 'club_event';
+  const kind = toolKind(data);
   if (!(await flagsLigadas(ctx, kind))) falha('failed-precondition', 'Os parceiros do evento não estão disponíveis.');
-  const alvo = await resolveTarget(ctx, actor, { kind, id: data.id });
+  const alvo = await resolveTarget(ctx, actor, { kind, id: data.id }, TOOL_KINDS);
   if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento vê e cuida dos parceiros.');
   const fin = await ctx.db.collection('event_finance').doc(alvo.key).get();
   return { alvo, fechadas: Boolean(fin.exists && fin.data().closing) };
@@ -195,17 +197,13 @@ async function counterpart(ctx, actor, data) {
 
 /** As parcelas dos parceiros como lançamentos das contas do evento (lidas pelo financeiro). */
 async function entradasDasContas(ctx, key) {
-  if (!/^(club_event|person_event)_/.test(String(key))) return [];
+  if (!/^(club_event|person_event|tournament)_/.test(String(key))) return [];
   const docs = await parceirosDo(ctx, key);
   return P.accountEntries(docs);
 }
 
-/** O torneio do evento (o de pessoa guarda o id; o de clube é achado pela conta de sempre). */
-async function torneioId(ctx, alvo) {
-  if (alvo.kind === 'person_event') return (alvo.doc && alvo.doc.tournament_id) || null;
-  const t = await require('./eventGames.js').torneioDoEvento(ctx, alvo.doc || {}, alvo.id);
-  return t ? t.id : null;
-}
+/** O torneio do alvo: ele mesmo, o que o evento de pessoa guarda ou o do evento de clube. */
+const torneioId = torneioDoAlvo;
 
 /**
  * A VITRINE: os patrocinadores que vão a público (`publicSponsors`) são
@@ -215,13 +213,14 @@ async function torneioId(ctx, alvo) {
  * torneio entra ou sai do evento. Lista vazia apaga o campo.
  */
 async function syncSponsors(ctx, alvo, opts = {}) {
-  if (!alvo || !['club_event', 'person_event'].includes(alvo.kind)) return [];
+  if (!alvo || !TOOL_KINDS.includes(alvo.kind)) return [];
   const sponsors = P.publicSponsors(await parceirosDo(ctx, alvo.key));
   const valor = sponsors.length ? sponsors : ctx.FieldValue.delete();
   const w = ctx.db.batch();
   w.set(ctx.db.collection(colDoAlvo(alvo)).doc(alvo.id), { sponsors: valor }, { merge: true });
   const tid = opts.tournamentId === undefined ? await torneioId(ctx, alvo) : opts.tournamentId;
-  if (tid) w.set(ctx.db.collection('tournaments').doc(String(tid)), { sponsors: valor }, { merge: true });
+  // O torneio que É o alvo já foi gravado acima (`colDoAlvo` é `tournaments`).
+  if (tid && alvo.kind !== 'tournament') w.set(ctx.db.collection('tournaments').doc(String(tid)), { sponsors: valor }, { merge: true });
   await w.commit();
   return sponsors;
 }
@@ -236,9 +235,16 @@ async function syncSponsors(ctx, alvo, opts = {}) {
 async function report(ctx, actor, data) {
   const { alvo } = await acesso(ctx, actor, data);
   const { p } = await umParceiro(ctx, alvo, data);
-  const col = alvo.kind === 'person_event' ? 'person_event_people' : 'event_invites';
-  const pessoas = await ctx.db.collection(col).where('event_id', '==', alvo.id).get();
-  const numbers = { going: pessoas.docs.filter((d) => d.data().status === 'going').length };
+  let going;
+  if (alvo.kind === 'tournament') {
+    // No torneio, "confirmados" são os atletas inscritos (com conta).
+    going = new Set((await inscritosDoTorneio(ctx, alvo.id)).filter((x) => x.status === 'going').map((x) => x.user_id)).size;
+  } else {
+    const col = alvo.kind === 'person_event' ? 'person_event_people' : 'event_invites';
+    const pessoas = await ctx.db.collection(col).where('event_id', '==', alvo.id).get();
+    going = pessoas.docs.filter((d) => d.data().status === 'going').length;
+  }
+  const numbers = { going };
   const tid = await torneioId(ctx, alvo);
   if (tid) {
     const [regs, jogos, mods] = await Promise.all(['tournament_registrations', 'tournament_matches', 'tournament_modalities']

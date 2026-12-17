@@ -500,6 +500,7 @@ export default {
   "Presença": "Asistencia",
   "Avisos": "Avisos",
   "Tarefas": "Tareas",
+  "Aviso do torneio \"{torneio}\"": "Aviso del torneo \"{torneio}\"",
   "Aviso do evento \"{evento}\"": "Aviso del evento \"{evento}\"",
   "Amanhã: {evento}": "Mañana: {evento}",
   "O evento é amanhã. Confira o horário e o local na página do evento.": "El evento es mañana. Revisa el horario y el lugar en la página del evento.",

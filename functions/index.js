@@ -2424,6 +2424,17 @@ exports.tournamentBagCleanup = onDocumentDeleted(
     } catch (err) {
       logger.error('limpeza da sacola do torneio falhou', { tournamentId: event.params.tournamentId, err });
     }
+    // As ferramentas de organização do torneio (docs/65 §10): equipe, tarefas, parceiros e local.
+    const chave = `tournament_${event.params.tournamentId}`;
+    try {
+      const ctx = fedCtx();
+      await ctx.db.collection('event_ops').doc(chave).delete();
+      await require('./eventTeam').cleanupTasks(ctx, chave);
+      await require('./eventPartners').cleanupPartners(ctx, chave);
+      await require('./eventVenue').cleanupVenue(ctx, chave);
+    } catch (err) {
+      logger.error('limpeza da organização do torneio falhou', { tournamentId: event.params.tournamentId, err });
+    }
   },
 );
 const limparMural = (prefixo, param) => async (event) => {

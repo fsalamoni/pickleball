@@ -17,7 +17,9 @@
  * A régua é `eventVenuePolicy.js` (paridade com a tela).
  * Flag: `event_venue` (no evento de pessoa, também `events_for_all`).
  */
-const { resolveTarget, colDoAlvo, organizerUids } = require('./eventTargets.js');
+const {
+  resolveTarget, colDoAlvo, organizerUids, TOOL_KINDS, toolKind, toolsOn, linkDaGestao,
+} = require('./eventTargets.js');
 const { FederationError } = require('./federations.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const V = require('./eventVenuePolicy.js');
@@ -34,14 +36,28 @@ async function flags(ctx) {
   return (s.exists && s.data().feature_flags) || {};
 }
 
-const ligada = (f, kind) => f.event_venue === true && (kind !== 'person_event' || f.events_for_all === true);
+// No torneio, a `tournament_org_tools` libera todas as ferramentas (docs/65 §10).
+const ligada = (f, kind) => toolsOn(f, kind, 'event_venue');
+
+/**
+ * O local GRAVADO, lido. 🐞 Até 2026-12-17 a gravação punha o tipo do ALVO
+ * (`club_event`…) no campo `kind`, por cima do tipo do LOCAL (`arena`/
+ * `outside`), e o local salvo voltava vazio. Agora o alvo vai em
+ * `target_kind`; o que já estava gravado é lido pelo que sobrou (arena
+ * escolhida ⇒ arena; nome ⇒ outro lugar) — nada é migrado.
+ */
+function localGravado(d = {}) {
+  if (d.kind && V.VENUE_KINDS.includes(d.kind)) return V.normalizeVenue(d);
+  const kind = d.arena_id ? 'arena' : (d.name ? 'outside' : '');
+  return V.normalizeVenue({ ...d, kind });
+}
 
 async function acesso(ctx, actor, data) {
   if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
-  const kind = data.kind === 'person_event' ? 'person_event' : 'club_event';
+  const kind = toolKind(data);
   const f = await flags(ctx);
   if (!ligada(f, kind)) falha('failed-precondition', 'O local do evento não está disponível.');
-  const alvo = await resolveTarget(ctx, actor, { kind, id: data.id });
+  const alvo = await resolveTarget(ctx, actor, { kind, id: data.id }, TOOL_KINDS);
   if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento cuida do local.');
   return { alvo, f };
 }
@@ -71,9 +87,7 @@ function aviso(ctx, w, uid, { title, message, link }) {
   });
 }
 
-const linkDoEvento = (r) => (r.kind === 'person_event'
-  ? `/eventos/${r.event_id}/gerir?aba=local`
-  : `/clubes/${r.club_id}/eventos/${r.event_id}/gerir?aba=local`);
+const linkDoEvento = (r) => linkDaGestao({ kind: r.kind, id: r.event_id, clubId: r.club_id }, 'local');
 
 const pedidoParaTela = (id, r) => ({
   id, kind: r.kind, event_id: r.event_id, club_id: r.club_id || null, event_title: r.event_title || '',
@@ -91,7 +105,7 @@ async function pedidosDo(ctx, key) {
 async function get(ctx, actor, data) {
   const { alvo } = await acesso(ctx, actor, data);
   const s = await ctx.db.collection(VENUE).doc(alvo.key).get();
-  const r = V.normalizeVenue(s.exists ? s.data() : {});
+  const r = localGravado(s.exists ? s.data() : {});
   return { ok: true, venue: r.value || null, requests: await pedidosDo(ctx, alvo.key) };
 }
 
@@ -108,7 +122,7 @@ async function save(ctx, actor, data) {
   }
   const pub = V.publicVenue(r.value);
   const w = ctx.db.batch();
-  w.set(ctx.db.collection(VENUE).doc(alvo.key), { ...r.value, target_key: alvo.key, kind: alvo.kind, event_id: alvo.id, updated_ms: ctx.now, updated_by: actor.uid });
+  w.set(ctx.db.collection(VENUE).doc(alvo.key), { ...r.value, target_key: alvo.key, target_kind: alvo.kind, event_id: alvo.id, updated_ms: ctx.now, updated_by: actor.uid });
   w.set(ctx.db.collection(colDoAlvo(alvo)).doc(alvo.id), { venue_public: pub || ctx.FieldValue.delete() }, { merge: true });
   auditoria(ctx, w, actor, 'event_venue_saved', alvo.kind, alvo.id, { kind: r.value.kind, areas: r.value.areas.length, materials: r.value.materials.length, public: Boolean(pub) });
   await w.commit();
@@ -235,7 +249,7 @@ async function decide(ctx, actor, data) {
     patch.block_ids = ids;
     // Com valor e os parceiros ligados, a reserva vira uma LOCAÇÃO do evento (a parcela entra nas contas).
     const f = await flags(ctx);
-    if (r.price_cents > 0 && f.event_partners === true) {
+    if (r.price_cents > 0 && toolsOn(f, r.kind, 'event_partners')) {
       const p = PP.normalizePartner({
         name: r.arena_name || 'Arena', type: 'rental', status: 'closed', money: 'pay',
         installments: [{ due: r.slots[0].date, amount_cents: r.price_cents }],
@@ -264,7 +278,7 @@ async function decide(ctx, actor, data) {
 /** Quem pediu e quem organiza o evento hoje (o pedido guarda só a chave). */
 async function resolveOrganizadores(ctx, r) {
   const uids = new Set([r.created_by].filter(Boolean));
-  const col = r.kind === 'person_event' ? 'person_events' : 'club_events';
+  const col = colDoAlvo({ kind: r.kind });
   const ev = await ctx.db.collection(col).doc(r.event_id).get();
   if (ev.exists) {
     const alvo = { kind: r.kind, id: r.event_id, key: r.target_key, doc: ev.data(), clubId: r.club_id || null };
@@ -312,11 +326,11 @@ const ACOES = {
 async function copiarLocal(ctx, actor, velho, novo) {
   const s = await ctx.db.collection(VENUE).doc(velho.key).get();
   if (!s.exists) return [];
-  const r = V.normalizeVenue({ ...s.data(), materials: (s.data().materials || []).map((m) => ({ ...m, status: 'needed', loan: false })) });
+  const r = localGravado({ ...s.data(), materials: (s.data().materials || []).map((m) => ({ ...m, status: 'needed', loan: false })) });
   if (r.error) return [];
   const pub = V.publicVenue(r.value);
   return [
-    [ctx.db.collection(VENUE).doc(novo.key), { ...r.value, target_key: novo.key, kind: novo.kind, event_id: novo.id, updated_ms: ctx.now, updated_by: actor.uid }],
+    [ctx.db.collection(VENUE).doc(novo.key), { ...r.value, target_key: novo.key, target_kind: novo.kind, event_id: novo.id, updated_ms: ctx.now, updated_by: actor.uid }],
     [ctx.db.collection(colDoAlvo(novo)).doc(novo.id), { venue_public: pub || ctx.FieldValue.delete() }, { merge: true }],
   ];
 }
