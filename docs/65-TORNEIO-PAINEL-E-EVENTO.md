@@ -12,10 +12,10 @@
 | 1 | Painel do torneio (também no básico) | ✅ no código |
 | 2 | Evento de pessoa (`person_events`, flag `events_for_all`) | ✅ no código: 2a (o evento, §2) e 2b (mural, convite por link e financeiro nele, §2.4); operação do dia e equipe vêm na parte 4 |
 | 3 | Torneio básico ou com ferramentas de evento | ✅ no código: 3a (o torneio dentro do evento, §3) e 3b (programação §3.4, dias de jogo §3.5, "Organizar" na Minha área §3.6) |
-| 4 | Equipe, funções e tarefas (quadro ou lista) | 🟡 4a no código (equipe e quadro de tarefas, §4); 4b no código (presença, avisos, lembretes, administradores e duplicar no evento de pessoa, §4.3); 4c no código (Painel com cartões e "Precisa de você", §4.4) |
-| 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | 🟡 5a no código (parceiros, contratos com parcelas nas contas do evento e contrapartidas, §5); 5b (patrocínio na página, telão e cartões, serviços na inscrição) ⏳ |
-| 6 | Local e reservas na arena | ⏳ |
-| 7 | Duplicar, fechamento, ajuda e revisão | ⏳ |
+| 4 | Equipe, funções e tarefas (quadro ou lista) | ✅ 4a no código (equipe e quadro de tarefas, §4); 4b no código (presença, avisos, lembretes, administradores e duplicar no evento de pessoa, §4.3); 4c no código (Painel com cartões e "Precisa de você", §4.4) |
+| 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | ✅ 5a (parceiros, contratos com parcelas nas contas do evento e contrapartidas, §5), 5b1 (patrocínio na página, §5.3) e 5b2 (relatório ao patrocinador, extras na sacola, resultado por modalidade, §5.4) |
+| 6 | Local e reservas na arena (flag `event_venue`) | ✅ no código (§6) |
+| 7 | Duplicar com escolhas, fechamento, ligar/desligar abas, ajuda e reflexos | ✅ no código (§7) |
 
 ## 1. O Painel do torneio
 
@@ -539,3 +539,100 @@ exclusão de conta o pedido fica, sem `created_by`/`decided_by`.
 **Testes (6)**: `functions/eventVenue.test.js`,
 `functions/eventVenuePolicy.parity.test.js`,
 `arenas/domain/arenaPending.test.js` e `events/domain/manage.test.js`.
+
+## 7. Duplicar com escolhas, fechamento e ajuda (parte 7)
+
+Sem flag nova, sem regra, sem coleção: cada peça vale quando a ferramenta
+que ela toca está ligada.
+
+### 7.1 Duplicar levando o que a pessoa escolhe
+
+"Duplicar" (evento de clube, §4 de docs/59, e evento de pessoa, §4.3)
+mostra **"Levar também"** (`DuplicateChoices.jsx`, `useDuplicateChoices`),
+tudo marcado de início: **equipe**, **quadro e tarefas**, **parceiros**
+(só com `event_partners`) e **local** (só com `event_venue`). A tela manda
+`include` na ação `copy_from`; o servidor (`functions/eventOps.js`) só
+aceita os quatro valores de `INCLUDE` e, sem `include`, faz o de sempre.
+
+- **Equipe** (`copiarEquipe`, `functions/eventTeam.js`): os membros e as
+  funções próprias. Quem tem conta (menos quem duplica) volta a
+  `invited` e recebe o convite de novo; ninguém entra na equipe sem aceitar.
+- **Quadro e tarefas**: as colunas e até `LIMITS.tasks` tarefas, todas na
+  primeira coluna e abertas, checklist desmarcado. O prazo anda o mesmo
+  número de dias que o evento; no evento de clube (criado sem data) o prazo
+  fica em branco, e a tela diz isso. Responsável só se ele também foi
+  copiado; `assignee_uids` só dos membros ativos.
+- **Parceiros** (`copiarParceiros`, `functions/eventPartners.js`): como
+  **contatos** — situação "Em conversa", sem parcelas, permuta, responsável
+  nem "Na página"; contrapartidas só com o texto. A locação nascida de um
+  pedido de quadra (`court_request_id`) não é copiada.
+- **Local** (`copiarLocal`, `functions/eventVenue.js`): lugar, instruções,
+  áreas e materiais (de volta a "precisa"), e o `venue_public` do novo
+  evento. Pedidos de quadra não são copiados: o novo evento pede de novo.
+
+As escritas extras vão em lotes de 400, depois do lote principal.
+Datas, respostas, pagamentos e lançamentos seguem de fora.
+
+### 7.2 Fechamento do evento
+
+No fim do Painel (`EventPanel`, `data-dica="evento-fechamento"`),
+**"Fechamento do evento"** lista o que ficou em aberto: tarefas abertas,
+pagamentos de participantes pendentes, devoluções, contas não fechadas,
+contrapartidas não entregues e parcelas de parceiros a receber/pagar, cada
+um com o atalho para a aba que resolve, e o saldo das contas
+(`closingReport` em `events/domain/eventPanel.js`). Nasce recolhido e abre
+sozinho depois do fim do evento (`eventEnded`; o evento de clube não guarda
+o fim, então abre quando a pessoa pede). Zero banco: lê as MESMAS
+consultas das abas, cada uma só com a ferramenta ligada, e fonte que falhou
+ou não carregou aparece em "Não deu para conferir" — nunca "tudo certo".
+
+### 7.3 Ajuda e reflexos
+
+- Central de Ajuda (`helpCenter.js`): artigos `evento-painel-equipe-tarefas`,
+  `evento-parceiros`, `evento-local`, `torneio-com-ferramentas-de-evento`
+  (parte Atleta) e `pedidos-de-eventos` (parte Arena), cada um atrás da
+  flag que o liga, e as pistas "Ajuda para esta tela" de Gerir evento e da
+  Central da arena.
+- Avisos: o link `/eventos/…` cai na área **"Clubes e eventos"** da central
+  de notificações (`noticeAreaFromLink`, cópia em
+  `functions/notificationPrefs.js`), não mais em "Outros".
+- Início: o cartão "Torneios que você organiza" mostra também os eventos
+  que a pessoa organiza (com `events_for_all`), com consulta e erro
+  próprios, e o torneio que vive num evento abre na gestão do evento.
+- Busca geral (`V2CommandPalette` + `searchAll`): com `events_for_all`, acha
+  os eventos abertos pelo título, local ou cidade (a MESMA lista pública de
+  `pe_list` escopo `region`, consultada só com a busca aberta) e leva a
+  `/eventos/:id`. Lista que falhou entra em "não carregou", como as outras.
+- Impressão do torneio (`PrintTournament`): os patrocinadores (`sponsorsOf`)
+  saem no cabeçalho da folha e "Apresentada por" em cada modalidade
+  patrocinada (`modalitySponsor`) — só o nome, como na vitrine.
+- Exportação de conta (Configurações → baixar meus dados): os eventos de
+  pessoa que organiza e respondeu e, agora, as tarefas abertas e os convites
+  de equipe (`team_mine`, `collectPersonEventsExport`); falhando, a parte
+  sai em "incompleto". A exclusão de conta já cobria eventos, tarefas,
+  parceiros e pedidos de quadra (`functions/accountDeletion.js`).
+
+### 7.4 Ligar e desligar cada aba do evento
+
+Quem organiza escolhe, evento a evento, as ferramentas que a gestão mostra:
+Gerir evento → Geral → **"Abas desta gestão"** (`EventTabsChoice.jsx`), no
+evento de clube (com `event_operations`) e no de pessoa (com `events_for_all`).
+
+- Grava só `event_ops.tabs_off` (lista), pela ação `tabs_set` da `eventManage`
+  (`functions/eventOps.js`, só quem organiza, auditoria `event_tabs_set`).
+  Nenhuma regra nova; nada é apagado: desligar só tira a aba e o cartão do
+  Painel, e ligar de novo traz tudo como estava.
+- Só as abas de `OPTIONAL_TABS` podem sair (programação, presença, avisos,
+  equipe, tarefas, financeiro, parceiros, local, competições), cópia com
+  paridade em `events/domain/eventPanel.js` (`tabsShown`, `tabChoices`). Geral,
+  Painel, Participantes, Administradores e Jogos/Datas ficam sempre.
+- No evento de pessoa, **Competições não sai** enquanto houver torneio ou dia
+  de jogo ligado (`keep`), para a gestão deles não sumir.
+- Vale para quem organiza. Quem é só da equipe segue vendo Equipe e Tarefas
+  (o desligar é uma escolha de gestão, não uma trava de acesso).
+- Duplicar copia a escolha para o evento novo.
+
+**Testes**: `functions/personEventOps.test.js` (duplicar com escolhas),
+`DuplicateChoices.runtime.test.jsx`, `events/domain/eventPanel.test.js`
+(`closingReport`, `eventEnded`), `EventPanel.runtime.test.jsx` e
+`notifications/domain/noticeFeed.test.js`.

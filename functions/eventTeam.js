@@ -437,6 +437,62 @@ async function cleanupTasks(ctx, key) {
   }
 }
 
+/**
+ * DUPLICAR (docs/65 §7.1): a equipe e as funções próprias, o quadro e as
+ * tarefas vão para o evento novo. Quem tem conta volta como CONVITE (aceita de
+ * novo, é outra edição) e é avisado; quem não tem conta entra como estava. As
+ * tarefas vão todas abertas, na 1ª coluna, sem histórico e com o checklist
+ * desmarcado; o prazo anda junto com a data do evento (`dias`, a diferença
+ * entre os dois 1ºs dias) e fica em branco quando ela não é conhecida.
+ * Devolve as escritas, para quem chama gravar em lotes.
+ */
+async function copiarEquipe(ctx, actor, velho, novo, { team = false, board = false } = {}) {
+  const s = await ctx.db.collection(OPS).doc(velho.key).get();
+  const eq = lerEquipe(s.exists ? s.data() : {});
+  const escritas = [];
+  const copiado = [];
+  const equipe = team ? eq.team.map((m) => ({
+    id: m.id, uid: m.uid || null, name: m.name, roles: m.roles || [], contact: m.contact || '',
+    status: m.uid && m.uid !== actor.uid ? 'invited' : 'active', since_ms: ctx.now,
+  })) : [];
+  const ops = {};
+  if (team && (equipe.length || eq.roles.length)) {
+    Object.assign(ops, { team: equipe, team_uids: equipe.map((m) => m.uid).filter(Boolean), team_roles: eq.roles });
+    copiado.push('team');
+  }
+  if (board && s.exists && s.data().board) { ops.board = eq.board; }
+  if (Object.keys(ops).length) escritas.push([ctx.db.collection(OPS).doc(novo.key), { ...base(novo, ctx), ...ops }, { merge: true }]);
+  equipe.filter((m) => m.status === 'invited').forEach((m) => {
+    const i18n = i18nDoAviso({ title: tx('Convite para a equipe: {evento}', { evento: novo.title }), message: tx('Você foi chamado para a equipe do evento. Abra para aceitar ou recusar.') });
+    escritas.push([ctx.db.collection('notifications').doc(), {
+      user_id: m.uid, title: textoDoAviso(tx('Convite para a equipe: {evento}', { evento: novo.title })),
+      message: textoDoAviso(tx('Você foi chamado para a equipe do evento. Abra para aceitar ou recusar.')), ...(i18n ? { i18n } : {}),
+      type: 'generic', link: linkDaEquipe(novo), read: false, archived: false, origin: 'server', created_at: ctx.Timestamp.fromMillis(ctx.now),
+    }]);
+  });
+  if (board) {
+    const docs = (await tarefasDo(ctx, velho.key)).slice(0, P.LIMITS.tasks);
+    const [d0, d1] = await Promise.all([diaDoEvento(ctx, velho), diaDoEvento(ctx, novo)]);
+    const dias = d0 && d1 ? Math.round((Date.parse(`${d1}T12:00:00Z`) - Date.parse(`${d0}T12:00:00Z`)) / 86400000) : null;
+    const ficam = new Set(equipe.map((m) => m.id));
+    const ativos = new Map(equipe.filter((m) => m.status === 'active' && m.uid).map((m) => [m.id, m.uid]));
+    const col = eq.board.columns[0].id;
+    docs.forEach((d, i) => {
+      const x = d.data();
+      const assignees = (x.assignees || []).filter((a) => ficam.has(a));
+      escritas.push([ctx.db.collection(TASKS).doc(`${novo.key}__t${ctx.now.toString(36)}${i.toString(36)}`), {
+        target_key: novo.key, kind: novo.kind, event_id: novo.id, title_event: novo.title, link: linkDasTarefas(novo),
+        title: x.title, desc: x.desc || '', assignees, assignee_uids: assignees.map((a) => ativos.get(a)).filter(Boolean),
+        due: x.due && dias !== null ? P.addDays(x.due, dias) : null, priority: x.priority || 'normal', labels: x.labels || [],
+        checklist: (x.checklist || []).map((c) => ({ id: c.id, text: c.text, done: false })),
+        col, done: col === eq.board.done_col, created_ms: ctx.now, updated_ms: ctx.now, ...historico({}, ctx, actor, 'created'),
+      }]);
+    });
+    if (docs.length || ops.board) copiado.push('board');
+  }
+  return { escritas, copiado };
+}
+
 /** Exclusão de conta: a pessoa sai da equipe (com o contato) e das tarefas. */
 function patchOps(d, uid) {
   if (!Array.isArray(d.team_uids) || !d.team_uids.includes(uid)) return null;
@@ -469,4 +525,4 @@ const ACOES = {
   team_template_apply: templateApply,
 };
 
-module.exports = { ACOES, daEquipe, dueReminders, cleanupTasks, patchOps, patchTask, TASKS };
+module.exports = { ACOES, daEquipe, dueReminders, cleanupTasks, patchOps, patchTask, copiarEquipe, TASKS };

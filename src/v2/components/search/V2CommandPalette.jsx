@@ -13,13 +13,16 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
-  Building2, ChevronRight, Dices, Dumbbell, LayoutDashboard, LifeBuoy, Search, Store, Swords, Trophy, Users, Users2, Clock,
+  Building2, CalendarDays, ChevronRight, Dices, Dumbbell, LayoutDashboard, LifeBuoy, Search, Store, Swords, Trophy, Users, Users2, Clock,
 } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useAthletes } from '@/modules/athletes/hooks/useAthletes';
 import { usePublicTournaments } from '@/modules/tournament/hooks/useTournament';
 import { useArenas } from '@/modules/arenas/hooks/useArenas';
 import { useClubs } from '@/modules/clubs/hooks/useClubs';
+import { usePersonEventList } from '@/modules/events/hooks/usePersonEvents';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { searchAll } from '@/modules/athletes/domain/globalSearch';
 import { searchHelp } from '@/modules/help/domain/helpCenter';
 import { buscaNoMercado, commandIndex, filtrarComandos, lembrarRecente } from '@/modules/search/domain/commandIndex';
@@ -30,7 +33,7 @@ import { V2Avatar } from '@/v2/ui/primitives';
 import { t } from '@/core/i18n';
 
 const ICONES = { Building2, ChevronRight, Dices, Dumbbell, LayoutDashboard, Store, Swords, LifeBuoy, Clock };
-const ICONE_TIPO = { athlete: Users, tournament: Trophy, arena: Building2, club: Users2 };
+const ICONE_TIPO = { athlete: Users, tournament: Trophy, arena: Building2, club: Users2, event: CalendarDays };
 const SEM_ITENS = [];
 const PREF_RECENTES = 'busca:recentes';
 const DEBOUNCE_MS = 250;
@@ -54,6 +57,8 @@ export default function V2CommandPalette({ open, onOpenChange, hubs = [], arenas
   const torneiosQ = usePublicTournaments({ enabled: open });
   const arenasQ = useArenas();
   const clubesQ = useClubs();
+  const eventosOn = useFeatureFlag(FEATURE_FLAG.EVENTS_FOR_ALL);
+  const eventosQ = usePersonEventList('region', { enabled: open && eventosOn });
 
   const indice = useMemo(
     () => commandIndex({ hubs, arenas, treinoOn, isPlatformAdmin, mercadoOn }),
@@ -69,6 +74,7 @@ export default function V2CommandPalette({ open, onOpenChange, hubs = [], arenas
     const dados = searchAll(termoBusca, {
       athletes: atletasQ.data ?? SEM_ITENS, tournaments: torneiosQ.data ?? SEM_ITENS,
       arenas: arenasQ.data ?? SEM_ITENS, clubs: clubesQ.data ?? SEM_ITENS,
+      events: eventosQ.data ?? SEM_ITENS,
     }, { perGroup: 4 });
     const ajuda = termoBusca.trim().length >= 2
       ? searchHelp(termoBusca).slice(0, 4).map((a) => ({
@@ -83,10 +89,10 @@ export default function V2CommandPalette({ open, onOpenChange, hubs = [], arenas
       ajuda.length > 0 && { grupo: 'ajuda', label: t('Ajuda'), itens: ajuda },
     ].filter(Boolean);
     return lista;
-  }, [termoBusca, mercadoOn, indice, recentes, atletasQ.data, torneiosQ.data, arenasQ.data, clubesQ.data]);
+  }, [termoBusca, mercadoOn, indice, recentes, atletasQ.data, torneiosQ.data, arenasQ.data, clubesQ.data, eventosQ.data]);
 
   const planos = useMemo(() => grupos.flatMap((g) => g.itens.map((i) => ({ ...i, grupo: g.grupo }))), [grupos]);
-  const fontes = [[t('atletas'), atletasQ], [t('torneios'), torneiosQ], [t('arenas'), arenasQ], [t('clubes'), clubesQ]];
+  const fontes = [[t('atletas'), atletasQ], [t('torneios'), torneiosQ], [t('arenas'), arenasQ], [t('clubes'), clubesQ], ...(eventosOn ? [[t('eventos'), eventosQ]] : [])];
   const falharam = fontes.filter(([, q]) => q.isError).map(([n]) => n);
   const carregando = termoBusca.trim().length >= 2 && fontes.some(([, q]) => q.isLoading);
 

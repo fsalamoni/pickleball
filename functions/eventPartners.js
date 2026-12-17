@@ -247,6 +247,31 @@ async function cleanupPartners(ctx, key) {
   }
 }
 
+/**
+ * DUPLICAR (docs/65 §7.1): os parceiros vão para o evento novo como CONTATOS
+ * — nome, tipo, categoria, contato, notas e o texto das contrapartidas —, de
+ * volta a "Conversando", sem valor, parcela, responsável, prazo nem
+ * "Na página" (o acordo é de cada edição). A locação nascida de um pedido de
+ * quadras fica (é daquela reserva). Devolve as escritas.
+ */
+async function copiarParceiros(ctx, velho, novo) {
+  const docs = (await parceirosDo(ctx, velho.key)).filter((p) => !p.court_request_id).slice(0, P.LIMITS.partners);
+  const escritas = [];
+  docs.forEach((p, i) => {
+    const r = P.normalizePartner({
+      ...p, status: 'talking', installments: [], in_kind_cents: 0, responsible_uid: '', show_public: false,
+      presents: p.presents === 'modality' ? '' : p.presents, modality_id: '',
+      counterparts: (p.counterparts || []).map((c) => ({ text: c.text })),
+    });
+    if (r.error) return;
+    escritas.push([ctx.db.collection(COL).doc(`${novo.key}__p${ctx.now.toString(36)}${i.toString(36)}`), {
+      ...r.value, target_key: novo.key, kind: novo.kind, event_id: novo.id, ...(novo.clubId ? { club_id: novo.clubId } : {}),
+      responsible_name: '', created_ms: ctx.now, updated_ms: ctx.now,
+    }]);
+  });
+  return escritas;
+}
+
 /** Exclusão de conta: a pessoa deixa de ser a responsável (o parceiro fica). */
 function patchPartner(d, uid) {
   if (d.responsible_uid !== uid) return null;
@@ -262,4 +287,4 @@ const ACOES = {
   partner_report: report,
 };
 
-module.exports = { ACOES, entradasDasContas, cleanupPartners, patchPartner, syncSponsors, COL };
+module.exports = { ACOES, entradasDasContas, cleanupPartners, patchPartner, syncSponsors, copiarParceiros, COL };

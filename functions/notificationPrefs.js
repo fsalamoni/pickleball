@@ -101,6 +101,7 @@ const AREA_DO_CAMINHO = Object.freeze({
   carreira: 'torneios',
   clubes: 'clubes',
   c: 'clubes',
+  eventos: 'clubes',
   aulas: 'aulas',
   'minhas-aulas': 'aulas',
   coaches: 'aulas',

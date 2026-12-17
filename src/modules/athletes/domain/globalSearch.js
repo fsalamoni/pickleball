@@ -47,7 +47,7 @@ export function searchAll(term, sources = {}, opts = {}) {
   if (termo.length < 2) return { groups: [], total: 0 };
 
   const {
-    athletes = [], tournaments = [], arenas = [], clubs = [],
+    athletes = [], tournaments = [], arenas = [], clubs = [], events = [],
   } = sources;
 
   const athleteItems = athletes
@@ -70,11 +70,18 @@ export function searchAll(term, sources = {}, opts = {}) {
     .slice(0, perGroup)
     .map((x) => ({ id: x.id, type: 'club', title: x.name || t('Clube'), subtitle: comEsportes(x), to: `/clubes/${x.id}` }));
 
+  // Os eventos abertos de pessoas (flag `events_for_all`, docs/65 §2): só os que a lista pública já devolve.
+  const eventItems = events
+    .filter((x) => matches(term, x.title, x.venue, x.city, x.state))
+    .slice(0, perGroup)
+    .map((x) => ({ id: x.id, type: 'event', title: x.title || t('Evento'), subtitle: [x.city, x.state].filter(Boolean).join(' / '), to: `/eventos/${x.id}` }));
+
   const groups = [
     { type: 'athlete', label: t('Atletas'), items: athleteItems },
     { type: 'tournament', label: t('Torneios'), items: tournamentItems },
     { type: 'arena', label: t('Arenas'), items: arenaItems },
     { type: 'club', label: t('Clubes'), items: clubItems },
+    { type: 'event', label: t('Eventos'), items: eventItems },
   ].filter((g) => g.items.length > 0);
 
   const total = groups.reduce((s, g) => s + g.items.length, 0);

@@ -16,6 +16,13 @@ const sources = {
 };
 
 describe('searchAll', () => {
+  it('acha evento aberto pelo título ou pela cidade e leva à página dele', () => {
+    const ev = { events: [{ id: 'e1', title: 'Confraternização', city: 'Floripa', state: 'SC' }] };
+    const { groups } = searchAll('confra', ev);
+    expect(groups).toEqual([{ type: 'event', label: 'Eventos', items: [expect.objectContaining({ to: '/eventos/e1', subtitle: 'Floripa / SC' })] }]);
+    expect(searchAll('floripa', ev).total).toBe(1);
+  });
+
   it('exige ao menos 2 caracteres', () => {
     expect(searchAll('f', sources).total).toBe(0);
   });

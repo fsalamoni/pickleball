@@ -39,6 +39,11 @@ vi.mock('@/modules/events/hooks/useEventTeam', () => ({
 vi.mock('@/modules/events/hooks/useEventFinance', () => ({
   useEventFinance: () => ({ data: { summary: { received_cents: 5000, to_receive_cents: 2000, overdue: 0 } }, isLoading: false, isError: false }),
 }));
+vi.mock('@/modules/events/hooks/useEventPartners', () => ({
+  useEventPartners: () => (estado.partnersError
+    ? { isLoading: false, isError: true, refetch: vi.fn() }
+    : { data: { summary: { counterparts_open: 2, to_receive_cents: 0, to_pay_cents: 0 } }, isLoading: false, isError: false }),
+}));
 
 const { default: EventPanel } = await import('./EventPanel');
 
@@ -83,6 +88,28 @@ describe('painel do evento', () => {
     await act(async () => { container.querySelector('#painel-equipe').click(); });
     await act(async () => { botao('Salvar').click(); });
     expect(mutate.mock.calls[0][0]).toEqual({ action: 'panel_set', panel: ['participantes', 'presenca', 'tarefas'] });
+  });
+
+  it('fechamento: fechado até abrir; diz o que ficou aberto e leva à aba', async () => {
+    const onGo = vi.fn();
+    await montar({ abas: [...ABAS, 'financeiro', 'parceiros'], financeOn: true, event: { id: 'ev1', finance_on: true }, onGo });
+    expect(container.textContent).not.toContain('tarefa ainda aberta');
+    await act(async () => { botao('Ver o fechamento').click(); });
+    expect(container.textContent).toContain('1 tarefa ainda aberta');
+    expect(container.textContent).toContain('a receber das participações');
+    expect(container.textContent).toContain('Contas ainda abertas');
+    expect(container.textContent).toContain('2 contrapartidas a entregar');
+    await act(async () => { botao('Resolver').click(); });
+    expect(onGo).toHaveBeenCalledWith('tarefas');
+  });
+
+  it('fechamento: o evento de pessoa que passou abre sozinho; fonte que falhou é dita', async () => {
+    estado.partnersError = true;
+    await montar({ alvo: { kind: 'person_event', id: 'p1' }, abas: [...ABAS, 'parceiros'], event: { id: 'p1', starts_ms: 1000 } });
+    expect(container.textContent).toContain('O evento já passou');
+    expect(container.textContent).toContain('Não deu para conferir: Parceiros');
+    expect(container.textContent).toContain('1 tarefa ainda aberta');
+    estado.partnersError = false;
   });
 
   it('a falha ao carregar é dita, nunca um painel vazio', async () => {

@@ -76,7 +76,7 @@ tipo quando ele é específico (`chat_*`, `club_*`, `tournament_*`, `partner_*`,
 | `/dia-de-jogo`, `/procura-jogo`, `/arenas/:id/open-match`, `/meus-jogos`, `/ranking` | Jogos |
 | `/torneios`, `/p/:id`, `/arenas/:id/torneios`, `/perfil/torneios` | Torneios |
 | `/arenas/…`, `/minhas-reservas`, **toda** `/arenas/:id/gerir…` | Arenas e reservas |
-| `/clubes`, `/c/:id` | Clubes |
+| `/clubes`, `/c/:id`, `/eventos` | Clubes e eventos |
 | `/aulas`, `/minhas-aulas`, `/coaches`, `/arenas/:id/aulas` | Aulas |
 | `/chat`, `/atleta/:uid`, `/novidades` | Mensagens e comunidade |
 | `/campanhas`, `/promocoes`, `/arenas/:id/campanhas/:cid` | Promoções e campanhas |

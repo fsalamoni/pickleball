@@ -139,6 +139,7 @@ describe('noticeArea — de onde vem cada aviso', () => {
     expect(g('/torneios/t1/admin')).toBe(NOTICE_AREA.TORNEIOS);
     expect(g('/p/t1')).toBe(NOTICE_AREA.TORNEIOS);
     expect(g('/clubes/c1/eventos/e1')).toBe(NOTICE_AREA.CLUBES);
+    expect(g('/eventos/e1/gerir?aba=tarefas')).toBe(NOTICE_AREA.CLUBES);
     expect(g('/chat?c=1')).toBe(NOTICE_AREA.SOCIAL);
     expect(g('/atleta/u1')).toBe(NOTICE_AREA.SOCIAL);
     expect(g('/perfil/editar')).toBe(NOTICE_AREA.CONTA);
