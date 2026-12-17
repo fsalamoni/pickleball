@@ -29,15 +29,16 @@ const reais = (cents) => fmtMoeda((cents || 0) / 100);
 const quando = (ms) => fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Um número do Painel; com `onClick`, leva à aba que o explica. */
-function OpsTile({ icon: Icon, label, value, hint, onClick }) {
+// `pronto`: a leitura chegou. Sem ela o número é "—", nunca um zero que parece resposta.
+function OpsTile({ icon: Icon, label, value, hint, onClick, pronto = true }) {
   const corpo = (
     <>
       <div className="flex items-center gap-2 text-gray-500">
         <Icon className="h-4 w-4" />
         <span className="text-2xs font-bold uppercase tracking-widest">{label}</span>
       </div>
-      <p className="mt-2 font-display text-3xl font-bold text-ink">{value}</p>
-      {hint && <p className="mt-1 text-xs font-medium text-gray-500">{hint}</p>}
+      <p className="mt-2 font-display text-3xl font-bold text-ink">{pronto ? value : '—'}</p>
+      {pronto && hint && <p className="mt-1 text-xs font-medium text-gray-500">{hint}</p>}
     </>
   );
   if (!onClick) return <V2Surface variant="compacto" className="p-5">{corpo}</V2Surface>;
@@ -238,10 +239,11 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-        <OpsTile icon={Users} label={t('Inscrições')} value={ops.registrations.total} hint={t('{cancelled} cancelada(s)', { cancelled: ops.registrations.cancelled })} onClick={onNavigate && ir('inscricoes')} />
+        <OpsTile icon={Users} label={t('Inscrições')} pronto={regQ.isSuccess} value={ops.registrations.total} hint={t('{cancelled} cancelada(s)', { cancelled: ops.registrations.cancelled })} onClick={onNavigate && ir('inscricoes')} />
         <OpsTile
           icon={CheckCircle2}
           label={t('Confirmadas')}
+          pronto={regQ.isSuccess}
           value={ops.registrations.confirmed}
           hint={ops.registrations.checkedIn > 0 ? t('{checkedIn} com check-in', { checkedIn: ops.registrations.checkedIn }) : null}
           onClick={onNavigate && ir('inscricoes')}
@@ -249,19 +251,21 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
         <OpsTile
           icon={Wallet}
           label={t('Aguardando pgto.')}
+          pronto={regQ.isSuccess}
           value={ops.registrations.pendingPayment}
           hint={ops.registrations.paymentDeclared > 0 ? t('{paymentDeclared} declararam ter pago', { paymentDeclared: ops.registrations.paymentDeclared }) : null}
           onClick={onNavigate && (money?.enabled ? ir('financeiro') : ir('inscricoes', 'pagamento'))}
         />
-        <OpsTile icon={Hourglass} label={t('Lista de espera')} value={ops.registrations.waitlist} onClick={onNavigate && ir('inscricoes', 'espera')} />
+        <OpsTile icon={Hourglass} label={t('Lista de espera')} pronto={regQ.isSuccess} value={ops.registrations.waitlist} onClick={onNavigate && ir('inscricoes', 'espera')} />
         <OpsTile
           icon={ListChecks}
           label={t('Jogos concluídos')}
+          pronto={jogQ.isSuccess}
           value={`${ops.matches.done}/${ops.matches.total}`}
           hint={t('{completionPct}% · {inProgress} em andamento', { completionPct: ops.matches.completionPct, inProgress: ops.matches.inProgress })}
           onClick={onNavigate && ir('resultados')}
         />
-        <OpsTile icon={CalendarClock} label={t('Sem horário')} value={ops.matches.unscheduled} onClick={onNavigate && ir('sorteio')} />
+        <OpsTile icon={CalendarClock} label={t('Sem horário')} pronto={jogQ.isSuccess} value={ops.matches.unscheduled} onClick={onNavigate && ir('sorteio')} />
       </div>
 
       {money && (

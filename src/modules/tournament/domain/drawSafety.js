@@ -60,3 +60,15 @@ export function canDiscardStageMatches(matches = [], options = {}) {
       + t('se a intenção é mesmo refazer a fase, o botão passa a ser "Re-sortear".'),
   };
 }
+
+/**
+ * Jogos (não cancelados) em que a inscrição aparece. Apagar uma inscrição que
+ * já está no sorteio deixaria esses jogos apontando para ninguém — e, com
+ * placar, um resultado sem dono no ranking. Quem quer tirar alguém do torneio
+ * depois do sorteio CANCELA a inscrição (os jogos e placares ficam).
+ */
+export function matchesWithRegistration(registrationId, matches = []) {
+  if (!registrationId) return [];
+  return matches.filter((m) => m.status !== MATCH_STATUS.CANCELLED
+    && [...(m.side_a_ids || []), ...(m.side_b_ids || [])].includes(registrationId));
+}

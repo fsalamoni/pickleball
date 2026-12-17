@@ -57,6 +57,7 @@ import {
   canRespondToPartnerInvite,
 } from '../domain/partnerInvite.js';
 import { isActiveRegistration, selfCheckInState } from '../domain/checkin.js';
+import { matchesWithRegistration } from '../domain/drawSafety.js';
 import { t, tk, tx } from '@/core/i18n';
 import { declaredLevelIn, sportField, sportOf } from '@/core/domain/sports';
 
@@ -962,7 +963,23 @@ export async function selfCheckInRegistration(id, actor) {
   }, actor);
 }
 
+/**
+ * Apaga a inscrição de vez. Recusa a que já está em jogos do sorteio (os jogos
+ * ficariam apontando para ninguém — cancelar é o caminho, docs/26) e leva
+ * junto o contato privado e as provas de inscrição provisória: o Firestore não
+ * apaga subcoleção sozinho, e o e-mail ficaria guardado sem inscrição.
+ */
 export async function deleteRegistration(id, actor) {
+  const reg = await getRegistration(id);
+  if (reg?.modality_id) {
+    const jogos = await getDocs(query(collection(db, 'tournament_matches'), where('modality_id', '==', reg.modality_id)));
+    if (matchesWithRegistration(id, jogos.docs.map((d) => d.data())).length > 0) {
+      throw new Error(t('Esta inscrição já está nos jogos do sorteio. Cancele a inscrição em vez de remover: os jogos e os placares ficam.'));
+    }
+  }
+  // As provas antes da inscrição: a regra delas confere a inscrição que existe.
+  await Promise.all(['a', 'b'].map((lado) => deleteProvisionalClaim(id, lado)));
+  await deleteDoc(doc(db, COL, id, 'private', 'contact'));
   await deleteDoc(doc(db, COL, id));
   await createAuditLog({ action: 'registration_deleted', actor, details: { registration_id: id } });
 }

@@ -50,14 +50,20 @@ function countRegistrations(registrations) {
 }
 
 function countMatches(matches) {
-  const counters = { total: 0, done: 0, inProgress: 0, pending: 0, unscheduled: 0 };
+  const counters = { total: 0, done: 0, inProgress: 0, pending: 0, unscheduled: 0, withSchedule: 0 };
   matches.forEach((match) => {
     if (match.status === MATCH_STATUS.CANCELLED) return;
     counters.total += 1;
+    // Horário OU quadra marcados = agendado (a mesma conta da aba Sorteio).
+    const agendado = Boolean(match.scheduled_at || match.court);
+    if (agendado) counters.withSchedule += 1;
     if (DONE_MATCH_STATUSES.has(match.status)) counters.done += 1;
     else if (match.status === MATCH_STATUS.IN_PROGRESS) counters.inProgress += 1;
-    else counters.pending += 1;
-    if (!match.scheduled_at) counters.unscheduled += 1;
+    else {
+      counters.pending += 1;
+      // Só o que ainda vai ser jogado: jogo encerrado sem horário não pede nada.
+      if (!agendado) counters.unscheduled += 1;
+    }
   });
   counters.completionPct = counters.total > 0
     ? Math.round((counters.done / counters.total) * 100)
@@ -110,7 +116,9 @@ export function computeTournamentOps({ tournament = {}, modalities = [], registr
   if (totals.registrations.waitlist > 0) {
     alerts.push({ id: 'waitlist', severity: 'blue', secao: 'inscricoes', foco: 'espera', text: t('{waitlist} inscrição(ões) na lista de espera', { waitlist: totals.registrations.waitlist }) });
   }
-  if (totals.matches.unscheduled > 0) {
+  // Torneio que não usa horário (comum no amador) não tem pendência nenhuma:
+  // o alerta vale quando parte dos jogos tem horário ou quadra e parte não.
+  if (totals.matches.unscheduled > 0 && totals.matches.withSchedule > 0) {
     alerts.push({ id: 'unscheduled', severity: 'amber', secao: 'sorteio', text: t('{unscheduled} jogo(s) sem data/horário definido', { unscheduled: totals.matches.unscheduled }) });
   }
   // Começou sem sorteio é urgente; com as inscrições encerradas, é a hora de sortear.
