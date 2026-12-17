@@ -95,6 +95,9 @@ Painel mostram "—" enquanto a leitura não chegou ou falhou, nunca um zero.
   (`{rid}/private/contact`) e as provas de inscrição provisória — antes o
   e-mail ficava guardado sem inscrição.
 - No celular os botões de ação quebram linha em vez de sair da tela.
+- Um link `?secao=financeiro` com a sacola desligada (ou no torneio de evento
+  de clube) abre a aba Geral, como toda aba que não existe naquele torneio —
+  antes abria uma aba em branco.
 
 ## 2. Evento de pessoa (flag `events_for_all`, default OFF)
 
