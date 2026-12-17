@@ -2867,4 +2867,5 @@ export default {
   "Ordem de desempate escolhida pela organização: {nome}.": "Tiebreak order chosen by the organizers: {nome}.",
   "Ordem de desempate montada pela própria organização deste torneio.": "Tiebreak order set up by this tournament's organizers.",
   "Modalidades de equipes têm critérios próprios do formato, que a organização não muda: vitórias de confronto → saldo de etapas → saldo de pontos → confronto direto.": "Team divisions use the team format's own criteria, which the organizers do not change: match wins → game differential → point differential → head-to-head.",
+  "Patrocinadores com logo, banner e imagem do telão, fornecedores e locações fazem parte das ferramentas de organização. Ligue abaixo e esta aba passa a cadastrá-los.": "Sponsors with logo, banner and big-screen image, suppliers and rentals are part of the organization tools. Turn them on below and this tab starts registering them.",
 };
