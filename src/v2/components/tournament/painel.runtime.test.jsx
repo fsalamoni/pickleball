@@ -42,7 +42,17 @@ describe('Painel do torneio', () => {
     montar({ status: 'registrations_closed' }, ir);
     expect(el.textContent).toContain('Modalidade "Duplas" ainda sem sorteio');
     act(() => [...el.querySelectorAll('button')].find((b) => b.textContent.includes('Resolver')).click());
-    expect(ir).toHaveBeenCalledWith('sorteio');
+    expect(ir).toHaveBeenCalledWith('sorteio', undefined);
+  });
+
+  it('pagamento pendente: "Resolver" leva às inscrições filtradas no pagamento', () => {
+    estado.mod = q([{ id: 'm1', name: 'Duplas' }]);
+    estado.reg = q([{ modality_id: 'm1', status: 'pending_payment' }]);
+    estado.jog = q([]);
+    const ir = vi.fn();
+    montar({ status: 'published' }, ir);
+    act(() => [...el.querySelectorAll('button')].find((b) => b.textContent.includes('Resolver')).click());
+    expect(ir).toHaveBeenCalledWith('inscricoes', 'pagamento');
   });
 
   it('sem pendência e tudo carregado: tudo em dia', () => {

@@ -2697,4 +2697,12 @@ export default {
   "de {de} a {ate}": "de {de} a {ate}",
   "A categoria {v1} está acima do seu nível registrado ({v2}). Você pode se inscrever: jogar numa categoria mais alta é sempre permitido.": "La categoría {v1} está por encima de tu nivel registrado ({v2}). Puedes inscribirte: jugar en una categoría más alta siempre está permitido.",
   "A categoria {v1} está abaixo do seu nível registrado ({v2}). Pela regra, só se joga para cima. Se o seu nível mudou, atualize o perfil; se for um caso especial, fale com a organização.": "La categoría {v1} está por debajo de tu nivel registrado ({v2}). Por la regla, solo se juega hacia arriba. Si tu nivel cambió, actualiza tu perfil; si es un caso especial, habla con la organización.",
+  "Nenhuma inscrição aguardando pagamento agora.": "Ninguna inscripción esperando pago ahora.",
+  "Ninguém na lista de espera agora.": "Nadie en la lista de espera ahora.",
+  "Mostrar inscrições": "Mostrar inscripciones",
+  "Com a sacola ligada, a inscrição se confirma sozinha quando o pagamento da sacola é registrado na aba Financeiro.": "Con la bolsa activada, la inscripción se confirma sola cuando el pago de la bolsa se registra en la pestaña Finanzas.",
+  "Não foi possível carregar as inscrições.": "No se pudieron cargar las inscripciones.",
+  "{n} aguardando pagamento": "{n} esperando pago",
+  "Aguardando pagamento": "Esperando pago",
+  "Todas": "Todas",
 };

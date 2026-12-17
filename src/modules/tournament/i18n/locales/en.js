@@ -2697,4 +2697,12 @@ export default {
   "de {de} a {ate}": "from {de} to {ate}",
   "A categoria {v1} está acima do seu nível registrado ({v2}). Você pode se inscrever: jogar numa categoria mais alta é sempre permitido.": "The {v1} category is above your registered level ({v2}). You can sign up: playing in a higher category is always allowed.",
   "A categoria {v1} está abaixo do seu nível registrado ({v2}). Pela regra, só se joga para cima. Se o seu nível mudou, atualize o perfil; se for um caso especial, fale com a organização.": "The {v1} category is below your registered level ({v2}). By the rules, you can only play up. If your level changed, update your profile; for a special case, talk to the organizers.",
+  "Nenhuma inscrição aguardando pagamento agora.": "No registrations awaiting payment right now.",
+  "Ninguém na lista de espera agora.": "Nobody on the waitlist right now.",
+  "Mostrar inscrições": "Show registrations",
+  "Com a sacola ligada, a inscrição se confirma sozinha quando o pagamento da sacola é registrado na aba Financeiro.": "With the bag on, a registration confirms itself when the bag payment is recorded in the Finance tab.",
+  "Não foi possível carregar as inscrições.": "Could not load the registrations.",
+  "{n} aguardando pagamento": "{n} awaiting payment",
+  "Aguardando pagamento": "Awaiting payment",
+  "Todas": "All",
 };
