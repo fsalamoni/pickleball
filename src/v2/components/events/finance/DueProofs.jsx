@@ -15,6 +15,7 @@ import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { V2Badge, V2Button, V2Field, V2Input } from '@/v2/ui/primitives';
 import { t, fmtData } from '@/core/i18n';
 import { abrirComprovanteDoEvento } from './dueProof';
+import { ProofRobotSummary } from './ProofRobot';
 
 const quando = (ms) => (ms ? fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const reais = (c) => (c / 100).toFixed(2).replace('.', ',');
@@ -99,6 +100,7 @@ export default function DueProofs({ alvo, due, mode = 'owner', podeConferir = tr
               </div>
               <V2Badge tone={PROOF_STATUS_TONES[p.status] || 'neutral'}>{t(PROOF_STATUS_LABELS[p.status] || p.status)}</V2Badge>
             </div>
+            {staff && p.check && <ProofRobotSummary check={p.check} />}
             {p.status === PROOF_STATUS.REJECTED && p.reason && <p className="text-xs text-red-600">{t('Recusado: {motivo}', { motivo: p.reason })}</p>}
             {p.status !== PROOF_STATUS.PENDING && p.reviewed_by_name && (
               <p className="text-xs text-gray-500">{t('Conferido por {nome} em {data}', { nome: p.reviewed_by_name, data: quando(p.reviewed_ms) })}</p>

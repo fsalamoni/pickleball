@@ -2389,6 +2389,14 @@ exports.eventWall = federationCallable('eventWall', (ctx, actor, data) => eventW
 // `event_dues` não têm regra — só esta função lê e grava.
 const eventFinanceLib = require('./eventFinance');
 exports.eventFinance = federationCallable('eventFinance', (ctx, actor, data) => eventFinanceLib.finance(comBucket(ctx), actor, data));
+// ROBÔ CONFERIDOR DE COMPROVANTES (flag `payment_proof_check`, docs/64 §8b): lê
+// o comprovante no envio (PDF pelo texto, imagem pelo Tesseract, sem serviço de
+// fora). Memória própria: o leitor de imagem não cabe nos 256 MB do padrão.
+exports.eventProofCheck = federationCallable(
+  'eventProofCheck',
+  (ctx, actor, data) => require('./proofCheck').check(comBucket(ctx), actor, data),
+  { memory: '1GiB', timeoutSeconds: 120 },
+);
 // SACOLA DO TORNEIO (flag `tournament_bag`, docs/64): o mesmo financeiro com o
 // alvo `tournament`. A inscrição que muda refaz a sacola do torneio e acerta a
 // situação das inscrições (paga ⇒ confirmada). Sem a sacola ligada, sai com uma leitura.

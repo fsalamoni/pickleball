@@ -221,11 +221,7 @@ provisório; o comprovante recusado ou retirado sem pagamento ⇒ volta a
 - O `declared_proof` antigo (um arquivo, sem valor) segue como está: "Ver meu
   comprovante" e o botão "Comprovante" do Caixa continuam abrindo. Nada migrado.
 
-Ainda não feito (entrega 3 do mesmo plano): o robô conferidor. O dono escolheu
-em 2026-12-17 o robô INTERNO e gratuito (PDF lido pelo texto do arquivo,
-imagem por leitor de texto de código aberto no nosso servidor, nada sai da
-plataforma), rodando no envio, com aviso na hora ("Trocar o arquivo" /
-"Enviar assim mesmo") — por isso não espera a revisão do advogado.
+O robô conferidor (entrega 3) está no §8b.
 
 ## 8a. Prazo e avisos de pagamento (entrega 2)
 
@@ -264,6 +260,59 @@ plataforma), rodando no envio, com aviso na hora ("Trocar o arquivo" /
 - Testes: `functions/tournamentBagDaily.test.js`, a paridade de `payWindow`
   em `functions/eventFinance.test.js` e o "Precisa de você" em
   `athletes/domain/userArea.test.js`.
+
+## 8b. Robô conferidor de comprovantes (entrega 3, flag `payment_proof_check`)
+
+Decisão do dono em 2026-12-17: robô INTERNO e gratuito. Nada sai da
+plataforma, então não depende da revisão do advogado. Desligado por padrão
+(Painel admin → Funcionalidades → "Pagamentos — robô que confere o
+comprovante"). Vale onde houver envio de comprovante: a sacola do torneio e o
+financeiro do evento.
+
+- **Quando lê**: logo que a pessoa escolhe o arquivo em "Já pagou? Envie o
+  comprovante" (`MyEventDue`). Com a flag ligada, o arquivo sobe na hora para
+  a pasta privada (`uploads/{uid}/private/evento/`) e a tela chama a função
+  `eventProofCheck` (`functions/proofCheck.js`, 1 GiB, até 120 s). Trocar
+  ou tirar o arquivo antes de enviar apaga o que subiu (`discardProofUpload`).
+- **Como lê** (`functions/proofText.js`): PDF pela camada de texto do
+  próprio arquivo (`unpdf`, até 3 páginas, linha a linha); imagem (JPG, PNG,
+  WebP) pelo Tesseract (`tesseract.js`) com o modelo português empacotado no
+  deploy (`@tesseract.js-data/por`) — sem download nem serviço de fora. PDF
+  só de imagem (escaneado) não tem texto: dá "não conseguimos ler".
+- **O que lê** (`functions/proofReader.js`, puro, com testes): valor (a linha
+  "Valor"/"Total"/"Pago", nunca "Tarifa"/"Saldo"), data (dd/mm/aaaa ou por
+  extenso; sem data, a do código E2E), o código E2E do Pix (32 caracteres,
+  com O lido no lugar de 0 corrigido), a chave Pix logo depois de "Chave"
+  (só um formato de chave: e-mail, aleatória, CPF, CNPJ, telefone, com
+  máscara) e se o nome de quem recebe aparece. A chave é comparada com
+  tolerância de leitura (uma letra trocada não vira "outra chave"); sem chave
+  legível, só confirma se a nossa aparece no texto — nunca diverge.
+- **O que avisa a quem envia, na hora**: não deu para ler, valor diferente do
+  digitado (com o botão "Usar R$ X"), chave Pix de outra pessoa, o mesmo Pix
+  (E2E) já enviado em outro comprovante, data no futuro. Botões "Trocar o
+  arquivo" e "Enviar assim mesmo". **Nunca impede o envio**: o aviso sem
+  resposta só pede uma das duas escolhas; erro de rede ou limite seguem sem
+  leitura, como antes.
+- **O que guarda**: a leitura fica em `event_dues.proof_checks` (até 10, por
+  um resumo do caminho do arquivo) até o envio; o `declare` a reavalia com o
+  valor final e grava no comprovante `proofs[].check` (`status` ok /
+  partial / diverge / unreadable, `issues`, valor e data lidos, E2E, se a
+  chave e o nome conferem, `method` pdf/ocr). O E2E entra em
+  `event_dues.e2e_ids` (e sai quando o comprovante é retirado). Limite de 30
+  leituras por participação (`proof_checks_n`); passou, segue sem leitura.
+  Nenhum texto do comprovante é guardado.
+- **O que a organização vê**: em cada comprovante (Caixa do Financeiro e
+  diálogo de comprovantes das Inscrições, `DueProofs` → `ProofRobotSummary`)
+  o selo "Conferido pelo robô: confere / confira / leitura parcial" ou "O robô
+  não conseguiu ler", o que foi lido e o que não bate, e o lembrete "Leitura
+  automática: não prova que o comprovante é verdadeiro. Confira no extrato."
+  **O robô nunca aceita nem recusa**: a decisão segue sendo a de §8.
+- **Quem pode**: só quem paga, o próprio arquivo, da própria pasta, com o
+  financeiro e a flag ligados (as mesmas portas de `eventFinance`).
+- Testes: `functions/proofReader.test.js` (leitura e comparação) e
+  `functions/proofCheck.test.js` (flag, pasta, aviso, envio com leitura,
+  E2E repetido, ilegível, limite). Conferido à mão com um comprovante de
+  exemplo em PDF, em imagem e em foto torta e escura (todos lidos).
 
 ## 9. Fora do escopo
 
