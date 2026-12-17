@@ -793,3 +793,25 @@ da pessoa, o que cada função libera e quem coordena, §8.4),
 e categoria, §8.5), `PartnerTiers.runtime.test.jsx`,
 `events/domain/eventTeam.test.js`, `EventOpsPanels.runtime.test.jsx`,
 `EventTasksBoard.runtime.test.jsx` e `personEventsExport.test.js`.
+
+## 9. Revisão no navegador (2026-12-17)
+
+O fluxo inteiro foi rodado num navegador de verdade contra os emuladores, com
+as flags de evento ligadas: criar o torneio "Com ferramentas de evento", passar
+por todas as abas de "Gerir evento" (computador e celular, sem erro no console
+nem rolagem lateral), chamar alguém para a equipe (o convite chega à Minha
+área dela e ela entra em "Gerir evento" só em Equipe), criar tarefa com valor,
+cadastrar patrocinador com parcela e marcá-la recebida. O que mudou:
+
+- **As contas do evento sem cobrar a participação** (docs/59 §7): a parcela
+  recebida era gravada mas não aparecia, porque o financeiro desligado para
+  quem participa escondia Lançamentos e Prestação de contas de quem organiza.
+  Agora só o Caixa some (`financeSubTab`). Vale igual no torneio (sacola
+  desligada, contas do torneio visíveis).
+- O cartão "Com ferramentas de evento" da criação diz o que ele traz (painel,
+  equipe e tarefas, financeiro e contas, patrocinadores e fornecedores, local e
+  quadras, programação e convites).
+- Os campos de texto da primeira etapa da criação de torneio ganharam rótulo
+  ligado ao campo (`htmlFor`/`id`), para leitor de tela e toque no rótulo.
+
+**Testes**: `financeSubTab.test.js` e `EventFinancePanel.runtime.test.jsx`.

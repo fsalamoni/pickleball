@@ -568,6 +568,18 @@ Além do caixa das participações, a organização e os tesoureiros controlam
 **Lançamentos** e **Prestação de contas** (Caixa · Lançamentos · Prestação de
 contas · Configurar).
 
+As contas **não dependem de cobrar a participação**: com o financeiro
+desligado para quem participa (`settings.enabled` falso), quem organiza segue
+vendo Lançamentos, Prestação de contas e Configurar — só o Caixa some, porque
+ele é das participações. Um evento gratuito também tem patrocínio, despesas e
+parcelas de parceiros. A sub-aba que abre sai de `financeSubTab`
+(`domain/finance.js`): Caixa com a cobrança ligada; sem ela, Lançamentos se já
+houver algum lançamento e Configurar se não houver. O servidor já aceitava:
+`get` devolve as contas a quem organiza e `entry_add` não exige a cobrança
+ligada (só rateio e escolha da participação exigem). 🐞 Até a revisão de
+2026-12-17 a tela escondia as contas nesse caso, e a parcela de parceiro
+recebida, embora gravada, não aparecia em lugar nenhum.
+
 **É a contabilidade da federação e do clube, com o escopo trocado** — nada foi
 copiado. A aba Lançamentos é a mesma `FedLedgerTab`; o evento entra como um
 terceiro escopo em `accountsScope.js` (`eventAccountsEntity`, `kind: 'event'`):

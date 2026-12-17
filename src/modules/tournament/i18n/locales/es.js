@@ -2615,7 +2615,7 @@ export default {
   "Torneio básico": "Torneo básico",
   "Modalidades, inscrições, jogos e resultados. O de sempre.": "Modalidades, inscripciones, partidos y resultados. Lo de siempre.",
   "Com ferramentas de evento": "Con herramientas de evento",
-  "O torneio dentro de um evento seu: página, convites, mural e financeiro do evento. Dá para ligar e desligar cada ferramenta depois.": "El torneo dentro de un evento tuyo: página, invitaciones, mural y finanzas del evento. Puedes activar y desactivar cada herramienta después.",
+  "O torneio gerido como um evento: painel, equipe e tarefas, financeiro e contas, patrocinadores e fornecedores, local e quadras, programação e convites. Cada ferramenta liga e desliga depois.": "El torneo gestionado como un evento: panel, equipo y tareas, finanzas y cuentas, patrocinadores y proveedores, sede y canchas, programación e invitaciones. Puedes activar y desactivar cada herramienta después.",
   "Torneio criado dentro de um evento. Publique os dois quando estiverem prontos.": "Torneo creado dentro de un evento. Publica los dos cuando estén listos.",
   "Torneio criado, mas o evento não foi criado: {erro}. Use \"Gerir como evento\" na aba Geral.": "Torneo creado, pero el evento no se creó: {erro}. Usa \"Gestionar como evento\" en la pestaña General.",
   "Como você quer organizar?": "¿Cómo quieres organizarlo?",

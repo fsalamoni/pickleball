@@ -1352,4 +1352,6 @@ export default {
   "Quem fornece (opcional)": "Quién lo provee (opcional)",
   "Ninguém marcado": "Nadie marcado",
   "Parceiro que não está na lista": "Socio que no está en la lista",
+  "A sacola está desligada: as contas do torneio valem assim mesmo. Para cobrar dos atletas, use Configurar.": "La bolsa está desactivada: las cuentas del torneo siguen valiendo. Para cobrar a los atletas, usa Configurar.",
+  "O financeiro está desligado para quem participa: as contas do evento valem assim mesmo. Para cobrar a participação, use Configurar.": "Las finanzas están desactivadas para quien participa: las cuentas del evento siguen valiendo. Para cobrar la participación, usa Configurar.",
 };

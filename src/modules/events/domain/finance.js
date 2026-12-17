@@ -512,3 +512,14 @@ export function peoplePayload(people = [], lines = []) {
     })
     .map((x) => ({ ...(x.id ? { id: x.id } : {}), cat: x.cat, ...(x.uid ? { uid: x.uid, name: x.name || '' } : { name: String(x.name).trim(), email: String(x.email || '').trim() }) }));
 }
+
+/**
+ * A sub-aba do financeiro que abre quando a pessoa ainda não escolheu
+ * (docs/59 §6). Com a cobrança ligada, o Caixa. Desligada, quem organiza vê as
+ * CONTAS se já houver algum lançamento (parcela de parceiro, despesa) e a
+ * configuração da cobrança se não houver nada.
+ */
+export function financeSubTab({ enabled = false, organizer = false, ledger = [] } = {}) {
+  if (enabled || !organizer) return 'caixa';
+  return (ledger || []).length ? 'lancamentos' : 'configurar';
+}
