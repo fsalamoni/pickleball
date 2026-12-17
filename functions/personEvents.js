@@ -291,7 +291,11 @@ async function get(ctx, actor, data) {
   const out = {
     ok: true,
     event: vista(alvo.id, ev, alvo),
-    role: { organizer: Boolean(alvo.canModerate), owner: Boolean(alvo.owner), staff: membro ? membro.status : null },
+    role: {
+      organizer: Boolean(alvo.canModerate), owner: Boolean(alvo.owner), staff: membro ? membro.status : null,
+      // O que a função da pessoa libera além de Equipe e Tarefas (docs/65 §8.4).
+      grants: membro ? await Team.grantsDaPessoa(ctx, alvo.key, actor.uid) : [],
+    },
     me: alvo.me ? { status: alvo.me.status } : null,
     reported: Array.isArray(ev.reports) && ev.reports.some((r) => r && r.uid === actor.uid),
     // O torneio do evento: rascunho só quem organiza vê (como a regra do torneio).

@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { Plus, Trash2, X } from 'lucide-react';
 import { fmtData, fmtMoeda, t } from '@/core/i18n';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, TEAM_LIMITS, newBoardId, normalizeTask } from '@/modules/events/domain/eventTeam';
+import { TASK_PRIORITIES, TASK_PRIORITY_LABELS, TEAM_LIMITS, newBoardId, normalizeTask, taskPowers } from '@/modules/events/domain/eventTeam';
 import { V2Button, V2Field, V2Input, V2Select, V2Textarea } from '@/v2/ui/primitives';
 import { parseBrlCents } from '@/modules/federations/domain/charges';
 
@@ -20,7 +20,8 @@ const O_QUE = { created: 'criou', edited: 'editou', moved: 'moveu para {coluna}'
 
 export default function TaskDialog({ d, acao, tarefa, onClose }) {
   const id = useId();
-  const editavel = d.org;
+  const poder = taskPowers(d);
+  const editavel = tarefa ? poder.edita(tarefa) : poder.cria;
   const responsavel = Boolean(tarefa && d.me && tarefa.assignees.includes(d.me));
   const [f, setF] = useState(() => ({
     title: tarefa?.title || '',
@@ -32,9 +33,10 @@ export default function TaskDialog({ d, acao, tarefa, onClose }) {
     checklist: tarefa?.checklist || [],
     col: tarefa?.col || d.board.columns[0].id,
     amount: emReais(tarefa?.amount_cents),
-    modality_id: tarefa?.modality_id || '',
+    modality_id: tarefa?.modality_id || (poder.minhas ? poder.minhas[0] || '' : ''),
   }));
-  const modalidades = d.modalities || [];
+  // Quem coordena modalidades escolhe só entre as suas (docs/65 §8.4).
+  const modalidades = (d.modalities || []).filter((m) => !poder.minhas || poder.minhas.includes(m.id));
   const [item, setItem] = useState('');
   const muda = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const nomes = Object.fromEntries(d.team.map((m) => [m.id, m.name]));
@@ -115,7 +117,7 @@ export default function TaskDialog({ d, acao, tarefa, onClose }) {
                 {modalidades.length > 0 && (
                   <V2Field label={t('Modalidade (opcional)')} htmlFor={`${id}-m`}>
                     <V2Select id={`${id}-m`} value={f.modality_id} onChange={muda('modality_id')}>
-                      <option value="">{t('Do evento todo')}</option>
+                      {!poder.minhas && <option value="">{t('Do evento todo')}</option>}
                       {modalidades.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </V2Select>
                   </V2Field>

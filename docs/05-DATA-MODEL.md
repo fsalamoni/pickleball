@@ -629,7 +629,11 @@ cartões do Painel (`participantes`, `presenca`, `tarefas`, `equipe`,
 `financeiro`, `programacao`, `competicoes`), gravada só por `panel_set`;
 ausente = todos, na ordem do catálogo. Desde a parte 8 (docs/65 §8.1) ganha
 `reminders_off` (opcional): os lembretes desligados um a um (`amanha`,
-`responder`, `pagar`), gravado só por `reminders_set`; ausente = todos.
+`responder`, `pagar`), gravado só por `reminders_set`; ausente = todos. Desde a
+parte 8 (docs/65 §8.4) ganha também `team_role_grants` (opcional,
+`{ <função>: ['tasks'|'checkin'|'finance'] }`, gravado só por
+`team_roles_save`) e cada `team[]` ganha `modalities` (opcional, até 20 ids de
+modalidade do torneio do evento: quem coordena).
 
 ### `event_task_templates/{uid}` (2026-12-17, docs/65 §8.3)
 **Sem regra**: só a `eventManage` (ações `team_template*`). Os modelos de

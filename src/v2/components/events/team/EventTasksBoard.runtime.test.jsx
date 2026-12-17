@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { act } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-const estado = { modelos: { templates: [{ id: 'm1', name: 'Torneio de verão', count: 4 }] }, modelosErro: false };
+const estado = { modelos: { templates: [{ id: 'm1', name: 'Torneio de verão', count: 4 }] }, modelosErro: false, quem: {} };
 const mutate = vi.fn();
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -16,7 +16,7 @@ vi.mock('@/modules/events/hooks/useEventTeam', () => ({
   useEventTeam: () => ({
     isLoading: false, isError: false,
     data: {
-      org: true, me: null, team: [], roles: [], event_day: '2027-02-10',
+      org: true, me: null, team: [], roles: [], event_day: '2027-02-10', ...estado.quem,
       board: { mode: 'list', columns: [{ id: 'todo', name: 'A fazer' }, { id: 'done', name: 'Feito' }], done_col: 'done' },
       modalities: [{ id: 'm1', name: 'Dupla mista' }],
       tasks: [
@@ -36,6 +36,7 @@ const { default: EventTasksBoard } = await import('./EventTasksBoard');
 let container, root;
 beforeEach(() => {
   estado.modelosErro = false;
+  estado.quem = {};
   mutate.mockClear();
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
 });
@@ -60,6 +61,25 @@ describe('quadro de tarefas', () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain('Torneio de verão'));
     await act(async () => { botao('Aplicar').click(); });
     expect(mutate.mock.calls[0][0]).toEqual({ action: 'team_template_apply', template: 'u:m1' });
+  });
+
+  it('quem coordena uma modalidade cria tarefa só nela e edita só as dela (docs/65 §8.4)', async () => {
+    estado.quem = { org: false, me: 'u_bia', my_grants: [], team: [{ id: 'u_bia', uid: 'bia', name: 'Bia', roles: ['referee'], status: 'active', modalities: ['m1'] }] };
+    await montar();
+    expect(botao('Modelos')).toBeFalsy();
+    await act(async () => { botao('Nova tarefa').click(); });
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Modalidade (opcional)'));
+    const sel = [...document.querySelectorAll('[role="dialog"] select')].find((s) => [...s.options].some((o) => o.value === 'm1'));
+    expect([...sel.options].map((o) => o.value)).toEqual(['m1']);
+  });
+
+  it('sem função liberada nem modalidade, quem é da equipe não cria tarefa', async () => {
+    estado.quem = { org: false, me: 'u_bia', my_grants: [], team: [{ id: 'u_bia', uid: 'bia', name: 'Bia', roles: ['referee'], status: 'active', modalities: [] }] };
+    await montar();
+    expect(botao('Nova tarefa')).toBeFalsy();
+    estado.quem = { ...estado.quem, my_grants: ['tasks'] };
+    await montar();
+    expect(botao('Nova tarefa')).toBeTruthy();
   });
 
   it('modelos que não carregaram: a falha é dita, nunca "nenhum modelo"', async () => {

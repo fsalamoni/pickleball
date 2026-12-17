@@ -12,19 +12,34 @@ import { Check, Wallet } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { useEventInvites } from '@/modules/clubs/hooks/useClubs';
 import { usePersonEventPeople } from '@/modules/events/hooks/usePersonEvents';
-import { useEventOps, useEventOpsAction } from '@/modules/events/hooks/useEventManage';
+import { useEventCheckinPeople, useEventOps, useEventOpsAction } from '@/modules/events/hooks/useEventManage';
 import { checkinSummary } from '@/modules/events/domain/ops';
 import { V2Button, V2EmptyState, V2ErrorState, V2SearchInput, V2Skeleton } from '@/v2/ui/primitives';
 import { t, fmtData } from '@/core/i18n';
 
-export default function EventCheckinPanel({ event, financeOn = false, kind = 'club_event' }) {
+/**
+ * `staff`: quem marca a presença pela função da equipe (docs/65 §8.4) e não
+ * organiza: a lista vem do servidor (`checkin_people`), sem contato.
+ */
+export default function EventCheckinPanel({ event, financeOn = false, kind = 'club_event', staff = false }) {
+  if (staff) return <StaffCheckin event={event} financeOn={financeOn} kind={kind} />;
   return kind === 'person_event'
     ? <PersonCheckin event={event} financeOn={financeOn} />
     : <ClubCheckin event={event} financeOn={financeOn} />;
 }
 
 function ClubCheckin({ event, financeOn }) {
-  return <Checkin event={event} financeOn={financeOn} convites={useEventInvites(event.id)} kind="club_event" />;
+  return <Checkin event={event} financeOn={financeOn} convites={useEventInvites(event.id)} ops={useEventOps(event.id)} kind="club_event" />;
+}
+
+function StaffCheckin({ event, financeOn, kind }) {
+  const q = useEventCheckinPeople(event.id, { kind });
+  const convites = useMemo(
+    () => ({ ...q, data: q.data ? q.data.people.map((p) => ({ ...p, party: Array.from({ length: p.party_count || 0 }) })) : q.data }),
+    [q],
+  );
+  const ops = useMemo(() => ({ ...q, data: q.data ? { checkins: q.data.checkins } : q.data }), [q]);
+  return <Checkin event={event} financeOn={financeOn} convites={convites} ops={ops} kind={kind} />;
 }
 
 /** A lista do evento de pessoa no formato das respostas do clube. */
@@ -34,11 +49,10 @@ function PersonCheckin({ event, financeOn }) {
     () => (q.data ? q.data.map((p) => ({ user_id: p.uid, user_name: p.name, user_photo: p.photo, status: p.status })) : q.data),
     [q.data],
   );
-  return <Checkin event={event} financeOn={financeOn} convites={{ ...q, data }} kind="person_event" />;
+  return <Checkin event={event} financeOn={financeOn} convites={{ ...q, data }} ops={useEventOps(event.id, { kind: 'person_event' })} kind="person_event" />;
 }
 
-function Checkin({ event, financeOn, convites, kind }) {
-  const ops = useEventOps(event.id, { kind });
+function Checkin({ event, financeOn, convites, ops, kind }) {
   const acao = useEventOpsAction(event.id, { kind });
   const [busca, setBusca] = useState('');
   const [mexendo, setMexendo] = useState(null);

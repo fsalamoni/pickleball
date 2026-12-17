@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_BOARD, filterTasks, isTaskOverdue, normalizeBoard, normalizeTask, sortTasks, taskCostSummary, teamRoleLabel } from './eventTeam.js';
+import { DEFAULT_BOARD, filterTasks, isTaskOverdue, normalizeBoard, normalizeTask, sortTasks, taskCostSummary, taskPowers, teamRoleLabel } from './eventTeam.js';
 
 const t = (id, x = {}) => ({ id, title: id, assignees: [], labels: [], checklist: [], col: 'todo', due: null, priority: 'normal', created_ms: 0, ...x });
 
@@ -55,6 +55,20 @@ describe('quadro de tarefas do evento (docs/65 §4)', () => {
     expect(normalizeBoard({ columns: [{ id: 'a', name: 'A' }] }).error).toBeTruthy();
     const b = normalizeBoard({ columns: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], done_col: 'zz' }).value;
     expect(b.columns.map((c) => c.id)).toContain(b.done_col);
+  });
+
+  it('o que cada um pode no quadro: organiza/tarefas liberado mexe em tudo; quem coordena, só na modalidade dele (docs/65 §8.4)', () => {
+    const t1 = { modality_id: 'm1', assignees: [] };
+    const t2 = { modality_id: 'm2', assignees: ['u_bia'] };
+    const t3 = { modality_id: '', assignees: [] };
+    const org = taskPowers({ org: true });
+    expect([org.cria, org.edita(t3), org.minhas]).toEqual([true, true, null]);
+    expect(taskPowers({ org: false, my_grants: ['tasks'], me: 'u_bia', team: [] }).edita(t3)).toBe(true);
+    const bia = taskPowers({ org: false, my_grants: [], me: 'u_bia', team: [{ id: 'u_bia', modalities: ['m1'] }] });
+    expect([bia.cria, bia.edita(t1), bia.edita(t2), bia.edita(t3)]).toEqual([true, true, false, false]);
+    expect([bia.move(t1), bia.move(t2), bia.move(t3)]).toEqual([true, true, false]);
+    const nada = taskPowers({ org: false, my_grants: [], me: 'u_ze', team: [{ id: 'u_ze' }] });
+    expect([nada.cria, nada.edita(t1)]).toEqual([false, false]);
   });
 
   it('função própria mostra o nome dado pelo evento', () => {

@@ -14,7 +14,14 @@ export const TEAM_LIMITS = Object.freeze({
   members: 60, customRoles: 10, name: 60, contact: 80, roleName: 30,
   columns: 8, columnName: 24, tasks: 300, title: 120, desc: 1000,
   labels: 5, label: 20, checklist: 20, checkText: 100, assignees: 5, history: 20,
-  amount: 100000000, myTemplates: 10, templateTasks: 100, templateName: 40,
+  amount: 100000000, myTemplates: 10, templateTasks: 100, templateName: 40, modalities: 20,
+});
+/** O que uma função libera além de Equipe e Tarefas (docs/65 §8.4). Gravado: nunca renomeie. */
+export const TEAM_GRANTS = Object.freeze(['tasks', 'checkin', 'finance']);
+export const TEAM_GRANT_LABELS = Object.freeze({
+  tasks: tk('Criar, editar e apagar tarefas'),
+  checkin: tk('Marcar a presença no dia'),
+  finance: tk('Registrar pagamentos (como tesoureiro)'),
 });
 export const DEFAULT_BOARD = Object.freeze({
   mode: 'board',
@@ -97,7 +104,48 @@ export function normalizeTeamMember(raw, { customRoleIds = [] } = {}) {
   const validas = new Set([...TEAM_ROLES, ...customRoleIds]);
   const roles = [...new Set((Array.isArray(m.roles) ? m.roles : []).map(String))].filter((r) => validas.has(r));
   if (!roles.length) return { error: 'Escolha ao menos uma função.' };
-  return { value: { name, roles, contact: texto(m.contact, TEAM_LIMITS.contact) } };
+  const modalities = [...new Set((Array.isArray(m.modalities) ? m.modalities : []).map(String))].filter((x) => ID_MOD.test(x));
+  if (modalities.length > TEAM_LIMITS.modalities) return { error: `Até ${TEAM_LIMITS.modalities} modalidades por pessoa.` };
+  return { value: { name, roles, contact: texto(m.contact, TEAM_LIMITS.contact), modalities } };
+}
+
+/** O que cada função libera (paridade com `normalizeRoleGrants` do servidor). */
+export function normalizeRoleGrants(raw, roleIds = []) {
+  const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const out = {};
+  roleIds.forEach((r) => {
+    const lista = Object.hasOwn(obj, r) && Array.isArray(obj[r]) ? obj[r] : [];
+    const g = TEAM_GRANTS.filter((x) => lista.includes(x));
+    if (g.length) out[r] = g;
+  });
+  return out;
+}
+
+/**
+ * O que quem abre o quadro pode fazer (docs/65 §8.4), espelho da conferência
+ * do servidor (`podeMexerNasTarefas`): quem organiza ou tem "tarefas" liberado
+ * mexe em tudo (`minhas: null`); quem coordena modalidades, só nas tarefas
+ * delas; o responsável move e marca a sua.
+ */
+export function taskPowers(d) {
+  const livre = Boolean(d?.org) || (d?.my_grants || []).includes('tasks');
+  const eu = (d?.team || []).find((m) => m.id === d?.me);
+  const minhas = livre ? null : (eu?.modalities || []);
+  const daMinha = (x) => Boolean(x?.modality_id && minhas && minhas.includes(x.modality_id));
+  return {
+    minhas,
+    cria: livre || minhas.length > 0,
+    edita: (x) => livre || daMinha(x),
+    move: (x) => livre || daMinha(x) || Boolean(d?.me && (x?.assignees || []).includes(d.me)),
+  };
+}
+
+/** As concessões de uma pessoa da equipe: a soma das suas funções. Convidada não tem nenhuma. */
+export function grantsOf(member, roleGrants) {
+  if (!member || member.status !== 'active') return [];
+  const mapa = roleGrants && typeof roleGrants === 'object' ? roleGrants : {};
+  const tem = new Set((member.roles || []).flatMap((r) => (Object.hasOwn(mapa, r) && Array.isArray(mapa[r]) ? mapa[r] : [])));
+  return TEAM_GRANTS.filter((g) => tem.has(g));
 }
 
 export function normalizeTask(raw, { memberIds = [], colIds = [] } = {}) {

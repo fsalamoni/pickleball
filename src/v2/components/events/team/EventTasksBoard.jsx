@@ -14,7 +14,7 @@ import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { readViewPreference, writeViewPreference } from '@/core/lib/viewPreference';
 import { useEventTeam, useEventTeamAction } from '@/modules/events/hooks/useEventTeam';
 import {
-  TASK_PRIORITY_LABELS, TASK_TEMPLATES, TASK_TEMPLATE_LABELS, filterTasks, isTaskOverdue, sortTasks, taskCostSummary,
+  TASK_PRIORITY_LABELS, TASK_TEMPLATES, TASK_TEMPLATE_LABELS, filterTasks, isTaskOverdue, sortTasks, taskCostSummary, taskPowers,
 } from '@/modules/events/domain/eventTeam';
 import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2FilterChip, V2Select, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
 
@@ -55,7 +55,8 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
   const modo = visao === 'board' || visao === 'list' ? visao : d.board.mode;
   const trocarVisao = (v) => { setVisao(v); writeViewPreference(user?.uid, prefId, v); };
   const nomes = Object.fromEntries(d.team.map((m) => [m.id, m.name]));
-  const podeMover = (x) => d.org || (d.me && x.assignees.includes(d.me));
+  const poder = taskPowers(d);
+  const podeMover = poder.move;
   const mover = (x, col) => {
     if (col === x.col) return;
     acao.mutate({ action: 'team_task_move', task_id: x.id, col }, { onError: erro });
@@ -131,7 +132,7 @@ export default function EventTasksBoard({ alvo, legacy = null }) {
             </div>
             {d.org && <V2Button type="button" variant="ghost" size="sm" onClick={() => setModelos(true)}><LayoutTemplate className="h-4 w-4" aria-hidden="true" /> {t('Modelos')}</V2Button>}
             {d.org && <V2Button type="button" variant="ghost" size="sm" onClick={() => setConfig(true)}><Settings2 className="h-4 w-4" aria-hidden="true" /> {t('Configurar')}</V2Button>}
-            {d.org && <V2Button type="button" onClick={() => setAberta('nova')}><Plus className="h-4 w-4" aria-hidden="true" /> {t('Nova tarefa')}</V2Button>}
+            {poder.cria && <V2Button type="button" onClick={() => setAberta('nova')}><Plus className="h-4 w-4" aria-hidden="true" /> {t('Nova tarefa')}</V2Button>}
           </div>
         </div>
         {(d.team.length > 0 || etiquetas.length > 0 || modalidades.length > 0) && (

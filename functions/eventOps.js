@@ -57,12 +57,18 @@ async function flagLigada(ctx, kind = 'club_event') {
   return Boolean(s.exists && (s.data().feature_flags || {})[FLAG[kind]] === true);
 }
 
-async function organiza(ctx, actor, data) {
+/**
+ * Quem organiza; com `grant`, também quem é da equipe com a função que o
+ * libera (docs/65 §8.4: "checkin" marca a presença).
+ */
+async function organiza(ctx, actor, data, { grant = null } = {}) {
   if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
   const kind = kindDe(data);
   if (!(await flagLigada(ctx, kind))) falha('failed-precondition', 'A operação de eventos não está disponível.');
   const alvo = await resolveTarget(ctx, actor, { kind, id: data.id });
-  if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento faz isso.');
+  if (!alvo.canModerate && !(grant && await require('./eventTeam.js').concede(ctx, alvo.key, actor.uid, grant))) {
+    falha('permission-denied', 'Só quem organiza o evento faz isso.');
+  }
   return alvo;
 }
 
@@ -183,8 +189,24 @@ async function notify(ctx, actor, data) {
   return { ok: true, count: uids.length };
 }
 
+/**
+ * A lista do dia para quem marca a presença sem organizar (docs/65 §8.4):
+ * quem confirmou, com nome e foto, e as marcas — nada de contato nem pagamento.
+ */
+async function checkinPeople(ctx, actor, data) {
+  const alvo = await organiza(ctx, actor, data, { grant: 'checkin' });
+  const pessoa = alvo.kind === 'person_event'
+    ? (p) => ({ user_id: p.user_id, user_name: p.name || 'Atleta', user_photo: p.photo || '', status: p.status })
+    : (p) => ({ user_id: p.user_id, user_name: p.user_name || 'Atleta', user_photo: p.user_photo || '', status: p.status, party_count: Array.isArray(p.party) ? p.party.length : 0 });
+  const col = alvo.kind === 'person_event' ? 'person_event_people' : 'event_invites';
+  const snap = await ctx.db.collection(col).where('event_id', '==', alvo.id).get();
+  const people = snap.docs.map((d) => d.data()).filter((p) => p.status === 'going' && p.user_id).map(pessoa);
+  const ops = await lerOps(ctx, alvo.key);
+  return { ok: true, people, checkins: paraTela(ops).checkins };
+}
+
 async function checkin(ctx, actor, data) {
-  const alvo = await organiza(ctx, actor, data);
+  const alvo = await organiza(ctx, actor, data, { grant: 'checkin' });
   const uid = String(data.uid || '').slice(0, 128);
   if (!uid) falha('invalid-argument', 'Escolha quem chegou.');
   const present = data.present !== false;
@@ -530,6 +552,7 @@ const ACOES = {
   notice_preview: noticePreview,
   notify,
   checkin,
+  checkin_people: checkinPeople,
   task_add: taskAdd,
   task_toggle: taskToggle,
   task_remove: taskRemove,

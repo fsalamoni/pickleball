@@ -21,6 +21,8 @@ export function eventManageTabs(role, { adminsOn = false, financeOn = false, ops
   const abas = [];
   if (opsOn && role?.staff === 'active') abas.push('equipe', 'tarefas');
   else if (opsOn && role?.staff === 'invited') abas.push('equipe');
+  // A função que libera a presença (docs/65 §8.4); o financeiro vem como tesoureiro.
+  if (opsOn && role?.staff === 'active' && (role?.grants || []).includes('checkin')) abas.push('presenca');
   if (role?.treasurer === true && financeOn) abas.push('financeiro');
   return abas;
 }

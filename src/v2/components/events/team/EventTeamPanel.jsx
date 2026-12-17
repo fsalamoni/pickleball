@@ -1,9 +1,10 @@
 /**
  * EQUIPE do evento (docs/65 §4.1): as pessoas com uma função — da
  * plataforma (convidadas, aceitam ou recusam) ou de fora, só com o nome e um
- * contato que só a organização vê. A função é organização, não permissão: quem
- * é da equipe vê a equipe e as tarefas e move as suas. Funciona igual no
- * evento de clube e no de pessoa (`alvo`).
+ * contato que só a organização vê. Quem é da equipe vê a equipe e as tarefas
+ * e move as suas; o que mais cada função libera (tarefas, presença,
+ * financeiro) e quem coordena cada modalidade, quem organiza escolhe
+ * (docs/65 §8.4). Funciona igual no evento de clube e no de pessoa (`alvo`).
  */
 import React, { useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -11,7 +12,9 @@ import { Check, LogOut, Pencil, Plus, Trash2, UserPlus, Users, X } from 'lucide-
 import { t } from '@/core/i18n';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useEventTeam, useEventTeamAction } from '@/modules/events/hooks/useEventTeam';
-import { TEAM_LIMITS, TEAM_ROLES, newBoardId, normalizeTeamMember, teamRoleLabel } from '@/modules/events/domain/eventTeam';
+import {
+  TEAM_GRANTS, TEAM_GRANT_LABELS, TEAM_LIMITS, TEAM_ROLES, newBoardId, normalizeRoleGrants, normalizeTeamMember, teamRoleLabel,
+} from '@/modules/events/domain/eventTeam';
 import PersonPicker from '@/v2/components/people/PersonPicker';
 import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Field, V2Input, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
 
@@ -51,6 +54,8 @@ export default function EventTeamPanel({ alvo }) {
   }
 
   const meuId = user?.uid ? `u_${user.uid}` : null;
+  const nomeDaModalidade = Object.fromEntries((d.modalities || []).map((m) => [m.id, m.name]));
+  const meusExtras = d.my_grants || [];
   return (
     <div className="space-y-6" data-dica="evento-equipe">
       <V2Surface className="space-y-4">
@@ -87,6 +92,9 @@ export default function EventTeamPanel({ alvo }) {
                     {m.roles.map((r) => <V2Badge key={r}>{t(teamRoleLabel(r, d.roles))}</V2Badge>)}
                     {m.status === 'invited' && <V2Badge tone="amber">{t('Convite enviado')}</V2Badge>}
                     {!m.uid && <V2Badge tone="blue">{t('Sem conta')}</V2Badge>}
+                    {(m.modalities || []).length > 0 && (
+                      <V2Badge tone="blue">{t('Coordena: {modalidades}', { modalidades: m.modalities.map((x) => nomeDaModalidade[x] || t('modalidade')).join(', ') })}</V2Badge>
+                    )}
                   </div>
                   {m.contact && <p className="mt-1 text-xs text-gray-500">{m.contact}</p>}
                 </div>
@@ -106,7 +114,11 @@ export default function EventTeamPanel({ alvo }) {
           </ul>
         )}
         {!d.org && <p className="text-xs text-gray-500">{t('Quem organiza o evento monta a equipe. Você vê as tarefas e move as suas.')}</p>}
+        {!d.org && meusExtras.length > 0 && (
+          <p className="text-xs text-gray-500">{t('Sua função também libera: {lista}.', { lista: meusExtras.map((g) => t(TEAM_GRANT_LABELS[g]).toLowerCase()).join('; ') })}</p>
+        )}
       </V2Surface>
+      {d.org && <RoleGrants d={d} acao={acao} />}
       {d.org && <CustomRoles d={d} acao={acao} />}
     </div>
   );
@@ -119,6 +131,8 @@ function MemberForm({ d, membro, pending, onCancel, onSave }) {
   const [name, setName] = useState(membro?.name || '');
   const [contact, setContact] = useState(membro?.contact || '');
   const [roles, setRoles] = useState(membro?.roles || []);
+  const [modalities, setModalities] = useState(membro?.modalities || []);
+  const modalidades = d.modalities || [];
   const jaNaEquipe = useMemo(() => new Map(d.team.filter((m) => m.uid).map((m) => [m.uid, t('Já está na equipe')])), [d.team]);
   const todas = [...TEAM_ROLES.map((r) => ({ id: r, name: teamRoleLabel(r) })), ...d.roles];
   const alternar = (r) => setRoles((atual) => (atual.includes(r) ? atual.filter((x) => x !== r) : [...atual, r]));
@@ -130,7 +144,7 @@ function MemberForm({ d, membro, pending, onCancel, onSave }) {
     onSave({
       ...(membro ? { id: membro.id } : {}),
       ...(!membro && !deFora ? { uid: pessoa?.user_id || pessoa?.uid || pessoa?.id } : {}),
-      name: nome, roles, contact,
+      name: nome, roles, contact, modalities: modalities.filter((x) => modalidades.some((m) => m.id === x)),
     });
   };
 
@@ -166,6 +180,20 @@ function MemberForm({ d, membro, pending, onCancel, onSave }) {
           ))}
         </div>
       </fieldset>
+      {modalidades.length > 0 && (
+        <fieldset>
+          <legend className="mb-1 text-sm font-bold text-ink">{t('Coordena as modalidades (opcional)')}</legend>
+          <p className="mb-2 text-xs text-gray-500">{t('Quem coordena cria, edita e apaga as tarefas dessas modalidades, sem mexer no resto do quadro.')}</p>
+          <div className="flex flex-wrap gap-2">
+            {modalidades.map((m) => (
+              <label key={m.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-gray-100 px-3 text-sm">
+                <input type="checkbox" className="h-4 w-4 accent-ink" checked={modalities.includes(m.id)} onChange={() => setModalities((a) => (a.includes(m.id) ? a.filter((x) => x !== m.id) : [...a, m.id]))} />
+                {m.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <V2Field label={t('Contato (opcional)')} htmlFor={`${id}-c`} hint={t('Telefone ou e-mail. Só quem organiza vê.')}>
         <V2Input id={`${id}-c`} value={contact} maxLength={TEAM_LIMITS.contact} onChange={(e) => setContact(e.target.value)} />
       </V2Field>
@@ -176,6 +204,65 @@ function MemberForm({ d, membro, pending, onCancel, onSave }) {
         </V2Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * O que cada função libera além de Equipe e Tarefas (docs/65 §8.4). Nasce
+ * vazio: nada muda para quem já estava na equipe até quem organiza marcar.
+ */
+function RoleGrants({ d, acao }) {
+  const todas = [...TEAM_ROLES.map((r) => ({ id: r, name: teamRoleLabel(r) })), ...d.roles];
+  const [g, setG] = useState(() => d.grants || {});
+  const alternar = (r, x) => setG((atual) => {
+    const lista = atual[r] || [];
+    return { ...atual, [r]: lista.includes(x) ? lista.filter((y) => y !== x) : [...lista, x] };
+  });
+  const limpo = normalizeRoleGrants(g, todas.map((r) => r.id));
+  const mudou = JSON.stringify(limpo) !== JSON.stringify(normalizeRoleGrants(d.grants || {}, todas.map((r) => r.id)));
+  const salvar = () => acao.mutate({ action: 'team_roles_save', roles: d.roles, grants: limpo }, {
+    onSuccess: () => toast.success(t('Permissões salvas.')),
+    onError: erro,
+  });
+  return (
+    <V2Surface className="space-y-3" data-dica="evento-equipe-permissoes">
+      <details>
+        <summary className="cursor-pointer text-lg font-black text-ink">{t('O que cada função libera')}</summary>
+        <p className="mt-2 text-sm text-gray-600">{t('Toda pessoa da equipe vê a equipe e as tarefas e move as suas. Marque o que mais cada função pode fazer. Vale só para quem já aceitou o convite.')}</p>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[32rem] text-left text-sm">
+            <thead>
+              <tr className="text-xs text-gray-500">
+                <th scope="col" className="py-2 pr-3 font-semibold">{t('Função')}</th>
+                {TEAM_GRANTS.map((x) => <th key={x} scope="col" className="px-2 py-2 font-semibold">{t(TEAM_GRANT_LABELS[x])}</th>)}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {todas.map((r) => (
+                <tr key={r.id}>
+                  <th scope="row" className="py-2 pr-3 font-semibold text-ink">{t(r.name)}</th>
+                  {TEAM_GRANTS.map((x) => (
+                    <td key={x} className="px-2 py-2">
+                      <input
+                        type="checkbox"
+                        className="h-5 w-5 accent-ink"
+                        aria-label={t('{funcao}: {permissao}', { funcao: t(r.name), permissao: t(TEAM_GRANT_LABELS[x]) })}
+                        checked={(g[r.id] || []).includes(x)}
+                        onChange={() => alternar(r.id, x)}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-gray-500">{t('"Registrar pagamentos" vale como tesoureiro do financeiro do evento: vê quem pagou e confirma pagamentos.')}</p>
+        <div className="mt-3 flex justify-end">
+          <V2Button type="button" disabled={acao.isPending || !mudou} onClick={salvar}>{t('Salvar permissões')}</V2Button>
+        </div>
+      </details>
+    </V2Surface>
   );
 }
 

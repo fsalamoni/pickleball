@@ -65,10 +65,13 @@ async function role(ctx, actor, data) {
   if (actor && actor.uid) await Email.assumirAdmin(ctx, actor, data.id, { gravarAdmins });
   const alvo = await alvoDoEvento(ctx, actor, data);
   const fin = await ctx.db.collection('event_finance').doc(alvo.key).get();
-  const treasurer = Boolean(fin.exists && (fin.data().treasurers || []).includes(actor.uid));
-  // Quem é da equipe (docs/65 §4) entra na gestão, só na Equipe e nas Tarefas.
-  const membro = await require('./eventTeam.js').daEquipe(ctx, alvo.key, actor.uid);
+  const Team = require('./eventTeam.js');
+  // Quem é da equipe (docs/65 §4) entra na gestão, na Equipe e nas Tarefas; e no
+  // que a função dele libera (docs/65 §8.4): presença e, como tesoureiro, o financeiro.
+  const membro = await Team.daEquipe(ctx, alvo.key, actor.uid);
   const staff = membro ? membro.status : null;
+  const grants = membro ? await Team.grantsDaPessoa(ctx, alvo.key, actor.uid) : [];
+  const treasurer = Boolean(fin.exists && (fin.data().treasurers || []).includes(actor.uid)) || grants.includes('finance');
   if (!alvo.canSee && !treasurer && !staff) falha('permission-denied', 'Você não tem acesso a este evento.');
   // Convidado de fora do clube: ao abrir o evento, garante a leitura dos dias
   // de jogo dele (o convite anterior a essa regra se conserta aqui, sem
@@ -81,7 +84,7 @@ async function role(ctx, actor, data) {
       if (ctx.logger) ctx.logger.warn('eventManage.role: acesso do convidado aos dias de jogo falhou', { id: alvo.id, err: String(err) });
     }
   }
-  const base = { ok: true, organizer: Boolean(alvo.canModerate), owner: Boolean(alvo.owner), treasurer, staff, title: alvo.title };
+  const base = { ok: true, organizer: Boolean(alvo.canModerate), owner: Boolean(alvo.owner), treasurer, staff, grants, title: alvo.title };
   if (!alvo.canModerate) return base;
   return {
     ...base,

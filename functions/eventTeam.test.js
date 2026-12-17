@@ -170,3 +170,64 @@ describe('tarefas do evento', () => {
   });
 });
 
+
+describe('o que cada função libera e quem coordena a modalidade (docs/65 §8.4)', () => {
+  it('função com tarefas, presença e financeiro: só a pessoa ativa, e só o que a função libera', async () => {
+    const db = cenario();
+    db.store.docs.set('event_invites/ev1_ana', { event_id: 'ev1', user_id: 'ana', user_name: 'Ana', status: 'going' });
+    const k = { kind: 'club_event', id: 'ev1' };
+    await call(db, 'org', { action: 'team_member_save', ...k, member: { uid: 'bia', name: 'Bia', roles: ['volunteer'] } });
+    await call(db, 'org', { action: 'team_member_save', ...k, member: { uid: 'caio', name: 'Caio', roles: ['courts'] } });
+    // Convidada ainda não aceitou: nada liberado.
+    await call(db, 'org', { action: 'team_roles_save', ...k, roles: [], grants: { volunteer: ['tasks', 'checkin', 'inventada'], courts: ['finance'] } });
+    await expect(call(db, 'bia', { action: 'checkin_people', ...k })).rejects.toMatchObject({ code: 'permission-denied' });
+    await call(db, 'bia', { action: 'team_respond', ...k, accept: true });
+    await call(db, 'caio', { action: 'team_respond', ...k, accept: true });
+    const g = await call(db, 'bia', { action: 'team_get', ...k });
+    expect(g.my_grants).toEqual(['tasks', 'checkin']);
+    expect(g.grants).toEqual({ volunteer: ['tasks', 'checkin'], courts: ['finance'] });
+    expect((await call(db, 'bia', { action: 'role', id: 'ev1' })).grants).toEqual(['tasks', 'checkin']);
+    // Tarefas: cria sem organizar.
+    await call(db, 'bia', { action: 'team_task_save', ...k, task: { title: 'Gelo' } });
+    // Presença: a lista do dia sem contato e a marca.
+    const p = await call(db, 'bia', { action: 'checkin_people', ...k });
+    expect(p.people).toEqual([{ user_id: 'ana', user_name: 'Ana', user_photo: '', status: 'going', party_count: 0 }]);
+    expect((await call(db, 'bia', { action: 'checkin', ...k, uid: 'ana' })).checkins.ana).toBeTruthy();
+    // Caio: financeiro sim (vira tesoureiro), presença e tarefas não.
+    expect((await call(db, 'caio', { action: 'role', id: 'ev1' })).treasurer).toBe(true);
+    await expect(call(db, 'caio', { action: 'checkin', ...k, uid: 'ana' })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(call(db, 'caio', { action: 'team_task_save', ...k, task: { title: 'Xis' } })).rejects.toMatchObject({ code: 'permission-denied' });
+    // Quem é da equipe não muda o que as funções liberam.
+    await expect(call(db, 'bia', { action: 'team_roles_save', ...k, roles: [], grants: {} })).rejects.toMatchObject({ code: 'permission-denied' });
+    // Salvar as funções sem `grants` mantém o que já valia.
+    expect((await call(db, 'org', { action: 'team_roles_save', ...k, roles: [] })).grants).toEqual({ volunteer: ['tasks', 'checkin'], courts: ['finance'] });
+    await expect(call(db, 'org', { action: 'team_roles_save', ...k, roles: [], grants: ['tasks'] })).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
+  it('quem coordena uma modalidade mexe só nas tarefas dela', async () => {
+    const db = cenario();
+    const id = await eventoDePessoa(db);
+    const k = { kind: 'person_event', id };
+    db.store.docs.set(`person_events/${id}`, { ...db.store.docs.get(`person_events/${id}`), tournament_id: 't1' });
+    db.store.docs.set('tournament_modalities/m1', { tournament_id: 't1', name: 'Mista' });
+    db.store.docs.set('tournament_modalities/m2', { tournament_id: 't1', name: 'Simples' });
+    await expect(call(db, 'dono', { action: 'team_member_save', ...k, member: { uid: 'bia', name: 'Bia', roles: ['referee'], modalities: ['m9'] } })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await call(db, 'dono', { action: 'team_member_save', ...k, member: { uid: 'bia', name: 'Bia', roles: ['referee'], modalities: ['m1'] } });
+    await call(db, 'bia', { action: 'team_respond', ...k, accept: true });
+    await call(db, 'dono', { action: 'team_task_save', ...k, task: { title: 'Árbitros da simples', modality_id: 'm2' } });
+    await call(db, 'bia', { action: 'team_task_save', ...k, task: { title: 'Árbitros da mista', modality_id: 'm1' } });
+    await expect(call(db, 'bia', { action: 'team_task_save', ...k, task: { title: 'Sem modalidade' } })).rejects.toMatchObject({ code: 'permission-denied' });
+    const g = await call(db, 'bia', { action: 'team_get', ...k });
+    expect(g.team[0].modalities).toEqual(['m1']);
+    const mista = g.tasks.find((x) => x.modality_id === 'm1');
+    const simples = g.tasks.find((x) => x.modality_id === 'm2');
+    // Não passa a tarefa de outra modalidade para a dela, nem a dela para outra.
+    await expect(call(db, 'bia', { action: 'team_task_save', ...k, task_id: simples.id, task: { title: 'Minha', modality_id: 'm1' } })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(call(db, 'bia', { action: 'team_task_save', ...k, task_id: mista.id, task: { title: 'Outra', modality_id: 'm2' } })).rejects.toMatchObject({ code: 'permission-denied' });
+    await call(db, 'bia', { action: 'team_task_move', ...k, task_id: mista.id, col: 'doing' });
+    await expect(call(db, 'bia', { action: 'team_task_move', ...k, task_id: simples.id, col: 'doing' })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(call(db, 'bia', { action: 'team_task_delete', ...k, task_id: simples.id })).rejects.toMatchObject({ code: 'permission-denied' });
+    await call(db, 'bia', { action: 'team_task_delete', ...k, task_id: mista.id });
+    expect((await call(db, 'dono', { action: 'team_get', ...k })).tasks).toHaveLength(1);
+  });
+});

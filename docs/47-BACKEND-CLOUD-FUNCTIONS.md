@@ -916,10 +916,10 @@ Equipe e tarefas (docs/65 §4; `functions/eventTeam.js`, régua em
 | `team_member_save` / `team_member_remove` | quem organiza chama (conta ⇒ convite com aviso; de fora ⇒ só o nome) ou tira; a própria pessoa sai. Quem sai solta as tarefas dela. Transação |
 | `team_respond` | a convidada aceita ou recusa |
 | `team_mine` | de quem chama (sem id): as tarefas abertas em que é responsável e os convites para a equipe sem resposta, só dos eventos cuja flag está ligada — o "Precisa de você" e o bloco "Minhas tarefas de evento" da Minha área (docs/65 §4.4) |
-| `team_roles_save` / `team_board_save` | funções próprias (tirar uma a tira de quem a tinha); colunas e modo do quadro (coluna apagada leva as tarefas para a primeira) |
+| `team_roles_save` / `team_board_save` | funções próprias (tirar uma a tira de quem a tinha) e, com `grants`, o que cada função libera (`event_ops.team_role_grants`: `tasks`, `checkin`, `finance`; auditoria `event_team_grants_set`, docs/65 §8.4); colunas e modo do quadro (coluna apagada leva as tarefas para a primeira). `team_member_save` aceita `modalities` (quem coordena, conferidas contra o torneio do evento). `checkin` e `checkin_people` (a lista de quem vai, sem contato) aceitam quem tem a função com `checkin`; o financeiro do evento trata quem tem `finance` como tesoureiro |
 | `team_task_save` / `team_task_delete` / `team_template_apply` | quem organiza cria, edita, apaga, ou aplica um modelo (prazos contados da primeira data do evento; `u:<id>` = modelo da pessoa); responsável novo com conta é avisado. A tarefa aceita `amount_cents` e `modality_id`, conferida contra as modalidades do torneio do evento (docs/65 §8.2); `team_get` devolve `modalities` |
 | `team_templates_mine` / `team_template_save` / `team_template_delete` | os modelos de tarefas da PESSOA em `event_task_templates/{uid}` (até 10; guardar lê o quadro deste evento e só quem organiza guarda; transação) — docs/65 §8.3 |
-| `team_task_move` / `team_task_check` | quem organiza ou o responsável move a tarefa e marca os itens; histórico |
+| `team_task_move` / `team_task_check` | quem organiza ou o responsável move a tarefa e marca os itens; histórico. Quem tem a função com `tasks` mexe em todas; quem coordena a modalidade, nas dela (`podeMexerNasTarefas`, também em `team_task_save`/`_delete`) |
 
 Apagar o evento (de clube ou de pessoa) apaga `event_tasks` dele
 (`cleanupTasks`). Exclusão de conta: "Equipe de eventos" e "Tarefas de eventos"

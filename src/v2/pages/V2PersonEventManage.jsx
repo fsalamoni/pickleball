@@ -77,8 +77,16 @@ const SO_COM_FLAG = ['painel', 'presenca', 'avisos', 'equipe', 'tarefas', 'admin
 
 const erro = (e, padrao) => toast.error(e?.message || padrao);
 
-/** Quem é da equipe e não organiza: a ativa vê Equipe e Tarefas; a convidada, só Equipe. */
-const staffTabs = (staff, on) => (!on ? [] : staff === 'active' ? ['equipe', 'tarefas'] : staff === 'invited' ? ['equipe'] : []);
+/**
+ * Quem é da equipe e não organiza: a ativa vê Equipe e Tarefas, e o que a
+ * função dela libera (presença, financeiro; docs/65 §8.4); a convidada, só Equipe.
+ */
+const staffTabs = (staff, on, grants = [], financeOn = false) => {
+  if (!on) return [];
+  if (staff === 'invited') return ['equipe'];
+  if (staff !== 'active') return [];
+  return ['equipe', 'tarefas', ...(grants.includes('checkin') ? ['presenca'] : []), ...(grants.includes('finance') && financeOn ? ['financeiro'] : [])];
+};
 
 export default function V2PersonEventManage() {
   const { id } = useParams();
@@ -102,7 +110,7 @@ export default function V2PersonEventManage() {
   const opsQ = useEventOps(id, { kind: 'person_event', enabled: Boolean(papel.organizer) && eventosOn });
   const desligadas = opsQ.data?.tabs_off || [];
   const manter = temTorneio || temDia ? ['competicoes'] : [];
-  const abas = papel.organizer ? tabsShown(todas, desligadas, { keep: manter }) : staffTabs(papel.staff, eventosOn);
+  const abas = papel.organizer ? tabsShown(todas, desligadas, { keep: manter }) : staffTabs(papel.staff, eventosOn, papel.grants || [], financeOn);
   const aba = abas.includes(params.get('aba')) ? params.get('aba') : abas[0];
 
   if (q.isLoading) return <V2Page className="space-y-4"><V2Skeleton className="h-24" /><V2Skeleton className="h-64" /></V2Page>;
@@ -144,7 +152,7 @@ export default function V2PersonEventManage() {
       )}
       {['presenca', 'avisos', 'administradores'].includes(aba) && (
         <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
-          {aba === 'presenca' && <EventCheckinPanel event={ev} kind="person_event" financeOn={financeOn && ev.finance_on === true} />}
+          {aba === 'presenca' && <EventCheckinPanel event={ev} kind="person_event" staff={!papel.organizer} financeOn={financeOn && ev.finance_on === true && abas.includes('financeiro')} />}
           {aba === 'avisos' && <EventNoticesPanel event={ev} kind="person_event" financeOn={financeOn && ev.finance_on === true} />}
           {aba === 'administradores' && <PersonEventAdmins ev={ev} admins={papel.admins || []} owner={papel.owner === true} />}
         </Suspense>
