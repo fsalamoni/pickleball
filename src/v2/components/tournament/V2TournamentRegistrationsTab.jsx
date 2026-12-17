@@ -71,7 +71,7 @@ import { hasCheckedIn, isActiveRegistration } from '@/modules/tournament/domain/
 import { registrationSlotsWithoutAccount } from '@/modules/tournament/domain/registrationAccounts';
 import { isTournamentRankingEligible } from '@/modules/tournament/domain/rankingEligibility';
 import { isPaymentOpen, modalityBlockReason } from '@/modules/tournament/domain/registrationWindow';
-import { t, fmtLista } from '@/core/i18n';
+import { t, tk, fmtLista } from '@/core/i18n';
 
 /**
  * `foco` (só a organização): a lista abre filtrada no que pede ação — é para
@@ -80,7 +80,8 @@ import { t, fmtLista } from '@/core/i18n';
  */
 export default function TournamentRegistrationsTab({ tournament, isAdmin, foco: focoPedido = null, onFoco, onFinanceiro }) {
   const { user } = useAuth();
-  const { data: modalities = [] } = useModalities(tournament.id);
+  const modQ = useModalities(tournament.id);
+  const modalities = modQ.data || [];
   const regQ = useRegistrationsByTournament(tournament.id);
   const registrations = regQ.data || [];
   const foco = isAdmin ? regFocusOf(focoPedido) : null;
@@ -159,21 +160,25 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin, foco: 
           {onFinanceiro && <V2Button size="sm" variant="secondary" onClick={onFinanceiro}>{t('Abrir o Financeiro')}</V2Button>}
         </div>
       )}
-      {foco && regQ.isError && (
+      {regQ.isError && (
         <V2ErrorState inline title={t('Não foi possível carregar as inscrições.')} onRetry={regQ.refetch} />
       )}
-      {foco && regQ.isSuccess && visiveis.length === 0 && (
+      {foco && regQ.isSuccess && modQ.isSuccess && visiveis.length === 0 && (
         <V2Surface>
           <div className="p-6 text-center text-sm text-gray-500">{t(REG_FOCUS[foco].empty)}</div>
         </V2Surface>
       )}
-      {modalities.length === 0 ? (
+      {modQ.isError ? (
+        <V2ErrorState inline title={t('Não foi possível carregar as modalidades.')} onRetry={modQ.refetch} />
+      ) : !modQ.isSuccess ? null : modalities.length === 0 ? (
         <V2Surface>
           <div className="p-6 text-sm text-gray-500 text-center">
-            {t('Aguardando o admin cadastrar modalidades.')}
+            {isAdmin
+              ? t('Nenhuma modalidade ainda. Crie as modalidades na aba Modalidades para abrir as inscrições.')
+              : t('Aguardando o admin cadastrar modalidades.')}
           </div>
         </V2Surface>
-      ) : (
+      ) : regQ.isError ? null : (
         visiveis.map((modality) => (
           <ModalityRegistrationsBlock
             contacts={contacts}
@@ -221,6 +226,11 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, allMo
   const sacola = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) ? bagOf(tournament) : null;
   const semDevolucao = Boolean(sacola?.no_refund_after_ms && Date.now() > sacola.no_refund_after_ms);
   const deleteMutation = useDeleteRegistration(modality.id);
+  // Toda ação da linha diz se deu certo ou por que não deu (antes falhava calada).
+  const avisar = (ok, falha) => ({
+    onSuccess: () => toast.success(t(ok)),
+    onError: (err) => toast.error(err?.message || t(falha)),
+  });
   const checkInMutation = useSetRegistrationCheckIn(modality.id);
   // O check-in é opcional e só confirma presença: a inscrição continua jogando
   // igual (`isActiveRegistration`). Falha não passa calada.
@@ -387,7 +397,8 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, allMo
                       })()}
                     </td>
                     {isAdmin && (
-                      <td className="px-3 py-2 text-right space-x-1">
+                      <td className="px-3 py-2">
+                        <div className="flex flex-wrap justify-end gap-1">
                         <V2Button size="icon" variant="ghost" title={r.kind === 'team' ? t('Editar nome e elenco da equipe') : t('Editar dados do(s) jogador(es)')} aria-label={t('Editar inscrição')} onClick={() => setEditTarget(r)}>
                           <Pencil className="w-4 h-4 text-gray-500" />
                         </V2Button>
@@ -396,8 +407,10 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, allMo
                             <ArrowRightLeft className="w-4 h-4 text-gray-500" />
                           </V2Button>
                         )}
-                        {r.status === REGISTRATION_STATUS.PENDING_PAYMENT && (
-                          <V2Button size="icon" variant="ghost" title={t('Confirmar pagamento')} onClick={() => confirmMutation.mutate(r.id)}>
+                        {/* Com a sacola, quem confirma é o pagamento registrado no Financeiro (docs/64):
+                            confirmar aqui deixaria a inscrição confirmada com a sacola em aberto. */}
+                        {r.status === REGISTRATION_STATUS.PENDING_PAYMENT && !sacola && (
+                          <V2Button size="icon" variant="ghost" title={t('Confirmar pagamento')} aria-label={t('Confirmar pagamento')} disabled={confirmMutation.isPending} onClick={() => confirmMutation.mutate(r.id, avisar(tk('Pagamento confirmado. A inscrição está confirmada.'), tk('Não foi possível confirmar o pagamento.')))}>
                             <Check className="w-4 h-4 text-green-600" />
                           </V2Button>
                         )}
@@ -412,12 +425,12 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, allMo
                           </V2Button>
                         )}
                         {waitlistOn && r.status === REGISTRATION_STATUS.WAITLIST && (
-                          <V2Button size="icon" variant="ghost" title={t('Promover da lista de espera')} onClick={() => promoteMutation.mutate(r.id)}>
+                          <V2Button size="icon" variant="ghost" title={t('Promover da lista de espera')} aria-label={t('Promover da lista de espera')} disabled={promoteMutation.isPending} onClick={() => promoteMutation.mutate(r.id, avisar(tk('Inscrição promovida da lista de espera.'), tk('Não foi possível promover a inscrição.')))}>
                             <ArrowUp className="w-4 h-4 text-green-600" />
                           </V2Button>
                         )}
                         {r.status !== REGISTRATION_STATUS.CANCELLED && !sacola && (
-                          <V2Button size="icon" variant="ghost" title={t('Cancelar')} onClick={() => cancelMutation.mutate(r.id)}>
+                          <V2Button size="icon" variant="ghost" title={t('Cancelar')} aria-label={t('Cancelar inscrição')} disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate(r.id, avisar(tk('Inscrição cancelada.'), tk('Não foi possível cancelar a inscrição.')))}>
                             <X className="w-4 h-4 text-amber-600" />
                           </V2Button>
                         )}
@@ -430,7 +443,7 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, allMo
                                 ? t('A sacola de quem joga baixa pelo último valor da contagem. O que já foi pago a mais aparece na aba Financeiro, para devolver ou como crédito.')
                                 : t('A sacola de quem joga baixa o valor desta modalidade. O que já foi pago a mais aparece na aba Financeiro, para devolver ou como crédito.')}
                             confirmLabel={t('Cancelar inscrição')}
-                            onConfirm={() => cancelMutation.mutate(r.id)}
+                            onConfirm={() => cancelMutation.mutate(r.id, avisar(tk('Inscrição cancelada.'), tk('Não foi possível cancelar a inscrição.')))}
                             trigger={(
                               <V2Button size="icon" variant="ghost" title={t('Cancelar')} aria-label={t('Cancelar inscrição')}>
                                 <X className="w-4 h-4 text-amber-600" />
@@ -440,15 +453,16 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, allMo
                         )}
                         <ConfirmDialog
                           title={t('Remover inscrição?')}
-                          description={t('A inscrição será removida permanentemente deste torneio.')}
+                          description={t('A inscrição será removida permanentemente deste torneio, com o contato guardado. Se ela já está nos jogos do sorteio, cancele em vez de remover.')}
                           confirmLabel={t('Remover')}
-                          onConfirm={() => deleteMutation.mutate(r.id)}
+                          onConfirm={() => deleteMutation.mutate(r.id, avisar(tk('Inscrição removida.'), tk('Não foi possível remover a inscrição.')))}
                           trigger={(
                             <V2Button size="icon" variant="ghost" title={t('Remover')} aria-label={t('Remover inscrição')}>
                               <Trash2 className="w-4 h-4 text-red-600" />
                             </V2Button>
                           )}
                         />
+                        </div>
                       </td>
                     )}
                   </tr>

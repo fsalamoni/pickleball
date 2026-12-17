@@ -111,8 +111,15 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   const daUrl = params.get('secao');
   const listasOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_LISTS);
   const orgOn = orgToolsOn(useFeatureFlag(FEATURE_FLAG.TOURNAMENT_ORG_TOOLS), tournament) && !embedded;
+  // O dinheiro do torneio é a sacola dele (valor por modalidade ou por número
+  // de inscrições, docs/64) em qualquer lugar onde a gestão abre. Só o torneio
+  // de um evento de CLUBE (aba Jogos, docs/59 §12) cobra pelo financeiro do
+  // evento: lá a organização inscreve quem já pagou a participação.
+  const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && tournament?.origin !== 'club_event';
+  // 🐞 `?secao=financeiro` com a sacola desligada abria uma aba em branco.
   const flagLigada = (aba) => (staffOnly ? STAFF_IDS.includes(aba)
-    : aba === 'listas' ? listasOn : aba === PATTERNS_TAB.value ? padroesOn : ORG_IDS.includes(aba) ? orgOn : true);
+    : aba === 'listas' ? listasOn : aba === PATTERNS_TAB.value ? padroesOn : aba === TAB_FINANCEIRO.value ? bagOn
+      : ORG_IDS.includes(aba) ? orgOn : true);
   const pedida = embedded ? abaLocal : (TAB_IDS.includes(daUrl) ? daUrl : (staffOnly ? 'tarefas' : initialTab));
   // Link para uma aba com a flag desligada cai na primeira aba.
   const activeTab = flagLigada(pedida) ? pedida : (staffOnly ? 'tarefas' : 'geral');
@@ -144,11 +151,6 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   useAutoCloseTournament(tournament, !staffOnly);
   const { data: modalidades = [] } = useModalities(tournament.id);
   const alvo = { kind: 'tournament', id: tournament.id };
-  // O dinheiro do torneio é a sacola dele (valor por modalidade ou por número
-  // de inscrições, docs/64) em qualquer lugar onde a gestão abre. Só o torneio
-  // de um evento de CLUBE (aba Jogos, docs/59 §12) cobra pelo financeiro do
-  // evento: lá a organização inscreve quem já pagou a participação.
-  const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && tournament?.origin !== 'club_event';
 
   const abas = staffOnly
     ? ORG_TABS.filter((a) => STAFF_IDS.includes(a.value)).map((a) => ({ ...a, label: t(a.label) }))

@@ -93,13 +93,25 @@ describe('computeTournamentOps', () => {
         reg('m1', REGISTRATION_STATUS.PENDING_PAYMENT, { payment_declared_at: { seconds: 1 } }),
         reg('m1', REGISTRATION_STATUS.WAITLIST),
       ],
-      matches: [match('m1', MATCH_STATUS.SCHEDULED)],
+      matches: [match('m1', MATCH_STATUS.SCHEDULED), match('m1', MATCH_STATUS.SCHEDULED, { court: 'Quadra 1' })],
     });
     const texts = ops.alerts.map((a) => a.text).join(' | ');
     expect(texts).toContain('aguardando confirmação de pagamento');
     expect(texts).toContain('já declararam ter pago');
     expect(texts).toContain('lista de espera');
     expect(texts).toContain('sem data/horário');
+  });
+
+  it('"sem horário" só conta o que falta jogar e só alerta quem usa horário', () => {
+    const semHorario = computeTournamentOps({
+      matches: [match('m1', MATCH_STATUS.SCHEDULED), match('m1', MATCH_STATUS.FINISHED)],
+    });
+    expect(semHorario.matches.unscheduled).toBe(1);
+    expect(semHorario.alerts.some((a) => a.id === 'unscheduled')).toBe(false);
+    const parcial = computeTournamentOps({
+      matches: [match('m1', MATCH_STATUS.SCHEDULED), match('m1', MATCH_STATUS.FINISHED, { scheduled_at: 'x' })],
+    });
+    expect(parcial.alerts.find((a) => a.id === 'unscheduled')?.secao).toBe('sorteio');
   });
 
   it('alerta modalidade sem sorteio apenas com torneio em andamento', () => {
