@@ -147,6 +147,17 @@ export const TIEBREAK_PRESETS = Object.freeze([
   },
 ].map(rotulos));
 
+/**
+ * A ordem pronta (`TIEBREAK_PRESETS`) que é exatamente esta ordem, ou `null`
+ * quando a organização montou a própria. Serve para a página DIZER qual regra
+ * a organização escolheu ("Oficial (USA Pickleball)") em vez de um texto fixo.
+ * Ordem vazia é a oficial (como em `normalizeTiebreakOrder`).
+ */
+export function tiebreakPresetOf(ordem) {
+  const chave = normalizeTiebreakOrder(ordem).join('|');
+  return TIEBREAK_PRESETS.find((p) => p.order.join('|') === chave) || null;
+}
+
 const num0 = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const perGame = (valor, jogos) => (jogos > 0 ? valor / jogos : 0);
 

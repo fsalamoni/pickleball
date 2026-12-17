@@ -2863,4 +2863,8 @@ export default {
   "A organização mostra só os números das inscrições, sem os nomes.": "The organizers show only the number of registrations, without the names.",
   "Crie a primeira modalidade em \"Gerenciar torneio\" → Modalidades.": "Create the first division in \"Manage tournament\" → Divisions.",
   "A organização ainda não cadastrou as modalidades deste torneio.": "The organizers have not added this tournament's divisions yet.",
+  "A organização não mudou a ordem de desempate, então vale a da plataforma: {nome}.": "The organizers did not change the tiebreak order, so the platform's applies: {nome}.",
+  "Ordem de desempate escolhida pela organização: {nome}.": "Tiebreak order chosen by the organizers: {nome}.",
+  "Ordem de desempate montada pela própria organização deste torneio.": "Tiebreak order set up by this tournament's organizers.",
+  "Modalidades de equipes têm critérios próprios do formato, que a organização não muda: vitórias de confronto → saldo de etapas → saldo de pontos → confronto direto.": "Team divisions use the team format's own criteria, which the organizers do not change: match wins → game differential → point differential → head-to-head.",
 };

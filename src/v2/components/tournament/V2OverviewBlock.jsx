@@ -48,7 +48,7 @@ import { rolarAte } from '@/v2/ui/rolarAte';
 import { V2Badge, V2Button, V2ErrorState, V2Surface } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
 import { isPaymentOpen, modalityBlockReason } from '@/modules/tournament/domain/registrationWindow';
-import { describeTiebreakOrder } from '@/core/domain/tiebreak';
+import { describeTiebreakOrder, tiebreakPresetOf } from '@/core/domain/tiebreak';
 import { isTeamModality, tournamentTiebreakSummary } from '@/modules/tournament/domain/tournamentTiebreak';
 import { BRACKET_FORMATS, normalizePhases } from '@/modules/tournament/domain/phases';
 import { textSummary } from '@/core/domain/richText';
@@ -79,6 +79,20 @@ function formatBRL(cents) {
  * era texto fixo (vitórias → saldo → pontos) e não batia com o que o
  * organizador configurava, nem com o confronto direto que a plataforma aplica.
  */
+/** Quem definiu a ordem e qual é — o texto muda com o que a organização escolheu. */
+function tiebreakOrigin(resumo, order) {
+  const pronta = tiebreakPresetOf(order);
+  if (resumo.source === 'default') {
+    return t('A organização não mudou a ordem de desempate, então vale a da plataforma: {nome}.', { nome: t(pronta?.label || 'Oficial (USA Pickleball)') });
+  }
+  return pronta
+    ? t('Ordem de desempate escolhida pela organização: {nome}.', { nome: t(pronta.label) })
+    : t('Ordem de desempate montada pela própria organização deste torneio.');
+}
+
+/** O confronto direto só é citado no rodapé quando está na ordem escolhida. */
+const temConfronto = (order) => (order || []).some((k) => String(k).startsWith('head_to_head'));
+
 function TiebreakCard({ tournament, modalities, modalitiesFailed }) {
   const resumo = tournamentTiebreakSummary(tournament, modalities);
   // Torneio antigo sem a ordem nas regras gerais: a ordem pode estar nas fases,
@@ -104,7 +118,8 @@ function TiebreakCard({ tournament, modalities, modalitiesFailed }) {
         </p>
       ) : resumo.uniform ? (
         <>
-          <p className="mt-3 text-sm leading-7 text-white/60 sm:text-base">
+          <p className="mt-3 text-sm font-semibold leading-7 text-white sm:text-base">{tiebreakOrigin(resumo, resumo.order)}</p>
+          <p className="mt-1 text-sm leading-7 text-white/60 sm:text-base">
             {t('A tabela de cada grupo ordena os inscritos por estes critérios, nesta ordem: o seguinte só conta quando o anterior empata, e quem continua empatado é comparado de novo, só entre si. A mesma ordem vale em todas as modalidades, em quem avança de fase e no pódio.')}
           </p>
           <ol className="mt-6 space-y-3">
@@ -126,6 +141,9 @@ function TiebreakCard({ tournament, modalities, modalitiesFailed }) {
                 <div className="font-display text-sm font-bold text-white">
                   {[...new Set(v.where.map((w) => w.modalityName || t('Modalidade')))].join(', ')}
                 </div>
+                {tiebreakPresetOf(v.order) && (
+                  <p className="mt-1 text-xs font-semibold text-white/70">{t(tiebreakPresetOf(v.order).label)}</p>
+                )}
                 <p className="mt-1 text-sm leading-6 text-white/60">
                   {describeTiebreakOrder(v.order).map((c) => c.label).join(' → ')}
                 </p>
@@ -135,11 +153,13 @@ function TiebreakCard({ tournament, modalities, modalitiesFailed }) {
         </>
       )}
       <p className="mt-4 text-xs leading-5 text-white/50">
-        {t('Nas chaves (mata-mata), passa quem vence o jogo. Critério que não se aplica, como o confronto direto entre quem não se enfrentou, é pulado.')}
+        {(resumo.uniform ? temConfronto(resumo.order) : resumo.variants.some((v) => temConfronto(v.order)))
+          ? t('Nas chaves (mata-mata), passa quem vence o jogo. Critério que não se aplica, como o confronto direto entre quem não se enfrentou, é pulado.')
+          : t('Nas chaves (mata-mata), passa quem vence o jogo.')}
       </p>
       {resumo.hasTeamModality && (
         <p className="mt-2 text-xs leading-5 text-white/50">
-          {t('Modalidades de equipes seguem os critérios do formato de equipes: vitórias de confronto → saldo de etapas → saldo de pontos → confronto direto.')}
+          {t('Modalidades de equipes têm critérios próprios do formato, que a organização não muda: vitórias de confronto → saldo de etapas → saldo de pontos → confronto direto.')}
         </p>
       )}
     </CriteriaCard>

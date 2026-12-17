@@ -89,6 +89,11 @@ export default function LeagueOverview({ league, divisions, entries, matches, on
             ? t('Dentro de cada quadra da sessão, a ordem segue os critérios abaixo. Vale para todas as divisões da liga.')
             : t('A mesma regra vale em todas as divisões da liga, e é a que a tabela usa.')}
         >
+          <p className="mt-3 text-sm font-semibold leading-7 text-white sm:text-base">
+            {Array.isArray(pts.tiebreak_order) && pts.tiebreak_order.length > 0
+              ? t('Ordem de desempate montada pela organização desta liga.')
+              : t('A organização não mudou a ordem de desempate, então vale a padrão da plataforma.')}
+          </p>
           <div className="mt-6 space-y-3">
             <RankingRule order={ruleOrder(0)} title={primeira.title} description={primeira.description} />
             {criterios.map((c, i) => (

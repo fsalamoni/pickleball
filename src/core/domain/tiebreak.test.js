@@ -351,3 +351,17 @@ describe('⭐ o MOTIVO de cada posição', () => {
     expect(explainTiebreaks(linhas, { primary: 'points' }).map((n) => n.key)).toEqual(['head_to_head', 'wins', 'tie']);
   });
 });
+
+describe('tiebreakPresetOf', () => {
+  it('reconhece a ordem oficial e as outras prontas', async () => {
+    const { tiebreakPresetOf, DEFAULT_TIEBREAK_ORDER, TIEBREAK_PRESETS } = await import('./tiebreak');
+    expect(tiebreakPresetOf(DEFAULT_TIEBREAK_ORDER)?.id).toBe('oficial');
+    TIEBREAK_PRESETS.forEach((p) => expect(tiebreakPresetOf(p.order)?.id).toBe(p.id));
+  });
+  it('ordem própria não vira ordem pronta; vazia é a oficial', async () => {
+    const { tiebreakPresetOf } = await import('./tiebreak');
+    expect(tiebreakPresetOf(['balance', 'wins'])).toBeNull();
+    expect(tiebreakPresetOf([])?.id).toBe('oficial');
+    expect(tiebreakPresetOf(undefined)?.id).toBe('oficial');
+  });
+});
