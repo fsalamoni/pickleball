@@ -1352,4 +1352,6 @@ export default {
   "Quem fornece (opcional)": "Supplied by (optional)",
   "Ninguém marcado": "No one selected",
   "Parceiro que não está na lista": "Partner not on the list",
+  "A sacola está desligada: as contas do torneio valem assim mesmo. Para cobrar dos atletas, use Configurar.": "The bag is off: the tournament's accounts still work. To charge the players, use Settings.",
+  "O financeiro está desligado para quem participa: as contas do evento valem assim mesmo. Para cobrar a participação, use Configurar.": "Finances are off for participants: the event's accounts still work. To charge for participation, use Settings.",
 };

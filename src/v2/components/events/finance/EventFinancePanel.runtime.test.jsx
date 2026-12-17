@@ -66,6 +66,25 @@ describe('EventFinancePanel · contas do evento', () => {
     expect(botao('Novo lançamento')).toBeTruthy();
   });
 
+  it('sem cobrança de quem participa, as contas seguem: abre nos lançamentos e não mostra o Caixa', async () => {
+    respostas.get = staff({ settings: { ...AJUSTES, enabled: false }, dues: [] });
+    await montar();
+    expect(container.textContent).toContain('O financeiro está desligado para quem participa');
+    expect(container.textContent).toContain('Aluguel da quadra');
+    expect(botao('Caixa')).toBeFalsy();
+    await clicar(botao('Configurar'));
+    expect(botao('Salvar financeiro')).toBeTruthy();
+    await clicar(botao('Prestação de contas'));
+    expect(botao('Salvar financeiro')).toBeFalsy();
+  });
+
+  it('sem cobrança e sem nenhum lançamento, abre na configuração', async () => {
+    respostas.get = staff({ settings: { ...AJUSTES, enabled: false }, dues: [], ledger: [] });
+    await montar();
+    expect(botao('Salvar financeiro')).toBeTruthy();
+    expect(botao('Lançamentos')).toBeTruthy();
+  });
+
   it('corrigir um lançamento: o formulário vem preenchido, pede o motivo e mostra o histórico (docs/59 §7.1)', async () => {
     const editado = { ...LEDGER[0], id: 'l2', planned: false, date: '2026-11-28', description: 'Bolas', edits: [{ at_ms: Date.UTC(2026, 10, 29, 15), by_name: 'Org', reason: 'valor da nota fiscal', changed: ['amount_cents'], before: { kind: 'expense', amount_cents: 12000 } }] };
     respostas.get = staff({ ledger: [...LEDGER, editado] });

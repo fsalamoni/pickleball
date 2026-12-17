@@ -7,7 +7,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { useEventFinance } from '@/modules/events/hooks/useEventFinance';
-import { duesIncomeItems } from '@/modules/events/domain/finance';
+import { duesIncomeItems, financeSubTab } from '@/modules/events/domain/finance';
 import { dateBR } from '@/modules/federations/domain/accounts';
 import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { useModalities } from '@/modules/tournament/hooks/useTournament';
@@ -32,7 +32,8 @@ const PERMS_DA_EQUIPE = ['finance'];
  */
 export default function EventFinancePanel({ alvo, title, party, self, view }) {
   const q = useEventFinance(alvo);
-  const [aba, setAba] = useState('caixa');
+  // Sem escolha da pessoa, a sub-aba sai do estado (`financeSubTab`).
+  const [aba, setAba] = useState(null);
   const { role = {}, settings = {}, my, summary, dues, treasurers, ledger, closing } = q.data || {};
   // No torneio, cada lançamento pode dizer de que modalidade é (docs/65 §5.4).
   const staff = Boolean(q.data?.role?.staff);
@@ -66,17 +67,21 @@ export default function EventFinancePanel({ alvo, title, party, self, view }) {
     );
   }
 
+  // As CONTAS (lançamentos e prestação) valem mesmo sem cobrar de quem participa:
+  // evento gratuito também tem patrocínio, despesas e parcelas de parceiros.
+  // Sem cobrança, só o Caixa (as participações) some.
   const abas = [
-    { value: 'caixa', label: t('Caixa') },
+    ...(!ligado && role.organizer ? [] : [{ value: 'caixa', label: t('Caixa') }]),
     { value: 'lancamentos', label: t('Lançamentos') },
     { value: 'contas', label: t('Prestação de contas') },
     ...(role.organizer ? [{ value: 'configurar', label: t('Configurar') }] : []),
   ];
-  const atual = !ligado && role.organizer ? 'configurar' : aba;
+  const atual = abas.some((x) => x.value === aba) ? aba : financeSubTab({ enabled: ligado, organizer: role.organizer, ledger });
   if (atual === 'lancamentos' || atual === 'contas') {
     return (
       <div className="space-y-4">
         <V2SubTabs tabs={abas} activeValue={atual} onSelect={(x) => setAba(x.value)} ariaLabel={t('Financeiro do evento')} />
+        {!ligado && role.organizer && <p className="text-sm text-gray-600">{torneio ? t('A sacola está desligada: as contas do torneio valem assim mesmo. Para cobrar dos atletas, use Configurar.') : t('O financeiro está desligado para quem participa: as contas do evento valem assim mesmo. Para cobrar a participação, use Configurar.')}</p>}
         {closing && <p className="text-sm text-gray-600">{t('As contas estão fechadas: nada muda até alguém da organização reabrir.')}</p>}
         {atual === 'lancamentos'
           ? <FedLedgerTab federation={entidade} perms={PERMS_DA_EQUIPE} items={automaticos} ledger={ledger || []} budgets={[]} reports={[]} hoje={dateBR(Date.now())} />
@@ -87,7 +92,7 @@ export default function EventFinancePanel({ alvo, title, party, self, view }) {
   return (
     <div className="space-y-4">
       {!ligado && role.organizer && <p className="text-sm text-gray-600">{torneio ? t('A sacola está desligada. Escolha como cobrar, configure o Pix ou o link e ligue quando quiser: os atletas só veem depois disso.') : t('O financeiro está desligado. Configure as categorias e o Pix e ligue quando quiser: quem participa só vê depois disso.')}</p>}
-      {ligado && <V2SubTabs tabs={abas} activeValue={atual} onSelect={(x) => setAba(x.value)} ariaLabel={t('Financeiro do evento')} />}
+      <V2SubTabs tabs={abas} activeValue={atual} onSelect={(x) => setAba(x.value)} ariaLabel={t('Financeiro do evento')} />
       {atual === 'configurar'
         ? <EventFinanceSettings alvo={alvo} settings={settings} treasurers={treasurers || []} />
         : (

@@ -52,7 +52,7 @@ const WIZARD_STEPS = [
 
 const MODOS = [
   { evento: false, title: tk('Torneio básico'), description: tk('Modalidades, inscrições, jogos e resultados. O de sempre.') },
-  { evento: true, title: tk('Com ferramentas de evento'), description: tk('O torneio dentro de um evento seu: página, convites, mural e financeiro do evento. Dá para ligar e desligar cada ferramenta depois.') },
+  { evento: true, title: tk('Com ferramentas de evento'), description: tk('O torneio gerido como um evento: painel, equipe e tarefas, financeiro e contas, patrocinadores e fornecedores, local e quadras, programação e convites. Cada ferramenta liga e desliga depois.') },
 ];
 
 export default function V2CreateTournament() {
@@ -226,18 +226,18 @@ export default function V2CreateTournament() {
             )}
             <V2SectionHeader eyebrow={t('Identidade')} title={t('Dados do evento')} titleClassName="text-xl" />
             <div data-dica="criar-torneio-nome">
-              <V2Field label={t('Nome do torneio')} required>
-                <V2Input value={form.name} onChange={(e) => set('name', e.target.value)} placeholder={t('Ex.: Open de Pickleball de Floripa')} />
+              <V2Field label={t('Nome do torneio')} htmlFor="torneio-nome" required>
+                <V2Input id="torneio-nome" value={form.name} onChange={(e) => set('name', e.target.value)} placeholder={t('Ex.: Open de Pickleball de Floripa')} />
               </V2Field>
             </div>
             <V2Field label={t('Descrição')} htmlFor="torneio-descricao" hint={t('Use a barra para títulos, negrito, listas e tabelas. Enter quebra a linha; uma linha em branco começa outro parágrafo.')}>
               <CompetitionTextField id="torneio-descricao" value={form.description} onChange={(v) => set('description', v)} placeholder={t('Apresentação do torneio e o que o atleta deve esperar.')} />
             </V2Field>
             <div className="grid gap-4 sm:grid-cols-[1fr,120px]">
-              <V2Field label={t('Cidade')}><V2Input value={form.city} onChange={(e) => set('city', e.target.value)} /></V2Field>
-              <V2Field label={t('UF')}><V2Input value={form.state} onChange={(e) => set('state', e.target.value)} maxLength={2} /></V2Field>
+              <V2Field label={t('Cidade')} htmlFor="torneio-cidade"><V2Input id="torneio-cidade" value={form.city} onChange={(e) => set('city', e.target.value)} /></V2Field>
+              <V2Field label={t('UF')} htmlFor="torneio-uf"><V2Input id="torneio-uf" value={form.state} onChange={(e) => set('state', e.target.value)} maxLength={2} /></V2Field>
             </div>
-            <V2Field label={t('Local (quadra/clube)')}><V2Input value={form.venue} onChange={(e) => set('venue', e.target.value)} /></V2Field>
+            <V2Field label={t('Local (quadra/clube)')} htmlFor="torneio-local"><V2Input id="torneio-local" value={form.venue} onChange={(e) => set('venue', e.target.value)} /></V2Field>
             <ArenaSelectField value={form.arena_id} onChange={(v) => set('arena_id', v)} />
             {fedId && (
               <Suspense fallback={null}>
@@ -280,8 +280,8 @@ export default function V2CreateTournament() {
             {showStep(2) && (<>
             <V2SectionHeader eyebrow={t('Calendário')} title={t('Janela do evento')} titleClassName="text-xl" />
             <div data-dica="criar-torneio-datas" className="grid gap-4 sm:grid-cols-2">
-              <V2Field label={t('Início')}><V2Input type="date" value={form.starts_at} onChange={(e) => set('starts_at', e.target.value)} /></V2Field>
-              <V2Field label={t('Fim')}><V2Input type="date" value={form.ends_at} onChange={(e) => set('ends_at', e.target.value)} /></V2Field>
+              <V2Field label={t('Início')} htmlFor="torneio-inicio"><V2Input id="torneio-inicio" type="date" value={form.starts_at} onChange={(e) => set('starts_at', e.target.value)} /></V2Field>
+              <V2Field label={t('Fim')} htmlFor="torneio-fim"><V2Input id="torneio-fim" type="date" value={form.ends_at} onChange={(e) => set('ends_at', e.target.value)} /></V2Field>
             </div>
             <V2SectionHeader eyebrow={t('Inscrições')} title={t('Quando abrem e encerram')} titleClassName="text-xl" />
             <RegistrationScheduleFields value={form.schedule} onChange={(v) => set('schedule', v)} />
