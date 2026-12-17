@@ -2763,4 +2763,5 @@ export default {
   "{n} pessoa disse que pagou: confira e confirme": "{n} persona dijo que pagó: revise y confirme",
   "{n} pagamentos com o prazo vencido": "{n} pagos con el plazo vencido",
   "{n} pagamento com o prazo vencido": "{n} pago con el plazo vencido",
+  "Acompanhe as modalidades, os jogos e o ranking do torneio.": "Siga las modalidades, los partidos y el ranking del torneo.",
 };

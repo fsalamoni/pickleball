@@ -2763,4 +2763,5 @@ export default {
   "{n} pessoa disse que pagou: confira e confirme": "{n} person said they paid: check and confirm",
   "{n} pagamentos com o prazo vencido": "{n} payments past the deadline",
   "{n} pagamento com o prazo vencido": "{n} payment past the deadline",
+  "Acompanhe as modalidades, os jogos e o ranking do torneio.": "Follow the tournament's divisions, matches and ranking.",
 };
