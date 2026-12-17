@@ -142,4 +142,27 @@ describe('parceiros do evento', () => {
     // Logo de fora da pasta de patrocínio é recusada.
     await expect(chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner: { name: 'Marca X', type: 'sponsor', logo_url: 'https://exemplo.com/a.png' } })).rejects.toThrow(/logo/);
   });
+
+  it('o relatório ao patrocinador: só contagens do evento, do torneio e da modalidade que ele apresenta', async () => {
+    const db = cenario();
+    const id = await evento(db);
+    const { tournament_id: tid } = await chamar(db, 'dono', { action: 'pe_tournament', id, create: true });
+    const docs = {
+      'tournament_modalities/m1': { tournament_id: tid, name: 'Mista 3.5' },
+      'tournament_modalities/m2': { tournament_id: tid, name: 'Masculina' },
+      'tournament_registrations/r1': { tournament_id: tid, modality_id: 'm1', status: 'confirmed', player_a_user_id: 'a', player_b_user_id: 'b' },
+      'tournament_registrations/r2': { tournament_id: tid, modality_id: 'm2', status: 'checked_in', player_a_user_id: 'a', player_b_user_id: 'c' },
+      'tournament_registrations/r3': { tournament_id: tid, modality_id: 'm2', status: 'cancelled', player_a_user_id: 'd' },
+      'tournament_matches/j1': { tournament_id: tid, modality_id: 'm1', status: 'finished' },
+      'tournament_matches/j2': { tournament_id: tid, modality_id: 'm2', status: 'scheduled' },
+      [`person_event_people/${id}_a`]: { event_id: id, user_id: 'a', status: 'going' },
+      [`person_event_people/${id}_x`]: { event_id: id, user_id: 'x', status: 'maybe' },
+    };
+    Object.entries(docs).forEach(([k, v]) => db.store.docs.set(k, v));
+    await chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner: { ...PATROCINIO, presents: 'modality', modality_id: 'm1' } });
+    const { partners } = await chamar(db, 'dono', { action: 'partners_list', kind: PE, id });
+    const r = await chamar(db, 'dono', { action: 'partner_report', kind: PE, id, partner_id: partners[0].id });
+    expect(r.numbers).toEqual({ going: 1, registrations: 2, athletes: 3, matches_played: 1, modalities: 2, modality: { name: 'Mista 3.5', registrations: 1, athletes: 2, matches_played: 1 } });
+    await expect(chamar(db, 'outro', { action: 'partner_report', kind: PE, id, partner_id: partners[0].id })).rejects.toThrow();
+  });
 });

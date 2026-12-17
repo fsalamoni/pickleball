@@ -67,6 +67,7 @@ describe('régua do financeiro', () => {
       { lines: [{ cat: 'joga', qty: 1 }], extras: [{ id: 'camisa', option: 'XG', qty: 1 }] },
     ];
     escolhas.forEach((e) => expect(S.normalizeSelection(cfg, e)).toEqual(C.normalizeSelection(cfg, e)));
+    escolhas.forEach((e) => expect(S.normalizeExtras(cfg, e.extras)).toEqual(C.normalizeExtras(cfg, e.extras)));
     const linhas = [{ cat: 'joga', qty: 2 }, { cat: 'crianca', qty: 1 }];
     [[], [{ cat: 'joga', uid: 'u1' }, { cat: 'joga', name: ' Leo  ', email: 'LEO@x.com', id: 'zz' }], [{ cat: 'joga', uid: 'u1' }, { cat: 'joga', uid: 'u1' }],
       [{ cat: 'crianca', name: 'A' }, { cat: 'crianca', name: 'B' }], [{ cat: 'nada', name: 'A' }], [{ cat: 'joga', name: '' }], [{ cat: 'joga', name: 'L', email: 'x@' }],

@@ -117,7 +117,30 @@ pagamento por inscrição de sempre; nada é apagado nem migrado.
 7. Ajuda (`torneio-sacola`, `torneio-financeiro`) e guia (`torneio-sacola`)
    levam `flags: ['tournament_bag']`.
 
-## 7. Fora do escopo
+## 7. Extras na sacola e resultado por modalidade (docs/65 §5.4)
+
+- **Extras** (camiseta, almoço, estacionamento…): a organização os cadastra
+  em Financeiro → Configurar → "Itens extras", com preço e opções (as mesmas
+  peças do evento; no torneio não há categorias de pessoa). O atleta escolhe
+  na PRÓPRIA sacola ("Escolher extras", `MyEventDue` com
+  `DueSelection onlyExtras`) e eles somam ao valor dele. O servidor
+  (`choose` → `chooseExtras` em `functions/eventFinance.js`) só aceita
+  extras — linhas vêm sempre das inscrições —, confere pela régua
+  `normalizeExtras` (cópia cliente×servidor com paridade) e exige a sacola
+  com ao menos uma inscrição. O pagamento cobre **primeiro as inscrições**
+  (`coveredRegs` ignora os extras) e a sacola refeita mantém os extras. A
+  contagem de cada extra para quem organiza é a do quadro do Caixa.
+- **Resultado por modalidade**: o lançamento das contas do torneio pode
+  levar a modalidade (`event_ledger.modality_id`, opcional, só no alvo
+  `tournament`, conferida no servidor como modalidade DESTE torneio, e
+  corrigível com motivo como os outros campos). O Painel do torneio mostra
+  "Por modalidade" no cartão Dinheiro (`modalityResults` em
+  `tournament/domain/painel.js`): previsto (inscrições + receitas da
+  modalidade), recebido (pela mesma conta que confirma as inscrições),
+  despesas (previstas incluídas) e o resultado previsto; as despesas sem
+  modalidade ficam numa linha à parte.
+
+## 8. Fora do escopo
 
 Ligas (não usam a sacola). Pix com baixa automática (a federação tem, docs/50
 §43; o torneio usa o "Já paguei" + confirmação). Lotes de preço por data (D5).

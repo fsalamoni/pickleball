@@ -105,7 +105,6 @@ function normalizeFinance(s = {}, opts = {}) {
  */
 function normalizeSelection(settings, sel = {}) {
   const cats = new Map((settings.categories || []).map((c) => [c.id, c]));
-  const exts = new Map((settings.extras || []).map((x) => [x.id, x]));
   const lines = new Map();
   for (const l of (Array.isArray(sel.lines) ? sel.lines : [])) {
     const c = cats.get(String((l && l.cat) || ''));
@@ -117,8 +116,19 @@ function normalizeSelection(settings, sel = {}) {
     lines.set(c.id, { cat: c.id, name: c.name, kind: c.kind, plays: c.plays, qty, price_cents: c.price_cents });
   }
   if (!lines.size) return { error: 'Escolha ao menos uma categoria.' };
+  const ex = normalizeExtras(settings, sel.extras);
+  return ex.error ? ex : { lines: [...lines.values()], extras: ex.extras };
+}
+
+/**
+ * Só os itens extras (com a opção e o preço DE AGORA) → `{ extras }` ou
+ * `{ error }`. No torneio (docs/64 §7) é tudo o que o atleta escolhe: as
+ * linhas saem das inscrições.
+ */
+function normalizeExtras(settings, list) {
+  const exts = new Map((settings.extras || []).map((x) => [x.id, x]));
   const extras = new Map();
-  for (const e of (Array.isArray(sel.extras) ? sel.extras : [])) {
+  for (const e of (Array.isArray(list) ? list : [])) {
     const x = exts.get(String((e && e.id) || ''));
     const q = inteiro(e && e.qty);
     if (!x) return { error: 'Item extra inexistente.' };
@@ -129,7 +139,7 @@ function normalizeSelection(settings, sel = {}) {
     const atual = extras.get(k);
     extras.set(k, { id: x.id, name: x.name, option, qty: Math.min(QTY_MAX, (atual ? atual.qty : 0) + q), price_cents: x.price_cents });
   }
-  return { lines: [...lines.values()], extras: [...extras.values()] };
+  return { extras: [...extras.values()] };
 }
 
 /**
@@ -360,6 +370,6 @@ function normalizeClosing(input = {}, summary = {}) {
 module.exports = {
   CATEGORIES_MAX, EXTRAS_MAX, OPTIONS_MAX, TREASURERS_MAX, QTY_MAX, PRICE_MAX_CENTS,
   CATEGORY_KINDS, PAY_METHODS, TRANSPARENCY, DUE_STATUS, STATUS_ORDER, CLOSE_DESTINATIONS, SPLIT_WEIGHT_MAX, CLOSE_NOTE_MAX, PAY_LINK_MAX,
-  normalizeFinance, normalizeSelection, normalizePeople, coveredUids, dueAmount, paidCents, dueStatus, dueBalance, dueCredit, dueOverdue, financeSummary, sortDues,
+  normalizeFinance, normalizeSelection, normalizeExtras, normalizePeople, coveredUids, dueAmount, paidCents, dueStatus, dueBalance, dueCredit, dueOverdue, financeSummary, sortDues,
   ledgerTotals, accountsSummary, normalizeWeights, splitBase, splitShares, normalizeClosing,
 };

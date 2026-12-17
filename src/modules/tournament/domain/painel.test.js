@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { tournamentTimeline, tournamentDay, tournamentMoney, tournamentNeeds } from './painel.js';
+import { tournamentTimeline, tournamentDay, tournamentMoney, tournamentNeeds, modalityResults } from './painel.js';
 import { computeTournamentOps } from './ops.js';
 
 const H = 3600000;
@@ -83,5 +83,33 @@ describe('precisa de você', () => {
 
   it('fonte que não chegou não vira item', () => {
     expect(tournamentNeeds({ tournament: { status: 'published' } })).toEqual([]);
+  });
+});
+
+describe('resultado por modalidade', () => {
+  it('inscrições pela sacola, o que entrou pela mesma conta que confirma, despesas da modalidade e as do torneio todo', () => {
+    const linha = (cat, modality_id, price_cents) => ({ cat, modality_id, qty: 1, price_cents });
+    const finance = {
+      dues: [
+        { lines: [linha('r1', 'm1', 10000), linha('r2', 'm2', 7500)], paid_cents: 10000 },
+        { lines: [linha('r3', 'm1', 10000)], paid_cents: 0, waived: true },
+        { lines: [linha('r4', 'm1', 10000)], paid_cents: 10000, cancelled: true },
+        { lines: [{ ...linha('r5', 'm2', 5000), outside: true }], paid_cents: 0 },
+      ],
+      ledger: [
+        { kind: 'expense', amount_cents: 3000, modality_id: 'm1', status: 'posted' },
+        { kind: 'expense', amount_cents: 2000, modality_id: 'm1', status: 'posted', planned: true },
+        { kind: 'expense', amount_cents: 9999, modality_id: 'm1', status: 'void' },
+        { kind: 'income', amount_cents: 1500, modality_id: 'm2', status: 'posted' },
+        { kind: 'expense', amount_cents: 4000, status: 'posted' },
+      ],
+    };
+    const r = modalityResults(finance, [{ id: 'm1', name: 'Mista' }, { id: 'm2', name: 'Dupla' }, { id: 'm3', name: 'Vazia' }]);
+    expect(r.unassigned).toBe(4000);
+    expect(r.rows).toEqual([
+      { id: 'm1', name: 'Mista', expected: 10000, received: 10000, income: 0, expense: 5000, result: 5000 },
+      { id: 'm2', name: 'Dupla', expected: 7500, received: 0, income: 1500, expense: 0, result: 9000 },
+    ]);
+    expect(modalityResults(null, [])).toBeNull();
   });
 });

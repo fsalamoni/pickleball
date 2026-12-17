@@ -288,7 +288,7 @@ async function get(ctx, actor, data, { alvo, cfg, staff }) {
 function lancamentoParaTela(e) {
   return {
     id: e.id, kind: e.kind, category: e.category, date: e.date, amount_cents: e.amount_cents, description: e.description || '',
-    counterparty: e.counterparty || '', status: e.status, void_reason: e.void_reason || '', planned: e.planned === true,
+    counterparty: e.counterparty || '', modality_id: e.modality_id || '', status: e.status, void_reason: e.void_reason || '', planned: e.planned === true,
     planned_amount_cents: e.planned_amount_cents || null, settled_ms: e.settled_ms || null,
     document: e.document ? { name: e.document.name } : null, created_by_name: e.created_by_name || '', created_at_ms: e.created_at_ms || 0,
     // As correções (docs/59 §7.1), da mais antiga à mais nova: o que era antes, quem mudou e por quê.
@@ -344,9 +344,31 @@ async function save(ctx, actor, data, { alvo, cfg }) {
   return { ok: true, settings: { ...r.settings, ...(torneio ? { pricing } : {}) } };
 }
 
+/**
+ * No torneio (docs/64 §7) o atleta escolhe só os EXTRAS da própria sacola
+ * (camiseta, almoço, estacionamento…): as linhas saem das inscrições, e o
+ * pagamento cobre primeiro as inscrições (`coveredRegs` não conta extra).
+ */
+async function chooseExtras(ctx, actor, data, { alvo, cfg }) {
+  if (Array.isArray(data.lines) && data.lines.length) falha('failed-precondition', 'No torneio, a sacola sai das suas inscrições.');
+  if (!cfg.enabled) falha('failed-precondition', 'Este torneio não usa a sacola.');
+  exigeAberto(cfg);
+  if (!(cfg.extras || []).length) falha('failed-precondition', 'Este torneio não tem itens extras.');
+  const sel = P.normalizeExtras(cfg, data.extras);
+  if (sel.error) falha('invalid-argument', sel.error);
+  const ref = ctx.db.collection(DUES).doc(dueId(alvo, actor.uid));
+  const s = await ref.get();
+  const atual = s.exists ? s.data() : null;
+  if (!valeAinda(atual)) falha('failed-precondition', 'Inscreva-se numa modalidade antes de escolher os extras.');
+  if (atual.waived) falha('failed-precondition', 'A organização dispensou esta sacola. Fale com quem organiza.');
+  const d = comDerivados({ ...atual, extras: sel.extras, updated_ms: ctx.now });
+  await ref.set(d);
+  return { ok: true, due: paraTela({ id: ref.id, ...d }, cfg, ctx.now) };
+}
+
 /** Quem participa escolhe a PRÓPRIA participação (categorias e extras). */
 async function choose(ctx, actor, data, { alvo, cfg }) {
-  if (alvo.kind === 'tournament') falha('failed-precondition', 'No torneio, a sacola sai das suas inscrições.');
+  if (alvo.kind === 'tournament') return chooseExtras(ctx, actor, data, { alvo, cfg });
   if (!cfg.enabled) falha('failed-precondition', 'Este evento não usa o financeiro.');
   exigeAberto(cfg);
   if (!alvo.participates) falha('permission-denied', 'Só quem participa do evento escolhe a participação.');
@@ -673,11 +695,25 @@ async function lerLancamento(ctx, alvo, id) {
   return { ref, e: { id: s.id, ...s.data() } };
 }
 
+/**
+ * A MODALIDADE do lançamento (docs/65 §5.4), só nas contas do torneio: a
+ * despesa (ou receita) daquela modalidade, para o "Resultado por modalidade"
+ * do Painel. Opcional; tem de ser uma modalidade DESTE torneio.
+ */
+async function modalidadeDoLancamento(ctx, alvo, valor) {
+  const id = texto(valor, 60);
+  if (alvo.kind !== 'tournament' || !id) return '';
+  const m = await ctx.db.collection('tournament_modalities').doc(id).get();
+  if (!m.exists || String((m.data() || {}).tournament_id) !== String(alvo.id)) falha('invalid-argument', 'Essa modalidade não é deste torneio.');
+  return id;
+}
+
 async function entryAdd(ctx, actor, data, { alvo, cfg, staff }) {
   exigeStaff(staff);
   exigeAberto(cfg);
   const entrada = data.entry || {};
   const planned = entrada.planned === true;
+  const modalityId = await modalidadeDoLancamento(ctx, alvo, entrada.modality_id);
   // Previsto pode ter data futura (o dia em que vai pagar); realizado não.
   const r = A.validateEntry(entrada, { hoje: planned ? null : A.dateBR(ctx.now), scope: 'event' });
   if (!r.ok) falha('invalid-argument', Object.values(r.errors)[0]);
@@ -687,7 +723,7 @@ async function entryAdd(ctx, actor, data, { alvo, cfg, staff }) {
   const document = v.document ? await ac.oficializar(ctx, v.document, `evento-contas-oficial/${alvo.key}/${ref.id}.${extensao(v.document.content_type)}`, false) : null;
   const batch = ctx.db.batch();
   batch.set(ref, {
-    target_key: alvo.key, target_kind: alvo.kind, target_id: alvo.id, ...v, document, planned, status: 'posted',
+    target_key: alvo.key, target_kind: alvo.kind, target_id: alvo.id, ...v, ...(modalityId ? { modality_id: modalityId } : {}), document, planned, status: 'posted',
     created_by: actor.uid, created_by_name: await nomeDe(ctx, actor.uid), created_at_ms: ctx.now,
   });
   auditoria(ctx, batch, actor, 'event_ledger_add', { target: alvo.key, entry_id: ref.id, kind: v.kind, category: v.category, amount_cents: v.amount_cents, planned });
@@ -731,8 +767,11 @@ async function entryEdit(ctx, actor, data, { alvo, cfg, staff }) {
   const r = A.validateEntry({ ...entrada, document: manter ? null : entrada.document }, { hoje: e.planned ? null : A.dateBR(ctx.now), scope: 'event' });
   if (!r.ok) falha('invalid-argument', Object.values(r.errors)[0]);
   const v = r.value;
-  const antes = Object.fromEntries(CAMPOS_DO_LANCAMENTO.map((k) => [k, e[k] == null ? '' : e[k]]));
-  const changed = CAMPOS_DO_LANCAMENTO.filter((k) => v[k] !== antes[k]);
+  // No torneio, a modalidade também se corrige (e entra no histórico).
+  const campos = alvo.kind === 'tournament' ? [...CAMPOS_DO_LANCAMENTO, 'modality_id'] : CAMPOS_DO_LANCAMENTO;
+  if (alvo.kind === 'tournament') v.modality_id = await modalidadeDoLancamento(ctx, alvo, entrada.modality_id);
+  const antes = Object.fromEntries(campos.map((k) => [k, e[k] == null ? '' : e[k]]));
+  const changed = campos.filter((k) => v[k] !== antes[k]);
   let document = e.document || null;
   if (!manter && (v.document || e.document)) {
     if (v.document) {
@@ -748,7 +787,7 @@ async function entryEdit(ctx, actor, data, { alvo, cfg, staff }) {
   const so = (obj) => Object.fromEntries(changed.filter((k) => k !== 'document').map((k) => [k, obj[k]]));
   const batch = ctx.db.batch();
   batch.update(ref, {
-    ...Object.fromEntries(CAMPOS_DO_LANCAMENTO.map((k) => [k, v[k]])), document,
+    ...Object.fromEntries(campos.map((k) => [k, v[k]])), document,
     edits: [...(Array.isArray(e.edits) ? e.edits : []), versao].slice(-EDITS_MAX),
     edited_ms: ctx.now, edited_by: actor.uid, edited_by_name: nome,
     // Para a exclusão de conta achar quem corrigiu (o histórico é um vetor de objetos).

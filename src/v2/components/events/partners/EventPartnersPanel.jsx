@@ -6,17 +6,18 @@
  */
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Handshake, Pencil, Plus } from 'lucide-react';
+import { FileText, Handshake, Pencil, Plus } from 'lucide-react';
 import { fmtData, t } from '@/core/i18n';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useEventPartners, useEventPartnersAction } from '@/modules/events/hooks/useEventPartners';
 import { useEventTeam } from '@/modules/events/hooks/useEventTeam';
 import {
-  PARTNER_MONEY_LABELS, PARTNER_STATUS, PARTNER_STATUS_LABELS, PARTNER_TYPES, PARTNER_TYPE_LABELS, partnerState,
+  PARTNER_MONEY_LABELS, PARTNER_PUBLIC_TYPES, PARTNER_STATUS, PARTNER_STATUS_LABELS, PARTNER_TYPES, PARTNER_TYPE_LABELS, partnerState,
 } from '@/modules/events/domain/partners';
 import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { V2Badge, V2Button, V2ErrorState, V2Select, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
 import PartnerDialog from './PartnerDialog';
+import SponsorReportDialog from './SponsorReportDialog';
 
 const erro = (e) => toast.error(e?.message || t('Não foi possível concluir. Tente de novo.'));
 const hojeISO = () => {
@@ -26,7 +27,7 @@ const hojeISO = () => {
 const dia = (iso) => fmtData(`${iso}T12:00:00`, { day: '2-digit', month: '2-digit', year: 'numeric' });
 const TOM = { talking: 'neutral', proposal: 'blue', closed: 'green', delivered: 'green', finished: 'neutral', declined: 'red' };
 
-export default function EventPartnersPanel({ alvo, financeOn = false, onGo }) {
+export default function EventPartnersPanel({ alvo, title = '', financeOn = false, onGo }) {
   const { user } = useAuth();
   const q = useEventPartners(alvo);
   const acao = useEventPartnersAction(alvo);
@@ -34,6 +35,7 @@ export default function EventPartnersPanel({ alvo, financeOn = false, onGo }) {
   const equipe = useEventTeam(alvo);
   const [filtro, setFiltro] = useState({ type: '', status: '' });
   const [aberto, setAberto] = useState(null); // null | 'novo' | parceiro
+  const [relatorio, setRelatorio] = useState(null);
   const hoje = hojeISO();
 
   const responsaveis = useMemo(() => {
@@ -175,6 +177,11 @@ export default function EventPartnersPanel({ alvo, financeOn = false, onGo }) {
                     </fieldset>
                   )}
                   {p.notes && <p className="whitespace-pre-line text-xs text-gray-500">{p.notes}</p>}
+                  {PARTNER_PUBLIC_TYPES.includes(p.type) && p.status !== 'declined' && (
+                    <V2Button type="button" size="sm" variant="secondary" onClick={() => setRelatorio(p)}>
+                      <FileText className="h-4 w-4" aria-hidden="true" /> {t('Relatório ao patrocinador')}
+                    </V2Button>
+                  )}
                 </V2Surface>
               </li>
             );
@@ -192,6 +199,7 @@ export default function EventPartnersPanel({ alvo, financeOn = false, onGo }) {
           onClose={() => setAberto(null)}
         />
       )}
+      {relatorio && <SponsorReportDialog alvo={alvo} partner={relatorio} title={title} hoje={hoje} onClose={() => setRelatorio(null)} />}
     </div>
   );
 }

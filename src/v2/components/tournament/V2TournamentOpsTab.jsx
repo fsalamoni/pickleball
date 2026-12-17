@@ -12,7 +12,7 @@ import {
 } from '@/modules/tournament/hooks/useTournament';
 import { useEventFinance } from '@/modules/events/hooks/useEventFinance';
 import { computeTournamentOps } from '@/modules/tournament/domain/ops';
-import { tournamentTimeline, tournamentDay, tournamentMoney, tournamentNeeds } from '@/modules/tournament/domain/painel';
+import { tournamentTimeline, tournamentDay, tournamentMoney, tournamentNeeds, modalityResults } from '@/modules/tournament/domain/painel';
 import { planMinimum } from '@/modules/tournament/domain/modalityMinimum';
 import { useRelogio } from '@/core/lib/useRelogio';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
@@ -95,6 +95,44 @@ function Timeline({ timeline }) {
  * `onNavigate(secao)` troca a aba da gestão; `embedded` = torneio de um
  * evento de clube (o dinheiro e as páginas são as do evento).
  */
+/**
+ * Resultado por modalidade (docs/65 §5.4): inscrições, o que entrou, despesas
+ * lançadas com a modalidade e o resultado previsto. As despesas sem modalidade
+ * ficam numa linha à parte (são do torneio todo).
+ */
+function ModalityResults({ res }) {
+  return (
+    <div className="mt-4 overflow-x-auto">
+      <table className="w-full text-sm">
+        <caption className="pb-2 text-left font-semibold text-ink">{t('Por modalidade')}</caption>
+        <thead><tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wider text-gray-500">
+          <th scope="col" className="py-2 pr-3 font-bold">{t('Modalidade')}</th>
+          <th scope="col" className="py-2 pr-3 text-right font-bold">{t('Previsto')}</th>
+          <th scope="col" className="py-2 pr-3 text-right font-bold">{t('Recebido')}</th>
+          <th scope="col" className="py-2 pr-3 text-right font-bold">{t('Despesas')}</th>
+          <th scope="col" className="py-2 text-right font-bold">{t('Resultado previsto')}</th>
+        </tr></thead>
+        <tbody>
+          {res.rows.map((r) => (
+            <tr key={r.id} className="border-b border-gray-50">
+              <th scope="row" className="py-2 pr-3 text-left font-medium text-ink">{r.name || t('Modalidade removida')}</th>
+              <td className="py-2 pr-3 text-right">{reais(r.expected + r.income)}</td>
+              <td className="py-2 pr-3 text-right">{reais(r.received)}</td>
+              <td className="py-2 pr-3 text-right">{reais(r.expense)}</td>
+              <td className={`py-2 text-right font-semibold ${r.result < 0 ? 'text-red-700' : 'text-ink'}`}>{reais(r.result)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-xs text-gray-500">
+        {res.unassigned > 0
+          ? t('Despesas do torneio todo, sem modalidade: {valor}.', { valor: reais(res.unassigned) })
+          : t('Para ver o custo de cada modalidade, escolha a modalidade ao lançar a despesa.')}
+      </p>
+    </div>
+  );
+}
+
 const MinimumBoard = lazy(() => import('./formatPatterns/MinimumBoard'));
 
 export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = false }) {
@@ -116,6 +154,7 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
   const timeline = tournamentTimeline(tournament, { matches, now: agora });
   const day = jogQ.isSuccess ? tournamentDay(matches, { now: agora }) : null;
   const money = bagOn && finQ.isSuccess ? tournamentMoney(finQ.data) : null;
+  const porModalidade = money?.enabled && modQ.isSuccess ? modalityResults(finQ.data, modalities) : null;
   // Os alertas do resumo só valem com as três leituras em mãos: com uma
   // falhando, "nada pendente" seria um palpite.
   const leituras = [modQ, regQ, jogQ, ...(bagOn ? [finQ] : [])];
@@ -252,6 +291,7 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
                   {t('Faltam cerca de {n} inscrição(ões) no valor médio para cobrir as despesas.', { n: money.missingToCover })}
                 </p>
               )}
+              {porModalidade?.rows.length > 0 && <ModalityResults res={porModalidade} />}
             </>
           )}
         </V2Surface>

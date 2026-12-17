@@ -189,7 +189,8 @@ describe('sacola no servidor', () => {
     expect(g.settings.pix_key).toBe('org@pix.com');
     expect(g.settings.pricing.tiers).toEqual(TABELA);
     expect(g.dues).toBeUndefined();
-    await expect(chamar(db, { uid: 'ana' }, { action: 'choose', lines: [] })).rejects.toThrow(/sacola/);
+    await expect(chamar(db, { uid: 'ana' }, { action: 'choose', lines: [{ cat: 'r1', qty: 1 }] })).rejects.toThrow(/sacola/);
+    await expect(chamar(db, { uid: 'ana' }, { action: 'choose', extras: [] })).rejects.toThrow(/itens extras/);
     await expect(chamar(db, ORG, { action: 'cancel', dueId: 'tournament_t1__ana', reason: 'teste' })).rejects.toThrow(/Inscrições/);
   });
 
@@ -198,6 +199,39 @@ describe('sacola no servidor', () => {
     await expect(chamar(db, ORG, { action: 'get' })).rejects.toThrow(/não está disponível/);
     expect(await T.onRegistrationWritten(ctx(db), null, reg(db, 'r1'), 'r1')).toBeNull();
     expect(due(db, 'ana')).toBeUndefined();
+  });
+
+  it('os extras do torneio: o atleta escolhe na própria sacola, eles somam ao valor e o pagamento cobre primeiro as inscrições', async () => {
+    const db = cenario({ ...inscricao('r1', 'm1', 'ana') });
+    await sync(db);
+    await chamar(db, ORG, { action: 'save', settings: { enabled: true, pricing: { mode: 'count', tiers: TABELA }, extras: [{ id: 'camisa', name: 'Camiseta', price_cents: 6000, options: ['P', 'M'] }] } });
+    await expect(chamar(db, { uid: 'bia' }, { action: 'choose', extras: [{ id: 'camisa', option: 'M', qty: 1 }] })).rejects.toThrow(/Inscreva-se/);
+    await expect(chamar(db, { uid: 'ana' }, { action: 'choose', extras: [{ id: 'camisa', option: 'XG', qty: 1 }] })).rejects.toThrow(/Opção/);
+    const r = await chamar(db, { uid: 'ana' }, { action: 'choose', extras: [{ id: 'camisa', option: 'M', qty: 2 }] });
+    expect(r.due.amount_cents).toBe(22000);
+    expect(due(db, 'ana').lines.map((l) => l.cat)).toEqual(['r1']);
+    await chamar(db, ORG, { action: 'pay', dueId: 'tournament_t1__ana', amount_cents: 10000, method: 'pix' });
+    expect(reg(db, 'r1').status).toBe('confirmed');
+    expect(due(db, 'ana').status).toBe('partial');
+    // A sacola refeita (outra inscrição) mantém os extras escolhidos.
+    await sync(db);
+    expect(due(db, 'ana').extras).toEqual([{ id: 'camisa', name: 'Camiseta', option: 'M', qty: 2, price_cents: 6000 }]);
+  });
+
+  it('o lançamento do torneio pode levar a modalidade (só uma deste torneio) e ela se corrige com motivo', async () => {
+    const db = cenario({ 'tournament_modalities/fora': { tournament_id: 't2', name: 'Outra' } });
+    const lancar = (modality_id) => chamar(db, ORG, { action: 'entry_add', entry: { kind: 'expense', category: 'court', date: '2026-12-10', amount_cents: 5000, description: 'Bolas da Mista', modality_id } });
+    await expect(lancar('fora')).rejects.toThrow(/não é deste torneio/);
+    await expect(lancar('nada')).rejects.toThrow(/não é deste torneio/);
+    const { entryId } = await lancar('m1');
+    expect(db.store.docs.get(`event_ledger/${entryId}`).modality_id).toBe('m1');
+    const g = await chamar(db, ORG, { action: 'get' });
+    expect(g.ledger.find((x) => x.id === entryId).modality_id).toBe('m1');
+    await chamar(db, ORG, { action: 'entry_edit', entryId, entry: { kind: 'expense', category: 'court', date: '2026-12-10', amount_cents: 5000, description: 'Bolas da Mista', modality_id: 'm2' }, reason: 'era da outra categoria' });
+    const e = db.store.docs.get(`event_ledger/${entryId}`);
+    expect(e.modality_id).toBe('m2');
+    expect(e.edits[0].changed).toEqual(['modality_id']);
+    expect(e.edits[0].before.modality_id).toBe('m1');
   });
 
   it('o gatilho ignora o que não muda a sacola (check-in, nível)', async () => {

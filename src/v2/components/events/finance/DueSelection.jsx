@@ -42,13 +42,15 @@ export function selectionTotal(settings, state, adjustCents = 0) {
   });
 }
 
-export default function DueSelection({ settings, value, onChange, idPrefix = 'fin' }) {
+/** `onlyExtras`: no torneio (docs/64 §7) as linhas saem das inscrições; só os extras se escolhem. */
+export default function DueSelection({ settings, value, onChange, idPrefix = 'fin', onlyExtras = false }) {
   const setLine = (cat, q) => onChange({ ...value, lines: { ...value.lines, [cat]: q } });
   const setExtra = (k, q) => onChange({ ...value, extras: { ...value.extras, [k]: q } });
   const num = (e) => Math.max(0, Math.min(QTY_MAX, Math.trunc(Number(e?.target ? e.target.value : e) || 0)));
 
   return (
     <div className="space-y-4">
+      {!onlyExtras && (
       <fieldset className="space-y-2">
         <legend className="text-sm font-bold text-ink">{t('Quem vai')}</legend>
         {(settings.categories || []).map((c) => (
@@ -63,6 +65,7 @@ export default function DueSelection({ settings, value, onChange, idPrefix = 'fi
           </div>
         ))}
       </fieldset>
+      )}
       {(settings.extras || []).length > 0 && (
         <fieldset className="space-y-2">
           <legend className="text-sm font-bold text-ink">{t('Itens extras')}</legend>

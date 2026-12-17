@@ -203,6 +203,40 @@ async function syncSponsors(ctx, alvo, opts = {}) {
   return sponsors;
 }
 
+/**
+ * O RELATÓRIO AO PATROCINADOR (docs/65 §5.4): os números do evento que a
+ * marca acompanhou — quem confirmou presença, inscrições e atletas do
+ * torneio, jogos disputados e, se ela apresenta uma modalidade, os dessa
+ * modalidade. Só contagens: nenhum nome nem contato sai daqui. Calculado na
+ * hora em que quem organiza pede (nada gravado).
+ */
+async function report(ctx, actor, data) {
+  const { alvo } = await acesso(ctx, actor, data);
+  const { p } = await umParceiro(ctx, alvo, data);
+  const col = alvo.kind === 'person_event' ? 'person_event_people' : 'event_invites';
+  const pessoas = await ctx.db.collection(col).where('event_id', '==', alvo.id).get();
+  const numbers = { going: pessoas.docs.filter((d) => d.data().status === 'going').length };
+  const tid = await torneioId(ctx, alvo);
+  if (tid) {
+    const [regs, jogos, mods] = await Promise.all(['tournament_registrations', 'tournament_matches', 'tournament_modalities']
+      .map((c) => ctx.db.collection(c).where('tournament_id', '==', String(tid)).get()));
+    // Inscrição que joga: confirmada ou com check-in (a mesma régua de `isActiveRegistration`).
+    const ativa = (r) => ['confirmed', 'checked_in'].includes(r.status);
+    const contar = (filtro = () => true) => {
+      const rs = regs.docs.map((d) => d.data()).filter((r) => ativa(r) && filtro(r));
+      const atletas = new Set(rs.flatMap((r) => [r.player_a_user_id, r.player_b_user_id].filter(Boolean)));
+      const ids = new Set(rs.map((r) => r.modality_id));
+      return { registrations: rs.length, athletes: atletas.size, matches_played: jogos.docs.map((d) => d.data()).filter((m) => m.status === 'finished' && filtro(m) && ids.has(m.modality_id)).length };
+    };
+    Object.assign(numbers, contar(), { modalities: mods.size });
+    if (p.presents === 'modality' && p.modality_id) {
+      const mod = mods.docs.find((d) => d.id === p.modality_id);
+      numbers.modality = { name: mod ? String(mod.data().name || '') : '', ...contar((x) => x.modality_id === p.modality_id) };
+    }
+  }
+  return { ok: true, numbers };
+}
+
 /** O evento foi apagado: os parceiros dele vão junto. */
 async function cleanupPartners(ctx, key) {
   const docs = await parceirosDo(ctx, key);
@@ -225,6 +259,7 @@ const ACOES = {
   partner_delete: remove,
   partner_pay: pay,
   partner_counterpart: counterpart,
+  partner_report: report,
 };
 
 module.exports = { ACOES, entradasDasContas, cleanupPartners, patchPartner, syncSponsors, COL };

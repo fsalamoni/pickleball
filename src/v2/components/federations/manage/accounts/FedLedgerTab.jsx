@@ -30,7 +30,10 @@ import { reais } from '../../accounts/accountsUi';
 import FedBankImport from './FedBankImport';
 import { AccountFileInput, ReasonField, YearSelect, accountYears, baixarArquivoDoServidor, motivoOk } from './accountsForms';
 
-const VAZIO = { kind: ENTRY_KIND.EXPENSE, category: '', date: '', amount: '', description: '', counterparty: '', document: null };
+const VAZIO = { kind: ENTRY_KIND.EXPENSE, category: '', date: '', amount: '', description: '', counterparty: '', modality_id: '', document: null };
+
+/** As contas do TORNEIO separam por modalidade (docs/65 §5.4): o nome dela, quando o lançamento leva uma. */
+const modalidadeDe = (entity, id) => (id ? ((entity?.modalities || []).find((m) => m.id === id)?.name || t('Modalidade removida')) : '');
 
 const emReais = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
 
@@ -44,14 +47,14 @@ function EntryForm({ federation, hoje, onFechar, entry }) {
   const scope = evento ? 'event' : undefined;
   const editando = Boolean(entry);
   const [f, setF] = useState(() => (editando
-    ? { kind: entry.kind, category: entry.category, date: entry.date, amount: emReais(entry.amount_cents), description: entry.description, counterparty: entry.counterparty || '', document: null, planned: entry.planned === true }
+    ? { kind: entry.kind, category: entry.category, date: entry.date, amount: emReais(entry.amount_cents), description: entry.description, counterparty: entry.counterparty || '', modality_id: entry.modality_id || '', document: null, planned: entry.planned === true }
     : { ...VAZIO, date: hoje, planned: false }));
   const [manterAnexo, setManterAnexo] = useState(Boolean(entry?.document));
   const [motivo, setMotivo] = useState('');
   const [erros, setErros] = useState({});
   const alterado = editando
     ? Boolean(motivo || f.document || !manterAnexo !== !entry.document || f.kind !== entry.kind || f.category !== entry.category || f.date !== entry.date
-      || parseBrlCents(f.amount) !== entry.amount_cents || f.description !== entry.description || f.counterparty !== (entry.counterparty || ''))
+      || parseBrlCents(f.amount) !== entry.amount_cents || f.description !== entry.description || f.counterparty !== (entry.counterparty || '') || f.modality_id !== (entry.modality_id || ''))
     : Boolean(f.amount || f.description || f.counterparty || f.document || f.category);
   useAvisoNaoSalvo(alterado);
   const set = (patch) => { setF((x) => ({ ...x, ...patch })); setErros({}); };
@@ -64,7 +67,8 @@ function EntryForm({ federation, hoje, onFechar, entry }) {
     const r = validateEntryInput(dados, { hoje: f.planned ? null : hoje, scope });
     if (!r.ok) { setErros(r.errors); return; }
     if (editando && !motivoOk(motivo)) { setErros({ reason: t('Diga o motivo da correção (mínimo {n} caracteres).', { n: ACCOUNT_REASON_MIN }) }); return; }
-    const valor = evento && !editando ? { ...r.value, planned: f.planned } : r.value;
+    const comModalidade = federation.modalities ? { ...r.value, modality_id: f.modality_id } : r.value;
+    const valor = evento && !editando ? { ...comModalidade, planned: f.planned } : comModalidade;
     const sucesso = editando ? t('Lançamento corrigido.') : f.planned ? t('Previsão registrada.') : t('Lançamento registrado.');
     m.mutate(valor, { onSuccess: () => { toast.success(sucesso); onFechar(true); }, onError: (er) => toast.error(er.message) });
   };
@@ -94,6 +98,14 @@ function EntryForm({ federation, hoje, onFechar, entry }) {
         <V2Field label={t('Valor (R$)')} htmlFor="lc-valor" error={erros.amount_cents} required><V2Input id="lc-valor" inputMode="decimal" placeholder="0,00" value={f.amount} onChange={(e) => set({ amount: e.target.value })} /></V2Field>
         <V2Field label={t('Descrição')} htmlFor="lc-desc" error={erros.description} required className="sm:col-span-2"><V2Input id="lc-desc" maxLength={300} value={f.description} onChange={(e) => set({ description: e.target.value })} /></V2Field>
         <V2Field label={t('Quem pagou ou recebeu (opcional)')} htmlFor="lc-contra" className="sm:col-span-2"><V2Input id="lc-contra" maxLength={120} value={f.counterparty} onChange={(e) => set({ counterparty: e.target.value })} /></V2Field>
+        {federation.modalities?.length > 0 && (
+          <V2Field label={t('Modalidade (opcional)')} htmlFor="lc-mod" hint={t('Para ver o resultado de cada modalidade no Painel: inscrições menos o que ela custou.')} className="sm:col-span-2">
+            <V2Select id="lc-mod" value={f.modality_id} onChange={(e) => set({ modality_id: e.target.value })}>
+              <option value="">{t('O torneio todo')}</option>
+              {federation.modalities.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </V2Select>
+          </V2Field>
+        )}
       </div>
       {editando && manterAnexo && !f.document && (
         <p className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
@@ -130,7 +142,7 @@ function Valor({ x }) {
   return <span className={`font-semibold tabular-nums ${cor}`}>{x.kind === ENTRY_KIND.EXPENSE ? '−' : '+'} {reais(x.amount_cents)}</span>;
 }
 
-const CAMPO_LABEL = { kind: tk('tipo'), category: tk('categoria'), date: tk('data'), amount_cents: tk('valor'), description: tk('descrição'), counterparty: tk('quem pagou ou recebeu'), document: tk('anexo') };
+const CAMPO_LABEL = { kind: tk('tipo'), category: tk('categoria'), date: tk('data'), amount_cents: tk('valor'), description: tk('descrição'), counterparty: tk('quem pagou ou recebeu'), modality_id: tk('modalidade'), document: tk('anexo') };
 
 /** O que era antes em cada campo que a correção mudou ("valor: R$ 300,00"). */
 function antesDe(c) {
@@ -248,7 +260,7 @@ export default function FedLedgerTab({ federation, perms, items, ledger, budgets
             {busca.visiveis.map((x) => (
               <li key={x.id} className="space-y-1 rounded-2xl border border-gray-100 bg-paper-pure p-3">
                 <div className="flex items-start justify-between gap-2"><p className="font-semibold text-ink">{x.description}</p><Valor x={x} /></div>
-                <p className="text-xs text-gray-500">{quando(x.date)} · {categoryLabel(x.kind, x.category)}{x.counterparty ? ` · ${x.counterparty}` : ''}</p>
+                <p className="text-xs text-gray-500">{quando(x.date)} · {categoryLabel(x.kind, x.category)}{x.modality_id ? ` · ${modalidadeDe(federation, x.modality_id)}` : ''}{x.counterparty ? ` · ${x.counterparty}` : ''}</p>
                 <Correcoes x={x} />
                 <div className="flex items-center justify-between gap-2"><OrigemBadge x={x} />{acoes(x)}</div>
               </li>
@@ -270,7 +282,7 @@ export default function FedLedgerTab({ federation, perms, items, ledger, budgets
                   <tr key={x.id} className="border-b border-gray-50">
                     <td className="whitespace-nowrap px-4 py-2 text-gray-700">{quando(x.date)}</td>
                     <td className="px-4 py-2"><span className="font-semibold text-ink">{x.description}</span>{x.counterparty && <span className="block text-xs text-gray-500">{x.counterparty}</span>}<Correcoes x={x} /></td>
-                    <td className="px-4 py-2 text-gray-700">{categoryLabel(x.kind, x.category)}</td>
+                    <td className="px-4 py-2 text-gray-700">{categoryLabel(x.kind, x.category)}{x.modality_id && <span className="block text-xs text-gray-500">{modalidadeDe(federation, x.modality_id)}</span>}</td>
                     <td className="whitespace-nowrap px-4 py-2 text-right"><Valor x={x} /></td>
                     <td className="px-4 py-2"><OrigemBadge x={x} /></td>
                     <td className="px-4 py-2">{acoes(x)}</td>
