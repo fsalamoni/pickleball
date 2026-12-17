@@ -74,7 +74,9 @@ export default function EventInviteLinkPanel({ alvo, title }) {
         <p className="text-sm text-gray-600">
           {alvo.kind === 'game_day'
             ? t('Mande pelo WhatsApp ou onde quiser. Quem abrir entra (ou cria a conta) e entra no dia de jogo com um toque.')
-            : t('Mande pelo WhatsApp ou onde quiser. Quem abrir entra (ou cria a conta) e responde se vai — mesmo sem ser do clube. Nas datas com dia de jogo, diz também se vai jogar.')}
+            : alvo.kind === 'person_event'
+              ? t('Mande pelo WhatsApp ou onde quiser. Quem abrir entra (ou cria a conta) e responde se vai, mesmo no evento só para convidados.')
+              : t('Mande pelo WhatsApp ou onde quiser. Quem abrir entra (ou cria a conta) e responde se vai — mesmo sem ser do clube. Nas datas com dia de jogo, diz também se vai jogar.')}
         </p>
         {escolhaDeDias}
         <div className="flex flex-wrap gap-2">

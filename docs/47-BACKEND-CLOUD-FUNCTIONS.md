@@ -875,8 +875,13 @@ Lógica em `functions/personEvents.js`, régua dos campos em
 `functions/personEventPolicy.js` (paridade com
 `src/modules/events/domain/personEvent.js`). As ações entram na função
 `eventManage` (prefixo `pe_`); quem vê e quem organiza sai de
-`resolveTarget` (`eventTargets.js`, tipo `person_event`, só para as ações
-`pe_*`). Doc: [`65-TORNEIO-PAINEL-E-EVENTO.md`](./65-TORNEIO-PAINEL-E-EVENTO.md) §2.
+`resolveTarget` (`eventTargets.js`, tipo `person_event`), que também serve as
+ferramentas `eventWall`, `eventFinance` e `eventInvite` nele (parte 2b; a
+operação do dia e os administradores seguem só no evento de clube). O
+`wall_on`/`finance_on` vai para a coleção do alvo por `colDoAlvo`, o link de
+convite só sai com o evento publicado e não ocultado, e responder pelo link
+vira a ficha `source: 'link'` e passa por `pe_attend`. Doc:
+[`65-TORNEIO-PAINEL-E-EVENTO.md`](./65-TORNEIO-PAINEL-E-EVENTO.md) §2 e §2.4.
 
 | Ação | O que faz |
 |---|---|
@@ -884,7 +889,7 @@ Lógica em `functions/personEvents.js`, régua dos campos em
 | `pe_update` | quem organiza; edição parcial pela régua |
 | `pe_publish` / `pe_unpublish` | publicar avisa os convidados; voltar a rascunho só sem ninguém confirmado |
 | `pe_cancel` | com motivo (≥ 5), avisa quem ia e quem foi convidado |
-| `pe_delete` | só sem ninguém confirmado; apaga as fichas |
+| `pe_delete` | só sem ninguém confirmado e sem registro no financeiro (cobrança ou lançamento); apaga as fichas, o mural (com as fotos, por isso a `eventManage` recebe o bucket) e os links de convite |
 | `pe_get` / `pe_list` / `pe_people` | a página (o que quem pergunta pode ver), as listas `mine`/`going`/`region` e a lista de quem vai |
 | `pe_attend` | "Vou"/"Não vou" numa transação com as vagas |
 | `pe_invite` / `pe_remove` | até 50 contas por vez (aviso só com o evento publicado); tirar da lista |

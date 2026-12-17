@@ -444,11 +444,16 @@ atribuição), `owner_uid`, `owner_name`, `status` (`draft`|`published`|
 consulta só ele), `hidden`, `hidden_reason`, `hidden_by`, `hidden_ms`,
 `going_count`, `reports[]` (`{ uid, reason, note, ms }`, até 200; só o
 servidor lê), `cancel_reason`, `cancelled_ms`, `published_ms`, `created_ms`,
-`updated_ms`, `created_at`.
+`updated_ms`, `created_at`. Opcionais (parte 2b, docs/65 §2.4): `wall_on`
+(mural ligado, gravado por `eventWall`) e `finance_on` (financeiro salvo,
+gravado por `eventFinance`). O mural (`walls`/`wall_posts`), o financeiro
+(`event_finance`/`event_dues`/`event_ledger`) e os links
+(`event_invite_links`) usam a chave `person_event_{id}`.
 
 ### `person_event_people/{evento}_{uid}`
 `event_id`, `user_id`, `name`, `photo`, `status` (`invited`|`going`|
-`not_going`), `invited_by` (quem organiza, quando convidado), `created_ms`,
+`not_going`), `invited_by` (quem organiza, quando convidado), `source`
+(`'link'` quando a pessoa entrou pelo convite por link), `created_ms`,
 `updated_ms`. Excluir o evento apaga as fichas.
 
 ## Clubes e comunidade

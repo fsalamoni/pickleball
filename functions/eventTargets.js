@@ -10,7 +10,8 @@
  *     Organiza o criador, quem está em `tournament_admins` e o admin da
  *     plataforma; vê quem vê o torneio (rascunho, só a equipe).
  *   - `person_event`: `person_events/{id}`, o evento que qualquer conta cria
- *     (docs/65 §2). Por enquanto só as ações `pe_*` o aceitam.
+ *     (docs/65 §2): as ações `pe_*`, o mural, o convite por link e o
+ *     financeiro (a operação e os administradores ainda são só do clube).
  *
  * As permissões são as MESMAS das regras do Firestore para ler o documento
  * (`isEventParticipant`, a leitura de `game_days`), mais "quem organiza"
@@ -20,7 +21,7 @@
 const { FederationError } = require('./federations.js');
 
 const falha = (code, msg) => { throw new FederationError(code, msg); };
-const KINDS = ['club_event', 'game_day'];
+const KINDS = ['club_event', 'game_day', 'person_event'];
 /** O financeiro também serve ao torneio (a sacola, docs/64); as outras ferramentas, não. */
 const FINANCE_KINDS = [...KINDS, 'tournament'];
 
@@ -155,4 +156,7 @@ async function organizerUids(ctx, alvo) {
   return [...uids].slice(0, 30);
 }
 
-module.exports = { resolveTarget, organizerUids, KINDS, FINANCE_KINDS };
+/** A coleção do documento do alvo, onde vão os sinais públicos (`wall_on`, `finance_on`). */
+const colDoAlvo = (alvo) => ({ club_event: 'club_events', person_event: 'person_events' }[alvo.kind] || 'game_days');
+
+module.exports = { resolveTarget, organizerUids, colDoAlvo, KINDS, FINANCE_KINDS };

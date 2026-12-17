@@ -85,8 +85,12 @@ function auditoria(ctx, w, actor, action, details) {
 function alvoAceitaLink(alvo) {
   if (!alvo || !alvo.doc) return false;
   if (alvo.kind === 'game_day') return !alvo.doc.arena_id && !alvo.doc.open_slot_id && alvo.doc.archived !== true;
+  // O evento de pessoa só tem link no ar: rascunho, cancelado ou oculto não abrem a ninguém.
+  if (alvo.kind === 'person_event') return alvo.doc.status === 'published' && alvo.doc.hidden !== true;
   return true;
 }
+
+const PEOPLE = 'person_event_people';
 
 async function linksDoAlvo(ctx, key) {
   const r = await ctx.db.collection(LINKS).where('target', '==', key).get();
@@ -98,7 +102,11 @@ const linkPublico = (d) => ({ token: d.token, expires_ms: d.expires_ms, created_
 async function alvoOrganizado(ctx, actor, data) {
   const alvo = await resolveTarget(ctx, actor, { kind: data.kind, id: data.id });
   if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento cuida do link de convite.');
-  if (!alvoAceitaLink(alvo)) falha('failed-precondition', 'O dia de jogo da arena tem inscrição própria, pela página da arena.');
+  if (!alvoAceitaLink(alvo)) {
+    falha('failed-precondition', alvo.kind === 'person_event'
+      ? 'Publique o evento antes de gerar o link.'
+      : 'O dia de jogo da arena tem inscrição própria, pela página da arena.');
+  }
   return alvo;
 }
 
@@ -202,6 +210,19 @@ async function darPassagem(ctx, aberto, uid) {
   if (!uid || alvo.canSee) return false;
   if (alvo.kind === 'game_day') {
     await noDia(ctx, alvo.id, uid, null, { jogar: false });
+  } else if (alvo.kind === 'person_event') {
+    // A ficha de convidado: com ela o evento "só convidados" abre e o "Vou" vale.
+    const pRef = ctx.db.collection(PEOPLE).doc(`${alvo.id}_${uid}`);
+    const u = await perfil(ctx, uid);
+    const criou = await ctx.db.runTransaction(async (tr) => {
+      if ((await tr.get(pRef)).exists) return false;
+      tr.set(pRef, {
+        event_id: alvo.id, user_id: uid, name: nomeDe(u), photo: fotoDe(u), status: 'invited',
+        source: 'link', invited_by: link.created_by || null, created_ms: ctx.now, updated_ms: ctx.now,
+      });
+      return true;
+    });
+    if (!criou) return false;
   } else {
     const cRef = ctx.db.collection('event_invites').doc(`${alvo.id}_${uid}`);
     const u = await perfil(ctx, uid);
@@ -236,6 +257,18 @@ async function peek(ctx, actor, data) {
       date: texto(d.date, 10), time: texto(d.time, 5), location: texto(d.location, 160),
       game_day_id: alvo.id,
       my: uid ? { joined: Boolean(meu), organizer: alvo.canModerate } : null,
+    };
+  }
+  if (alvo.kind === 'person_event') {
+    const meu = uid ? await ctx.db.collection(PEOPLE).doc(`${alvo.id}_${uid}`).get() : null;
+    const capacidade = Number(d.capacity) || 0;
+    return {
+      ...base,
+      event_id: alvo.id,
+      starts_ms: Number(d.starts_ms) || null,
+      location: [d.venue, d.city].map((x) => texto(x, 80)).filter(Boolean).join(' · '),
+      full: capacidade > 0 && (Number(d.going_count) || 0) >= capacidade,
+      my: uid ? { status: meu && meu.exists ? meu.data().status : null, organizer: alvo.canModerate } : null,
     };
   }
   const clube = d.club_id ? await ctx.db.collection('clubs').doc(d.club_id).get() : null;
@@ -441,6 +474,16 @@ async function respond(ctx, actor, data) {
       await b.commit();
     }
     return { kind: 'game_day', joined: true, game_day_id: alvo.id };
+  }
+
+  if (alvo.kind === 'person_event') {
+    // "Vou" / "Não vou": a mesma conta do botão da página (vagas numa transação).
+    if (data.answer !== 'going' && data.answer !== 'not_going') falha('invalid-argument', 'Resposta inválida.');
+    await darPassagem(ctx, aberto, actor.uid);
+    // eslint-disable-next-line global-require
+    const pe = require('./personEvents.js');
+    const r = await pe.ACOES.pe_attend(ctx, actor, { id: alvo.id, going: data.answer === 'going' });
+    return { kind: 'person_event', status: r.status, event_id: alvo.id };
   }
 
   if (!P.INVITE_LINK_ANSWERS.includes(data.answer)) falha('invalid-argument', 'Resposta inválida.');

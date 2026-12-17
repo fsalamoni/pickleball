@@ -2474,7 +2474,7 @@ const limparMural = (prefixo, param) => async (event) => {
 // administradores extras (`event_admins` sem regra, só esta função grava). O
 // dia de jogo novo de um evento já nasce com os administradores dele.
 const eventManageLib = require('./eventManage');
-exports.eventManage = federationCallable('eventManage', (ctx, actor, data) => eventManageLib.manage(ctx, actor, data));
+exports.eventManage = federationCallable('eventManage', (ctx, actor, data) => eventManageLib.manage(comBucket(ctx), actor, data));
 exports.eventAdminsGameDay = onDocumentCreated(
   { document: 'game_days/{gameDayId}', database: DATABASE_ID, region: REGION },
   async (event) => {

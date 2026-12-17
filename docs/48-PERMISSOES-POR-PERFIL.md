@@ -320,6 +320,10 @@ atribuição e não dá poder). "Convidado" = quem tem ficha no evento.
 | Editar, publicar, cancelar, excluir, convidar, tirar da lista | ✖ | ✖ | ✔ | ✔ | **Cloud Function** |
 | Denunciar | ✔ (uma vez) | ✔ | — | — | **Cloud Function** (`pe_report`) |
 | Ocultar / mostrar de novo (moderação) | ✖ | ✖ | ✖ | ✔ | **Cloud Function** (`pe_admin_hide`) |
+| Ligar mural, configurar financeiro, gerar o convite por link (flags próprias) | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`eventWall`/`eventFinance`/`eventInvite`, alvo `person_event`) |
+| Ler o mural | ✔ (se vê o evento) | ✔ | ✔ | ✔ | **Cloud Function** (`eventWall`) |
+| Publicar no mural, escolher e pagar no financeiro | ✖ | ✔ só quem disse "Vou" | ✔ | ✔ | **Cloud Function** |
+| Abrir o convite por link e responder | ✔ (com o evento publicado; o link dá a passagem ao "só para convidados") | ✔ | — | — | **Cloud Function** (`eventInvite` → `pe_attend`) |
 
 ### 4.5c Gerir evento e administradores do evento (flag `event_admins`) — detalhe em [`59`](./59-EVENTOS.md) §8
 

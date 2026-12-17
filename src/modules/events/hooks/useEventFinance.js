@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { financeAction } from '@/modules/events/services/eventFinanceService';
+import { personEventKeys } from '@/modules/events/hooks/usePersonEvents';
 
 const chave = (alvo) => ['eventFinance', alvo?.kind, alvo?.id];
 
@@ -40,6 +41,7 @@ export function useEventFinanceAction(alvo) {
       if (vars?.action === 'save') {
         qc.invalidateQueries({ queryKey: ['club-event'] });
         qc.invalidateQueries({ queryKey: ['game-days', 'detail'] });
+        qc.invalidateQueries({ queryKey: personEventKeys.all });
       }
     },
   });
