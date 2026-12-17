@@ -2170,6 +2170,23 @@ const ATLETA = {
       ],
     },
     {
+      id: 'inscritos-da-modalidade',
+      flags: ['tournament_registrants_view'],
+      title: tk('Quem se inscreveu e quantas vagas sobram'),
+      summary: tk('As vagas aparecem para todos; os nomes, conforme o torneio escolhe. A sua inscrição aparece na modalidade mesmo antes de confirmada.'),
+      keywords: ['inscritos', 'vagas', 'lotado', 'lista de espera', 'aguardando pagamento', 'quem se inscreveu', 'público', 'nomes', 'privacidade'],
+      blocks: [
+        p(tk('Na página de cada modalidade, a aba Inscrição mostra quantas vagas estão ocupadas e quantas sobram, quantas inscrições já estão confirmadas, quantas aguardam pagamento e quantas estão na lista de espera. Inscrição aguardando pagamento já ocupa a vaga.')),
+        p(tk('Na aba Geral do torneio, em "Inscritos visíveis ao público", a organização escolhe o que quem olha de fora vê:')),
+        list(
+          tk('NOMES SÓ DOS CONFIRMADOS — como sempre foi.'),
+          tk('NOMES DE TODOS, COM A SITUAÇÃO — ajuda quem procura dupla ou adversário.'),
+          tk('SÓ OS NÚMEROS — ninguém de fora vê nomes antes do sorteio.'),
+        ),
+        tip(tk('Quem organiza vê todas as inscrições, com a situação de cada uma, e cada pessoa vê sempre a própria — inclusive a posição na lista de espera. Contato nunca aparece, e depois do sorteio os nomes aparecem nos jogos de qualquer jeito.')),
+      ],
+    },
+    {
       id: 'sugerir-modalidades',
       flags: ['format_planner'],
       title: tk('Sugerir modalidades: a plataforma monta o evento ou o torneio'),

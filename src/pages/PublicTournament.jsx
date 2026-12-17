@@ -43,6 +43,11 @@ import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
 import TournamentAwardsShowcase from '@/v2/components/tournament/awards/TournamentAwardsShowcase';
 import { plainTextExcerpt } from '@/core/domain/richText';
 import TournamentIntegrityNotice from '@/v2/components/federations/integrity/TournamentIntegrityNotice';
+import ModalityRegistrants from '@/v2/components/tournament/ModalityRegistrants';
+import { REGISTRANTS_VISIBILITY, registrantsVisibilityOf } from '@/modules/tournament/domain/registrantsView';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { useAuth } from '@/core/lib/FirebaseAuthContext';
 
 function formatPublicMatchTime(iso) {
   if (!iso) return '—';
@@ -358,6 +363,11 @@ function PublicRankingTable({ rows, scoring = null }) {
 }
 
 function PublicModalityBlock({ tournament, modality }) {
+  const { user } = useAuth();
+  // Na página pública os NOMES seguem a escolha do torneio só com a flag
+  // ligada; desligada, ficam só os números (era o que esta página mostrava).
+  const registrantsOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_REGISTRANTS_VIEW);
+  const visibility = registrantsOn ? registrantsVisibilityOf(tournament) : REGISTRANTS_VISIBILITY.COUNT;
   const {
     data: matches = [], isError: falhouJogos, refetch: recarregarJogos,
   } = useQuery({
@@ -400,6 +410,7 @@ function PublicModalityBlock({ tournament, modality }) {
   const showRankingPhaseHeaders = rankingPhases.length > 1;
   const {
     data: registrations = [], isError: falhouInscritos, refetch: recarregarInscritos,
+    isLoading: carregandoInscritos,
   } = useQuery({
     queryKey: ['public', 'registrations', modality.id],
     queryFn: () => listRegistrations(modality.id),
@@ -648,6 +659,22 @@ function PublicModalityBlock({ tournament, modality }) {
           </div>
         ) : (
           matches.length === 0 && !falhouJogos && <p className="text-sm text-gray-500">{t('Jogos ainda não publicados.')}</p>
+        )}
+
+        {/* Vagas sempre; os nomes conforme o torneio (docs/26 §23). A falha
+            já é dita no aviso de cima — aqui não se afirma "sem inscritos". */}
+        {!falhouInscritos && (
+          <div>
+            <h4 className="text-sm font-semibold mb-2">{t('Inscritos')}</h4>
+            <ModalityRegistrants
+              tournament={tournament}
+              modality={modality}
+              query={{ data: registrations, isLoading: carregandoInscritos }}
+              visibility={visibility}
+              organizer={false}
+              uid={user?.uid || null}
+            />
+          </div>
         )}
       </CardContent>
     </Card>

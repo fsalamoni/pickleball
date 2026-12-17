@@ -1249,7 +1249,50 @@ diz "Criando X de N". Se uma falhar, para ali e diz quantas já foram criadas
 (as criadas ficam; nada é desfeito). Depois cada modalidade se edita como
 qualquer outra. Zero regra, índice ou campo novos.
 
-## 23. Transferir uma inscrição para outra modalidade (2026-12-17)
+## 23. Inscritos e vagas de cada modalidade (2026-12-17)
+
+**O defeito.** A página da modalidade listava só "Inscritos confirmados" para
+todo mundo, inclusive para quem organiza: a inscrição aguardando pagamento (a
+sacola cria a inscrição como `pending_payment`, docs/64) só aparecia no
+Financeiro. E o cartão da modalidade enchia a barra pelas confirmadas enquanto
+o "lotado" contava as pendentes.
+
+**Hoje.** A conta é UMA, `tournament/domain/registrantsView.js`, e a peça
+`ModalityRegistrants` (`src/v2/components/tournament/`) desenha — na aba
+Inscrição da modalidade (`/torneios/:id/modalidade/:mid?aba=inscricao`) e na
+página pública `/p/:id`:
+
+- **Vagas, sempre e para todos** (`modalitySeats`, sobre
+  `countOccupiedRegistrations`): "12 de 16 vagas ocupadas · 4 livres", e
+  quantas estão confirmadas, aguardando pagamento ou confirmação e na lista de
+  espera. Pendente ocupa vaga. O cartão da modalidade (Visão geral) usa a
+  mesma conta na caixa "Vagas" e leva a "Ver inscritos".
+- **Quem organiza** (criador, `tournament_admins`, admin da plataforma) vê
+  todas as inscrições ativas, com a situação de cada uma (confirmada, check-in,
+  aguardando pagamento, pagamento informado, nº da lista de espera) e o atalho
+  "Gerir inscrições". Sem flag: é a correção.
+- **A própria pessoa** vê sempre a sua inscrição, com a situação.
+- **O público** vê o que o torneio escolheu em
+  `tournaments.registrants_visibility` (opcional; aba Geral → "Inscritos
+  visíveis ao público", flag `tournament_registrants_view`, default OFF):
+  `confirmed` (padrão e o de sempre: nomes dos confirmados), `all` (nomes de
+  todos com a situação — para quem procura dupla ou adversário) ou `count`
+  (só os números). Ausente ou flag desligada = `confirmed` na página da
+  modalidade; na `/p/:id`, com a flag desligada, só os números (a página não
+  mostrava nomes antes do sorteio).
+
+**O que é e o que não é sigilo.** `tournament_registrations` segue com leitura
+pública (o quadro, a impressão e o telão leem dali) e o sorteio mostra os
+nomes de qualquer jeito: "só os números" é uma escolha de TELA, não segredo
+no banco — o texto da configuração diz isso. Contato, e-mail, telefone e
+nascimento nunca aparecem (moram em `private/`). Zero regra, índice ou
+coleção nova.
+
+**Admin da plataforma.** `useIsTournamentAdmin` passa a responder sim para o
+admin da plataforma, então ele abre a gestão de qualquer torneio (a regra e o
+servidor já o deixavam editar) e escolhe a visibilidade como quem organiza.
+
+## 24. Transferir uma inscrição para outra modalidade (2026-12-17)
 
 Pedido do Flavio: "o admin do torneio deve ter um meio de transferir a
 inscrição do atleta/dupla para outra modalidade, no painel de administração dos

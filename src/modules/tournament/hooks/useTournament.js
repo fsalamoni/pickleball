@@ -313,10 +313,14 @@ export function useTournamentAdmins(tournamentId) {
 }
 
 export function useIsTournamentAdmin(tournamentId) {
-  const { user } = useAuth();
+  const { user, isPlatformAdmin } = useAuth();
+  // O admin da plataforma organiza qualquer torneio (a regra já dá `adm()` em
+  // tudo do torneio e o servidor o trata como dono, `alvoTorneio`): sem isto
+  // ele não abria a gestão de um torneio de outra pessoa (docs/26 §23).
+  // "Ver como usuário" desliga `isPlatformAdmin`, e com ele este atalho.
   return useQuery({
-    queryKey: ['is-tournament-admin', tournamentId, user?.uid],
-    queryFn: () => isTournamentAdmin(tournamentId, user?.uid),
+    queryKey: ['is-tournament-admin', tournamentId, user?.uid, Boolean(isPlatformAdmin)],
+    queryFn: () => (isPlatformAdmin ? true : isTournamentAdmin(tournamentId, user?.uid)),
     enabled: !!tournamentId && !!user?.uid,
   });
 }

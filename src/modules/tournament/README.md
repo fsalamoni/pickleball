@@ -9,7 +9,7 @@
 > "Tudo do torneio" (`tournamentAreas`: um atalho com a situação de cada aba)
 > e diz onde ligar as ferramentas de organização (o quadro de tarefas).
 
-> **Transferir inscrição** (2026-12-17, docs/26 §23): aba Inscrições → ⇄. A
+> **Transferir inscrição** (2026-12-17, docs/26 §24): aba Inscrições → ⇄. A
 > conta é `checkTransfer` (`domain/registrationTransfer.js`), refeita pelo
 > serviço `transferRegistration` com o banco relido; grava `modality_id`,
 > `seed: null` e, com o destino lotado, a lista de espera. Sem campo novo.
@@ -289,6 +289,16 @@ Ver `docs/55-TORNEIO-MINHA-PARTICIPACAO.md`.
   `para=dupla-<uid>` no endereço; "Compartilhar" manda o link.
 
 Ver `docs/63-TORNEIO-ACHAR-MODALIDADES.md`.
+
+## Inscritos e vagas da modalidade (docs/26 §23)
+
+`domain/registrantsView.js` é a conta única: `modalitySeats` (vagas ocupadas,
+livres, confirmadas, pendentes e lista de espera — pendente ocupa vaga),
+`registrantsFor` (o que cada um vê: quem organiza vê todas com a situação, a
+pessoa vê a própria, o público vê `tournaments.registrants_visibility`) e
+`registrantsVisibilityOf` (flag `tournament_registrants_view`; ausente =
+`confirmed`). Tela: `v2/components/tournament/ModalityRegistrants.jsx`, na
+página da modalidade e na `/p/:id`. Escolha de tela, não sigilo no banco.
 
 ## Classificação e colocação: uma conta só (2026-12-06)
 
