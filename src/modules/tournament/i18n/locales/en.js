@@ -2750,4 +2750,7 @@ export default {
   "A inscrição será removida permanentemente deste torneio, com o contato guardado. Se ela já está nos jogos do sorteio, cancele em vez de remover.": "The registration will be permanently removed from this tournament, along with the stored contact. If it is already in the draw's matches, cancel it instead of removing it.",
   "Inscrição removida.": "Registration removed.",
   "Não foi possível remover a inscrição.": "Could not remove the registration.",
+  "Visão geral do torneio": "Tournament overview",
+  "confirmadas até agora neste torneio": "confirmed so far in this tournament",
+  "A pontuação é definida dentro de cada modalidade e fase": "Scoring is set within each division and phase",
 };
