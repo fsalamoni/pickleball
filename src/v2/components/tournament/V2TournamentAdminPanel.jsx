@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ClipboardCheck, FolderCog, LayoutDashboard, Settings2, Swords, Users, Wallet } from 'lucide-react';
+import { ClipboardCheck, FolderCog, LayoutDashboard, ListOrdered, Settings2, Swords, Users, Wallet } from 'lucide-react';
 import { CompetitionAdminHub } from '@/v2/components/competition/CompetitionHero';
 import V2TournamentOpsTab from '@/v2/components/tournament/V2TournamentOpsTab';
 import V2TournamentModalitiesTab from '@/v2/components/tournament/V2TournamentModalitiesTab';
@@ -19,6 +19,8 @@ import { V2Skeleton } from '@/v2/ui/primitives';
 
 // Financeiro do torneio (docs/64): o mesmo do evento, só baixa ao abrir a aba.
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
+// A aba Listas (flag `tournament_lists`, docs/26 §22.4) só baixa quando abre.
+const V2TournamentListsTab = lazy(() => import('@/v2/components/tournament/V2TournamentListsTab'));
 
 /**
  * Encerra o torneio automaticamente quando o último resultado é lançado
@@ -51,6 +53,7 @@ function useAutoCloseTournament(tournament) {
 // `dica`: âncora das dicas guiadas — é para onde a seta do guia do torneio aponta.
 const ADMIN_TABS = [
   { value: 'geral', label: tk('Geral'), icon: Settings2, dica: 'torneio-aba-geral' },
+  { value: 'listas', label: tk('Listas'), icon: ListOrdered, dica: 'torneio-aba-listas', flag: FEATURE_FLAG.TOURNAMENT_LISTS },
   { value: 'modalidades', label: tk('Modalidades'), icon: FolderCog, dica: 'torneio-aba-modalidades' },
   { value: 'inscricoes', label: tk('Inscrições'), icon: Users, dica: 'torneio-aba-inscricoes' },
   { value: 'sorteio', label: tk('Sorteio'), icon: ClipboardCheck, dica: 'torneio-aba-sorteio' },
@@ -72,7 +75,10 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   const [params, setParams] = useSearchParams();
   const [abaLocal, setAbaLocal] = useState(initialTab);
   const daUrl = params.get('secao');
-  const activeTab = embedded ? abaLocal : (TAB_IDS.includes(daUrl) ? daUrl : initialTab);
+  const listasOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_LISTS);
+  const pedida = embedded ? abaLocal : (TAB_IDS.includes(daUrl) ? daUrl : initialTab);
+  // Link para a aba Listas com a flag desligada cai na primeira aba.
+  const activeTab = pedida === 'listas' && !listasOn ? 'geral' : pedida;
   const setActiveTab = (id) => {
     if (embedded) setAbaLocal(id);
     else setParams((p) => { p.set('secao', id); return p; }, { replace: true });
@@ -86,7 +92,7 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   // No torneio de um evento de clube o dinheiro é o do evento (docs/59 §6).
   const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && !embedded;
 
-  const abas = [...ADMIN_TABS, ...(bagOn ? [TAB_FINANCEIRO] : [])].map((a) => ({ ...a, label: t(a.label) }));
+  const abas = [...ADMIN_TABS.filter((a) => !a.flag || listasOn), ...(bagOn ? [TAB_FINANCEIRO] : [])].map((a) => ({ ...a, label: t(a.label) }));
   const tabs = opsOn
     ? [{ value: 'resumo', label: t('Painel'), icon: LayoutDashboard, dica: 'torneio-aba-painel' }, ...abas]
     : abas;
@@ -118,6 +124,9 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
       <div className="mt-6">
         {activeTab === 'resumo' && opsOn && <V2TournamentOpsTab tournament={tournament} onNavigate={setActiveTab} embedded={embedded} />}
         {activeTab === 'geral' && <TournamentAdminTab tournament={tournament} />}
+        {activeTab === 'listas' && listasOn && (
+          <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}><V2TournamentListsTab tournament={tournament} /></Suspense>
+        )}
         {activeTab === 'modalidades' && <V2TournamentModalitiesTab tournament={tournament} isAdmin abrirNova={novaModalidade} />}
         {activeTab === 'inscricoes' && <V2TournamentRegistrationsTab tournament={tournament} isAdmin />}
         {activeTab === 'sorteio' && <V2TournamentDrawTab tournament={tournament} isAdmin />}

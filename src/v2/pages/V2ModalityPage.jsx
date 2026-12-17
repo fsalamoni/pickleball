@@ -5,9 +5,10 @@ import { Calendar, Layers, Plus, ShieldCheck, Target, Trophy, Users, Wallet } fr
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useTournament, useIsTournamentAdmin, useModalities, useRegistrations } from '@/modules/tournament/hooks/useTournament';
 import {
-  MODALITY_FORMAT_LABELS, GENDER_CATEGORY_LABELS, AGE_CATEGORY_LABELS,
+  MODALITY_FORMAT_LABELS, GENDER_CATEGORY_LABELS,
   TOURNAMENT_VISIBILITY, TOURNAMENT_STAGE_TYPE_LABELS,
 } from '@/modules/tournament/domain/constants';
+import { ageCategoryText } from '@/modules/tournament/domain/tournamentLists';
 import { isActiveRegistration } from '@/modules/tournament/domain/checkin';
 import { countOccupiedRegistrations, isRegistrationCapacityReached, hasUnlimitedEntries } from '@/modules/tournament/domain/capacity';
 import V2ModalityInfoContent from '@/v2/components/tournament/V2ModalityInfoContent';
@@ -108,7 +109,7 @@ export default function V2ModalityPage() {
     isTeam ? t('Equipes') : MODALITY_FORMAT_LABELS[modality.format],
     modalityLevelLabel(modality),
     GENDER_CATEGORY_LABELS[modality.gender_category],
-    AGE_CATEGORY_LABELS[modality.age_category],
+    ageCategoryText(modality),
   ].filter(Boolean);
 
   const facts = [

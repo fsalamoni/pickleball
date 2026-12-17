@@ -4,9 +4,9 @@ import { Trophy, Users, Wallet, BookOpen, Layers, CalendarClock } from 'lucide-r
 import {
   MODALITY_FORMAT_LABELS,
   GENDER_CATEGORY_LABELS,
-  AGE_CATEGORY_LABELS,
   TOURNAMENT_STAGE_TYPE_LABELS,
 } from '@/modules/tournament/domain/constants';
+import { ageCategoryText } from '@/modules/tournament/domain/tournamentLists';
 import { hasUnlimitedEntries } from '@/modules/tournament/domain/capacity';
 import { phaseScoringLine, resolveStageScoringConfig } from '@/modules/tournament/domain/scoring';
 import { describeFormat, describeStage } from '@/modules/tournament/domain/formatExplain';
@@ -46,7 +46,7 @@ export default function ModalityInfoContent({ modality, tournament, registration
           <Badge variant="secondary">{MODALITY_FORMAT_LABELS[modality.format]}</Badge>
           <Badge variant="secondary">{modalityLevelLabel(modality)}</Badge>
           <Badge variant="secondary">{GENDER_CATEGORY_LABELS[modality.gender_category]}</Badge>
-          <Badge variant="secondary">{AGE_CATEGORY_LABELS[modality.age_category]}</Badge>
+          <Badge variant="secondary">{ageCategoryText(modality)}</Badge>
           {isMultiPhase ? (
             <Badge variant="secondary">{t('{n} fases', { n: stages.length })}</Badge>
           ) : (
@@ -68,7 +68,7 @@ export default function ModalityInfoContent({ modality, tournament, registration
               : t('até {max_entries} inscrições. Atualmente {registrationsCount}.', { max_entries: modality.max_entries, registrationsCount: formatConfirmedCount(registrationsCount) })}
           </li>
           <li><strong>{t('Categoria de gênero:')}</strong> {GENDER_CATEGORY_LABELS[modality.gender_category]}</li>
-          <li><strong>{t('Faixa etária:')}</strong> {AGE_CATEGORY_LABELS[modality.age_category]} <span className="text-xs text-gray-500">{t('(a plataforma é aberta a todas as idades; esta categoria define apenas a faixa elegível para esta modalidade)')}</span></li>
+          <li><strong>{t('Faixa etária:')}</strong> {ageCategoryText(modality)} <span className="text-xs text-gray-500">{t('(a plataforma é aberta a todas as idades; esta categoria define apenas a faixa elegível para esta modalidade)')}</span></li>
           <li><strong>{t('Nível recomendado:')}</strong> {modalityLevelLabel(modality)}</li>
           <li className="flex items-center gap-1"><Wallet className="w-3 h-3" /> <strong>{t('Taxa de inscrição:')}</strong> {fee > 0 ? formatBRL(fee) : t('Gratuita')}</li>
         </ul>

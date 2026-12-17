@@ -55,6 +55,34 @@ describe('eligibility', () => {
       const r = evaluatePlayerEligibility(m, {});
       expect(r.errors[0]).toMatch(/data de nascimento/i);
     });
+
+    it('idade no ano (31/12): quem faz 35 até o fim do ano entra no 35+', () => {
+      const ano = new Date().getFullYear();
+      const m = { age_category: AGE_CATEGORY.A35, gender_category: GENDER_CATEGORY.OPEN };
+      const perfil = { birth_date: `${ano - 35}-12-30` };
+      // Na inscrição ainda tem 34 (o aniversário é em 30/12, depois de hoje na maior parte do ano).
+      const hoje = new Date();
+      if (hoje.getMonth() < 11 || hoje.getDate() < 30) {
+        expect(evaluatePlayerEligibility(m, perfil).errors.length).toBeGreaterThan(0);
+      }
+      const torneio = { age_ref: 'dec31', starts_at: `${ano}-06-01` };
+      expect(evaluatePlayerEligibility(m, perfil, { tournament: torneio }).errors).toHaveLength(0);
+    });
+
+    it('idade no ano (31/12): o Sub-19 recusa quem faz 19 até o fim do ano, dizendo a data', () => {
+      const ano = new Date().getFullYear();
+      const m = { age_category: AGE_CATEGORY.U19, gender_category: GENDER_CATEGORY.OPEN };
+      const torneio = { age_ref: 'dec31', starts_at: `${ano}-06-01` };
+      const r = evaluatePlayerEligibility(m, { birth_date: `${ano - 19}-12-30` }, { tournament: torneio });
+      expect(r.errors[0]).toMatch(`31/12/${ano}`);
+    });
+
+    it('faixa própria do torneio usa a idade mínima e máxima gravadas', () => {
+      const m = { age_category: 'custom', age_label: 'Master 55', age_min: 55, age_max: 64, gender_category: GENDER_CATEGORY.OPEN };
+      expect(evaluatePlayerEligibility(m, { birth_date: birthDateForAge(54) }).errors[0]).toMatch('Master 55');
+      expect(evaluatePlayerEligibility(m, { birth_date: birthDateForAge(60) }).errors).toHaveLength(0);
+      expect(evaluatePlayerEligibility(m, { birth_date: birthDateForAge(65) }).errors.length).toBeGreaterThan(0);
+    });
   });
 
   describe('gênero (single)', () => {

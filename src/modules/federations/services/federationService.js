@@ -31,6 +31,7 @@ import { SANCTION_ORIGIN, SANCTION_WITHDRAW_PATCH, buildSanctionRequest, sanctio
 import { normalizeRankingConfig, resultSeason, seasonClosed, seasonLastDay, tournamentDay, validateTiers } from '../domain/officialRanking.js';
 import { staffPerms } from '../domain/staff.js';
 import { modalityPlacement, registrationAllPeople } from '@/modules/tournament/domain/podium.js';
+import { ageCategoryText, ageCountsForFederation } from '@/modules/tournament/domain/tournamentLists.js';
 import { VISIBLE_TOURNAMENT_STATUSES } from '@/modules/tournament/domain/constants.js';
 import { availableModules, fedModuleOn, isFederationPublic, normalizeFederationBranding, normalizeFederationRules, normalizeModules, validateFederationInput, validateFederationPayment, validateFederationPublicInput } from '../domain/federation.js';
 import { docLabel, documentStoragePath, validateDocumentFile } from '../domain/privateData.js';
@@ -823,6 +824,8 @@ export async function sendFederationResult({ tournament, modality, matches, regi
   // O ranking oficial é do esporte da FEDERAÇÃO (sem esporte gravado = pickleball); o servidor confere de novo.
   const federacao = await getFederation(st.federationId);
   if (sportOf(federacao || {}) !== sportOf(modality)) throw new FederationError(t('O ranking oficial da federação é de {esporte}: esta categoria é de outro esporte.', { esporte: sportLabel(sportOf(federacao || {})) }));
+  // Faixa etária própria do torneio é exceção: não existe no ranking oficial (docs/26 §22.3; o servidor confere de novo).
+  if (!ageCountsForFederation(modality)) throw new FederationError(t('Esta categoria usa a faixa "{faixa}", criada pelo torneio. Ela não existe no ranking oficial da federação, então o resultado não é enviado.', { faixa: ageCategoryText(modality) }));
   // `allRounds`: no mata-mata quem caiu nas quartas é 5º, nas oitavas 9º… — a tabela da categoria pontua cada rodada.
   const colocacao = modalityPlacement({ modality, tournament, matches, allRounds: true });
   const rows = [];

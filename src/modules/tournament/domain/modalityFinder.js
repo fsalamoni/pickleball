@@ -20,7 +20,7 @@ import { t, tk, fmtData } from '@/core/i18n';
 import { GENDER_CATEGORY, GENDER_CATEGORY_LABELS, MODALITY_FORMAT } from './constants.js';
 import { evaluateMixedDoublesEligibility, evaluatePlayerEligibility } from './eligibility.js';
 import { modalityLevelLabel } from './modalityLevel.js';
-import { ageCategoryOf } from './tournamentLists.js';
+import { ageCategoryKey, ageCategoryOf } from './tournamentLists.js';
 import { countOccupiedRegistrations, hasUnlimitedEntries, isRegistrationCapacityReached } from './capacity.js';
 import { registrationIncludesUid } from './teamFormat.js';
 
@@ -116,14 +116,16 @@ export function facetValues(facet, m, ctx = {}) {
     }
     case 'idade': {
       const a = ageCategoryOf(m);
-      return [{ key: a.id, label: a.label, order: idadeOrdem(m) }];
+      // Faixas próprias diferentes não se juntam: a chave leva o nome.
+      return [{ key: ageCategoryKey(m), label: a.label, order: idadeOrdem(m) }];
     }
     case 'nivel': {
       if (!m?.skill_level) return [{ key: 'sem', label: t('Sem nível definido'), order: 999 }];
       const esporte = sportOf(m);
       const nome = modalityLevelLabel(m);
       return [{
-        key: `${esporte}:${m.skill_level}`,
+        // Categorias próprias diferentes (aba Listas) não se juntam: a chave leva o nome.
+        key: `${esporte}:${m.skill_level}${m.skill_level === 'other' && m.level_label ? `:${m.level_label}` : ''}`,
         label: ctx.multiSport && !isDefaultSport(m) ? `${nome} (${sportLabel(esporte)})` : nome,
         order: nivelOrdem(m),
       }];
