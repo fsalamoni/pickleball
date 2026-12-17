@@ -14,7 +14,7 @@
 |---|---|
 | Módulos de domínio (`src/modules/`) | 37 |
 | Telas V2 (`src/v2/pages/V2*.jsx`) | 129 |
-| Pastas de componentes V2 (`src/v2/components/`) | 41 |
+| Pastas de componentes V2 (`src/v2/components/`) | 42 |
 | Coleções raiz no `firestore.rules` | 243 |
 | Blocos `match` (raiz + subcoleções) | 272 |
 | Índices compostos (`firestore.indexes.json`) | 38 |
@@ -22,7 +22,7 @@
 | Feature flags ligáveis (`FEATURE_FLAG`) | 38 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1157 |
+| Arquivos de teste (`*.test.js(x)`) | 1158 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 71 |
 
@@ -121,7 +121,7 @@ o módulo: rode os testes desses módulos também. Ciclos de import em `src/`:
 | `training` | 3 | `career`, `coaches`, `marketplace` | `clubs`, `coaches`, `games`, `home`, `progression`, `rating`, `tournament` |
 | `trophies` | 1 | `career` | `athletes`, `leagues`, `tournament` |
 
-Pastas de componentes V2: `admin`, `arenas`, `avatar`, `career`, `chat`, `clubs`, `coach`, `competition`, `dicas`, `events`, `federations`, `feed`, `games`, `gamification`, `home`, `i18n`, `idioma`, `leagues`, `legal`, `leveling`, `linecall`, `marketplace`, `notifications`, `onboarding`, `people`, `performance`, `planner`, `profile`, `promo`, `rating`, `region`, `search`, `settings`, `sports`, `telao`, `theme`, `tournament`, `training`, `trophies`, `tutorial`, `userArea`.
+Pastas de componentes V2: `admin`, `arenas`, `avatar`, `career`, `chat`, `clubs`, `coach`, `competition`, `dicas`, `events`, `federations`, `feed`, `games`, `gamification`, `home`, `i18n`, `idioma`, `leagues`, `legal`, `leveling`, `linecall`, `marketplace`, `notifications`, `onboarding`, `people`, `performance`, `planner`, `profile`, `promo`, `rating`, `region`, `search`, `settings`, `sponsors`, `sports`, `telao`, `theme`, `tournament`, `training`, `trophies`, `tutorial`, `userArea`.
 
 ## 4. Rotas
 

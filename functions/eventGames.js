@@ -170,6 +170,8 @@ async function gamesTournament(ctx, actor, data) {
   if (!torneio && data.create === true) {
     if (!(await flagLigada(ctx))) falha('failed-precondition', 'Torneio dentro do evento não está disponível.');
     torneio = await criarTorneio(ctx, actor, alvo);
+    // Os patrocinadores que o evento já divulga passam ao torneio novo.
+    await require('./eventPartners.js').syncSponsors(ctx, alvo, { tournamentId: torneio.id });
   }
   if (!torneio) return { ok: true, tournament_id: null };
   await sincronizarEquipe(ctx, alvo, torneio);

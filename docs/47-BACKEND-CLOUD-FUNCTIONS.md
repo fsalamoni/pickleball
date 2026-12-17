@@ -938,6 +938,13 @@ previsão) — nunca viram lançamento em `event_ledger`. Apagar o evento apaga
 `event_partners` dele (`cleanupPartners`); `pe_delete` é recusado com parcela
 paga. Exclusão de conta: a pessoa sai de responsável (`patchPartner`).
 
+**Vitrine de patrocínio** (docs/65 §5.3): depois de `partner_save` e
+`partner_delete`, `syncSponsors` grava `sponsors` (só o que `publicSponsors`
+libera: marcado, de tipo público, acordo fechado; sem contato nem valor) no
+evento e no torneio dele; `games_tournament` e `pe_tournament` o chamam ao
+criar o torneio, e `pe_detach_tournament` apaga o `sponsors` do torneio.
+`partners_list` devolve também o `tournament_id` do evento.
+
 Exclusão de conta: `person_events` (sem o nome do dono) e
 `person_event_people` (sem o nome) em `accountDeletion.js`.
 

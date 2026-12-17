@@ -13,7 +13,7 @@
  *
  * Flag: `event_partners` (no evento de pessoa, também `events_for_all`).
  */
-const { resolveTarget } = require('./eventTargets.js');
+const { resolveTarget, colDoAlvo } = require('./eventTargets.js');
 const { FederationError } = require('./federations.js');
 const P = require('./eventPartnersPolicy.js');
 
@@ -74,7 +74,8 @@ async function list(ctx, actor, data) {
   const { alvo, fechadas } = await acesso(ctx, actor, data);
   const docs = await parceirosDo(ctx, alvo.key);
   const partners = docs.map(paraTela).sort((a, b) => P.TYPES.indexOf(a.type) - P.TYPES.indexOf(b.type) || String(a.name).localeCompare(String(b.name), 'pt-BR'));
-  return { ok: true, partners, summary: P.partnersSummary(partners, hojeBR(ctx.now)), accounts_closed: fechadas };
+  // O torneio do evento: a tela oferece as modalidades dele em "Apresenta uma modalidade".
+  return { ok: true, partners, summary: P.partnersSummary(partners, hojeBR(ctx.now)), accounts_closed: fechadas, tournament_id: await torneioId(ctx, alvo) };
 }
 
 async function save(ctx, actor, data) {
@@ -101,6 +102,7 @@ async function save(ctx, actor, data) {
   });
   auditoria(ctx, w, actor, atual ? 'event_partner_edited' : 'event_partner_created', alvo, { partner_id: id, type: m.value.type, status: m.value.status });
   await w.commit();
+  await syncSponsors(ctx, alvo);
   return { ok: true, partner_id: id };
 }
 
@@ -120,6 +122,7 @@ async function remove(ctx, actor, data) {
   w.delete(ref);
   auditoria(ctx, w, actor, 'event_partner_deleted', alvo, { partner_id: pid, name: p.name });
   await w.commit();
+  await syncSponsors(ctx, alvo);
   return { ok: true };
 }
 
@@ -174,6 +177,32 @@ async function entradasDasContas(ctx, key) {
   return P.accountEntries(docs);
 }
 
+/** O torneio do evento (o de pessoa guarda o id; o de clube é achado pela conta de sempre). */
+async function torneioId(ctx, alvo) {
+  if (alvo.kind === 'person_event') return (alvo.doc && alvo.doc.tournament_id) || null;
+  const t = await require('./eventGames.js').torneioDoEvento(ctx, alvo.doc || {}, alvo.id);
+  return t ? t.id : null;
+}
+
+/**
+ * A VITRINE: os patrocinadores que vão a público (`publicSponsors`) são
+ * copiados para o documento do evento e para o do torneio dele, no campo
+ * `sponsors` — é dali que a página do evento, a do torneio, o telão e o
+ * cartão dos campeões leem. Refeita a cada mudança de parceiro e quando o
+ * torneio entra ou sai do evento. Lista vazia apaga o campo.
+ */
+async function syncSponsors(ctx, alvo, opts = {}) {
+  if (!alvo || !['club_event', 'person_event'].includes(alvo.kind)) return [];
+  const sponsors = P.publicSponsors(await parceirosDo(ctx, alvo.key));
+  const valor = sponsors.length ? sponsors : ctx.FieldValue.delete();
+  const w = ctx.db.batch();
+  w.set(ctx.db.collection(colDoAlvo(alvo)).doc(alvo.id), { sponsors: valor }, { merge: true });
+  const tid = opts.tournamentId === undefined ? await torneioId(ctx, alvo) : opts.tournamentId;
+  if (tid) w.set(ctx.db.collection('tournaments').doc(String(tid)), { sponsors: valor }, { merge: true });
+  await w.commit();
+  return sponsors;
+}
+
 /** O evento foi apagado: os parceiros dele vão junto. */
 async function cleanupPartners(ctx, key) {
   const docs = await parceirosDo(ctx, key);
@@ -198,4 +227,4 @@ const ACOES = {
   partner_counterpart: counterpart,
 };
 
-module.exports = { ACOES, entradasDasContas, cleanupPartners, patchPartner, COL };
+module.exports = { ACOES, entradasDasContas, cleanupPartners, patchPartner, syncSponsors, COL };

@@ -12,6 +12,7 @@ import { Medal, Share2 } from 'lucide-react';
 import { useArena } from '@/modules/arenas/hooks/useArenas';
 import { brandingOf } from '@/modules/arenas/domain/whiteLabel';
 import { isAllowedImageUrl } from '@/core/domain/storageUrl.js';
+import { modalitySponsor } from '@/core/domain/sponsors';
 import { useModalityPodium } from '@/modules/trophies/hooks/useTrophies';
 import { CARD_MODE } from '@/modules/trophies/domain/medalCard.js';
 import { withSportLabel } from '@/modules/trophies/domain/trophies.js';
@@ -32,9 +33,11 @@ export function useHostOf(tournament) {
 }
 
 export function eventOf(tournament, modality) {
+  // Quem apresenta a modalidade (patrocínio do evento, docs/65 §5.3) vai junto no cartão.
+  const apresenta = modalitySponsor(tournament, modality?.id);
   return {
     title: tournament?.name || t('Torneio'),
-    subtitle: withSportLabel(modality?.name || '', modality || {}),
+    subtitle: [withSportLabel(modality?.name || '', modality || {}), apresenta ? t('apresentada por {nome}', { nome: apresenta.name }) : ''].filter(Boolean).join(' · '),
     date: tournament?.ends_at || tournament?.starts_at || null,
     city: tournament?.city || '', state: tournament?.state || '',
     kind: 'torneio',

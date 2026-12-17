@@ -59,6 +59,8 @@ import { describeTiebreakOrder } from '@/core/domain/tiebreak';
 import { tournamentTiebreakSummary } from '@/modules/tournament/domain/tournamentTiebreak';
 import { t, fmtData } from '@/core/i18n';
 import { CompetitionAbout } from '@/v2/components/competition/CompetitionText';
+import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
+import { modalitySponsor } from '@/core/domain/sponsors';
 import { useHashScroll } from '@/v2/ui/useHashScroll';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 import {
@@ -236,6 +238,8 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
           <CompetitionAbout id="torneio-sobre" title={t('Sobre o torneio')} text={tournament.description} />
         </V2Surface>
 
+        <SponsorsStrip doc={tournament} />
+
         <TiebreakCard tournament={tournament} modalities={modalities} modalitiesFailed={modalitiesFailed} />
 
         {!modalitiesFailed && <TournamentFormatRules tournament={tournament} modalities={modalities} />}
@@ -306,6 +310,7 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
 
 function ModalityCard({ modality, confirmed, tournament, currentUserId, allRegistrations, isAdmin, onInfo, onRegister }) {
   const fee = Number(modality.entry_fee_cents || 0);
+  const apresenta = modalitySponsor(tournament, modality.id);
   const stageCount = modality.stages?.length || 0;
   const stageType = modality.stages?.[0]?.type;
   const stageBadgeLabel = stageCount > 1 ? t('{stageCount} fases', { stageCount }) : (stageType ? TOURNAMENT_STAGE_TYPE_LABELS[stageType] : null);
@@ -407,6 +412,7 @@ function ModalityCard({ modality, confirmed, tournament, currentUserId, allRegis
             {alreadyRegistered && <V2Badge tone="green">{t('Você está inscrito')}</V2Badge>}
             {myInviteBadge && <V2Badge tone={myInviteBadge.tone}>{myInviteBadge.text}</V2Badge>}
           </div>
+          {apresenta && <p className="mt-1 text-xs text-gray-500">{t('Apresentada por {nome}', { nome: apresenta.name })}</p>}
           <div className="mt-3 flex flex-wrap gap-1.5">
             <SportBadges sports={[sportOf(modality)]} />
             <V2Badge tone="neutral">{MODALITY_FORMAT_LABELS[modality.format]}</V2Badge>

@@ -435,6 +435,9 @@ Duas coleções **sem regra**: só a função `eventManage` (ações `pe_*`,
 `docs/65-TORNEIO-PAINEL-E-EVENTO.md` §2.
 
 ### `person_events/{id}`
+`sponsors[]` (opcional, só o servidor: a vitrine de patrocínio, docs/65 §5.3 — também em
+`club_events`, gravado pelo servidor e lido só por `sponsorsOf`, que confere de novo porque
+`club_events` é gravável por quem participa),
 `title` (3–100), `description` (≤ 5.000), `starts_ms`, `ends_ms` (ou nulo),
 `venue`, `city`, `state` (UF), `visibility` (`public`|`invite`), `capacity`
 (0 = sem limite), `page` (`{ color: '#rrggbb'|'', show_people }`),
@@ -648,7 +651,10 @@ organiza. Um parceiro do evento: `target_key`, `kind`, `event_id`, `club_id`
 (quem organiza ou da equipe ativa), `installments[]` (até 24: `id`, `due`
 AAAA-MM-DD, `amount_cents`, `paid_at`, `paid_by`), `in_kind_cents`,
 `counterparts[]` (até 30: `id`, `text`, `due`, `done_at`, `done_by`), `notes`
-≤ 2.000, `responsible_name` (cópia do nome), `created_ms`, `updated_ms`. Até 200 por evento, uma
+≤ 2.000, `responsible_name` (cópia do nome), `created_ms`, `updated_ms`. Só nos
+tipos públicos (patrocínio, apoio, institucional, mídia; docs/65 §5.3):
+`show_public`, `logo_url` (só `uploads/{uid}/patrocinio/`), `presents`
+(`''`|`event`|`modality`|`court`), `modality_id`, `court` ≤ 30. Até 200 por evento, uma
 consulta por `target_key` (zero índice). A parcela paga vira linha automática
 das contas (`event_finance` não grava nada); apagado com o evento; a exclusão
 de conta tira a pessoa de responsável.
@@ -816,7 +822,10 @@ leva `source: 'club_event'` (o servidor a acerta com quem organiza o evento; sem
 Campos extras opcionais, gravados **só pelo servidor** (`eventManage`, ações `pe_tournament` e
 `pe_attach_tournament`; nenhuma regra nova): `event_id` (o `person_events`) e `event_title` (cópia do
 nome, refeita quando o evento é renomeado). O criado pelo evento leva ainda `origin: 'person_event'`.
-"Voltar a torneio básico" (`pe_detach_tournament`) apaga os dois campos e nada mais. Em
+Também `sponsors[]` (a vitrine de patrocínio do evento, docs/65 §5.3: `id`, `name`, `tier`,
+`logo_url`, `link`, `presents`, `modality_id`, `court` — nunca contato nem valor), gravado por
+`eventPartners.syncSponsors` também no torneio de evento de CLUBE.
+"Voltar a torneio básico" (`pe_detach_tournament`) apaga os campos do evento (e `sponsors`) e nada mais. Em
 `tournament_admins`, a equipe que vem do evento leva `source: 'person_event'`. Ausente = torneio comum.
 
 ### `arena_courts/{id}` (Sprint 1 ARE-01)

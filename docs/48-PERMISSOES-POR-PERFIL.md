@@ -385,6 +385,7 @@ responsável é só avisado):
 | Ver os parceiros, valores, parcelas e contrapartidas | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`partners_list`) |
 | Cadastrar, editar e apagar parceiro (apagar só sem parcela paga) | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`partner_save`, `partner_delete`) |
 | Marcar parcela recebida/paga e contrapartida entregue (contas fechadas recusam o dinheiro) | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`partner_pay`, `partner_counterpart`) |
+| Ver a vitrine de patrocínio (nome, cota, logo, site; só acordo fechado e marcado) | ✔ | ✔ | ✔ | ✔ | ✔ | quem lê o evento/torneio (campo `sponsors`, gravado só pelo servidor; docs/65 §5.3) |
 
 Planejamento do evento (flag `format_planner`, docs/61 §12.5), `event_planner` sem regra:
 

@@ -414,3 +414,42 @@ os parceiros junto; a exclusão de conta tira a pessoa de responsável.
 `functions/eventPartnersPolicy.parity.test.js`,
 `src/modules/events/domain/partners.test.js` e
 `src/modules/events/domain/manage.test.js`.
+
+### 5.3 Patrocínio na página (parte 5b1, mesma flag)
+
+No `PartnerDialog`, o patrocinador, o apoiador, o institucional e a mídia
+ganham a seção **Na página**: "Mostrar na página…" (`show_public`), a logo
+(enviada a `uploads/{uid}/patrocinio/`; outra URL é recusada) e o destaque
+(`presents`: `''` só na lista, `event` apresenta o evento, `modality`
+apresenta uma modalidade do torneio do evento — `modality_id` —, `court` dá
+nome a uma quadra — `court`; ids gravados). Fornecedor, prestador e locação
+nunca vão a público. `partners_list` devolve também o `tournament_id` do
+evento, para o diálogo oferecer as modalidades.
+
+- **Quem vai a público**: `publicSponsors` (servidor, com cópia e
+  paridade) — marcado, de tipo público e com o acordo FECHADO (`closed`,
+  `delivered`, `finished`; conversa e proposta não). Leva só nome, cota,
+  logo, site `https://` e o destaque; contato, valores e anotações nunca.
+  Quem apresenta o evento vem primeiro; no máximo 40.
+- **Onde é gravado**: `syncSponsors` (`functions/eventPartners.js`) copia a
+  lista para `sponsors` do evento (`club_events`/`person_events`) e do
+  torneio dele (`tournaments`) a cada salvar ou apagar parceiro, e quando o
+  torneio do evento é criado (`games_tournament`, `pe_tournament`). Soltar o
+  torneio do evento (`pe_detach_tournament`) apaga o `sponsors` dele. Lista
+  vazia apaga o campo. `pe_get` devolve `sponsors`.
+- **Onde aparece**: a faixa `SponsorsStrip`
+  (`src/v2/components/sponsors/`) na página do evento de pessoa, na aba
+  Detalhes do evento de clube, na Visão geral do torneio, na página pública
+  `/p/:id` e no rodapé do telão do torneio (marcas em cartão branco, sem
+  link). "Apresentada por X" no cartão da modalidade e no cartão dos campeões
+  (`eventOf` do `PodiumBlock`); no telão a quadra leva o nome de quem a
+  patrocina ("Quadra 1 · Rádio").
+- **Leitura**: SÓ por `sponsorsOf`/`modalitySponsor`/`courtSponsor`
+  (`src/core/domain/sponsors.js`, núcleo porque torneio e evento leem). Ela
+  confere de novo cada item — o `club_events` é gravável por quem participa
+  do evento —: logo só da pasta de patrocínio deste projeto, link só
+  `https`, lista fechada de campos.
+
+**Testes (5b1)**: o cenário "a vitrine" de `functions/eventPartners.test.js`,
+`functions/eventPartnersPolicy.parity.test.js` e
+`src/core/domain/sponsors.test.js`.

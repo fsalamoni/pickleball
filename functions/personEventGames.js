@@ -132,6 +132,8 @@ async function peTournament(ctx, actor, data) {
     w.update(ctx.db.collection(COL).doc(alvo.id), { tournament_id: ref.id, updated_ms: ctx.now });
     auditoria(ctx, w, actor, 'person_event_tournament_created', alvo.id, { tournament_id: ref.id });
     await w.commit();
+    // Os patrocinadores que o evento já divulga passam ao torneio novo.
+    await require('./eventPartners.js').syncSponsors(ctx, alvo, { tournamentId: ref.id });
   }
   if (!torneio) return { ok: true, tournament_id: null };
   await G.sincronizarEquipe(ctx, alvo, torneio, FONTE);
@@ -193,7 +195,8 @@ async function soltarTorneio(ctx, eventId, ev) {
   if (tid) {
     const s = await ctx.db.collection('tournaments').doc(String(tid)).get();
     if (s.exists && s.data().event_id === String(eventId)) {
-      w.update(s.ref, { event_id: ctx.FieldValue.delete(), event_title: ctx.FieldValue.delete(), updated_at: ts(ctx) });
+      // Solto do evento, o torneio deixa de mostrar os patrocinadores dele.
+      w.update(s.ref, { event_id: ctx.FieldValue.delete(), event_title: ctx.FieldValue.delete(), sponsors: ctx.FieldValue.delete(), updated_at: ts(ctx) });
     }
   }
   return { w, tid };

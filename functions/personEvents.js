@@ -136,6 +136,8 @@ function vista(id, ev, alvo = null) {
     finance_on: ev.finance_on === true,
     // O torneio dentro do evento (docs/65 §3); o resumo vem em `pe_get`.
     tournament_id: ev.tournament_id || null,
+    // Os patrocinadores que vão a público (`eventPartners.syncSponsors`, docs/65 §5.3).
+    sponsors: Array.isArray(ev.sponsors) ? ev.sponsors : [],
     // A programação (docs/65 §3.4): quem organiza vê tudo; os outros, só o que vai para a página.
     schedule: alvo && alvo.canModerate ? (Array.isArray(ev.schedule) ? ev.schedule : []) : P.publicSchedule(ev.schedule),
     game_day_count: Array.isArray(ev.game_day_ids) ? ev.game_day_ids.length : 0,

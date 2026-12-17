@@ -11,8 +11,11 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import {
   PARTNER_EXPENSE_CATEGORIES, PARTNER_INCOME_CATEGORIES, PARTNER_LIMITS, PARTNER_MONEY, PARTNER_MONEY_LABELS,
   PARTNER_STATUS, PARTNER_STATUS_LABELS, PARTNER_TIER_SUGGESTIONS, PARTNER_TYPES, PARTNER_TYPE_HINTS, PARTNER_TYPE_LABELS,
-  PARTNER_DEFAULT_MONEY, normalizePartner, partnerCategory, partnerHasCash, splitPartnerInstallments,
+  PARTNER_DEFAULT_MONEY, PARTNER_PRESENTS, PARTNER_PRESENTS_LABELS, PARTNER_PUBLIC_STATUS, PARTNER_PUBLIC_TYPES,
+  normalizePartner, partnerCategory, partnerHasCash, splitPartnerInstallments,
 } from '@/modules/events/domain/partners';
+import { useModalities } from '@/modules/tournament/hooks/useTournament';
+import { ImageUpload } from '@/components/ui/image-upload';
 import { categoryLabel } from '@/modules/federations/domain/accounts';
 import { parseBrlCents } from '@/modules/federations/domain/charges';
 import { V2Button, V2Field, V2Input, V2Select, V2Textarea } from '@/v2/ui/primitives';
@@ -22,7 +25,7 @@ const reais = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
 let seq = 0;
 const novoId = (p) => `${p}n${Date.now().toString(36)}${(seq += 1)}`;
 
-export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, onClose }) {
+export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, tournamentId = null, onClose }) {
   const id = useId();
   const [f, setF] = useState(() => ({
     name: parceiro?.name || '',
@@ -40,7 +43,15 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
     notes: parceiro?.notes || '',
     installments: (parceiro?.installments || []).map((x) => ({ ...x, valor: reais(x.amount_cents) })),
     counterparts: parceiro?.counterparts || [],
+    show_public: parceiro?.show_public === true,
+    logo_url: parceiro?.logo_url || '',
+    presents: parceiro?.presents || '',
+    modality_id: parceiro?.modality_id || '',
+    court: parceiro?.court || '',
   }));
+  const vitrine = PARTNER_PUBLIC_TYPES.includes(f.type);
+  const modalidades = useModalities(vitrine && f.presents === 'modality' ? tournamentId : null);
+  const presentes = PARTNER_PRESENTS.filter((x) => x !== 'modality' || tournamentId || f.presents === 'modality');
   const [divisao, setDivisao] = useState({ total: '', n: '1', first: '' });
   const muda = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const trocaTipo = (e) => {
@@ -72,6 +83,8 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
     installments: caixa ? f.installments.map((x) => ({ id: x.id, due: x.due, amount_cents: parseBrlCents(x.valor) })) : [],
     counterparts: f.counterparts.map((x) => ({ id: x.id, text: x.text, due: x.due || '' })),
     notes: f.notes,
+    show_public: vitrine && f.show_public, logo_url: vitrine ? f.logo_url : '',
+    presents: vitrine ? f.presents : '', modality_id: f.modality_id, court: f.court,
   });
   const salvar = (e) => {
     e.preventDefault();
@@ -205,6 +218,52 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
               </V2Button>
             )}
           </fieldset>
+
+          {vitrine && (
+            <fieldset className="space-y-3">
+              <legend className="text-sm font-bold text-ink">{t('Na página')}</legend>
+              <label className="flex items-start gap-2 text-sm text-gray-700">
+                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ink" checked={f.show_public} onChange={(e) => setF((x) => ({ ...x, show_public: e.target.checked }))} />
+                <span>{t('Mostrar na página do evento e do torneio, no telão e no cartão dos campeões')}</span>
+              </label>
+              {f.show_public && !PARTNER_PUBLIC_STATUS.includes(f.status) && (
+                <p className="text-xs text-amber-700">{t('Aparece quando o acordo estiver fechado. Conversa e proposta não vão a público.')}</p>
+              )}
+              {f.show_public && (
+                <>
+                  <ImageUpload
+                    value={f.logo_url}
+                    onChange={(url) => setF((x) => ({ ...x, logo_url: url || '' }))}
+                    folder="patrocinio"
+                    label={t('Enviar logo')}
+                    hint={t('Fundo transparente ou branco fica melhor. Sem logo, aparece o nome.')}
+                  />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <V2Field label={t('Destaque')} htmlFor={`${id}-pr`}>
+                      <V2Select id={`${id}-pr`} value={f.presents} onChange={muda('presents')}>
+                        {presentes.map((x) => <option key={x || 'nada'} value={x}>{t(PARTNER_PRESENTS_LABELS[x])}</option>)}
+                      </V2Select>
+                    </V2Field>
+                    {f.presents === 'modality' && (
+                      <V2Field label={t('Modalidade')} htmlFor={`${id}-pm`}>
+                        <V2Select id={`${id}-pm`} value={f.modality_id} onChange={muda('modality_id')}>
+                          <option value="">{modalidades.isLoading ? t('Carregando…') : t('Escolha')}</option>
+                          {(modalidades.data || []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                          {f.modality_id && !(modalidades.data || []).some((m) => m.id === f.modality_id) && <option value={f.modality_id}>{t('Modalidade que não carregou')}</option>}
+                        </V2Select>
+                      </V2Field>
+                    )}
+                    {f.presents === 'court' && (
+                      <V2Field label={t('Quadra')} htmlFor={`${id}-pq`}>
+                        <V2Input id={`${id}-pq`} value={f.court} maxLength={30} onChange={muda('court')} placeholder={t('Ex.: Quadra 1')} />
+                      </V2Field>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-500">{t('Vão a público só o nome, a cota, a logo e o site. Contato, valores e anotações continuam só da organização.')}</p>
+                </>
+              )}
+            </fieldset>
+          )}
 
           <fieldset className="space-y-3">
             <legend className="text-sm font-bold text-ink">{t('Contato e responsável')}</legend>
