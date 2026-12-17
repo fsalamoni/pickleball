@@ -11,7 +11,7 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   ArrowLeftRight, Award, BadgeCheck, BarChart3, FileSignature, Flag, Plane, Bell, BookOpen, Building2, CalendarDays, ClipboardCheck, ClipboardList, Dumbbell, FileText, Gift, GraduationCap,
-  HandCoins, Heart, HelpCircle, Inbox, MailPlus, LayoutDashboard, LayoutGrid, MapPin, MessageCircleQuestion, PanelLeft, Plus, Receipt,
+  HandCoins, Heart, HelpCircle, Inbox, ListChecks, MailPlus, LayoutDashboard, LayoutGrid, MapPin, MessageCircleQuestion, PanelLeft, Plus, Receipt,
   Search, Settings, ShieldCheck, Landmark, IdCard, Medal, Route, ShoppingBag, ShoppingCart, Store, Swords, Trophy, User, Users,
 } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
@@ -76,6 +76,7 @@ import { MyCoachingFed } from '@/v2/components/federations/coaching/MyCoaching';
 import { useInsuranceTermGate } from '@/v2/components/federations/insurance/InsuranceTerm';
 import { t, tn, fmtData } from '@/core/i18n';
 import { usePersonEventList } from '@/modules/events/hooks/usePersonEvents';
+import { useMyEventWork } from '@/modules/events/hooks/useEventTeam';
 import { PERSON_EVENT_STATUS_LABELS, organizerEventsView } from '@/modules/events/domain/personEvent';
 
 /* ------------------------------- peças ------------------------------- */
@@ -898,6 +899,8 @@ function OrganizarSecao() {
   const q = usePersonEventList('mine');
   const v = useMemo(() => organizerEventsView(q.data), [q.data]);
   return (
+    <div className="space-y-6">
+    <MinhasTarefasDeEvento />
     <Bloco id="organizar" icon={ClipboardList} title={t('Eventos que organizo')} action={{ to: '/eventos/criar', label: t('Criar evento') }}>
       {q.isPending ? (
         <V2Skeleton lines={3} />
@@ -931,6 +934,53 @@ function OrganizarSecao() {
         {q.isSuccess && v.passados > 0 && <Link to="/eventos?aba=meus" className="font-semibold text-gray-500 hover:text-ink">{t('{n} eventos que já passaram', { n: v.passados })}</Link>}
         <Link to="/perfil?secao=torneios" className="font-semibold text-gray-500 hover:text-ink">{t('Torneios que organizo')}</Link>
       </div>
+    </Bloco>
+    </div>
+  );
+}
+
+/**
+ * As tarefas de evento em que a pessoa é responsável e os convites de equipe
+ * (docs/65 §4.4), de todos os eventos — a mesma consulta do "Precisa de
+ * você". Some quando não há nada: quem não está em equipe nenhuma não vê o bloco.
+ */
+function MinhasTarefasDeEvento() {
+  const q = useMyEventWork();
+  const hoje = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+  if (q.isPending) return null;
+  if (q.isError) return <V2ErrorState inline title={t('Não carregou as suas tarefas de eventos')} description={t('As tarefas continuam lá.')} onRetry={() => q.refetch()} />;
+  const tarefas = q.data?.tasks || [];
+  const convites = q.data?.invites || [];
+  if (!tarefas.length && !convites.length) return null;
+  return (
+    <Bloco id="tarefas-evento" icon={ListChecks} title={t('Minhas tarefas de evento')}>
+      <ul className="space-y-1">
+        {convites.map((c) => (
+          <li key={c.link}>
+            <HomeRow to={c.link} icon={Users} title={c.event || t('Evento')} subtitle={t('Convite para a equipe')} badge={t('Responder')} badgeTone="acid" />
+          </li>
+        ))}
+        {tarefas.slice(0, 20).map((x, i) => {
+          const atrasada = x.due && x.due < hoje;
+          return (
+            <li key={`${x.link}-${i}`}>
+              <HomeRow
+                to={x.link}
+                icon={ListChecks}
+                title={x.title}
+                subtitle={[x.event, x.due ? t('prazo {data}', { data: fmtData(`${x.due}T12:00:00`, { day: '2-digit', month: 'short' }) }) : t('sem prazo')].filter(Boolean).join(' · ')}
+                badge={atrasada ? t('Atrasada') : x.due === hoje ? t('Hoje') : undefined}
+                badgeTone={atrasada ? 'amber' : 'acid'}
+                highlight={Boolean(atrasada)}
+              />
+            </li>
+          );
+        })}
+      </ul>
+      {tarefas.length > 20 && <p className="mt-3 text-sm text-gray-500">{t('E mais {n} — veja no quadro de cada evento.', { n: tarefas.length - 20 })}</p>}
     </Bloco>
   );
 }

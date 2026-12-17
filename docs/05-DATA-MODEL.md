@@ -618,7 +618,11 @@ contas da equipe), `team_roles[]` (`{ id: 'c_…', name }`, até 10) e `board`
 A fazer · Fazendo · Feito). Nada antigo foi migrado: `tasks[]` segue lido como
 "Tarefas simples (de antes)". Desde a parte 4b (docs/65 §4.3) o evento de
 pessoa usa também `checkins`/`checkin_uids`, `notices[]`, `last_notice_ms` e
-`reminders_on`, gravados pelas mesmas ações com `kind: 'person_event'`.
+`reminders_on`, gravados pelas mesmas ações com `kind: 'person_event'`. Desde a
+parte 4c (docs/65 §4.4) ganha também `panel` (opcional): a lista ordenada dos
+cartões do Painel (`participantes`, `presenca`, `tarefas`, `equipe`,
+`financeiro`, `programacao`, `competicoes`), gravada só por `panel_set`;
+ausente = todos, na ordem do catálogo.
 
 ### `event_tasks/{alvo}__{id}` (2026-12-17, docs/65 §4)
 **Sem regra**: só a `eventManage` (ações `team_*`) lê e grava. Uma tarefa do

@@ -6,10 +6,10 @@
  */
 
 /** Os valores são contrato de link (o aviso ao administrador leva a `?aba=`). */
-export const EVENT_MANAGE_TABS = Object.freeze(['geral', 'datas', 'participantes', 'equipe', 'presenca', 'avisos', 'tarefas', 'administradores', 'financeiro']);
+export const EVENT_MANAGE_TABS = Object.freeze(['painel', 'geral', 'datas', 'participantes', 'equipe', 'presenca', 'avisos', 'tarefas', 'administradores', 'financeiro']);
 
-/** As abas da operação do dia (flag `event_operations`, docs/59 §9; equipe, docs/65 §4). */
-const OPS_TABS = ['equipe', 'presenca', 'avisos', 'tarefas'];
+/** As abas da operação do dia (flag `event_operations`, docs/59 §9; equipe, docs/65 §4; painel, §4.4). */
+const OPS_TABS = ['painel', 'equipe', 'presenca', 'avisos', 'tarefas'];
 
 /** Até quantos administradores extras um evento tem (cópia em `functions/eventManage.js`). */
 export const EVENT_ADMINS_MAX = 10;

@@ -97,6 +97,16 @@ describe('userAreaPending', () => {
     expect(dois[0].detalhe).toBeUndefined();
   });
 
+  it('equipes de evento: tarefas atrasadas/de hoje e convites; desconhecido some', () => {
+    expect(userAreaPending({ eventosEquipe: undefined })).toEqual([]);
+    expect(userAreaPending({ eventosEquipe: { atrasadas: 0, hoje: 0, link: null, evento: null, convites: [] } })).toEqual([]);
+    const itens = userAreaPending({ eventosEquipe: { atrasadas: 1, hoje: 1, link: '/eventos/e1/gerir?aba=tarefas', evento: 'Festa', convites: [{ event: 'Copa', link: '/eventos/e2/gerir?aba=equipe' }] } });
+    expect(itens[0]).toMatchObject({ id: 'eventos:tarefas', count: 2, to: '/eventos/e1/gerir?aba=tarefas', detalhe: 'Festa', label: '2 tarefas de evento atrasadas ou para hoje' });
+    expect(itens[1]).toMatchObject({ id: 'eventos:equipe', count: 1, to: '/eventos/e2/gerir?aba=equipe', detalhe: 'Copa', label: '1 convite para a equipe de um evento' });
+    const hoje = userAreaPending({ eventosEquipe: { atrasadas: 0, hoje: 1, link: '/x', evento: null, convites: [] } });
+    expect(hoje[0].label).toBe('1 tarefa de evento para hoje');
+  });
+
   it('⭐ Mercado: lista desconhecida não vira zero; cada pendência leva à aba que resolve', () => {
     const now = 1_000_000;
     const contas = marketPendingCounts({
