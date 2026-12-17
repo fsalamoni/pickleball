@@ -11,7 +11,7 @@ import { Info } from 'lucide-react';
 import ModalityInfoContent from './ModalityInfoContent';
 import { t } from '@/core/i18n';
 
-export default function ModalityInfoModal({ modality, tournament, registrationsCount, open, onClose }) {
+export default function ModalityInfoModal({ modality, tournament, registrationsCount, sacola = null, open, onClose }) {
   if (!modality) return null;
 
   return (
@@ -27,6 +27,7 @@ export default function ModalityInfoModal({ modality, tournament, registrationsC
             modality={modality}
             tournament={tournament}
             registrationsCount={registrationsCount}
+            sacola={sacola}
           />
         </div>
         <DialogFooter>

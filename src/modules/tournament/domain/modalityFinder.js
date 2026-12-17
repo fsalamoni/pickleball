@@ -22,7 +22,11 @@ import { evaluateMixedDoublesEligibility, evaluatePlayerEligibility } from './el
 import { modalityLevelLabel } from './modalityLevel.js';
 import { ageCategoryKey, ageCategoryOf } from './tournamentLists.js';
 import { countOccupiedRegistrations, hasUnlimitedEntries, isRegistrationCapacityReached } from './capacity.js';
+import { modalityPriceView } from './bag.js';
 import { registrationIncludesUid } from './teamFormat.js';
+
+/** O valor da modalidade para ordenar (a da sacola pela contagem vale 0). */
+const centsOf = (m, ctx) => { const p = modalityPriceView(ctx.sacola, m); return p.kind === 'fee' ? p.cents : 0; };
 
 /**
  * A partir de quantas modalidades a lista ganha filtros, agrupamento e, nas
@@ -105,7 +109,8 @@ function idadeOrdem(m) {
  * Os valores de uma modalidade num filtro: `[{ key, label, order }]`. Lista
  * porque a situação pode ter mais de um (minha inscrição E lotada).
  *
- * @param {object} ctx `{ stats: { [modalityId]: { mine, full } }, multiSport }`
+ * @param {object} ctx `{ stats: { [modalityId]: { mine, full } }, multiSport, sacola }`
+ *   (`sacola` = `bagOf(torneio)`: cobrando pela contagem, a modalidade não entra no filtro de valor)
  */
 export function facetValues(facet, m, ctx = {}) {
   switch (facet) {
@@ -153,7 +158,9 @@ export function facetValues(facet, m, ctx = {}) {
       return out;
     }
     case 'valor': {
-      const k = Number(m?.entry_fee_cents || 0) > 0 ? 'paga' : 'gratuita';
+      const preco = modalityPriceView(ctx.sacola, m);
+      if (preco.kind === 'bag') return [];
+      const k = preco.kind === 'fee' ? 'paga' : 'gratuita';
       return [{ key: k, label: t(VALOR_LABEL[k]), order: k === 'gratuita' ? 0 : 1 }];
     }
     default:
@@ -357,7 +364,7 @@ export function sortModalities(list = [], sort = 'organizacao', ctx = {}) {
     nome: (a, b) => (a.m.name || '').localeCompare(b.m.name || '', undefined, { numeric: true }) || porIndice(a, b),
     vagas: (a, b) => vagasLivres(b.m, ctx) - vagasLivres(a.m, ctx) || porIndice(a, b),
     data: (a, b) => `${a.m.play_date || '9999'}${a.m.play_start_time || ''}`.localeCompare(`${b.m.play_date || '9999'}${b.m.play_start_time || ''}`) || porIndice(a, b),
-    valor: (a, b) => Number(a.m.entry_fee_cents || 0) - Number(b.m.entry_fee_cents || 0) || porIndice(a, b),
+    valor: (a, b) => centsOf(a.m, ctx) - centsOf(b.m, ctx) || porIndice(a, b),
   }[sort] || porIndice;
   return com.sort(cmp).map((x) => x.m);
 }

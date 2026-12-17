@@ -99,6 +99,24 @@ export const modalityKind = (pricing, modalityId) => {
 };
 
 /**
+ * O que a tela diz do VALOR de uma modalidade (docs/64 §5). Com a sacola
+ * cobrando pelo NÚMERO de inscrições, a modalidade que entra na contagem não
+ * tem valor próprio — `{ kind: 'bag' }`: cartões e listas não mostram preço
+ * (o `entry_fee_cents` gravado é ignorado; nunca "Gratuita"). Fora da
+ * contagem ou sem sacola, o de sempre: `{ kind: 'free' }` ou
+ * `{ kind: 'fee', cents }`. `sacola` é o `bagOf(tournament)` (ou `null`).
+ */
+export function modalityPriceView(sacola, modality) {
+  if (sacola && sacola.mode === 'count' && modality && !modality.team_config) {
+    const k = modalityKind(sacola, modality.id);
+    if (k === 'count') return { kind: 'bag' };
+    if (k === 'free') return { kind: 'free' };
+  }
+  const cents = Number(modality?.entry_fee_cents || 0);
+  return cents > 0 ? { kind: 'fee', cents } : { kind: 'free' };
+}
+
+/**
  * A SACOLA de cada atleta: as inscrições que cobram, da mais antiga à mais
  * nova, cada uma com o preço dela. `keyOf(reg, slot)` diz quem é o atleta
  * (`{ key, uid, name }`, ou `null`). → `Map(key → { key, uid, name, lines })`,

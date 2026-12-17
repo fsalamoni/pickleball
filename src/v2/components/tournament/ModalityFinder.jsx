@@ -30,6 +30,8 @@ import {
   activeFilterCount, applyFinder, buildFacets, facetValues, finderStateFromParams, finderStateToParams,
   groupModalities, modalityCategory, modalityFit, pairFit, profileFromPublic, sortModalities, FINDER_MIN_MODALITIES,
 } from '@/modules/tournament/domain/modalityFinder';
+import { modalityPriceView } from '@/modules/tournament/domain/bag';
+import { useTournamentBag } from '@/modules/tournament/hooks/useTournamentBag';
 
 /** Com poucas modalidades, filtro e agrupamento atrapalham mais que ajudam. */
 const POUCAS = FINDER_MIN_MODALITIES;
@@ -108,7 +110,7 @@ function Vagas({ stat }) {
 function ModalityRow({ modality, stat, fit, quem, ctx, onOpen }) {
   const vis = visualDe(modality);
   const Icone = vis.icone;
-  const fee = Number(modality.entry_fee_cents || 0);
+  const preco = modalityPriceView(ctx.sacola, modality);
   const chips = ['idade', 'nivel', 'tipo', 'dia']
     .flatMap((f) => facetValues(f, modality, ctx))
     .filter((v) => v.key !== 'open' && v.key !== 'sem' && v.key !== 'sem-data')
@@ -145,7 +147,7 @@ function ModalityRow({ modality, stat, fit, quem, ctx, onOpen }) {
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-12 sm:pl-0 sm:justify-end">
             <FitBadge fit={fit} quem={quem} />
             <Vagas stat={stat} />
-            <span className="text-xs font-semibold text-ink">{fee > 0 ? fmtMoeda(fee / 100) : t('Gratuita')}</span>
+            {preco.kind !== 'bag' && <span className="text-xs font-semibold text-ink">{preco.kind === 'fee' ? fmtMoeda(preco.cents / 100) : t('Gratuita')}</span>}
           </span>
         </span>
       </V2Surface>
@@ -237,7 +239,8 @@ export default function ModalityFinder({ modalities, stats = {}, profile: perfil
     if (!profile) return {};
     return um((m) => modalityFit(m, profile, { tournament }));
   }, [modalities, profile, tournament, pessoa, perfilOutro]);
-  const ctx = useMemo(() => ({ stats, multiSport, fitOf: (m) => fits[m.id] || null }), [stats, multiSport, fits]);
+  const sacola = useTournamentBag(tournament);
+  const ctx = useMemo(() => ({ stats, multiSport, sacola, fitOf: (m) => fits[m.id] || null }), [stats, multiSport, sacola, fits]);
 
   const poucas = modalities.length < POUCAS;
   const visiveis = useMemo(() => applyFinder(modalities, state, ctx), [modalities, state, ctx]);

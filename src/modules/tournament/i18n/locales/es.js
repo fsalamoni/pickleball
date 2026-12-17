@@ -2222,6 +2222,8 @@ export default {
   "A organização devolve a diferença.": "La organización devuelve la diferencia.",
   "Pague {valor} no link da organização e depois toque em \"Já paguei\".": "Paga {valor} en el enlace de la organización y después toca \"Ya pagué\".",
   "Pela tabela: {tabela}": "Según la tabla: {tabela}",
+  "Cobrada na sacola de inscrições do torneio": "Se cobra en la bolsa de inscripciones del torneo",
+  "Este torneio cobra pelo número de inscrições: o valor sai da tabela da sacola, na aba Financeiro.": "Este torneo cobra por el número de inscripciones: el valor sale de la tabla de la bolsa, en la pestaña Finanzas.",
   "Ver sacola": "Ver bolsa",
   "Cancelar esta inscrição?": "¿Cancelar esta inscripción?",
   "O prazo de devolução já passou: a inscrição sai das chaves, mas continua na sacola e o valor não volta.": "El plazo de devolución ya pasó: la inscripción sale de las llaves, pero sigue en la bolsa y el valor no se devuelve.",

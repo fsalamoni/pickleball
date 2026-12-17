@@ -26,6 +26,8 @@ import TeamModalityView from '@/v2/components/tournament/TeamModalityView';
 import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat';
 import { modalityBlockReason } from '@/modules/tournament/domain/registrationWindow';
 import { t, tn } from '@/core/i18n';
+import { useTournamentBag } from '@/modules/tournament/hooks/useTournamentBag';
+import { modalityPriceView } from '@/modules/tournament/domain/bag';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 
 const ABAS_DA_MODALIDADE = ['info', 'inscricao', 'jogos', 'ranking', 'fotos'];
@@ -53,6 +55,7 @@ export default function V2ModalityPage() {
     data: tournament, isLoading: loadingT, isError: erroTorneio, refetch: recarregarTorneio,
   } = useTournament(tournamentId);
   const { data: isAdmin } = useIsTournamentAdmin(tournamentId);
+  const sacola = useTournamentBag(tournament);
   const {
     data: modalities = [], isLoading: loadingM, isError: erroModalidades, refetch: recarregarModalidades,
   } = useModalities(tournamentId);
@@ -127,12 +130,14 @@ export default function V2ModalityPage() {
     ageCategoryText(modality),
   ].filter(Boolean);
 
+  const preco = modalityPriceView(sacola, modality);
   const facts = [
     { icon: Layers, label: t('Formato'), value: competitionLabel(modality) },
     { icon: Target, label: t('Perfil'), value: modalityLevelLabel(modality) },
     { icon: Users, label: t('Inscrições'), value: seats.unlimited ? tn(seats.occupied, '{n} inscrita, sem limite', '{n} inscritas, sem limite') : tn(seats.free, '{occupiedCount}/{max_entries} ocupadas · {n} livre', '{occupiedCount}/{max_entries} ocupadas · {n} livres', { occupiedCount: seats.occupied, max_entries: seats.max }) },
-    { icon: Wallet, label: t('Taxa'), value: Number(modality.entry_fee_cents || 0) > 0 ? `R$ ${(Number(modality.entry_fee_cents) / 100).toFixed(2).replace('.', ',')}` : t('Gratuita') },
-  ];
+    // Sacola cobrando pela contagem: a modalidade não fala de valor (docs/64 §5).
+    ...(preco.kind === 'bag' ? [] : [{ icon: Wallet, label: t('Taxa'), value: preco.kind === 'fee' ? `R$ ${(preco.cents / 100).toFixed(2).replace('.', ',')}` : t('Gratuita') }]),
+  ].filter(Boolean);
 
   const tabs = [
     { value: 'info', label: t('Visão geral') },
@@ -206,7 +211,7 @@ export default function V2ModalityPage() {
       </div>
 
       <div className="mt-6">
-        {tab === 'info' && <V2Surface><V2ModalityInfoContent modality={modality} tournament={tournament} registrationsCount={confirmed.length} /></V2Surface>}
+        {tab === 'info' && <V2Surface><V2ModalityInfoContent modality={modality} tournament={tournament} registrationsCount={confirmed.length} sacola={sacola} /></V2Surface>}
         {tab === 'inscricao' && (
           <V2Surface>
             <div className="flex flex-wrap items-center justify-between gap-3">
