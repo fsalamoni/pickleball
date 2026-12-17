@@ -6,7 +6,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { CheckCircle2, Clock, ExternalLink, QrCode } from 'lucide-react';
+import { CheckCircle2, Clock, ExternalLink } from 'lucide-react';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useEventFinanceAction } from '@/modules/events/hooks/useEventFinance';
 import { uploadProof } from '@/modules/events/services/eventFinanceService';
@@ -15,14 +15,14 @@ import {
 } from '@/modules/events/domain/finance';
 import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { V2Badge, V2Button, V2Surface, V2Textarea } from '@/v2/ui/primitives';
-import CopyCodeButton from '@/v2/ui/CopyCodeButton';
 import { ChargeProofField } from '@/v2/components/federations/ChargeProof';
-import { useQrDataUrl } from '@/v2/components/federations/federationUi';
 import { t, fmtData } from '@/core/i18n';
 import DueSelection, { selectionPayload, selectionState, selectionTotal } from './DueSelection';
 import { abrirComprovanteDoEvento } from './dueProof';
 import DuePeople, { peopleLine } from './DuePeople';
 import BagLines from '@/v2/components/tournament/bag/BagLines';
+import { coveredRegs } from '@/modules/tournament/domain/bag';
+import PixPayBox from './PixPayBox';
 import { safeHttpUrl } from '@/core/domain/externalUrl';
 
 const extrasCents = (xs) => (xs || []).reduce((s, x) => s + (Number(x.qty) || 0) * (Number(x.price_cents) || 0), 0);
@@ -60,7 +60,8 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
   const payload = my ? duePixPayload(my, settings, title) : null;
   // O servidor já recusa o que não é https://; a tela confere de novo antes do href.
   const linkPagamento = safeHttpUrl(settings.pay_link_url);
-  const qr = useQrDataUrl(payload, { width: 280 });
+  // Quais inscrições da sacola já estão pagas — a MESMA régua do servidor (docs/64 §4).
+  const cobertas = useMemo(() => (torneio && my ? coveredRegs(my, my.paid_cents) : null), [torneio, my]);
   // No torneio o total é a sacola (as inscrições) + os extras escolhidos agora.
   const total = torneio ? (my?.amount_cents || 0) - extrasCents(my?.extras) + selectionTotal(settings, { lines: {}, extras: escolha.extras }) : selectionTotal(settings, escolha);
   const temEscolha = torneio || selectionPayload(escolha).lines.length > 0;
@@ -116,11 +117,16 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
           <p className="text-2xs font-bold uppercase tracking-widest text-gray-500">{torneio ? t('Sua sacola') : t('Sua participação')}</p>
           {my && !editando ? (
             <>
-              <p className="font-display text-lg font-bold text-ink">{formatBrlCents(my.amount_cents)}</p>
               {torneio
                 ? (
                   <>
-                    <BagLines lines={my.lines} />
+                    <BagLines lines={my.lines} covered={cobertas} />
+                    {my.lines.length > 1 && (
+                      <p className="text-xs text-gray-500">
+                        {settings.pricing?.mode === 'count' ? `${t('Suas inscrições contam uma a uma, na ordem em que foram feitas (também as de dupla), e a posição dá o valor de cada uma.')} ` : ''}
+                        {t('Cada pagamento cobre primeiro as inscrições mais antigas.')}
+                      </p>
+                    )}
                     {my.extras.length > 0 && <p className="text-sm text-gray-600">{t('Extras: {itens}', { itens: my.extras.map((x) => `${x.qty}× ${x.name}${x.option ? ` (${x.option})` : ''}`).join(' · ') })}</p>}
                   </>
                 )
@@ -128,7 +134,6 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
               {outros.length > 0 && <p className="text-xs text-gray-500">{t('Você paga também por: {nomes}', { nomes: peopleLine(outros) })}</p>}
               {my.adjust_cents !== 0 && <p className="text-xs text-gray-500">{t('Ajuste da organização: {valor} ({motivo})', { valor: formatBrlCents(my.adjust_cents), motivo: my.adjust_reason })}</p>}
               {my.split_cents > 0 && <p className="text-xs text-gray-500">{t('Sua parte nas despesas: {valor}', { valor: formatBrlCents(my.split_cents) })}</p>}
-              {my.paid_cents > 0 && my.balance_cents > 0 && <p className="text-sm font-semibold text-amber-700">{t('Pago {pago} · falta {falta}', { pago: formatBrlCents(my.paid_cents), falta: formatBrlCents(my.balance_cents) })}</p>}
               {my.credit_cents > 0 && (
                 <p className="text-sm font-semibold text-amber-700">
                   {t('Você pagou {valor} a mais.', { valor: formatBrlCents(my.credit_cents) })}{' '}
@@ -164,38 +169,48 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
         </V2Button>
       )}
 
-      {my && !editando && payload && (
-        <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center">
-          {/* No celular o QR vem depois do copia e cola: ninguém lê o QR com a câmera do próprio aparelho. */}
-          {qr
-            ? <img src={qr} alt={t('QR Pix do evento')} className="order-2 mx-auto h-44 w-44 rounded-2xl bg-white p-2 shadow-sm sm:order-1" />
-            : <span className="order-2 mx-auto flex h-44 w-44 items-center justify-center rounded-2xl bg-paper sm:order-1"><QrCode className="h-8 w-8 text-gray-500" aria-hidden="true" /></span>}
-          <div className="order-1 space-y-2 text-sm sm:order-2">
-            <p className="text-gray-700">{t('Pague pelo app do seu banco: copie o código "Pix copia e cola" ou leia o QR. O valor já vai preenchido.')}</p>
-            <CopyCodeButton code={payload} label={t('Copiar o código Pix copia e cola')} successMessage={t('Código Pix copiado. Cole no app do banco.')} className="max-w-full truncate" />
-            <p className="text-xs text-gray-500">{t('Recebedor: {nome}', { nome: settings.receiver_name || title })}</p>
+      {my && !editando && !fechada && (
+        <dl className="grid grid-cols-3 gap-3 rounded-2xl bg-ink p-4 text-white">
+          <div className="min-w-0">
+            <dt className="text-2xs font-bold uppercase tracking-widest text-white/70">{t('Total')}</dt>
+            <dd className="font-display text-base font-bold">{formatBrlCents(my.amount_cents)}</dd>
           </div>
-        </div>
+          <div className="min-w-0">
+            <dt className="text-2xs font-bold uppercase tracking-widest text-white/70">{t('Pago')}</dt>
+            <dd className="font-display text-base font-bold">{formatBrlCents(Math.max(0, my.paid_cents || 0))}</dd>
+          </div>
+          <div className="min-w-0 text-right">
+            <dt className="text-2xs font-bold uppercase tracking-widest text-white/70">{t('Falta pagar')}</dt>
+            <dd className="font-display text-2xl font-bold text-acid">{formatBrlCents(Math.max(0, my.balance_cents || 0))}</dd>
+          </div>
+        </dl>
       )}
-      {my && !editando && my.balance_cents > 0 && linkPagamento && !fechada && (
-        <div className="space-y-1">
-          <a href={linkPagamento} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:opacity-90">
-            <ExternalLink className="h-4 w-4" aria-hidden="true" />{settings.pay_link_label || t('Pagar pelo link')}
-          </a>
-          <p className="text-xs text-gray-500">{t('Pague {valor} no link da organização e depois toque em "Já paguei".', { valor: formatBrlCents(my.balance_cents) })}</p>
-        </div>
-      )}
-      {my && !editando && my.balance_cents > 0 && !settings.pix_key && !linkPagamento && !fechada && (
-        <p className="text-sm text-amber-700">{t('A organização ainda não cadastrou a chave Pix. Combine o pagamento com quem organiza.')}</p>
-      )}
-      {settings.instructions && my?.balance_cents > 0 && (
-        <div className="rounded-2xl bg-paper px-4 py-3 text-sm text-gray-700">
-          <p className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Instruções da organização')}</p>
-          <p className="whitespace-pre-line">{settings.instructions}</p>
-        </div>
-      )}
-      {settings.pay_by_ms && my?.balance_cents > 0 && (
-        <p className={my.overdue ? 'text-sm font-semibold text-red-600' : 'text-xs text-gray-500'}>{t('Pagar até {data}', { data: dataHora(settings.pay_by_ms) })}{my.overdue ? ` · ${t('prazo vencido')}` : ''}</p>
+
+      {my && !editando && !fechada && my.balance_cents > 0 && (
+        <section className="space-y-3" aria-labelledby={`como-pagar-${alvo.id}`}>
+          <h3 id={`como-pagar-${alvo.id}`} className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Como pagar')}</h3>
+          <PixPayBox payload={payload} qrImageUrl={settings.pix_qr_url} amountCents={my.balance_cents} receiver={settings.receiver_name || title} idPrefix={`pix-${alvo.id}`} />
+          {linkPagamento && (
+            <div className="space-y-1">
+              <a href={linkPagamento} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-ink px-4 text-sm font-semibold text-ink hover:bg-paper">
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />{settings.pay_link_label || t('Pagar pelo link')}
+              </a>
+              <p className="text-xs text-gray-500">{t('Pague {valor} no link da organização e depois toque em "Já paguei".', { valor: formatBrlCents(my.balance_cents) })}</p>
+            </div>
+          )}
+          {!payload && !settings.pix_qr_url && !linkPagamento && (
+            <p className="text-sm text-amber-700">{t('A organização ainda não cadastrou a chave Pix. Combine o pagamento com quem organiza.')}</p>
+          )}
+          {settings.instructions && (
+            <div className="rounded-2xl bg-paper px-4 py-3 text-sm text-gray-700">
+              <p className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Instruções da organização')}</p>
+              <p className="whitespace-pre-line">{settings.instructions}</p>
+            </div>
+          )}
+          {settings.pay_by_ms && (
+            <p className={my.overdue ? 'text-sm font-semibold text-red-600' : 'text-xs text-gray-500'}>{t('Pagar até {data}', { data: dataHora(settings.pay_by_ms) })}{my.overdue ? ` · ${t('prazo vencido')}` : ''}</p>
+          )}
+        </section>
       )}
 
       {my?.status === DUE_STATUS.DECLARED && (

@@ -33,6 +33,8 @@ export const CLOSE_DESTINATIONS = Object.freeze(['none', 'returned', 'kept', 'do
 export const SPLIT_WEIGHT_MAX = 100;
 export const CLOSE_NOTE_MAX = 500;
 export const PAY_LINK_MAX = 500;
+// A imagem do QR Pix enviada pela organização (docs/64 §5): só da pasta `uploads/{uid}/pix-qr/` do Storage (o mesmo desenho do logo de patrocínio).
+export const PIX_QR_URL_RE = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[\w.-]+\/o\/uploads%2F[\w-]+%2Fpix-qr%2F[\w.-]+\?alt=media(&token=[\w-]+)?$/;
 
 export const ID_RE = /^[a-z0-9_-]{1,24}$/;
 const EMAIL_RE = /^[^\s@/]+@[^\s@/]+\.[^\s@/]{2,}$/;
@@ -82,6 +84,8 @@ export function normalizeFinance(s = {}, opts = {}) {
   // Link de pagamento de fora (cartão, boleto, plataforma de inscrição): só https.
   const link = String(s.pay_link_url == null ? '' : s.pay_link_url).trim();
   if (link && (link.length > PAY_LINK_MAX || !/^https:\/\/[^\s/$.?#][^\s]*$/i.test(link))) return { error: 'Link de pagamento inválido (comece com https://).' };
+  const qr = String(s.pix_qr_url == null ? '' : s.pix_qr_url).trim();
+  if (qr && (qr.length > PAY_LINK_MAX || !PIX_QR_URL_RE.test(qr))) return { error: 'Imagem do QR Pix inválida. Envie a imagem de novo.' };
   const tes = [...new Set((Array.isArray(s.treasurers) ? s.treasurers : []).map((u) => String(u || '').slice(0, 128)).filter(Boolean))];
   if (tes.length > TREASURERS_MAX) return { error: 'Tesoureiros demais (até 10).' };
   const prazo = Number(s.pay_by_ms);
@@ -99,6 +103,7 @@ export function normalizeFinance(s = {}, opts = {}) {
       transparency: TRANSPARENCY.includes(s.transparency) ? s.transparency : 'staff',
       pay_link_url: link,
       pay_link_label: link ? texto(s.pay_link_label, 40) : '',
+      pix_qr_url: qr,
     },
   };
 }

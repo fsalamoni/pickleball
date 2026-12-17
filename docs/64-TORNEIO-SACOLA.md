@@ -92,12 +92,28 @@ torneio (comentário `ponytail:` no código).
 
 | Quem | Onde | Peça |
 |---|---|---|
-| Atleta | Visão geral do torneio → "Sacola de inscrições" (`#torneio-sacola`, `?sacola=1` rola até ela) | `TournamentBagCard` → `EventFinancePanel view="participant"` → `MyEventDue` (linhas por `BagLines`, Pix, link, "Já paguei" com comprovante, crédito ou devolução) |
+| Atleta | Visão geral do torneio → "Sacola de inscrições" (`#torneio-sacola`, `?sacola=1` rola até ela) | `TournamentBagCard` → `EventFinancePanel view="participant"` → `MyEventDue`: as linhas (`BagLines`, cada uma com o selo **Paga** / **A pagar** de `coveredRegs`), a faixa Total · Pago · Falta pagar e o bloco **Como pagar** (`PixPayBox`: QR com o valor que falta, o "Pix copia e cola" inteiro numa caixa que quebra em linhas e o botão "Copiar código Pix"; o link de pagamento; o prazo), depois "Já paguei" com comprovante, crédito ou devolução |
 | Atleta | Diálogo de inscrição | `BagRegistrationPreview`: "Esta será sua 2ª inscrição: R$ 75. Sua sacola passa de R$ 100 para R$ 175", ou o aviso do máximo |
 | Atleta | Cartão da modalidade | "Pela tabela: 1ª R$ 100 · …" e "Ver sacola" no lugar do Pix por inscrição |
 | Atleta | Minha área → "Precisa de você" | `torneios:pagar` ("1 torneio esperando o seu pagamento") |
 | Organização | Console do torneio → aba **Financeiro** (`?secao=financeiro`, só com a flag; aparece em todo torneio, também no que abre dentro de um evento de pessoa — 🐞 até 2026-12-17 sumia ali, e com ela o valor por número de inscrições; só o torneio do evento de CLUBE, `origin: 'club_event'`, cobra pelo financeiro do evento) | o MESMO `EventFinancePanel view="staff"`: Configurar (`TournamentBagPricing` + Pix + link), Caixa (`EventDuesBoard`: sacola de cada atleta, "Registrar devolução", "Ajustar valor"), Contas, Prestação de contas |
 | Organização | Inscrições → cancelar | confirmação dizendo o que acontece com a sacola (último degrau, valor da modalidade ou prazo de devolução passado) |
+
+**Como a sacola conta e cobre (2026-12-17, pedido do Flavio):** cada PESSOA
+tem a própria sacola — na dupla, cada lado é uma linha na sacola de cada um
+(D1). As linhas são numeradas pela ordem em que as inscrições foram feitas
+(`created_ms`), não importa quando nem com quem: a 3ª inscrição feita dias
+depois paga o 3º degrau. Cada pagamento soma ao que já entrou, e o total pago
+cobre as linhas da mais antiga para a mais nova (`coveredRegs`, D2); a
+inscrição só é confirmada quando a linha dela está coberta — na dupla, as
+linhas dos DOIS. A tela mostra isso linha a linha; a conta é do servidor.
+
+**QR do Pix:** sem imagem, a plataforma gera o QR de cada pessoa com o valor
+que falta (o mesmo payload do "copia e cola"). Quem organiza pode enviar a
+imagem do QR do próprio banco (Configurar → Pix e prazo, `pix_qr_url`, pasta
+`uploads/{uid}/pix-qr/`, conferida pela mesma expressão nos dois lados de
+`normalizeFinance`); ela aparece no lugar do gerado com o aviso de conferir o
+valor, e o "copia e cola" segue com o valor certo.
 
 Com a flag desligada, ou com a sacola desligada no torneio, tudo volta ao
 pagamento por inscrição de sempre; nada é apagado nem migrado.

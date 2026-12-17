@@ -47,6 +47,8 @@ números de sempre); tela em `src/v2/components/tournament/V2TournamentOpsTab.js
 | Linha do tempo | rascunho → publicado → inscrições abertas → encerradas → sorteio feito → em andamento → encerrado, com as datas gravadas (abertura, encerramento, início, fim) e o prazo de pagamento; cancelado é dito à parte | `tournamentTimeline` (usa `effectiveTournamentStatus`: o relógio vale entre uma passada do servidor e outra) |
 | Precisa de você | rascunho, chancela pendente, jogos atrasados, "disseram que pagaram", prazo de pagamento vencido, inscrições aguardando pagamento, lista de espera, jogos sem horário, modalidade sem sorteio (amarelo com as inscrições encerradas, vermelho com o torneio em andamento); cada item tem **Resolver**, que abre a aba certa **já filtrada** no que pede ação: pagamento pendente abre Inscrições em "Aguardando pagamento" e lista de espera em "Lista de espera" (`?secao=inscricoes&foco=pagamento|espera`, com as modalidades que têm o item abertas); com a sacola ligada no torneio, o pagamento pendente leva ao Financeiro, onde ele se resolve | `tournamentNeeds` + `computeTournamentOps().alerts` (cada alerta traz `id`, `secao` e, quando há, `foco`; o filtro é `registrationFocus.js`) |
 | No dia | em quadra, na próxima hora e atrasados (marcados há mais de 15 min e não começados); só aparece se houver algum; abre o telão | `tournamentDay` |
+| Tudo do torneio | um atalho para **cada aba** que a gestão mostra (Geral, Listas, Modalidades, Padrões, Inscrições, Sorteio, Resultados, Financeiro e, com as ferramentas ligadas, Equipe, Tarefas, Avisos, Patrocínio, Local e Premiação), cada um com a situação em uma linha ("2 de 3 modalidades sorteadas", "5 confirmadas · 2 aguardando pgto.", "Rascunho: só a equipe vê", "Quadro de tarefas: a fazer, fazendo e feito"); leitura que não chegou não vira número (a linha some) | `tournamentAreas`; as abas vêm de `V2TournamentAdminPanel` (`areas`), já filtradas pelas flags |
+| Ferramentas de organização | com a flag `tournament_org_tools` ligada e o torneio sem elas, o mesmo interruptor da aba Geral (`TournamentOrgToolsCard`) aparece no Painel; com a flag desligada, só o admin da plataforma vê "Ligar em Funcionalidades" (`/admin/painel?tab=flags`); torneio de evento de clube fica fora | `OrgToolsHint` |
 | Números | inscrições, confirmadas, aguardando pagamento, lista de espera, jogos concluídos, sem horário — cada número leva à aba (aguardando pagamento e lista de espera, já filtrada) | `computeTournamentOps` |
 | Dinheiro (com `tournament_bag`) | previsto, recebido, a receber, despesas (realizadas + previstas), saldo previsto e "faltam cerca de N inscrições no valor médio para cobrir as despesas" | `tournamentMoney` sobre `summary`/`accounts` do servidor |
 | Por modalidade | confirmadas, aguardando, espera e o progresso dos jogos | `computeTournamentOps().perModality` |
@@ -65,6 +67,13 @@ leituras não entram (nunca um "nada pendente" por palpite).
 "tudo em dia") e `abaNaUrl.runtime.test.jsx` (o Painel é a aba padrão; o
 `?foco=` vai junto com o Resolver e sai ao trocar de aba à mão),
 `registrationFocus.test.js`.
+
+🐞 Até 2026-12-17 o quadro de tarefas (kanban) só existia como aba, e a aba
+só aparece com a flag `tournament_org_tools` **e** o torneio com
+"Ferramentas de organização" ligadas na aba Geral — nada no Painel dizia
+isso, e o Flavio não o encontrou. Agora o Painel lista todas as abas
+("Tudo do torneio") e, enquanto as ferramentas não estão ligadas, mostra onde
+ligar.
 
 🐞 Até 2026-12-17 o "Resolver" de "inscrições aguardando confirmação de
 pagamento" abria a aba Inscrições com todas as modalidades recolhidas: nada

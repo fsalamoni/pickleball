@@ -12,7 +12,9 @@ import {
 } from '@/modules/tournament/hooks/useTournament';
 import { useEventFinance } from '@/modules/events/hooks/useEventFinance';
 import { computeTournamentOps } from '@/modules/tournament/domain/ops';
-import { tournamentTimeline, tournamentDay, tournamentMoney, tournamentNeeds, modalityResults } from '@/modules/tournament/domain/painel';
+import { tournamentTimeline, tournamentDay, tournamentMoney, tournamentNeeds, modalityResults, tournamentAreas } from '@/modules/tournament/domain/painel';
+import { bagOf } from '@/modules/tournament/domain/bag';
+import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { planMinimum } from '@/modules/tournament/domain/modalityMinimum';
 import { useRelogio } from '@/core/lib/useRelogio';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
@@ -142,9 +144,70 @@ function ModalityResults({ res }) {
 }
 
 const MinimumBoard = lazy(() => import('./formatPatterns/MinimumBoard'));
+const TournamentOrgToolsCard = lazy(() => import('./TournamentOrgToolsCard'));
 
-export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = false }) {
+/**
+ * "Tudo do torneio" (docs/65 §1.1): um atalho para cada aba da gestão, com a
+ * situação dela em uma linha (`tournamentAreas`). `areas` são as abas que
+ * esta gestão mostra (a flag de cada uma já foi conferida por quem chama).
+ */
+function TournamentAreas({ areas, status, onNavigate }) {
+  return (
+    <V2Surface className="p-5 sm:p-6" data-dica="torneio-painel-tudo">
+      <h4 className="font-display text-lg font-bold text-ink">{t('Tudo do torneio')}</h4>
+      <p className="mt-1 text-sm text-gray-500">{t('Um atalho para cada parte da gestão, com a situação de agora.')}</p>
+      <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {areas.map(({ value, label, icon: Icone }) => {
+          const s = status[value];
+          return (
+            <li key={value}>
+              <button type="button"
+                onClick={() => onNavigate(value)}
+                className="flex h-full w-full items-start gap-3 rounded-2xl border border-gray-100 bg-paper p-3 text-left transition hover:border-gray-200 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink coarse:min-h-11"
+              >
+                {Icone && <Icone className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />}
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-ink">{label}</span>
+                  {s && (
+                    <span className={`mt-0.5 block text-xs ${s.tone === 'amber' ? 'font-medium text-amber-800' : 'text-gray-500'}`}>
+                      {s.vars ? t(s.text, s.vars) : t(s.text)}
+                    </span>
+                  )}
+                </span>
+                <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </V2Surface>
+  );
+}
+
+/**
+ * Onde estão o quadro de tarefas e as outras ferramentas de organização
+ * (docs/65 §10) quando o torneio ainda não as usa: com a flag ligada, o
+ * interruptor do torneio aqui mesmo; com a flag desligada, só o admin da
+ * plataforma vê onde ligar.
+ */
+function OrgToolsHint({ tournament, flagOn, platformAdmin }) {
+  if (tournament.org_tools === true || tournament.origin === 'club_event') return null;
+  if (flagOn) {
+    return <Suspense fallback={null}><TournamentOrgToolsCard tournament={tournament} /></Suspense>;
+  }
+  if (!platformAdmin) return null;
+  return (
+    <p className="rounded-2xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+      {t('Equipe, quadro de tarefas, avisos, patrocínio, local e premiação ficam nas ferramentas de organização, desligadas na plataforma.')}{' '}
+      <Link className="font-semibold underline underline-offset-2" to="/admin/painel?tab=flags">{t('Ligar em Funcionalidades')}</Link>
+    </p>
+  );
+}
+
+export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = false, areas = [] }) {
   const agora = useRelogio().ms;
+  const { isPlatformAdmin } = useAuth();
+  const orgFlag = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_ORG_TOOLS);
   const modQ = useModalities(tournament.id);
   const regQ = useRegistrationsByTournament(tournament.id);
   const jogQ = useMatchesByTournament(tournament.id);
@@ -239,6 +302,20 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
           </div>
         </V2Surface>
       )}
+
+      {onNavigate && areas.length > 0 && (
+        <TournamentAreas
+          areas={areas}
+          status={tournamentAreas({
+            tournament,
+            ops,
+            bag: bagOn ? bagOf(tournament) : null,
+            loaded: { modalities: modQ.isSuccess, registrations: regQ.isSuccess, matches: jogQ.isSuccess },
+          })}
+          onNavigate={onNavigate}
+        />
+      )}
+      {!embedded && <OrgToolsHint tournament={tournament} flagOn={orgFlag} platformAdmin={isPlatformAdmin} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
         <OpsTile icon={Users} label={t('Inscrições')} pronto={regQ.isSuccess} value={ops.registrations.total} hint={tn(ops.registrations.cancelled, '{n} cancelada', '{n} canceladas')} onClick={onNavigate && ir('inscricoes')} />

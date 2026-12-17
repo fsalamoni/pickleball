@@ -441,7 +441,9 @@ O que a categoria decide:
 > O mesmo financeiro é a **sacola de inscrições do torneio** (alvo
 > `tournament`, flag `tournament_bag`): ver docs/64. Lá não há categorias nem
 > extras (as linhas saem das inscrições) e o link de pagamento
-> (`pay_link_url`) vale para todo alvo.
+> (`pay_link_url`) e a imagem do QR Pix (`pix_qr_url`, só da pasta
+> `uploads/{uid}/pix-qr/`) valem para todo alvo. O bloco "Como pagar" da
+> pessoa é o `PixPayBox` (QR + "Pix copia e cola" que quebra em linhas).
 >
 > E o **evento de qualquer pessoa** (alvo `person_event`, flag
 > `events_for_all`) usa este mesmo financeiro, o mural (§3) e o convite por
