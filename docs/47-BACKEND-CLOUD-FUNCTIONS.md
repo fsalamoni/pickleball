@@ -852,7 +852,11 @@ O financeiro do evento (docs/59 §6) mora em `functions/eventFinance.js`
 2026-12-16 ele também é a **sacola do torneio** (alvo `tournament`, flag
 `tournament_bag`, docs/64): `save` grava `pricing` e o espelho `tournaments.bag`
 (e recusa subir a tabela de quem já pagou, por prévia), `refund` registra a
-devolução do que foi pago a mais, `choose`/`cancel` são recusados no torneio,
+devolução do que foi pago a mais, `cancel` é recusado no torneio e `choose`
+nele só escolhe os EXTRAS da própria sacola (`chooseExtras`, docs/64 §7: exige
+uma inscrição na sacola; o pagamento cobre primeiro as inscrições), os
+lançamentos levam `modality_id` opcional (modalidade deste torneio, conferida;
+corrigível em `entry_edit`),
 `staff_set` vira só ajuste, `pending` inclui os torneios e as ações de dinheiro
 refazem a sacola (`functions/tournamentBag.js`, régua em
 `tournamentBagPolicy.js` com paridade em `tournamentBag.test.js`):
@@ -931,6 +935,7 @@ evento — clube ou pessoa —, só quem organiza):
 | `partner_delete` | recusa com parcela paga (desfazer antes); com as contas fechadas, recusa se houver dinheiro |
 | `partner_pay` | marca ou desfaz o recebido/pago de uma parcela (data e quem marcou); recusa com as contas fechadas |
 | `partner_counterpart` | marca ou desfaz a contrapartida entregue |
+| `partner_report` | o relatório ao patrocinador (docs/65 §5.4): só contagens — presença confirmada e, com torneio, inscrições ativas, atletas, modalidades, jogos disputados e os da modalidade que a marca apresenta; nada gravado |
 
 As parcelas pagas entram nas contas do evento sozinhas (`entradasDasContas` no
 `eventFinance`: `auto: 'partner'`; a que falta, `partner_planned`, como

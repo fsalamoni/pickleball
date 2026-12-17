@@ -2620,4 +2620,8 @@ export default {
   "Torneio criado, mas o evento não foi criado: {erro}. Use \"Gerir como evento\" na aba Geral.": "Torneo creado, pero el evento no se creó: {erro}. Usa \"Gestionar como evento\" en la pestaña General.",
   "Como você quer organizar?": "¿Cómo quieres organizarlo?",
   "Parte do evento {nome}": "Parte del evento {nome}",
+  "Modalidade removida": "Modalidad eliminada",
+  "Despesas do torneio todo, sem modalidade: {valor}.": "Gastos de todo el torneo, sin modalidad: {valor}.",
+  "Para ver o custo de cada modalidade, escolha a modalidade ao lançar a despesa.": "Para ver el costo de cada modalidad, elige la modalidad al registrar el gasto.",
+  "Resultado previsto": "Resultado previsto",
 };

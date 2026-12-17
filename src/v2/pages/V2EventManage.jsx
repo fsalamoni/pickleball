@@ -219,7 +219,7 @@ export default function V2EventManage() {
         )}
         {aba === 'parceiros' && (
           <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
-            <EventPartnersPanel alvo={{ kind: 'club_event', id: event.id }} financeOn={financeOn} onGo={setAba} />
+            <EventPartnersPanel alvo={{ kind: 'club_event', id: event.id }} title={event.title} financeOn={financeOn} onGo={setAba} />
           </Suspense>
         )}
       </div>

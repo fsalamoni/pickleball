@@ -11,6 +11,7 @@ import { tk } from '@/core/i18n';
 import { MATCH_STATUS, TOURNAMENT_STATUS } from './constants.js';
 import { effectiveTournamentStatus, instante } from './registrationWindow.js';
 import { toTime } from './tournamentBoard.js';
+import { coveredRegs } from './bag.js';
 
 /** As etapas do torneio, na ordem. Os ids são da tela (nada gravado). */
 export const TIMELINE_STEPS = Object.freeze([
@@ -104,6 +105,47 @@ export function tournamentMoney(finance) {
     expectedBalance: a.expected_balance_cents || 0,
     missingToCover: falta,
   };
+}
+
+/**
+ * O RESULTADO DE CADA MODALIDADE (docs/65 §5.4): o que as inscrições dela
+ * valem (`expected`) e o que já entrou (`received`, pela mesma conta que
+ * confirma as inscrições, `coveredRegs`), as outras receitas e as despesas
+ * lançadas com a modalidade (`modality_id`, previstas incluídas) e o
+ * resultado previsto (inscrições + receitas − despesas). Sacola cancelada não
+ * conta; a dispensada vale zero. `unassigned` = as despesas do torneio todo.
+ * Sem o financeiro em mãos → `null`.
+ */
+export function modalityResults(finance, modalities = []) {
+  if (!finance || !Array.isArray(finance.dues)) return null;
+  const linhas = new Map(modalities.map((m) => [m.id, { id: m.id, name: m.name || '', expected: 0, received: 0, income: 0, expense: 0 }]));
+  const da = (id) => {
+    if (!linhas.has(id)) linhas.set(id, { id, name: '', expected: 0, received: 0, income: 0, expense: 0 });
+    return linhas.get(id);
+  };
+  for (const d of finance.dues) {
+    if (d.cancelled || d.waived) continue;
+    const cobertas = coveredRegs(d, d.paid_cents || 0);
+    for (const l of d.lines || []) {
+      if (!l.modality_id || l.outside) continue;
+      const v = (Number(l.qty) || 0) * (Number(l.price_cents) || 0);
+      const r = da(l.modality_id);
+      r.expected += v;
+      if (cobertas.has(l.cat)) r.received += v;
+    }
+  }
+  let unassigned = 0;
+  for (const e of finance.ledger || []) {
+    if (e.status === 'void' || e.auto) continue;
+    const v = Number(e.amount_cents) || 0;
+    if (!e.modality_id) { if (e.kind === 'expense') unassigned += v; continue; }
+    const r = da(e.modality_id);
+    if (e.kind === 'expense') r.expense += v; else r.income += v;
+  }
+  const rows = [...linhas.values()]
+    .filter((r) => r.expected || r.income || r.expense)
+    .map((r) => ({ ...r, result: r.expected + r.income - r.expense }));
+  return { rows, unassigned };
 }
 
 /**

@@ -159,7 +159,7 @@ export default function V2PersonEventManage() {
       )}
       {aba === 'parceiros' && (
         <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
-          <EventPartnersPanel alvo={{ kind: 'person_event', id: ev.id }} financeOn={financeOn} onGo={(a) => setParams({ aba: a }, { replace: true })} />
+          <EventPartnersPanel alvo={{ kind: 'person_event', id: ev.id }} title={ev.title} financeOn={financeOn} onGo={(a) => setParams({ aba: a }, { replace: true })} />
         </Suspense>
       )}
       {aba === 'pagina' && <Pagina ev={ev} />}

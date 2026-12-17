@@ -453,3 +453,30 @@ evento, para o diálogo oferecer as modalidades.
 **Testes (5b1)**: o cenário "a vitrine" de `functions/eventPartners.test.js`,
 `functions/eventPartnersPolicy.parity.test.js` e
 `src/core/domain/sponsors.test.js`.
+
+### 5.4 Relatório ao patrocinador, extras na sacola e resultado por modalidade (parte 5b2)
+
+- **Relatório ao patrocinador**: na aba Parceiros, o patrocinador, o
+  apoiador, o institucional e a mídia (que não recusaram) ganham "Relatório
+  ao patrocinador" (`SponsorReportDialog`). O texto sai de
+  `sponsorReportLines` (`events/domain/sponsorReport.js`, puro): quem é, a
+  cota, o que apresenta (o evento, a modalidade ou a quadra), onde a marca
+  aparece, o investimento e o recebido, o que entra em produto ou serviço e
+  as contrapartidas (✓ entregue em…, ○ pendente). Os **números** vêm da ação
+  `partner_report` (`functions/eventPartners.js`, só quem organiza): quem
+  confirmou presença e, com torneio no evento, inscrições ativas, atletas
+  diferentes, modalidades e jogos disputados — e os da modalidade que a
+  marca apresenta. Só contagens (nenhum nome nem contato), calculadas na
+  hora, nada gravado. Com a contagem falhando o relatório sai sem os números
+  e a tela diz isso (nunca zero inventado). "Copiar relatório" para mandar
+  pelo e-mail ou WhatsApp de quem organiza.
+- **Extras na sacola do torneio** e **resultado por modalidade**: docs/64 §7.
+  O resultado da modalidade vale nas contas do TORNEIO (a sacola); o
+  patrocínio de uma modalidade do torneio de um evento entra nas contas do
+  EVENTO (§7.7 do plano: no evento com torneio, uma conta só) e por isso não
+  aparece nessa tabela.
+
+**Testes (5b2)**: `functions/eventPartners.test.js` (o relatório),
+`functions/tournamentBag.test.js` (extras e o lançamento com modalidade),
+`functions/eventFinance.test.js` (paridade de `normalizeExtras`),
+`events/domain/sponsorReport.test.js` e `tournament/domain/painel.test.js`.

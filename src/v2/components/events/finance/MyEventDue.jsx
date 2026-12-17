@@ -25,6 +25,7 @@ import DuePeople, { peopleLine } from './DuePeople';
 import BagLines from '@/v2/components/tournament/bag/BagLines';
 import { safeHttpUrl } from '@/core/domain/externalUrl';
 
+const extrasCents = (xs) => (xs || []).reduce((s, x) => s + (Number(x.qty) || 0) * (Number(x.price_cents) || 0), 0);
 const dataHora = (ms) => (ms ? fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
 export default function MyEventDue({ alvo, settings, my, party, self = null, title, coveredBy = null, contasFechadas = false }) {
@@ -60,17 +61,19 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
   // O servidor já recusa o que não é https://; a tela confere de novo antes do href.
   const linkPagamento = safeHttpUrl(settings.pay_link_url);
   const qr = useQrDataUrl(payload, { width: 280 });
-  const total = selectionTotal(settings, escolha);
-  const temEscolha = selectionPayload(escolha).lines.length > 0;
+  // No torneio o total é a sacola (as inscrições) + os extras escolhidos agora.
+  const total = torneio ? (my?.amount_cents || 0) - extrasCents(my?.extras) + selectionTotal(settings, { lines: {}, extras: escolha.extras }) : selectionTotal(settings, escolha);
+  const temEscolha = torneio || selectionPayload(escolha).lines.length > 0;
+  const temExtras = (settings.extras || []).length > 0;
   const fechada = my && (my.status === DUE_STATUS.WAIVED || my.status === DUE_STATUS.CANCELLED);
   const podeInformar = my && [DUE_STATUS.OPEN, DUE_STATUS.PARTIAL].includes(my.status) && my.balance_cents > 0;
 
   async function salvarEscolha() {
     try {
       const sel = selectionPayload(escolha);
-      await acao.mutateAsync({ action: 'choose', ...sel, people: peoplePayload(pessoas, sel.lines) });
+      await acao.mutateAsync(torneio ? { action: 'choose', extras: sel.extras } : { action: 'choose', ...sel, people: peoplePayload(pessoas, sel.lines) });
       setEditando(false);
-      toast.success(t('Participação salva.'));
+      toast.success(torneio ? t('Extras salvos.') : t('Participação salva.'));
     } catch (e) { toast.error(e.message); }
   }
 
@@ -115,7 +118,12 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
             <>
               <p className="font-display text-lg font-bold text-ink">{formatBrlCents(my.amount_cents)}</p>
               {torneio
-                ? <BagLines lines={my.lines} />
+                ? (
+                  <>
+                    <BagLines lines={my.lines} />
+                    {my.extras.length > 0 && <p className="text-sm text-gray-600">{t('Extras: {itens}', { itens: my.extras.map((x) => `${x.qty}× ${x.name}${x.option ? ` (${x.option})` : ''}`).join(' · ') })}</p>}
+                  </>
+                )
                 : <p className="text-sm text-gray-600">{[...my.lines.map((l) => `${l.qty}× ${l.name}`), ...my.extras.map((x) => `${x.qty}× ${x.name}${x.option ? ` (${x.option})` : ''}`)].join(' · ')}</p>}
               {outros.length > 0 && <p className="text-xs text-gray-500">{t('Você paga também por: {nomes}', { nomes: peopleLine(outros) })}</p>}
               {my.adjust_cents !== 0 && <p className="text-xs text-gray-500">{t('Ajuste da organização: {valor} ({motivo})', { valor: formatBrlCents(my.adjust_cents), motivo: my.adjust_reason })}</p>}
@@ -129,7 +137,7 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
               )}
             </>
           ) : (
-            <p className="text-sm text-gray-600">{t('Escolha quem vai com você e os extras. O valor sai na hora.')}</p>
+            <p className="text-sm text-gray-600">{torneio ? t('Escolha os extras. Eles somam à sua sacola.') : t('Escolha quem vai com você e os extras. O valor sai na hora.')}</p>
           )}
         </div>
         {my && <V2Badge tone={DUE_STATUS_TONES[my.status]}>{dueStatusLabel(my)}</V2Badge>}
@@ -139,18 +147,22 @@ export default function MyEventDue({ alvo, settings, my, party, self = null, tit
 
       {editando && !fechada && (
         <div className="space-y-3">
-          <DueSelection settings={settings} value={escolha} onChange={setEscolha} idPrefix="meu" />
-          <DuePeople settings={settings} lines={escolha.lines} value={pessoas} onChange={setPessoas} self={eu} sugestoes={sugestoes} />
+          <DueSelection settings={settings} value={escolha} onChange={setEscolha} idPrefix="meu" onlyExtras={torneio} />
+          {!torneio && <DuePeople settings={settings} lines={escolha.lines} value={pessoas} onChange={setPessoas} self={eu} sugestoes={sugestoes} />}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-display text-lg font-bold text-ink">{t('Total: {valor}', { valor: formatBrlCents(total) })}</p>
             <div className="flex gap-2">
               {my && <V2Button type="button" size="sm" variant="ghost" onClick={() => { setEscolha(inicial); setPessoas(pessoasIniciais); setEditando(false); }}>{t('Cancelar')}</V2Button>}
-              <V2Button type="button" size="sm" disabled={!temEscolha || acao.isPending} onClick={salvarEscolha}>{acao.isPending ? t('Salvando…') : t('Salvar participação')}</V2Button>
+              <V2Button type="button" size="sm" disabled={!temEscolha || acao.isPending} onClick={salvarEscolha}>{acao.isPending ? t('Salvando…') : torneio ? t('Salvar extras') : t('Salvar participação')}</V2Button>
             </div>
           </div>
         </div>
       )}
-      {my && !editando && !fechada && !contasFechadas && !torneio && <V2Button type="button" size="sm" variant="secondary" onClick={() => setEditando(true)}>{t('Mudar quem vai')}</V2Button>}
+      {my && !editando && !fechada && !contasFechadas && (!torneio || temExtras) && (
+        <V2Button type="button" size="sm" variant="secondary" onClick={() => setEditando(true)}>
+          {torneio ? (my.extras.length ? t('Mudar os extras') : t('Escolher extras')) : t('Mudar quem vai')}
+        </V2Button>
+      )}
 
       {my && !editando && payload && (
         <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center">

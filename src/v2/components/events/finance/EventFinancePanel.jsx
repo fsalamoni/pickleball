@@ -10,6 +10,7 @@ import { useEventFinance } from '@/modules/events/hooks/useEventFinance';
 import { duesIncomeItems } from '@/modules/events/domain/finance';
 import { dateBR } from '@/modules/federations/domain/accounts';
 import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
+import { useModalities } from '@/modules/tournament/hooks/useTournament';
 import { V2ErrorState, V2Skeleton } from '@/v2/ui/primitives';
 import { V2SubTabs } from '@/v2/ui/V2SectionNav';
 import { t } from '@/core/i18n';
@@ -33,7 +34,13 @@ export default function EventFinancePanel({ alvo, title, party, self, view }) {
   const q = useEventFinance(alvo);
   const [aba, setAba] = useState('caixa');
   const { role = {}, settings = {}, my, summary, dues, treasurers, ledger, closing } = q.data || {};
-  const entidade = useMemo(() => eventAccountsEntity(alvo, title, Boolean(closing)), [alvo, title, closing]);
+  // No torneio, cada lançamento pode dizer de que modalidade é (docs/65 §5.4).
+  const staff = Boolean(q.data?.role?.staff);
+  const modQ = useModalities(alvo.kind === 'tournament' && staff ? alvo.id : null);
+  const entidade = useMemo(() => {
+    const base = eventAccountsEntity(alvo, title, Boolean(closing));
+    return alvo.kind === 'tournament' ? { ...base, modalities: (modQ.data || []).map((m) => ({ id: m.id, name: m.name || t('Modalidade') })) } : base;
+  }, [alvo, title, closing, modQ.data]);
   const automaticos = useMemo(() => duesIncomeItems(dues || []), [dues]);
   if (q.isLoading) return <V2Skeleton className="h-40 w-full rounded-3xl" />;
   if (q.isError) return <V2ErrorState inline title={t('Não deu para abrir o financeiro.')} onRetry={q.refetch} />;

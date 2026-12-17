@@ -595,7 +595,9 @@ despesas do evento além das participações: `target_key`, `target_kind`,
 `voided_*`, `created_by`, `created_by_name`, `created_at_ms`; das correções
 (2026-12-13, docs/59 §7.1, opcionais): `edits[]` (`at_ms`, `by`, `by_name`,
 `reason`, `changed[]`, `before` com os campos de antes e `document_name`, até
-20), `edited_ms`, `edited_by`, `edited_by_name`, `editor_uids`. Consulta de uma
+20), `edited_ms`, `edited_by`, `edited_by_name`, `editor_uids`; só nas contas
+do torneio (2026-12-17, docs/65 §5.4, opcional): `modality_id` (a modalidade da
+receita ou despesa, conferida no servidor como deste torneio). Consulta de uma
 igualdade (`target_key`), zero índice. Apagados com o evento (e os anexos); na
 exclusão de conta ficam sem o nome de quem lançou, estornou, confirmou ou corrigiu.
 Storage: `evento-contas/{uid}/` (o envio, só o dono lê; o servidor copia para

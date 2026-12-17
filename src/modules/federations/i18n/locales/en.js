@@ -5846,4 +5846,9 @@ export default {
   "Esta categoria usa a faixa \"{faixa}\", criada pelo torneio. Ela não existe no ranking oficial da {sigla}, então o resultado não é enviado.": "This category uses the bracket \"{faixa}\", created by the tournament. It doesn't exist in {sigla}'s official ranking, so the result is not sent.",
   "Parcela de parceiro": "Partner installment",
   "Parcela prevista de parceiro": "Expected partner installment",
+  "Modalidade removida": "Removed division",
+  "Modalidade (opcional)": "Division (optional)",
+  "Para ver o resultado de cada modalidade no Painel: inscrições menos o que ela custou.": "To see each division's result on the Dashboard: entries minus what it cost.",
+  "O torneio todo": "The whole tournament",
+  "modalidade": "division",
 };

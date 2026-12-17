@@ -54,7 +54,7 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
 
   async function gravar(e) {
     e.preventDefault();
-    const precos = torneio ? [] : [...form.categories, ...form.extras].map((x) => parseBrlCents(x.price));
+    const precos = [...(torneio ? [] : form.categories), ...form.extras].map((x) => parseBrlCents(x.price));
     if (precos.some((p) => !Number.isFinite(p))) { toast.error(t('Preencha o valor de cada categoria e item (0,00 para gratuito).')); return; }
     const pr = torneio ? pricingPayload(form.pricing) : {};
     if (pr.error) { toast.error(pr.error); return; }
@@ -69,9 +69,9 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
           instructions: form.instructions,
           pay_link_url: form.pay_link_url.trim(),
           pay_link_label: form.pay_link_label,
-          ...(torneio ? { pricing: pr.pricing, categories: [], extras: [] } : {}),
+          ...(torneio ? { pricing: pr.pricing } : {}),
           categories: torneio ? [] : form.categories.map((c) => ({ id: c.id, name: c.name, price_cents: parseBrlCents(c.price), kind: c.kind, plays: c.plays })),
-          extras: torneio ? [] : form.extras.map((x) => ({ id: x.id, name: x.name, price_cents: parseBrlCents(x.price), options: String(x.options || '').split(',').map((o) => o.trim()).filter(Boolean) })),
+          extras: form.extras.map((x) => ({ id: x.id, name: x.name, price_cents: parseBrlCents(x.price), options: String(x.options || '').split(',').map((o) => o.trim()).filter(Boolean) })),
           pay_by_ms: localInputToMs(form.pay_by),
           treasurers: form.treasurers.map((p) => p.user_id || p.uid || p.id).filter(Boolean),
           transparency: form.transparency,
@@ -96,7 +96,6 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
       {torneio && <TournamentBagPricing tournamentId={alvo.id} value={form.pricing} onChange={(v) => setForm((f) => ({ ...f, pricing: v }))} />}
 
       {!torneio && (
-      <>
       <section className="space-y-3">
         <h3 className="text-sm font-bold text-ink">{t('Categorias de participação')}</h3>
         {form.categories.map((c, i) => (
@@ -119,10 +118,13 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
           </V2Button>
         )}
       </section>
+      )}
 
       <section className="space-y-3">
         <h3 className="text-sm font-bold text-ink">{t('Itens extras')}</h3>
-        <p className="text-xs text-gray-500">{t('Camiseta, kit, almoço… Somam ao valor de quem escolhe. Opções separadas por vírgula (ex.: P, M, G).')}</p>
+        <p className="text-xs text-gray-500">{torneio
+          ? t('Camiseta, almoço, estacionamento… O atleta escolhe na própria sacola e soma ao valor dele. O pagamento cobre primeiro as inscrições. Opções separadas por vírgula (ex.: P, M, G).')
+          : t('Camiseta, kit, almoço… Somam ao valor de quem escolhe. Opções separadas por vírgula (ex.: P, M, G).')}</p>
         {form.extras.map((x, i) => (
           <div key={x.id} className="grid gap-2 rounded-2xl bg-paper p-3 sm:grid-cols-[1fr_8rem_1fr_auto] sm:items-end">
             <V2Field label={t('Nome')} htmlFor={`ext-n-${x.id}`}><V2Input id={`ext-n-${x.id}`} maxLength={40} value={x.name} onChange={(e) => setItem('extras', i, { name: e.target.value })} /></V2Field>
@@ -137,8 +139,6 @@ export default function EventFinanceSettings({ alvo, settings, treasurers }) {
           </V2Button>
         )}
       </section>
-      </>
-      )}
 
       <section className="space-y-3">
         <h3 className="text-sm font-bold text-ink">{t('Pix e prazo')}</h3>

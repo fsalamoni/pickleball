@@ -2620,4 +2620,8 @@ export default {
   "Torneio criado, mas o evento não foi criado: {erro}. Use \"Gerir como evento\" na aba Geral.": "Tournament created, but the event wasn't: {erro}. Use \"Manage as an event\" in the General tab.",
   "Como você quer organizar?": "How do you want to organize it?",
   "Parte do evento {nome}": "Part of the event {nome}",
+  "Modalidade removida": "Removed division",
+  "Despesas do torneio todo, sem modalidade: {valor}.": "Expenses for the whole tournament, with no division: {valor}.",
+  "Para ver o custo de cada modalidade, escolha a modalidade ao lançar a despesa.": "To see what each division costs, choose the division when you record the expense.",
+  "Resultado previsto": "Expected result",
 };

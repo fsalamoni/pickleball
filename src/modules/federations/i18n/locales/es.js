@@ -5846,4 +5846,9 @@ export default {
   "Esta categoria usa a faixa \"{faixa}\", criada pelo torneio. Ela não existe no ranking oficial da {sigla}, então o resultado não é enviado.": "Esta categoría usa la franja \"{faixa}\", creada por el torneo. No existe en el ranking oficial de la {sigla}, así que el resultado no se envía.",
   "Parcela de parceiro": "Cuota de socio",
   "Parcela prevista de parceiro": "Cuota prevista de socio",
+  "Modalidade removida": "Modalidad eliminada",
+  "Modalidade (opcional)": "Modalidad (opcional)",
+  "Para ver o resultado de cada modalidade no Painel: inscrições menos o que ela custou.": "Para ver el resultado de cada modalidad en el Panel: inscripciones menos lo que costó.",
+  "O torneio todo": "Todo el torneo",
+  "modalidade": "modalidad",
 };
