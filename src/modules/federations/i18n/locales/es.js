@@ -5844,4 +5844,6 @@ export default {
   "Esta categoria usa a faixa \"{faixa}\", criada pelo torneio. Ela não existe no ranking oficial da federação, então o resultado não é enviado.": "Esta categoría usa la franja \"{faixa}\", creada por el torneo. No existe en el ranking oficial de la federación, así que el resultado no se envía.",
   "faixa etária própria": "categoría por edad propia",
   "Esta categoria usa a faixa \"{faixa}\", criada pelo torneio. Ela não existe no ranking oficial da {sigla}, então o resultado não é enviado.": "Esta categoría usa la franja \"{faixa}\", creada por el torneo. No existe en el ranking oficial de la {sigla}, así que el resultado no se envía.",
+  "Parcela de parceiro": "Cuota de socio",
+  "Parcela prevista de parceiro": "Cuota prevista de socio",
 };

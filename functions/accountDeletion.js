@@ -1708,6 +1708,8 @@ const PSEUDO_SPECS = Object.freeze([
   // Equipe e tarefas do evento (docs/65 §4): a pessoa sai da equipe (com o contato) e das tarefas; elas ficam sem responsável.
   { label: 'Equipe de eventos', col: 'event_ops', wheres: [['team_uids', 'array-contains']], patch: (d, uid) => require('./eventTeam.js').patchOps(d, uid) },
   { label: 'Tarefas de eventos', col: 'event_tasks', wheres: [['assignee_uids', 'array-contains'], ['history_uids', 'array-contains']], patch: (d, uid) => require('./eventTeam.js').patchTask(d, uid) },
+  // Parceiros do evento (docs/65 §5): a pessoa deixa de ser a responsável; o parceiro fica.
+  { label: 'Responsável por parceiros de eventos', col: 'event_partners', wheres: [['responsible_uid', '==']], patch: (d, uid) => require('./eventPartners.js').patchPartner(d, uid) },
   // Planejamento do evento (docs/61 §12.5): a categoria/turno marcados e a resposta de turno da pessoa saem.
   { label: 'Planejamento de eventos de clube', col: 'event_planner', wheres: [['person_uids', 'array-contains']], patch: (d, uid) => require('./eventPlanner.js').patchPlanner(d, uid) },
   // o que é social (fica, com "Usuário removido")

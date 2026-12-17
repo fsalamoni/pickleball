@@ -93,7 +93,7 @@ Seis flags em `FEATURE_FLAG`, todas **desligadas por padrão**, no grupo
 `sport_table_tennis`, `sport_squash`.
 
 Cada flag libera UM esporte, e elas não dependem umas das outras. A descrição
-que o admin lê (`SPORT_FLAG_DESCRIPTION` em `featureFlags.js`) diz o que a flag
+que o admin lê (`SPORT_FLAG_DESCRIPTION` em `featureFlagMeta.js`) diz o que a flag
 libera **hoje** e é reescrita a cada etapa publicada.
 
 ## 4. A quadra diz quais esportes recebe

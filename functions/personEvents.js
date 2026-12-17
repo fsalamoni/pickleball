@@ -253,6 +253,9 @@ async function remove(ctx, actor, data) {
     ctx.db.collection(Fin.LEDGER).where('target_key', '==', alvo.key).limit(1).get(),
   ]);
   if (!dues.empty || !lanc.empty) falha('failed-precondition', 'O financeiro deste evento já tem registros: cancele o evento em vez de apagar.');
+  // Parcela de parceiro já paga também é dinheiro registrado (docs/65 §5).
+  const contratos = await require('./eventPartners.js').entradasDasContas(ctx, alvo.key);
+  if (contratos.some((e) => !e.planned)) falha('failed-precondition', 'Há parcela de parceiro já paga: cancele o evento em vez de apagar.');
   const pessoas = await ctx.db.collection(PEOPLE).where('event_id', '==', alvo.id).get();
   await emLotes(ctx, pessoas.docs, (b, d) => b.delete(d.ref));
   // As ferramentas do evento (docs/65 §2.4) saem junto: mural, link de convite e ajustes do financeiro.
@@ -261,6 +264,8 @@ async function remove(ctx, actor, data) {
   await Fin.cleanupFinance(ctx, alvo.key);
   // A equipe (no `event_ops`) e as tarefas (docs/65 §4) também.
   await Team.cleanupTasks(ctx, alvo.key);
+  // Os parceiros e contratos (docs/65 §5) também.
+  await require('./eventPartners.js').cleanupPartners(ctx, alvo.key);
   await ctx.db.collection('event_ops').doc(alvo.key).delete();
   await ctx.db.collection(ADMINS).doc(alvo.key).delete();
   // O torneio do evento NÃO é apagado: volta a ser um torneio básico (docs/65 §3).

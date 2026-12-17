@@ -28,7 +28,7 @@ const HORA = 60 * 60 * 1000;
  * escolha de quem organiza (`event_ops.panel`): nunca renomeie. Cópia em
  * `src/modules/events/domain/eventPanel.js` (paridade em `personEventOps.test.js`).
  */
-const PANEL_CARDS = Object.freeze(['participantes', 'presenca', 'tarefas', 'equipe', 'financeiro', 'programacao', 'competicoes']);
+const PANEL_CARDS = Object.freeze(['participantes', 'presenca', 'tarefas', 'equipe', 'financeiro', 'parceiros', 'programacao', 'competicoes']);
 /** A escolha gravada: só ids conhecidos, sem repetir; `null` = o padrão (todos, na ordem). */
 function normalizePanel(v) {
   if (!Array.isArray(v)) return null;

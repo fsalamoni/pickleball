@@ -152,7 +152,10 @@ Estado atual (conferido em `src/core/featureFlags.js`):
    chaves esperadas) e o `featureFlags`/`featureFlagGroups` tests.
 2. `src/core/featureFlagGroups.js` — coloque no grupo apropriado do painel
    (senão cai em `FLAG_GROUP_OTHER`).
-3. `FEATURE_FLAG_META` — rótulo e descrição mostrados ao admin.
+3. `FEATURE_FLAG_META` (`src/core/featureFlagMeta.js`) — rótulo e descrição
+   mostrados ao admin. Mora fora de `featureFlags.js` de propósito: só o Painel
+   admin o importa, e os textos de todas as flags pesavam 5,7 kB no pacote
+   inicial.
 
 ### 3.2 Onde o valor mora
 

@@ -208,7 +208,7 @@ export default function FedLedgerTab({ federation, perms, items, ledger, budgets
 
   const acoes = (x) => (
     <div className="flex flex-wrap justify-end gap-1">
-      {prep && x.planned && x.status !== ENTRY_STATUS.VOID && <V2Button type="button" size="sm" variant="secondary" onClick={() => setConfirmar(x)}><CheckCircle2 className="h-4 w-4" />{t('Aconteceu')}</V2Button>}
+      {prep && x.planned && !x.auto && x.status !== ENTRY_STATUS.VOID && <V2Button type="button" size="sm" variant="secondary" onClick={() => setConfirmar(x)}><CheckCircle2 className="h-4 w-4" />{t('Aconteceu')}</V2Button>}
       {prep && evento && !x.auto && x.status !== ENTRY_STATUS.VOID && <V2Button type="button" size="sm" variant="ghost" onClick={() => setCorrigir(x)} aria-label={t('Corrigir {d}', { d: x.description })}><Pencil className="h-4 w-4" /></V2Button>}
       {x.document && <V2Button type="button" size="sm" variant="ghost" disabled={baixando === x.id} onClick={() => baixar(x)} aria-label={t('Baixar o anexo de {d}', { d: x.description })}><Paperclip className="h-4 w-4" /></V2Button>}
       {prep && !x.auto && x.status !== ENTRY_STATUS.VOID && !closedPeriodFor(x.date, reports) && <V2Button type="button" size="sm" variant="ghost" onClick={() => { setMotivo(''); setEstornar(x); }} aria-label={t('Estornar {d}', { d: x.description })}><Ban className="h-4 w-4" /></V2Button>}

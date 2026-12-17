@@ -5844,4 +5844,6 @@ export default {
   "Esta categoria usa a faixa \"{faixa}\", criada pelo torneio. Ela não existe no ranking oficial da federação, então o resultado não é enviado.": "This category uses the bracket \"{faixa}\", created by the tournament. It doesn't exist in the federation's official ranking, so the result is not sent.",
   "faixa etária própria": "custom age bracket",
   "Esta categoria usa a faixa \"{faixa}\", criada pelo torneio. Ela não existe no ranking oficial da {sigla}, então o resultado não é enviado.": "This category uses the bracket \"{faixa}\", created by the tournament. It doesn't exist in {sigla}'s official ranking, so the result is not sent.",
+  "Parcela de parceiro": "Partner installment",
+  "Parcela prevista de parceiro": "Expected partner installment",
 };

@@ -616,6 +616,15 @@ O que o evento tem a mais que a federação:
   (`EventClosingSummary`) — só os totais, as categorias, o destino e a nota,
   nunca quem pagou o quê — e cada um recebe um aviso ao fechar.
 
+**Parcelas dos parceiros (2026-12-17, flag `event_partners`, docs/65 §5).**
+Com os parceiros ligados, a parcela recebida de um patrocinador ou paga a um
+fornecedor entra nos Lançamentos sozinha (`auto: 'partner'`, rótulo "Parcela de
+parceiro"), e a que ainda não aconteceu aparece como previsão
+(`partner_planned`) — sem "Aconteceu" (marca-se na aba Parceiros). Elas entram
+no saldo, no rateio e no fechamento como qualquer receita/despesa, mas nunca
+viram documento em `event_ledger`; com as contas fechadas, a aba Parceiros não
+muda dinheiro.
+
 ### 7.1 Corrigir um lançamento (2026-12-13)
 
 Lançamento errado (valor, data, categoria, descrição, quem pagou ou recebeu,

@@ -1,0 +1,201 @@
+/**
+ * PARCEIROS E CONTRATOS do evento — de clube e de pessoa (docs/65 §5), pela
+ * callable `eventManage` (ações `partners_*`/`partner_*`). Tudo só do
+ * servidor (as regras estão no teto): `event_partners/{chave}__{id}`, sem
+ * regra, um documento por parceiro. Só quem ORGANIZA o evento lê e muda (o
+ * contato do parceiro nunca sai daqui para outra pessoa). A régua é
+ * `eventPartnersPolicy.js` (paridade com a tela).
+ *
+ * As parcelas pagas e recebidas entram nas contas do evento pela leitura do
+ * financeiro (`entradasDasContas`, chamada por `eventFinance.js`): nada é
+ * lançado de novo. Com as contas do evento fechadas, nada que mexa no
+ * dinheiro passa.
+ *
+ * Flag: `event_partners` (no evento de pessoa, também `events_for_all`).
+ */
+const { resolveTarget } = require('./eventTargets.js');
+const { FederationError } = require('./federations.js');
+const P = require('./eventPartnersPolicy.js');
+
+const COL = 'event_partners';
+const falha = (code, msg) => { throw new FederationError(code, msg); };
+const novoId = (ctx) => `pa${ctx.now.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+const hojeBR = (ms) => new Date(Number(ms) - 3 * 3600000).toISOString().slice(0, 10);
+
+async function flagsLigadas(ctx, kind) {
+  const s = await ctx.db.collection('platform_settings').doc('global').get();
+  const f = (s.exists && s.data().feature_flags) || {};
+  return f.event_partners === true && (kind !== 'person_event' || f.events_for_all === true);
+}
+
+async function nomeDe(ctx, uid) {
+  if (!uid) return '';
+  const s = await ctx.db.collection('users').doc(uid).get();
+  const u = s.exists ? s.data() : {};
+  return String(u.platform_name || u.full_name || u.display_name || 'Atleta').slice(0, 80);
+}
+
+/** Só quem organiza; devolve o alvo e se as contas do evento estão fechadas. */
+async function acesso(ctx, actor, data) {
+  if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
+  const kind = data.kind === 'person_event' ? 'person_event' : 'club_event';
+  if (!(await flagsLigadas(ctx, kind))) falha('failed-precondition', 'Os parceiros do evento não estão disponíveis.');
+  const alvo = await resolveTarget(ctx, actor, { kind, id: data.id });
+  if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento vê e cuida dos parceiros.');
+  const fin = await ctx.db.collection('event_finance').doc(alvo.key).get();
+  return { alvo, fechadas: Boolean(fin.exists && fin.data().closing) };
+}
+
+async function parceirosDo(ctx, key) {
+  const snap = await ctx.db.collection(COL).where('target_key', '==', key).get();
+  return snap.docs.map((d) => ({ id: d.id.split('__')[1] || d.id, _ref: d.ref, ...d.data() }));
+}
+
+/** Quem pode ser responsável: quem organiza (quem chama) e a equipe ativa do evento. */
+async function responsaveis(ctx, alvo, actor) {
+  const ops = await ctx.db.collection('event_ops').doc(alvo.key).get();
+  const team = ops.exists && Array.isArray(ops.data().team) ? ops.data().team : [];
+  return [actor.uid, ...team.filter((m) => m.uid && m.status === 'active').map((m) => m.uid)];
+}
+
+function paraTela(p) {
+  const { _ref, target_key, ...resto } = p; // eslint-disable-line no-unused-vars
+  return resto;
+}
+
+function auditoria(ctx, w, actor, action, alvo, details) {
+  w.set(ctx.db.collection('audit_logs').doc(), {
+    log_number: Number(`${ctx.now}${Math.floor(Math.random() * 900 + 100)}`),
+    action, entity_type: alvo.kind, entity_id: alvo.id, actor_uid: actor.uid, details, created_at: ctx.Timestamp.fromMillis(ctx.now),
+  });
+}
+
+async function list(ctx, actor, data) {
+  const { alvo, fechadas } = await acesso(ctx, actor, data);
+  const docs = await parceirosDo(ctx, alvo.key);
+  const partners = docs.map(paraTela).sort((a, b) => P.TYPES.indexOf(a.type) - P.TYPES.indexOf(b.type) || String(a.name).localeCompare(String(b.name), 'pt-BR'));
+  return { ok: true, partners, summary: P.partnersSummary(partners, hojeBR(ctx.now)), accounts_closed: fechadas };
+}
+
+async function save(ctx, actor, data) {
+  const { alvo, fechadas } = await acesso(ctx, actor, data);
+  const r = P.normalizePartner(data.partner || {}, { responsaveis: await responsaveis(ctx, alvo, actor) });
+  if (r.error) falha('invalid-argument', r.error);
+  const pid = String(data.partner_id || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
+  const docs = await parceirosDo(ctx, alvo.key);
+  const atual = pid ? docs.find((d) => d.id === pid) : null;
+  if (pid && !atual) falha('not-found', 'Este parceiro não existe mais.');
+  if (!pid && docs.length >= P.LIMITS.partners) falha('resource-exhausted', `Até ${P.LIMITS.partners} parceiros por evento.`);
+  const m = P.mergePartnerEdit(atual, r.value);
+  if (m.error) falha('failed-precondition', m.error);
+  if (fechadas && P.moneyFingerprint(atual || {}) !== P.moneyFingerprint(m.value) && (atual || m.value.installments.length)) {
+    falha('failed-precondition', 'As contas do evento estão fechadas: o dinheiro deste parceiro não muda até alguém reabrir.');
+  }
+  const id = pid || novoId(ctx);
+  const ref = ctx.db.collection(COL).doc(`${alvo.key}__${id}`);
+  const w = ctx.db.batch();
+  w.set(ref, {
+    ...m.value, target_key: alvo.key, kind: alvo.kind, event_id: alvo.id, ...(alvo.clubId ? { club_id: alvo.clubId } : {}),
+    responsible_name: m.value.responsible_uid ? await nomeDe(ctx, m.value.responsible_uid) : '',
+    created_ms: atual ? atual.created_ms || ctx.now : ctx.now, updated_ms: ctx.now,
+  });
+  auditoria(ctx, w, actor, atual ? 'event_partner_edited' : 'event_partner_created', alvo, { partner_id: id, type: m.value.type, status: m.value.status });
+  await w.commit();
+  return { ok: true, partner_id: id };
+}
+
+async function umParceiro(ctx, alvo, data) {
+  const pid = String(data.partner_id || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
+  const ref = ctx.db.collection(COL).doc(`${alvo.key}__${pid}`);
+  const s = await ref.get();
+  if (!pid || !s.exists) falha('not-found', 'Este parceiro não existe mais.');
+  return { ref, pid, p: s.data() };
+}
+
+async function remove(ctx, actor, data) {
+  const { alvo } = await acesso(ctx, actor, data);
+  const { ref, pid, p } = await umParceiro(ctx, alvo, data);
+  if ((p.installments || []).some((x) => x.paid_at)) falha('failed-precondition', 'Há parcela paga: desfaça o pagamento antes de apagar o parceiro.');
+  const w = ctx.db.batch();
+  w.delete(ref);
+  auditoria(ctx, w, actor, 'event_partner_deleted', alvo, { partner_id: pid, name: p.name });
+  await w.commit();
+  return { ok: true };
+}
+
+/** Marca a parcela paga (ou recebida) na data, ou desfaz. */
+async function pay(ctx, actor, data) {
+  const { alvo, fechadas } = await acesso(ctx, actor, data);
+  if (fechadas) falha('failed-precondition', 'As contas do evento estão fechadas. Reabra para mudar.');
+  const { ref, pid, p } = await umParceiro(ctx, alvo, data);
+  const hoje = hojeBR(ctx.now);
+  const desfazer = data.undo === true;
+  const quando = P.isIso(data.date) ? data.date : hoje;
+  if (!desfazer && quando > hoje) falha('invalid-argument', 'A data do pagamento não pode estar no futuro.');
+  const nome = await nomeDe(ctx, actor.uid);
+  let achou = false;
+  const installments = (p.installments || []).map((x) => {
+    if (x.id !== data.installment_id) return x;
+    achou = true;
+    return desfazer ? { ...x, paid_at: '', paid_by: '' } : { ...x, paid_at: quando, paid_by: nome };
+  });
+  if (!achou) falha('not-found', 'Esta parcela não existe mais.');
+  const w = ctx.db.batch();
+  w.update(ref, { installments, updated_ms: ctx.now });
+  auditoria(ctx, w, actor, desfazer ? 'event_partner_payment_undone' : 'event_partner_payment', alvo, { partner_id: pid, installment_id: data.installment_id, date: desfazer ? null : quando });
+  await w.commit();
+  return { ok: true };
+}
+
+/** Marca a contrapartida entregue hoje, ou desfaz. */
+async function counterpart(ctx, actor, data) {
+  const { alvo } = await acesso(ctx, actor, data);
+  const { ref, pid, p } = await umParceiro(ctx, alvo, data);
+  const desfazer = data.undo === true;
+  const nome = await nomeDe(ctx, actor.uid);
+  let achou = false;
+  const counterparts = (p.counterparts || []).map((x) => {
+    if (x.id !== data.counterpart_id) return x;
+    achou = true;
+    return desfazer ? { ...x, done_at: '', done_by: '' } : { ...x, done_at: hojeBR(ctx.now), done_by: nome };
+  });
+  if (!achou) falha('not-found', 'Esta contrapartida não existe mais.');
+  const w = ctx.db.batch();
+  w.update(ref, { counterparts, updated_ms: ctx.now });
+  auditoria(ctx, w, actor, 'event_partner_counterpart', alvo, { partner_id: pid, counterpart_id: data.counterpart_id, done: !desfazer });
+  await w.commit();
+  return { ok: true };
+}
+
+/** As parcelas dos parceiros como lançamentos das contas do evento (lidas pelo financeiro). */
+async function entradasDasContas(ctx, key) {
+  if (!/^(club_event|person_event)_/.test(String(key))) return [];
+  const docs = await parceirosDo(ctx, key);
+  return P.accountEntries(docs);
+}
+
+/** O evento foi apagado: os parceiros dele vão junto. */
+async function cleanupPartners(ctx, key) {
+  const docs = await parceirosDo(ctx, key);
+  for (let i = 0; i < docs.length; i += 400) {
+    const w = ctx.db.batch();
+    docs.slice(i, i + 400).forEach((d) => w.delete(d._ref));
+    await w.commit();
+  }
+}
+
+/** Exclusão de conta: a pessoa deixa de ser a responsável (o parceiro fica). */
+function patchPartner(d, uid) {
+  if (d.responsible_uid !== uid) return null;
+  return { responsible_uid: '', responsible_name: '' };
+}
+
+const ACOES = {
+  partners_list: list,
+  partner_save: save,
+  partner_delete: remove,
+  partner_pay: pay,
+  partner_counterpart: counterpart,
+};
+
+module.exports = { ACOES, entradasDasContas, cleanupPartners, patchPartner, COL };

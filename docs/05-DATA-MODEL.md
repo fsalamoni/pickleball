@@ -636,6 +636,23 @@ evento; uma consulta só por `target_key` e outra por `due` (a varredura da
 véspera) — igualdades, zero índice composto. Apagado com o evento; a exclusão
 de conta tira a pessoa dos responsáveis e do histórico.
 
+### `event_partners/{alvo}__{id}` (2026-12-17, docs/65 §5, flag `event_partners`)
+**Sem regra**: só a `eventManage` (ações `partner*`) lê e grava, só para quem
+organiza. Um parceiro do evento: `target_key`, `kind`, `event_id`, `club_id`
+(evento de clube), `name` ≤ 120, `type` (`sponsor`, `supporter`,
+`institutional`, `media`, `supplier`, `service`, `rental` — gravados), `status`
+(`talking`, `proposal`, `closed`, `delivered`, `finished`, `declined`), `money`
+(`receive`, `pay`, `in_kind`, `none`), `category` (a das contas do evento),
+`tier` ≤ 40 (só patrocínio/apoio), `contact` (`person`, `phone`, `email`,
+`site` — dado de empresa, nunca lido por quem participa), `responsible_uid`
+(quem organiza ou da equipe ativa), `installments[]` (até 24: `id`, `due`
+AAAA-MM-DD, `amount_cents`, `paid_at`, `paid_by`), `in_kind_cents`,
+`counterparts[]` (até 30: `id`, `text`, `due`, `done_at`, `done_by`), `notes`
+≤ 2.000, `responsible_name` (cópia do nome), `created_ms`, `updated_ms`. Até 200 por evento, uma
+consulta por `target_key` (zero índice). A parcela paga vira linha automática
+das contas (`event_finance` não grava nada); apagado com o evento; a exclusão
+de conta tira a pessoa de responsável.
+
 ### `event_planner/club_event_{id}` (2026-12-09, flag `format_planner`)
 **Sem regra**: só a função `eventManage` (ações de `functions/eventPlanner.js`)
 lê e grava (docs/61 §12.5). O planejamento do "Sugerir modalidades": `kind`,

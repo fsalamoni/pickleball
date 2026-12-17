@@ -376,6 +376,16 @@ quem foi chamado para a equipe do evento (status `active`); o convidado só vê 
 | Ver a equipe (sem o contato) e as tarefas | ✖ | ✔ | ✔ (com o contato) | ✔ | ✔ | **Cloud Function** (`team_get`) |
 | Mover a tarefa e marcar os itens | ✖ | ✔ só nas que é responsável | ✔ | ✔ | ✔ | **Cloud Function** (`team_task_move`, `team_task_check`) |
 
+Parceiros e contratos (docs/65 §5; flag `event_partners`), `event_partners` sem
+regra. Ninguém de fora da organização lê: nem quem participa, nem a equipe (o
+responsável é só avisado):
+
+| Ação | Participante | Equipe | Adm/organiza | Dono | Plat | Onde |
+|---|---|---|---|---|---|---|
+| Ver os parceiros, valores, parcelas e contrapartidas | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`partners_list`) |
+| Cadastrar, editar e apagar parceiro (apagar só sem parcela paga) | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`partner_save`, `partner_delete`) |
+| Marcar parcela recebida/paga e contrapartida entregue (contas fechadas recusam o dinheiro) | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`partner_pay`, `partner_counterpart`) |
+
 Planejamento do evento (flag `format_planner`, docs/61 §12.5), `event_planner` sem regra:
 
 | Ação | Participante | Tesoureiro | Adm | Dono | Plat | Onde |

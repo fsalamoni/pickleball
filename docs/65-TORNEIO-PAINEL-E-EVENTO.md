@@ -13,7 +13,7 @@
 | 2 | Evento de pessoa (`person_events`, flag `events_for_all`) | ✅ no código: 2a (o evento, §2) e 2b (mural, convite por link e financeiro nele, §2.4); operação do dia e equipe vêm na parte 4 |
 | 3 | Torneio básico ou com ferramentas de evento | ✅ no código: 3a (o torneio dentro do evento, §3) e 3b (programação §3.4, dias de jogo §3.5, "Organizar" na Minha área §3.6) |
 | 4 | Equipe, funções e tarefas (quadro ou lista) | 🟡 4a no código (equipe e quadro de tarefas, §4); 4b no código (presença, avisos, lembretes, administradores e duplicar no evento de pessoa, §4.3); 4c no código (Painel com cartões e "Precisa de você", §4.4) |
-| 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | ⏳ |
+| 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | 🟡 5a no código (parceiros, contratos com parcelas nas contas do evento e contrapartidas, §5); 5b (patrocínio na página, telão e cartões, serviços na inscrição) ⏳ |
 | 6 | Local e reservas na arena | ⏳ |
 | 7 | Duplicar, fechamento, ajuda e revisão | ⏳ |
 
@@ -360,3 +360,57 @@ falhou é dita, nunca vira "nada para fazer".
 `team_mine`), `src/modules/events/domain/eventPanel.test.js`,
 `src/modules/athletes/domain/userArea.test.js` e
 `EventPanel.runtime.test.jsx`.
+
+## 5. Parceiros e contratos (parte 5a, flag `event_partners`, default OFF)
+
+Aba **Parceiros** de "Gerir evento" (`?aba=parceiros`), só para quem
+organiza: no evento de clube com `event_partners`, no evento de pessoa com
+`event_partners` **e** `events_for_all`. É o `EventPartnersPanel`
+(`src/v2/components/events/partners/`, carregado sob demanda) com o diálogo
+`PartnerDialog`.
+
+- **Quem é o parceiro**: nome, tipo (`sponsor` patrocinador, `supporter`
+  apoiador/permuta, `institutional`, `media`, `supplier` fornecedor,
+  `service` prestador de serviço, `rental` locação — ids gravados), situação
+  da conversa (`talking`, `proposal`, `closed`, `delivered`, `finished`,
+  `declined`), cota (só patrocinador e apoiador; sugestões Master, Ouro,
+  Prata, Bronze e Apoio, texto livre), contato (pessoa, telefone, e-mail,
+  site `https://`), responsável (quem organiza ou alguém ATIVO da equipe do
+  evento; outro uid vira "sem responsável") e anotações. Só a organização vê.
+- **O dinheiro**: o sentido (`receive` o evento recebe, `pay` o evento paga,
+  `in_kind` permuta com valor estimado, `none`), a categoria nas contas do
+  evento (receitas: patrocínio, doações, vendas, outras; despesas: as do
+  evento menos "Reembolsos") e até 24 parcelas (vencimento + valor; "Dividir
+  um total em parcelas mensais" por `splitPartnerInstallments`). **Recebi /
+  Paguei** marca a parcela como paga hoje (`partner_pay`; a data nunca é
+  futura) e **Desfazer** volta.
+- **Contrapartidas**: até 30 (o que o evento entrega, com prazo opcional);
+  marcar entregue grava quando e quem (`partner_counterpart`).
+- **Nas contas do evento**: o servidor junta as parcelas ao livro do
+  financeiro (`eventFinance`: a ação `get`, o rateio e o fechamento): a paga
+  entra na data do pagamento (`auto: 'partner'`), a que falta entra PREVISTA
+  no vencimento (`auto: 'partner_planned'`, fora do saldo) e a do parceiro
+  recusado sai da previsão. Nada é gravado em `event_ledger`; a linha não se
+  estorna nem tem "Aconteceu" — muda-se no parceiro.
+- **Travas**: parcela paga não muda de valor nem sai (desfaça antes);
+  parceiro com parcela paga não se apaga; evento de pessoa com parcela paga
+  não se exclui (cancele); com as contas do evento FECHADAS, valores,
+  parcelas, situação e pagamentos não mudam (contato, contrapartidas e
+  anotações sim).
+- **Painel**: o cartão `parceiros` (quantos, quantos com acordo fechado, a
+  receber, a pagar, parcelas e contrapartidas atrasadas) entra em
+  `PANEL_CARDS` (paridade com o servidor) e aparece junto com a aba.
+
+**Dados**: `event_partners/{club_event_|person_event_}{id}__{pid}` com
+`target_key`, **sem regra** (ninguém lê pelo cliente); só as ações
+`partners_list`, `partner_save`, `partner_delete`, `partner_pay` e
+`partner_counterpart` da `eventManage` (`functions/eventPartners.js`, régua
+em `functions/eventPartnersPolicy.js` com cópia em
+`src/modules/events/domain/partners.js` e paridade). Até 200 parceiros por
+evento; cada ação grava `audit_logs`. Apagar o evento (clube ou pessoa) leva
+os parceiros junto; a exclusão de conta tira a pessoa de responsável.
+
+**Testes (5a)**: `functions/eventPartners.test.js`,
+`functions/eventPartnersPolicy.parity.test.js`,
+`src/modules/events/domain/partners.test.js` e
+`src/modules/events/domain/manage.test.js`.

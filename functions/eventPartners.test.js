@@ -1,0 +1,122 @@
+/**
+ * PARCEIROS E CONTRATOS do evento (docs/65 §5): só quem organiza; parcela paga
+ * entra sozinha nas contas do evento (e a que falta, prevista); contas fechadas
+ * travam o dinheiro; parcela paga não some nem impede apagar calado.
+ */
+import { describe, it, expect } from 'vitest';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const M = require('./eventManage.js');
+const F = require('./eventFinance.js');
+const Pa = require('./eventPartners.js');
+const { createFakeDb, FakeFieldValue } = require('../tests/fakes/fakeFirestore.cjs');
+
+const NOW = Date.UTC(2026, 11, 16, 15, 0, 0);
+const HORA = 60 * 60 * 1000;
+const PE = 'person_event';
+
+function cenario(flags = { events_for_all: true, event_partners: true, event_finance: true }) {
+  return createFakeDb({
+    'platform_settings/global': { feature_flags: flags },
+    'users/dono': { full_name: 'Dona Ana' },
+    'users/bia': { full_name: 'Bia' },
+  });
+}
+const ctx = (db, now = NOW) => ({ db, now, FieldValue: FakeFieldValue, Timestamp: { fromMillis: (ms) => ({ ms }) }, logger: { info() {}, warn() {}, error() {} } });
+const chamar = (db, uid, data) => M.manage(ctx(db), { uid }, data);
+const fin = (db, uid, id, data) => F.finance(ctx(db), { uid }, { kind: PE, id, ...data });
+
+async function evento(db) {
+  const { id } = await chamar(db, 'dono', { action: 'pe_create', event: { title: 'Open de verão', starts_ms: NOW + 30 * 24 * HORA, city: 'Porto Alegre', state: 'rs' } });
+  return id;
+}
+
+const PATROCINIO = {
+  name: 'Loja do Saque', type: 'sponsor', status: 'closed', tier: 'Ouro',
+  contact: { person: 'Rui', phone: '51 99999-0000', email: 'Rui@Loja.com', site: 'https://loja.com' },
+  installments: [{ due: '2026-12-01', amount_cents: 50000 }, { due: '2027-01-10', amount_cents: 50000 }],
+  counterparts: [{ text: 'Logo na camiseta', due: '2026-12-10' }],
+};
+
+describe('parceiros do evento', () => {
+  it('só quem organiza, e só com a flag', async () => {
+    const db = cenario();
+    const id = await evento(db);
+    await expect(chamar(db, 'bia', { action: 'partners_list', kind: PE, id })).rejects.toThrow(/organiza/);
+    db.store.docs.set('platform_settings/global', { feature_flags: { events_for_all: true } });
+    await expect(chamar(db, 'dono', { action: 'partners_list', kind: PE, id })).rejects.toThrow(/disponíveis/);
+  });
+
+  it('cadastra, marca o pagamento e as contas do evento somam sozinhas', async () => {
+    const db = cenario();
+    const id = await evento(db);
+    const { partner_id: pid } = await chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner: PATROCINIO });
+    const salvo = db.store.docs.get(`event_partners/person_event_${id}__${pid}`);
+    expect(salvo).toMatchObject({ target_key: `person_event_${id}`, money: 'receive', category: 'sponsorship', tier: 'Ouro' });
+    expect(salvo.contact.email).toBe('rui@loja.com');
+    const l = await chamar(db, 'dono', { action: 'partners_list', kind: PE, id });
+    expect(l.partners[0]).not.toHaveProperty('target_key');
+    // 01/12 venceu sem pagar: atrasada; a contrapartida de 10/12 também.
+    expect(l.summary).toMatchObject({ count: 1, to_receive_cents: 100000, overdue_installments: 1, late_counterparts: 1 });
+
+    await chamar(db, 'dono', { action: 'partner_pay', kind: PE, id, partner_id: pid, installment_id: 'p1', date: '2026-12-05' });
+    await expect(chamar(db, 'dono', { action: 'partner_pay', kind: PE, id, partner_id: pid, installment_id: 'p2', date: '2027-01-01' })).rejects.toThrow(/futuro/);
+    await chamar(db, 'dono', { action: 'partner_counterpart', kind: PE, id, partner_id: pid, counterpart_id: 'c1' });
+
+    await fin(db, 'dono', id, { action: 'save', settings: { enabled: true, categories: [{ id: 'a', name: 'Atleta', price_cents: 1000 }] } });
+    const f = await fin(db, 'dono', id, { action: 'get' });
+    const auto = f.ledger.filter((x) => x.auto);
+    expect(auto.map((x) => [x.auto, x.amount_cents, x.planned])).toEqual([['partner_planned', 50000, true], ['partner', 50000, false]]);
+    expect(f.accounts).toMatchObject({ other_income_cents: 50000, planned_income_cents: 50000 });
+    expect(f.accounts.income_by_category).toMatchObject({ sponsorship: 50000 });
+  });
+
+  it('parcela paga não muda nem some; apagar o parceiro pede desfazer antes', async () => {
+    const db = cenario();
+    const id = await evento(db);
+    const { partner_id: pid } = await chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner: PATROCINIO });
+    await chamar(db, 'dono', { action: 'partner_pay', kind: PE, id, partner_id: pid, installment_id: 'p1' });
+    const s = db.store.docs.get(`event_partners/person_event_${id}__${pid}`);
+    const mudar = { ...PATROCINIO, installments: [{ id: 'p1', due: '2026-12-01', amount_cents: 1 }, s.installments[1]] };
+    await expect(chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner_id: pid, partner: mudar })).rejects.toThrow(/desfaça/);
+    await expect(chamar(db, 'dono', { action: 'partner_delete', kind: PE, id, partner_id: pid })).rejects.toThrow(/desfaça/);
+    // O evento com parcela paga não é excluído: cancela.
+    await expect(chamar(db, 'dono', { action: 'pe_delete', id })).rejects.toThrow(/cancele/);
+    await chamar(db, 'dono', { action: 'partner_pay', kind: PE, id, partner_id: pid, installment_id: 'p1', undo: true });
+    await chamar(db, 'dono', { action: 'partner_delete', kind: PE, id, partner_id: pid });
+    expect(db.store.docs.get(`event_partners/person_event_${id}__${pid}`)).toBeUndefined();
+  });
+
+  it('com as contas fechadas o dinheiro não muda, mas o resto sim', async () => {
+    const db = cenario();
+    const id = await evento(db);
+    const { partner_id: pid } = await chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner: PATROCINIO });
+    db.store.docs.set(`event_finance/person_event_${id}`, { closing: { closed_ms: NOW } });
+    await expect(chamar(db, 'dono', { action: 'partner_pay', kind: PE, id, partner_id: pid, installment_id: 'p1' })).rejects.toThrow(/fechadas/);
+    const s = db.store.docs.get(`event_partners/person_event_${id}__${pid}`);
+    await expect(chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner_id: pid, partner: { ...s, status: 'declined' } })).rejects.toThrow(/fechadas/);
+    await chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner_id: pid, partner: { ...s, notes: 'Renovar em 2027' } });
+    expect(db.store.docs.get(`event_partners/person_event_${id}__${pid}`).notes).toBe('Renovar em 2027');
+  });
+
+  it('responsável só da organização ou da equipe; a exclusão de conta solta', async () => {
+    const db = cenario();
+    const id = await evento(db);
+    const { partner_id: pid } = await chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner: { name: 'Gráfica', type: 'supplier', responsible_uid: 'bia' } });
+    expect(db.store.docs.get(`event_partners/person_event_${id}__${pid}`).responsible_uid).toBe('');
+    await chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner_id: pid, partner: { name: 'Gráfica', type: 'supplier', responsible_uid: 'dono' } });
+    const d = db.store.docs.get(`event_partners/person_event_${id}__${pid}`);
+    expect(d).toMatchObject({ responsible_uid: 'dono', responsible_name: 'Dona Ana', money: 'pay', category: 'balls' });
+    expect(Pa.patchPartner(d, 'dono')).toEqual({ responsible_uid: '', responsible_name: '' });
+    expect(Pa.patchPartner(d, 'bia')).toBeNull();
+  });
+
+  it('excluir o evento leva os parceiros junto', async () => {
+    const db = cenario();
+    const id = await evento(db);
+    const { partner_id: pid } = await chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner: { name: 'Rádio', type: 'media' } });
+    await chamar(db, 'dono', { action: 'pe_delete', id });
+    expect(db.store.docs.get(`event_partners/person_event_${id}__${pid}`)).toBeUndefined();
+  });
+});
