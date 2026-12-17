@@ -138,6 +138,7 @@ function vista(id, ev, alvo = null) {
     tournament_id: ev.tournament_id || null,
     // Os patrocinadores que vão a público (`eventPartners.syncSponsors`, docs/65 §5.3).
     sponsors: Array.isArray(ev.sponsors) ? ev.sponsors : [],
+    sponsor_offers: Array.isArray(ev.sponsor_offers) ? ev.sponsor_offers : [],
     // O local que vai à página (`eventVenue`, só com "Mostrar na página", docs/65 §6).
     venue_public: ev.venue_public || null,
     // A programação (docs/65 §3.4): quem organiza vê tudo; os outros, só o que vai para a página.

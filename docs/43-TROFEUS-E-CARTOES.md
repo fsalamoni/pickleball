@@ -25,6 +25,10 @@ O cartão (`MedalCard`) é arte da marca: fundo ink com a quadra riscada em
 acid, o degrau em Outfit preto, as pessoas com foto (ou as iniciais num anel
 do metal), o evento, a data por extenso, quem sediou (nome e logo da arena,
 só do Storage do projeto), o logo do PickleRush e o QR para a página pública.
+Desde 2026-12-17 (docs/65 §5.5) leva também a faixa **Patrocínio**: até 4
+logos — quem apresenta a categoria, quem apresenta o evento e as cotas marcadas
+"Logo nos cartões de campeões" (`cardSponsors`, `core/domain/sponsors.js`,
+montado em `PodiumBlock`); sem patrocinador com logo, a faixa não aparece.
 O texto é em `cqw`: a mesma arte serve à prévia no celular, ao PNG em 3× e à
 folha A4.
 

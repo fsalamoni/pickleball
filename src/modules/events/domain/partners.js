@@ -19,7 +19,12 @@ export const PARTNER_DEFAULT_CATEGORY = Object.freeze({
 });
 export const PARTNER_LIMITS = Object.freeze({
   partners: 200, installments: 24, counterparts: 30, name: 120, notes: 2000, tier: 40, text: 200, contact: 80, amount_max: 100000000, public: 40,
-  segment: 40, tiers: 10, tier_counterparts: 10,
+  segment: 40, tiers: 10, tier_counterparts: 10, description: 400, alt: 200, link: 300, link_label: 30, tier_slots: 99,
+});
+/** O tamanho da marca na página, por cota (gravados): do maior ao menor. */
+export const PARTNER_TIER_SIZES = Object.freeze(['xl', 'lg', 'md', 'sm']);
+export const PARTNER_TIER_SIZE_LABELS = Object.freeze({
+  xl: tk('Destaque máximo'), lg: tk('Grande'), md: tk('Médio'), sm: tk('Pequeno'),
 });
 /** Quem tem CATEGORIA própria (bolas, camisetas, arbitragem…, docs/65 §8.5): fornecedor, serviço e locação. */
 export const PARTNER_SEGMENT_TYPES = Object.freeze(['supplier', 'service', 'rental']);
@@ -70,6 +75,12 @@ const cents = (v) => { const n = Math.trunc(Number(v)); return Number.isFinite(n
 const EMAIL_RE = /^[^\s@/]+@[^\s@/]+\.[^\s@/]{2,}$/;
 const idOk = (v) => /^[a-z0-9]{1,12}$/.test(String(v || ''));
 const dataBR = (iso) => String(iso || '').split('-').reverse().join('/');
+/** Link público: só `https`, sem espaço. */
+const linkOk = (v) => /^https:\/\/[^\s]+\.[^\s]+$/.test(String(v || ''));
+/** Texto com parágrafos (descrição): sem espaço sobrando, quebras de linha mantidas. */
+const para = (v, max) => String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n')
+  .replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+const imagem = (v) => String(v || '').trim().slice(0, 600);
 
 function comIds(itens, prefixo) {
   const dados = new Set(itens.map((x) => x && x.id).filter(idOk));
@@ -112,6 +123,12 @@ export function normalizePartner(input = {}, { responsaveis = [] } = {}) {
   const presents = vitrine && PARTNER_PRESENTS.includes(input.presents) ? input.presents : '';
   const logo = vitrine ? String(input.logo_url || '').trim().slice(0, 600) : '';
   if (logo && !PARTNER_LOGO_RE.test(logo)) return { error: t('A logo precisa ser uma imagem enviada por aqui.') };
+  const banner = vitrine ? imagem(input.banner_url) : '';
+  if (banner && !PARTNER_LOGO_RE.test(banner)) return { error: t('O banner precisa ser uma imagem enviada por aqui.') };
+  const screen = vitrine ? imagem(input.screen_url) : '';
+  if (screen && !PARTNER_LOGO_RE.test(screen)) return { error: t('A imagem do telão precisa ser enviada por aqui.') };
+  const linkUrl = vitrine ? String(input.link_url || '').trim().slice(0, PARTNER_LIMITS.link) : '';
+  if (linkUrl && !linkOk(linkUrl)) return { error: t('O link da página precisa começar com https://.') };
   const modalityId = presents === 'modality' ? str(input.modality_id, 60) : '';
   if (presents === 'modality' && !modalityId) return { error: t('Escolha a modalidade que o parceiro apresenta.') };
   const court = presents === 'court' ? str(input.court, 30) : '';
@@ -150,6 +167,10 @@ export function normalizePartner(input = {}, { responsaveis = [] } = {}) {
       notes: txt(input.notes, PARTNER_LIMITS.notes),
       show_public: vitrine && input.show_public === true,
       logo_url: logo, presents, modality_id: modalityId, court,
+      banner_url: banner, banner_alt: banner ? str(input.banner_alt, PARTNER_LIMITS.alt) : '',
+      screen_url: screen, screen_alt: screen ? str(input.screen_alt, PARTNER_LIMITS.alt) : '',
+      description: vitrine ? para(input.description, PARTNER_LIMITS.description) : '',
+      link_url: linkUrl, link_label: linkUrl ? str(input.link_label, PARTNER_LIMITS.link_label) : '',
     },
   };
 }
@@ -246,20 +267,58 @@ export function partnerAccountEntries(partners = []) {
  * evento e no torneio dele (`sponsors`). Quem apresenta o evento vem
  * primeiro; depois por tipo e nome. Paridade com `eventPartnersPolicy.js`.
  */
-export function publicSponsors(partners = []) {
-  const ordem = (p) => (p.presents === 'event' ? 0 : 10) + PARTNER_PUBLIC_TYPES.indexOf(p.type);
+export function publicSponsors(partners = [], tiers = []) {
+  // A COTA decide a ordem e o tamanho (docs/65 §5.5).
+  const cotas = lista(tiers).filter((x) => x && x.name);
+  const cotaDe = (p) => {
+    const i = cotas.findIndex((x) => String(x.name).toLowerCase() === String(p.tier || '').trim().toLowerCase());
+    return i < 0 ? null : { i, ...cotas[i] };
+  };
+  const ordem = (p) => {
+    const c = cotaDe(p);
+    return (p.presents === 'event' ? 0 : 1000) + (c ? c.i * 10 : 500) + PARTNER_PUBLIC_TYPES.indexOf(p.type);
+  };
+  const img = (v) => (PARTNER_LOGO_RE.test(String(v || '')) ? v : '');
   return lista(partners)
     .filter((p) => p && p.show_public === true && PARTNER_PUBLIC_TYPES.includes(p.type) && PARTNER_PUBLIC_STATUS.includes(p.status))
     .sort((a, b) => ordem(a) - ordem(b) || String(a.name).localeCompare(String(b.name), 'pt-BR') || String(a.id).localeCompare(String(b.id)))
     .slice(0, PARTNER_LIMITS.public)
-    .map((p) => ({
-      id: String(p.id), name: str(p.name, 80), type: p.type, tier: str(p.tier, PARTNER_LIMITS.tier),
-      logo_url: PARTNER_LOGO_RE.test(String(p.logo_url || '')) ? p.logo_url : '',
-      link: /^https:\/\//.test(String((p.contact && p.contact.site) || '')) ? p.contact.site : '',
-      presents: PARTNER_PRESENTS.includes(p.presents) ? p.presents : '',
-      modality_id: p.presents === 'modality' ? str(p.modality_id, 60) : '',
-      court: p.presents === 'court' ? str(p.court, 30) : '',
-    }));
+    .map((p) => {
+      const c = cotaDe(p);
+      const site = (p.contact && p.contact.site) || '';
+      return {
+        id: String(p.id), name: str(p.name, 80), type: p.type, tier: c ? c.name : str(p.tier, PARTNER_LIMITS.tier),
+        logo_url: img(p.logo_url),
+        link: linkOk(p.link_url) ? p.link_url : linkOk(site) ? site : '',
+        link_label: linkOk(p.link_url) ? str(p.link_label, PARTNER_LIMITS.link_label) : '',
+        presents: PARTNER_PRESENTS.includes(p.presents) ? p.presents : '',
+        modality_id: p.presents === 'modality' ? str(p.modality_id, 60) : '',
+        court: p.presents === 'court' ? str(p.court, 30) : '',
+        size: p.presents === 'event' ? 'xl' : c && PARTNER_TIER_SIZES.includes(c.size) ? c.size : 'md',
+        card: Boolean(c && c.card === true),
+        banner_url: img(p.banner_url), banner_alt: img(p.banner_url) ? str(p.banner_alt, PARTNER_LIMITS.alt) : '',
+        screen_url: img(p.screen_url), screen_alt: img(p.screen_url) ? str(p.screen_alt, PARTNER_LIMITS.alt) : '',
+        description: para(p.description, PARTNER_LIMITS.description),
+      };
+    });
+}
+
+/** As cotas à venda na página ("Seja patrocinador"). Paridade com `publicTierOffers` do servidor. */
+export function publicTierOffers(tiers = [], partners = []) {
+  return lista(tiers).filter((x) => x && x.offer === true && x.name).slice(0, PARTNER_LIMITS.tiers).map((x) => {
+    const fechados = lista(partners).filter((p) => p && PARTNER_PUBLIC_STATUS.includes(p.status)
+      && String(p.tier || '').trim().toLowerCase() === String(x.name).toLowerCase()).length;
+    const slots = Math.max(0, Math.min(PARTNER_LIMITS.tier_slots, Math.trunc(Number(x.slots) || 0)));
+    return {
+      id: String(x.id || ''), name: str(x.name, PARTNER_LIMITS.tier),
+      description: para(x.description, PARTNER_LIMITS.description),
+      image_url: PARTNER_LOGO_RE.test(String(x.image_url || '')) ? x.image_url : '',
+      link: linkOk(x.link_url) ? x.link_url : '',
+      price_cents: x.show_price === true ? cents(x.amount_cents) : 0,
+      counterparts: lista(x.counterparts).map((c) => str(c, PARTNER_LIMITS.text)).filter(Boolean).slice(0, PARTNER_LIMITS.tier_counterparts),
+      slots, left: slots ? Math.max(0, slots - fechados) : null,
+    };
+  });
 }
 
 /**
@@ -282,7 +341,21 @@ export function normalizeTiers(raw) {
     const textos = lista(x.counterparts).map((c) => str(typeof c === 'string' ? c : c && c.text, PARTNER_LIMITS.text)).filter(Boolean);
     if (textos.length > PARTNER_LIMITS.tier_counterparts) return { error: `No máximo ${PARTNER_LIMITS.tier_counterparts} contrapartidas por cota.` };
     if (textos.some((c) => c.length < 3)) return { error: 'Descreva cada contrapartida.' };
-    out.push({ id: ids[i], name, amount_cents: cents(x.amount_cents), counterparts: textos });
+    const image = imagem(x.image_url);
+    if (image && !PARTNER_LOGO_RE.test(image)) return { error: 'A imagem da cota precisa ser enviada por aqui.' };
+    const link = String(x.link_url || '').trim().slice(0, PARTNER_LIMITS.link);
+    if (link && !linkOk(link)) return { error: 'O link da cota precisa começar com https://.' };
+    const slots = Math.trunc(Number(x.slots) || 0);
+    out.push({
+      id: ids[i], name, amount_cents: cents(x.amount_cents), counterparts: textos,
+      size: PARTNER_TIER_SIZES.includes(x.size) ? x.size : 'md',
+      card: x.card === true,
+      description: para(x.description, PARTNER_LIMITS.description),
+      image_url: image, link_url: link,
+      offer: x.offer === true,
+      slots: Math.max(0, Math.min(PARTNER_LIMITS.tier_slots, slots)),
+      show_price: x.show_price === true,
+    });
   }
   return { value: out };
 }

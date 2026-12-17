@@ -10,7 +10,7 @@
 
 /** Os tipos de tela, na ordem em que aparecem nas escolhas. Valores de URL: contrato. */
 export const TELAO_SLIDE_KINDS = Object.freeze([
-  'andamento', 'proximos', 'resultados', 'classificacao', 'chave', 'dia_de_jogo', 'agenda',
+  'andamento', 'proximos', 'resultados', 'classificacao', 'chave', 'dia_de_jogo', 'agenda', 'patrocinio',
 ]);
 
 /** Os tempos por tela oferecidos (segundos). */

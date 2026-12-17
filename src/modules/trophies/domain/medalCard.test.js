@@ -75,4 +75,11 @@ describe('buildMedalCard', () => {
     expect(dataPorExtenso({ seconds: 1791000000, nanoseconds: 0 })).toMatch(/de 2026$/);
     expect(dataPorExtenso(null)).toBe('');
   });
+
+  it('leva as logos do patrocínio (só com logo, no máximo 4) — docs/65 §5.5', () => {
+    const sponsors = [1, 2, 3, 4, 5].map((n) => ({ name: `S${n}`, logo: `https://x/${n}.png` })).concat([{ name: 'Sem logo' }]);
+    const card = buildMedalCard({ places, event: { title: 'Open', sponsors } });
+    expect(card.event.sponsors.map((s) => s.name)).toEqual(['S1', 'S2', 'S3', 'S4']);
+    expect(buildMedalCard({ places, event: { title: 'Open' } }).event.sponsors).toEqual([]);
+  });
 });

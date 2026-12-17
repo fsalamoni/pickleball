@@ -78,6 +78,7 @@ function DiagramaAreaSegura() {
 export default function BannerUploader({
   value = {}, onChange, spec = BANNER_UPLOAD_SPEC, guide, folder = 'arena-banners', preview, diagram = true,
   altPlaceholder = t('Terça e quinta com 20% de desconto na reserva, das 7h às 17h.'),
+  altId = 'ban-alt', fileLabel,
 }) {
   const { user } = useAuth();
   const inputRef = useRef(null);
@@ -133,7 +134,7 @@ export default function BannerUploader({
 
       <div className="flex flex-wrap items-center gap-3">
         <input ref={inputRef} type="file" accept={spec.mimeTypes.join(',')} className="hidden"
-          onChange={escolher} aria-label={t('Escolher a imagem do banner')} />
+          onChange={escolher} aria-label={fileLabel || t('Escolher a imagem do banner')} />
         <V2Button type="button" variant="secondary" disabled={enviando} onClick={() => inputRef.current?.click()}>
           {enviando
             ? <><Loader2 className="h-4 w-4 animate-spin" /> {t('Enviando {n}%', { n: progresso })}</>
@@ -169,9 +170,9 @@ export default function BannerUploader({
         </div>
       )}
 
-      <V2Field label={t('Descrição da imagem')} htmlFor="ban-alt" required
+      <V2Field label={t('Descrição da imagem')} htmlFor={altId} required
         hint={t('Escreva o que a imagem diz — é o que o leitor de tela lê, e o que aparece se ela não carregar.')}>
-        <V2Textarea id="ban-alt" rows={2} maxLength={BANNER_ALT_MAX} value={value.alt || ''}
+        <V2Textarea id={altId} rows={2} maxLength={BANNER_ALT_MAX} value={value.alt || ''}
           placeholder={altPlaceholder}
           onChange={(e) => onChange({ alt: e.target.value })} />
       </V2Field>

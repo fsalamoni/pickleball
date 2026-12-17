@@ -119,4 +119,13 @@ describe('janela dos próximos e programação (docs/14 §6.2–6.4)', () => {
     expect(buildTournamentTelaoSlides(board, { now: agora }).some((s) => s.kind === 'agenda')).toBe(true);
     expect(buildTournamentTelaoSlides(board, { now: agora, agenda: false }).some((s) => s.kind === 'agenda')).toBe(false);
   });
+
+  it('o patrocinador com imagem do telão (ou quem apresenta o evento) ganha tela própria (docs/65 §5.5)', () => {
+    const LOGO = 'https://firebasestorage.googleapis.com/v0/b/x/o/uploads%2Fu%2Fpatrocinio%2Fa.png';
+    const tournament = { sponsors: [
+      { id: 'a', name: 'Alfa', screen_url: LOGO }, { id: 'b', name: 'Beta', presents: 'event', logo_url: LOGO }, { id: 'c', name: 'Gama', logo_url: LOGO },
+    ] };
+    const telas = buildTournamentTelaoSlides({ tournament, modalities: [] }).filter((s) => s.kind === 'patrocinio');
+    expect(telas.map((s) => s.sponsor.name)).toEqual(['Alfa', 'Beta']);
+  });
 });

@@ -40,6 +40,7 @@ export function telaoSlideLabel(slide) {
     case 'chave': return `${t('Chave')} · ${slide.modalityName}${fase}`;
     case 'dia_de_jogo': return t('Dia de jogo');
     case 'agenda': return t('Programação');
+    case 'patrocinio': return `${t('Patrocínio')} · ${slide.sponsor?.name || ''}`;
     default: return '';
   }
 }
