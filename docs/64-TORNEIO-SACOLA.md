@@ -135,10 +135,11 @@ pagamento por inscrição de sempre; nada é apagado nem migrado.
   `tournament`, conferida no servidor como modalidade DESTE torneio, e
   corrigível com motivo como os outros campos). O Painel do torneio mostra
   "Por modalidade" no cartão Dinheiro (`modalityResults` em
-  `tournament/domain/painel.js`): previsto (inscrições + receitas da
-  modalidade), recebido (pela mesma conta que confirma as inscrições),
-  despesas (previstas incluídas) e o resultado previsto; as despesas sem
-  modalidade ficam numa linha à parte.
+  `tournament/domain/painel.js`): receita prevista, recebido (pela mesma
+  conta que confirma as inscrições), despesas pagas, despesas previstas (o
+  orçamento: lançamento `planned` com a modalidade), o resultado até agora e
+  o resultado previsto (docs/65 §8.6); as despesas sem modalidade ficam numa
+  linha à parte.
 
 ## 8. Fora do escopo
 

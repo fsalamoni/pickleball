@@ -2624,4 +2624,9 @@ export default {
   "Despesas do torneio todo, sem modalidade: {valor}.": "Expenses for the whole tournament, with no division: {valor}.",
   "Para ver o custo de cada modalidade, escolha a modalidade ao lançar a despesa.": "To see what each division costs, choose the division when you record the expense.",
   "Resultado previsto": "Expected result",
+  "Receita prevista": "Expected income",
+  "Despesas pagas": "Expenses paid",
+  "Despesas previstas": "Expected expenses",
+  "Resultado até agora": "Result so far",
+  "Para o orçamento de cada modalidade, lance a receita ou a despesa como prevista e escolha a modalidade.": "To budget each division, record the income or expense as expected and choose the division.",
 };

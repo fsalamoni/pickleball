@@ -6,7 +6,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { FileText, Handshake, Pencil, Plus } from 'lucide-react';
+import { Award, FileText, Handshake, Pencil, Plus } from 'lucide-react';
 import { fmtData, t } from '@/core/i18n';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useEventPartners, useEventPartnersAction } from '@/modules/events/hooks/useEventPartners';
@@ -18,6 +18,7 @@ import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { V2Badge, V2Button, V2ErrorState, V2Select, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
 import PartnerDialog from './PartnerDialog';
 import SponsorReportDialog from './SponsorReportDialog';
+import TiersDialog from './TiersDialog';
 
 const erro = (e) => toast.error(e?.message || t('Não foi possível concluir. Tente de novo.'));
 const hojeISO = () => {
@@ -36,6 +37,7 @@ export default function EventPartnersPanel({ alvo, title = '', financeOn = false
   const [filtro, setFiltro] = useState({ type: '', status: '' });
   const [aberto, setAberto] = useState(null); // null | 'novo' | parceiro
   const [relatorio, setRelatorio] = useState(null);
+  const [cotas, setCotas] = useState(false);
   const hoje = hojeISO();
 
   const responsaveis = useMemo(() => {
@@ -50,7 +52,7 @@ export default function EventPartnersPanel({ alvo, title = '', financeOn = false
   if (q.isError) {
     return <V2Surface><V2ErrorState title={t('Não foi possível abrir os parceiros')} description={t('A conexão falhou. Nada foi perdido.')} onRetry={() => q.refetch()} /></V2Surface>;
   }
-  const { partners = [], summary: s = {}, accounts_closed: fechadas } = q.data || {};
+  const { partners = [], summary: s = {}, accounts_closed: fechadas, tiers = [] } = q.data || {};
   const visiveis = partners.filter((p) => (!filtro.type || p.type === filtro.type) && (!filtro.status || p.status === filtro.status));
 
   const pagar = (p, x) => acao.mutate({ action: 'partner_pay', partner_id: p.id, installment_id: x.id, ...(x.paid_at ? { undo: true } : {}) }, {
@@ -67,7 +69,12 @@ export default function EventPartnersPanel({ alvo, title = '', financeOn = false
             <h2 className="flex items-center gap-2 text-lg font-bold text-ink"><Handshake className="h-5 w-5 text-gray-500" aria-hidden="true" /> {t('Parceiros e contratos')}</h2>
             <p className="text-sm text-gray-500">{t('Patrocínio, apoio, mídia, fornecedores, serviços e locações do evento. Só quem organiza vê.')}</p>
           </div>
-          <V2Button type="button" onClick={() => setAberto('novo')}><Plus className="h-4 w-4" aria-hidden="true" /> {t('Novo parceiro')}</V2Button>
+          <div className="flex flex-wrap gap-2">
+            <V2Button type="button" variant="secondary" data-dica="evento-parceiros-cotas" onClick={() => setCotas(true)}>
+              <Award className="h-4 w-4" aria-hidden="true" /> {tiers.length ? t('Cotas ({n})', { n: tiers.length }) : t('Cotas')}
+            </V2Button>
+            <V2Button type="button" onClick={() => setAberto('novo')}><Plus className="h-4 w-4" aria-hidden="true" /> {t('Novo parceiro')}</V2Button>
+          </div>
         </div>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Numero rotulo={t('recebido de parceiros')} valor={formatBrlCents(s.received_cents || 0)} />
@@ -120,7 +127,7 @@ export default function EventPartnersPanel({ alvo, title = '', financeOn = false
                     <div className="min-w-0">
                       <h3 className="truncate font-bold text-ink">{p.name}</h3>
                       <p className="text-xs text-gray-500">
-                        {t(PARTNER_TYPE_LABELS[p.type])}{p.tier ? ` · ${p.tier}` : ''} · {t(PARTNER_MONEY_LABELS[p.money])}
+                        {t(PARTNER_TYPE_LABELS[p.type])}{p.tier ? ` · ${p.tier}` : ''}{p.segment ? ` · ${p.segment}` : ''} · {t(PARTNER_MONEY_LABELS[p.money])}
                       </p>
                     </div>
                     <div className="flex items-center gap-1">
@@ -196,10 +203,13 @@ export default function EventPartnersPanel({ alvo, title = '', financeOn = false
           acao={acao}
           fechadas={fechadas}
           tournamentId={q.data?.tournament_id || null}
+          tiers={tiers}
+          segmentos={[...new Set(partners.map((p) => p.segment).filter(Boolean))]}
           onClose={() => setAberto(null)}
         />
       )}
       {relatorio && <SponsorReportDialog alvo={alvo} partner={relatorio} title={title} hoje={hoje} onClose={() => setRelatorio(null)} />}
+      {cotas && <TiersDialog tiers={tiers} partners={partners} acao={acao} onClose={() => setCotas(false)} />}
     </div>
   );
 }

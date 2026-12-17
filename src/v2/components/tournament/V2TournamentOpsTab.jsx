@@ -107,18 +107,22 @@ function ModalityResults({ res }) {
         <caption className="pb-2 text-left font-semibold text-ink">{t('Por modalidade')}</caption>
         <thead><tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wider text-gray-500">
           <th scope="col" className="py-2 pr-3 font-bold">{t('Modalidade')}</th>
-          <th scope="col" className="py-2 pr-3 text-right font-bold">{t('Previsto')}</th>
+          <th scope="col" className="py-2 pr-3 text-right font-bold">{t('Receita prevista')}</th>
           <th scope="col" className="py-2 pr-3 text-right font-bold">{t('Recebido')}</th>
-          <th scope="col" className="py-2 pr-3 text-right font-bold">{t('Despesas')}</th>
+          <th scope="col" className="py-2 pr-3 text-right font-bold">{t('Despesas pagas')}</th>
+          <th scope="col" className="py-2 pr-3 text-right font-bold">{t('Despesas previstas')}</th>
+          <th scope="col" className="py-2 pr-3 text-right font-bold">{t('Resultado até agora')}</th>
           <th scope="col" className="py-2 text-right font-bold">{t('Resultado previsto')}</th>
         </tr></thead>
         <tbody>
           {res.rows.map((r) => (
             <tr key={r.id} className="border-b border-gray-50">
               <th scope="row" className="py-2 pr-3 text-left font-medium text-ink">{r.name || t('Modalidade removida')}</th>
-              <td className="py-2 pr-3 text-right">{reais(r.expected + r.income)}</td>
-              <td className="py-2 pr-3 text-right">{reais(r.received)}</td>
+              <td className="py-2 pr-3 text-right">{reais(r.expected + r.income + r.planned_income)}</td>
+              <td className="py-2 pr-3 text-right">{reais(r.received + r.income)}</td>
               <td className="py-2 pr-3 text-right">{reais(r.expense)}</td>
+              <td className="py-2 pr-3 text-right text-gray-500">{reais(r.planned_expense)}</td>
+              <td className={`py-2 pr-3 text-right ${r.realized < 0 ? 'text-red-700' : 'text-ink'}`}>{reais(r.realized)}</td>
               <td className={`py-2 text-right font-semibold ${r.result < 0 ? 'text-red-700' : 'text-ink'}`}>{reais(r.result)}</td>
             </tr>
           ))}
@@ -128,6 +132,7 @@ function ModalityResults({ res }) {
         {res.unassigned > 0
           ? t('Despesas do torneio todo, sem modalidade: {valor}.', { valor: reais(res.unassigned) })
           : t('Para ver o custo de cada modalidade, escolha a modalidade ao lançar a despesa.')}
+        {' '}{t('Para o orçamento de cada modalidade, lance a receita ou a despesa como prevista e escolha a modalidade.')}
       </p>
     </div>
   );

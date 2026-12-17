@@ -931,7 +931,8 @@ evento — clube ou pessoa —, só quem organiza):
 
 | Ação | O que faz |
 |---|---|
-| `partners_list` | os parceiros (patrocinadores, fornecedores, prestadores, locação, apoio, parceria), o resumo e se as contas estão fechadas |
+| `partners_list` | os parceiros (patrocinadores, fornecedores, prestadores, locação, apoio, parceria), o resumo, se as contas estão fechadas e as cotas do evento (`tiers`) |
+| `partner_tiers_save` | as cotas de patrocínio do evento em `event_ops.partner_tiers` (até 10, nome, valor, contrapartidas; `normalizeTiers`; auditoria `event_partner_tiers_set`); duplicar com "Parceiros" as leva — docs/65 §8.5 |
 | `partner_save` | cria ou edita pela régua `normalizePartner`; parcela já paga não muda valor nem data (`mergePartnerEdit`); responsável só quem organiza ou é da equipe ativa (avisado); com as contas fechadas o dinheiro não muda |
 | `partner_delete` | recusa com parcela paga (desfazer antes); com as contas fechadas, recusa se houver dinheiro |
 | `partner_pay` | marca ou desfaz o recebido/pago de uma parcela (data e quem marcou); recusa com as contas fechadas |

@@ -19,7 +19,15 @@ export const PARTNER_DEFAULT_CATEGORY = Object.freeze({
 });
 export const PARTNER_LIMITS = Object.freeze({
   partners: 200, installments: 24, counterparts: 30, name: 120, notes: 2000, tier: 40, text: 200, contact: 80, amount_max: 100000000, public: 40,
+  segment: 40, tiers: 10, tier_counterparts: 10,
 });
+/** Quem tem CATEGORIA própria (bolas, camisetas, arbitragem…, docs/65 §8.5): fornecedor, serviço e locação. */
+export const PARTNER_SEGMENT_TYPES = Object.freeze(['supplier', 'service', 'rental']);
+/** Sugestões de categoria; a tela junta as já usadas no evento. */
+export const PARTNER_SEGMENT_SUGGESTIONS = Object.freeze([
+  tk('Bolas'), tk('Camisetas e uniformes'), tk('Troféus e medalhas'), tk('Arbitragem'), tk('Fotografia e vídeo'), tk('Alimentação'),
+  tk('Som e luz'), tk('Transporte'), tk('Hospedagem'), tk('Gráfica'), tk('Segurança'), tk('Limpeza'),
+]);
 /** Quem pode aparecer na página, no telão e nos cartões (docs/65 §5.6). */
 export const PARTNER_PUBLIC_TYPES = Object.freeze(['sponsor', 'supporter', 'institutional', 'media']);
 /** O que o parceiro apresenta: nada, o evento, uma modalidade ou uma quadra (gravados). */
@@ -133,6 +141,7 @@ export function normalizePartner(input = {}, { responsaveis = [] } = {}) {
       name, type, status, money,
       category: partnerCategory(money, type, input.category),
       tier: type === 'sponsor' || type === 'supporter' ? str(input.tier, PARTNER_LIMITS.tier) : '',
+      segment: PARTNER_SEGMENT_TYPES.includes(type) ? str(input.segment, PARTNER_LIMITS.segment) : '',
       contact: { person: str(c.person, PARTNER_LIMITS.contact), phone: str(c.phone, 30), email, site },
       responsible_uid: resp && responsaveis.includes(resp) ? resp : '',
       installments,
@@ -251,6 +260,40 @@ export function publicSponsors(partners = []) {
       modality_id: p.presents === 'modality' ? str(p.modality_id, 60) : '',
       court: p.presents === 'court' ? str(p.court, 30) : '',
     }));
+}
+
+/**
+ * As COTAS de patrocínio do evento (docs/65 §8.5): nome, valor de referência
+ * e as contrapartidas de cada uma. Cópia de `normalizeTiers` do servidor
+ * (paridade). O parceiro guarda só o NOME da cota (`tier`).
+ */
+export function normalizeTiers(raw) {
+  const itens = lista(raw);
+  if (itens.length > PARTNER_LIMITS.tiers) return { error: `No máximo ${PARTNER_LIMITS.tiers} cotas.` };
+  const ids = comIds(itens, 't');
+  const nomes = new Set();
+  const out = [];
+  for (let i = 0; i < itens.length; i += 1) {
+    const x = itens[i] || {};
+    const name = str(x.name, PARTNER_LIMITS.tier);
+    if (name.length < 2) return { error: 'Toda cota precisa de um nome.' };
+    if (nomes.has(name.toLowerCase())) return { error: 'Duas cotas com o mesmo nome.' };
+    nomes.add(name.toLowerCase());
+    const textos = lista(x.counterparts).map((c) => str(typeof c === 'string' ? c : c && c.text, PARTNER_LIMITS.text)).filter(Boolean);
+    if (textos.length > PARTNER_LIMITS.tier_counterparts) return { error: `No máximo ${PARTNER_LIMITS.tier_counterparts} contrapartidas por cota.` };
+    if (textos.some((c) => c.length < 3)) return { error: 'Descreva cada contrapartida.' };
+    out.push({ id: ids[i], name, amount_cents: cents(x.amount_cents), counterparts: textos });
+  }
+  return { value: out };
+}
+
+/** Quantos patrocinadores cada cota tem (recusados de fora) e o valor combinado neles. Só da tela. */
+export function tierUsage(tiers = [], partners = []) {
+  return lista(tiers).map((tr) => {
+    const deles = lista(partners).filter((p) => p && p.status !== 'declined' && String(p.tier || '').toLowerCase() === String(tr.name).toLowerCase());
+    const total = deles.reduce((s, p) => s + lista(p.installments).reduce((a, x) => a + (Number(x.amount_cents) || 0), 0) + (Number(p.in_kind_cents) || 0), 0);
+    return { ...tr, count: deles.length, total_cents: total };
+  });
 }
 
 export function splitPartnerInstallments(totalCents, n, first) {

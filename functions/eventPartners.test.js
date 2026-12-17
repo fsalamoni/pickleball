@@ -112,6 +112,23 @@ describe('parceiros do evento', () => {
     expect(Pa.patchPartner(d, 'bia')).toBeNull();
   });
 
+  it('as cotas de patrocínio: só quem organiza grava, a lista devolve e duplicar leva (docs/65 §8.5)', async () => {
+    const db = cenario();
+    const id = await evento(db);
+    const tiers = [{ name: 'Master', amount_cents: 300000, counterparts: ['Nome no evento', 'Logo na camiseta'] }, { name: 'Apoio' }];
+    await expect(chamar(db, 'bia', { action: 'partner_tiers_save', kind: PE, id, tiers })).rejects.toThrow(/organiza/);
+    await expect(chamar(db, 'dono', { action: 'partner_tiers_save', kind: PE, id, tiers: [{ name: 'A' }, { name: 'a' }] })).rejects.toThrow(/nome/);
+    const r = await chamar(db, 'dono', { action: 'partner_tiers_save', kind: PE, id, tiers });
+    expect(r.tiers.map((x) => x.id)).toEqual(['t1', 't2']);
+    expect(db.store.docs.get(`event_ops/person_event_${id}`).partner_tiers[0]).toMatchObject({ name: 'Master', amount_cents: 300000 });
+    expect((await chamar(db, 'dono', { action: 'partners_list', kind: PE, id })).tiers).toEqual(r.tiers);
+    await chamar(db, 'dono', { action: 'partner_save', kind: PE, id, partner: { name: 'Gráfica', type: 'supplier', segment: 'Camisetas' } });
+    expect((await chamar(db, 'dono', { action: 'partners_list', kind: PE, id })).partners[0].segment).toBe('Camisetas');
+    const novo = await evento(db);
+    await chamar(db, 'dono', { action: 'copy_from', kind: PE, id: novo, from: id, include: ['partners'] });
+    expect(db.store.docs.get(`event_ops/person_event_${novo}`).partner_tiers).toEqual(r.tiers);
+  });
+
   it('excluir o evento leva os parceiros junto', async () => {
     const db = cenario();
     const id = await evento(db);

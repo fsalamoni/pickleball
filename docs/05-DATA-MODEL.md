@@ -633,7 +633,9 @@ ausente = todos, na ordem do catálogo. Desde a parte 8 (docs/65 §8.1) ganha
 parte 8 (docs/65 §8.4) ganha também `team_role_grants` (opcional,
 `{ <função>: ['tasks'|'checkin'|'finance'] }`, gravado só por
 `team_roles_save`) e cada `team[]` ganha `modalities` (opcional, até 20 ids de
-modalidade do torneio do evento: quem coordena).
+modalidade do torneio do evento: quem coordena) e `partner_tiers` (opcional,
+até 10 `{ id, name, amount_cents, counterparts[] }`: as cotas de patrocínio,
+gravado só por `partner_tiers_save`, docs/65 §8.5).
 
 ### `event_task_templates/{uid}` (2026-12-17, docs/65 §8.3)
 **Sem regra**: só a `eventManage` (ações `team_template*`). Os modelos de
@@ -664,7 +666,8 @@ organiza. Um parceiro do evento: `target_key`, `kind`, `event_id`, `club_id`
 `institutional`, `media`, `supplier`, `service`, `rental` — gravados), `status`
 (`talking`, `proposal`, `closed`, `delivered`, `finished`, `declined`), `money`
 (`receive`, `pay`, `in_kind`, `none`), `category` (a das contas do evento),
-`tier` ≤ 40 (só patrocínio/apoio), `contact` (`person`, `phone`, `email`,
+`tier` ≤ 40 (só patrocínio/apoio), `segment` ≤ 40 (opcional, só fornecedor,
+serviço e locação: a categoria do que fornece, docs/65 §8.5), `contact` (`person`, `phone`, `email`,
 `site` — dado de empresa, nunca lido por quem participa), `responsible_uid`
 (quem organiza ou da equipe ativa), `installments[]` (até 24: `id`, `due`
 AAAA-MM-DD, `amount_cents`, `paid_at`, `paid_by`), `in_kind_cents`,

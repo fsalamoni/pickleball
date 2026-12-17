@@ -12,6 +12,7 @@ import {
   PARTNER_EXPENSE_CATEGORIES, PARTNER_INCOME_CATEGORIES, PARTNER_LIMITS, PARTNER_MONEY, PARTNER_MONEY_LABELS,
   PARTNER_STATUS, PARTNER_STATUS_LABELS, PARTNER_TIER_SUGGESTIONS, PARTNER_TYPES, PARTNER_TYPE_HINTS, PARTNER_TYPE_LABELS,
   PARTNER_DEFAULT_MONEY, PARTNER_PRESENTS, PARTNER_PRESENTS_LABELS, PARTNER_PUBLIC_STATUS, PARTNER_PUBLIC_TYPES,
+  PARTNER_SEGMENT_SUGGESTIONS, PARTNER_SEGMENT_TYPES,
   normalizePartner, partnerCategory, partnerHasCash, splitPartnerInstallments,
 } from '@/modules/events/domain/partners';
 import { useModalities } from '@/modules/tournament/hooks/useTournament';
@@ -25,7 +26,7 @@ const reais = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
 let seq = 0;
 const novoId = (p) => `${p}n${Date.now().toString(36)}${(seq += 1)}`;
 
-export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, tournamentId = null, onClose }) {
+export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, tournamentId = null, tiers = [], segmentos = [], onClose }) {
   const id = useId();
   const [f, setF] = useState(() => ({
     name: parceiro?.name || '',
@@ -34,6 +35,7 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
     money: parceiro?.money || PARTNER_DEFAULT_MONEY.sponsor,
     category: parceiro?.category || '',
     tier: parceiro?.tier || '',
+    segment: parceiro?.segment || '',
     in_kind: reais(parceiro?.in_kind_cents),
     person: parceiro?.contact?.person || '',
     phone: parceiro?.contact?.phone || '',
@@ -63,6 +65,18 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
   const categorias = f.money === 'pay' ? PARTNER_EXPENSE_CATEGORIES : PARTNER_INCOME_CATEGORIES;
   const kindConta = f.money === 'pay' ? 'expense' : 'income';
   const cota = f.type === 'sponsor' || f.type === 'supporter';
+  const temSegmento = PARTNER_SEGMENT_TYPES.includes(f.type);
+  const cotaEscolhida = cota ? tiers.find((x) => x.name.toLowerCase() === f.tier.trim().toLowerCase()) : null;
+  // "Usar a cota": as contrapartidas que faltam entram; o valor vai para "Dividir um total".
+  const usarCota = () => {
+    const tem = new Set(f.counterparts.map((x) => String(x.text).trim().toLowerCase()));
+    const novas = cotaEscolhida.counterparts.filter((txt) => !tem.has(txt.toLowerCase())).map((text) => ({ id: novoId('c'), text, due: '' }));
+    setF((x) => ({ ...x, counterparts: [...x.counterparts, ...novas].slice(0, PARTNER_LIMITS.counterparts) }));
+    if (cotaEscolhida.amount_cents && partnerHasCash(f.money)) setDivisao((d) => ({ ...d, total: reais(cotaEscolhida.amount_cents) }));
+    toast.success(cotaEscolhida.amount_cents && partnerHasCash(f.money)
+      ? t('Contrapartidas da cota copiadas. Escolha as parcelas em "Dividir um total".')
+      : t('Contrapartidas da cota copiadas.'));
+  };
   const travaDinheiro = fechadas && Boolean(parceiro);
 
   const parcela = (i, k, v) => setF((x) => ({ ...x, installments: x.installments.map((p, j) => (j === i ? { ...p, [k]: v } : p)) }));
@@ -76,7 +90,7 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
 
   const montar = () => ({
     name: f.name, type: f.type, status: f.status, money: f.money,
-    category: partnerCategory(f.money, f.type, f.category), tier: f.tier,
+    category: partnerCategory(f.money, f.type, f.category), tier: f.tier, segment: f.segment,
     in_kind_cents: f.money === 'in_kind' ? parseBrlCents(f.in_kind) : 0,
     contact: { person: f.person, phone: f.phone, email: f.email, site: f.site },
     responsible_uid: f.responsible_uid,
@@ -124,7 +138,20 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
             {cota && (
               <V2Field label={t('Cota (opcional)')} htmlFor={`${id}-c`}>
                 <V2Input id={`${id}-c`} list={`${id}-cl`} value={f.tier} maxLength={PARTNER_LIMITS.tier} onChange={muda('tier')} placeholder={t('Ex.: Ouro')} />
-                <datalist id={`${id}-cl`}>{PARTNER_TIER_SUGGESTIONS.map((c) => <option key={c} value={t(c)} />)}</datalist>
+                <datalist id={`${id}-cl`}>
+                  {(tiers.length ? tiers.map((x) => x.name) : PARTNER_TIER_SUGGESTIONS.map((c) => t(c))).map((c) => <option key={c} value={c} />)}
+                </datalist>
+                {cotaEscolhida && (cotaEscolhida.counterparts.length > 0 || cotaEscolhida.amount_cents > 0) && (
+                  <V2Button type="button" variant="secondary" size="sm" className="mt-2" onClick={usarCota}>{t('Usar o valor e as contrapartidas da cota')}</V2Button>
+                )}
+              </V2Field>
+            )}
+            {temSegmento && (
+              <V2Field label={t('Categoria (opcional)')} htmlFor={`${id}-sg`} hint={t('O que ele fornece: bolas, camisetas, arbitragem… Escreva a sua.')}>
+                <V2Input id={`${id}-sg`} list={`${id}-sgl`} value={f.segment} maxLength={PARTNER_LIMITS.segment} onChange={muda('segment')} />
+                <datalist id={`${id}-sgl`}>
+                  {[...new Set([...segmentos, ...PARTNER_SEGMENT_SUGGESTIONS.map((c) => t(c))])].map((c) => <option key={c} value={c} />)}
+                </datalist>
               </V2Field>
             )}
           </div>

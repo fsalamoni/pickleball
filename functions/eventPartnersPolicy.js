@@ -27,7 +27,10 @@ const DEFAULT_CATEGORY = Object.freeze({
 });
 const LIMITS = Object.freeze({
   partners: 200, installments: 24, counterparts: 30, name: 120, notes: 2000, tier: 40, text: 200, contact: 80, amount_max: 100000000, public: 40,
+  segment: 40, tiers: 10, tier_counterparts: 10,
 });
+/** Quem tem CATEGORIA própria (bolas, camisetas, arbitragem…, docs/65 §8.5): fornecedor, serviço e locação. */
+const SEGMENT_TYPES = Object.freeze(['supplier', 'service', 'rental']);
 /** Quem pode aparecer na página, no telão e nos cartões (docs/65 §5.6). */
 const PUBLIC_TYPES = Object.freeze(['sponsor', 'supporter', 'institutional', 'media']);
 /** O que o parceiro apresenta: nada, o evento, uma modalidade ou uma quadra (gravados). */
@@ -121,6 +124,7 @@ function normalizePartner(input = {}, { responsaveis = [] } = {}) {
       name, type, status, money,
       category: categoriaDe(money, type, input.category),
       tier: type === 'sponsor' || type === 'supporter' ? str(input.tier, LIMITS.tier) : '',
+      segment: SEGMENT_TYPES.includes(type) ? str(input.segment, LIMITS.segment) : '',
       contact: { person: str(c.person, LIMITS.contact), phone: str(c.phone, 30), email, site },
       responsible_uid: resp && responsaveis.includes(resp) ? resp : '',
       installments,
@@ -255,7 +259,33 @@ function publicSponsors(partners = []) {
     }));
 }
 
+/**
+ * As COTAS de patrocínio do evento (docs/65 §8.5): nome, valor de referência
+ * e as contrapartidas de cada uma. O parceiro guarda só o NOME da cota
+ * (`tier`); a cota é o ponto de partida que a tela copia.
+ */
+function normalizeTiers(raw) {
+  const itens = lista(raw);
+  if (itens.length > LIMITS.tiers) return { error: `No máximo ${LIMITS.tiers} cotas.` };
+  const ids = comIds(itens, 't');
+  const nomes = new Set();
+  const out = [];
+  for (let i = 0; i < itens.length; i += 1) {
+    const x = itens[i] || {};
+    const name = str(x.name, LIMITS.tier);
+    if (name.length < 2) return { error: 'Toda cota precisa de um nome.' };
+    if (nomes.has(name.toLowerCase())) return { error: 'Duas cotas com o mesmo nome.' };
+    nomes.add(name.toLowerCase());
+    const textos = lista(x.counterparts).map((c) => str(typeof c === 'string' ? c : c && c.text, LIMITS.text)).filter(Boolean);
+    if (textos.length > LIMITS.tier_counterparts) return { error: `No máximo ${LIMITS.tier_counterparts} contrapartidas por cota.` };
+    if (textos.some((c) => c.length < 3)) return { error: 'Descreva cada contrapartida.' };
+    out.push({ id: ids[i], name, amount_cents: cents(x.amount_cents), counterparts: textos });
+  }
+  return { value: out };
+}
+
 module.exports = {
+  SEGMENT_TYPES, normalizeTiers,
   PUBLIC_TYPES, PRESENTS, PUBLIC_STATUS, publicSponsors,
   TYPES, STATUS, MONEY, DEFAULT_MONEY, DEFAULT_CATEGORY, INCOME_CATEGORIES, EXPENSE_CATEGORIES, LIMITS,
   normalizePartner, mergePartnerEdit, moneyFingerprint, partnerState, partnersSummary, accountEntries, isIso,

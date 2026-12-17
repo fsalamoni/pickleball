@@ -717,9 +717,54 @@ Limite: os avisos automáticos do financeiro (pagamento declarado) seguem indo
 só aos tesoureiros nomeados e a quem organiza, não a quem tem `finance` pela
 função.
 
+### 8.5 Cotas de patrocínio e categoria do fornecedor
+
+Em Parceiros, o botão **"Cotas"** (`TiersDialog`) guarda as cotas DESTE
+evento: nome, valor de referência e as contrapartidas de cada uma (ex.:
+Master, Ouro, Prata, Apoio). Até 10 cotas, 10 contrapartidas cada, nomes sem
+repetir. Mora em `event_ops.partner_tiers` (`{ id: 't1', name, amount_cents,
+counterparts[] }`), gravado só pela ação `partner_tiers_save` (quem
+organiza; régua `normalizeTiers` com paridade) e devolvido por
+`partners_list` como `tiers`. Cada cota mostra quantos patrocinadores tem e o
+valor combinado neles (`tierUsage`, só da tela).
+
+No cadastro do patrocinador ou apoiador, o campo Cota sugere as cotas do
+evento (sem nenhuma, as sugestões de sempre); com uma escolhida, **"Usar o
+valor e as contrapartidas da cota"** copia as contrapartidas que faltam e põe
+o valor em "Dividir um total". O parceiro continua guardando só o NOME da
+cota (`tier`): mudar a cota depois não mexe em quem já está cadastrado.
+Duplicar com "Parceiros" leva as cotas.
+
+Fornecedor, serviço e locação ganham **Categoria** (`segment`, opcional, até
+40 caracteres — `SEGMENT_TYPES`): texto livre com sugestões (bolas,
+camisetas, troféus, arbitragem…) e as já usadas no evento; aparece no cartão
+do parceiro. É outra coisa que a categoria das contas (`category`), que segue
+a lista fixa das contas do evento.
+
+Tipos próprios de atividade na Programação já existiam (§3.4: "Outro" com o
+nome escrito, `kind_label`, sugerindo os já usados).
+
+### 8.6 Orçamento por modalidade (previsto × realizado)
+
+O "Por modalidade" do cartão Dinheiro do Painel (`modalityResults`,
+`tournament/domain/painel.js`) separa o que é ORÇAMENTO do que já aconteceu.
+Uma receita ou despesa lançada como **prevista** (`event_ledger.planned`) com
+a modalidade é o orçamento dela; quando é paga ou recebida (`entry_settle`),
+passa a contar como realizada. Colunas: receita prevista (inscrições +
+receitas, previstas incluídas), recebido (inscrições confirmadas pela mesma
+conta da sacola + receitas realizadas), despesas pagas, despesas previstas,
+**resultado até agora** (`realized` = recebido − despesas pagas) e
+**resultado previsto** (`result`, com tudo). A previsão nunca entra no saldo,
+como nas contas do evento (docs/59 §7). Uma modalidade só com previsões já
+aparece. Zero banco: os campos já existiam.
+
+**Testes**: `tournament/domain/painel.test.js` (orçamento por modalidade).
+
 **Testes**: `functions/eventOps.test.js` (lembretes desligados),
 `functions/eventTeam.test.js` (valor, modalidade de outro torneio, modelo
 da pessoa, o que cada função libera e quem coordena, §8.4),
 `functions/eventTeamPolicy.parity.test.js`, `events/domain/manage.test.js`,
+`functions/eventPartners.test.js` e `eventPartnersPolicy.parity.test.js` (cotas
+e categoria, §8.5), `PartnerTiers.runtime.test.jsx`,
 `events/domain/eventTeam.test.js`, `EventOpsPanels.runtime.test.jsx`,
 `EventTasksBoard.runtime.test.jsx` e `personEventsExport.test.js`.
