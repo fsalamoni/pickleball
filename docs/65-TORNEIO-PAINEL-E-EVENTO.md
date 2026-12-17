@@ -72,6 +72,33 @@ apontava a inscrição pendente, e parecia que o botão não levava a lugar
 nenhum. Agora a aba abre filtrada, cada modalidade diz no cabeçalho quantas
 aguardam pagamento e a tela rola até o começo da aba.
 
+**Jogos sem horário** (`unscheduled`): conta só o que ainda vai ser jogado e
+não tem horário **nem** quadra (a mesma conta da aba Sorteio). O alerta só
+aparece quando o torneio usa horário — parte dos jogos tem horário ou quadra
+e parte não; torneio que não marca horário não tem pendência. Os números do
+Painel mostram "—" enquanto a leitura não chegou ou falhou, nunca um zero.
+
+### 1.1 Aba Inscrições da gestão
+
+- Modalidades ou inscrições que não carregaram aparecem como erro com
+  **Tentar de novo**, nunca como "sem modalidades" nem como contagens zeradas.
+- Cada ação da linha (confirmar pagamento, promover da espera, cancelar,
+  remover) diz se deu certo ou por que não deu.
+- Com a sacola ligada (docs/64) o ✓ "Confirmar pagamento" some da linha: a
+  inscrição se confirma quando o pagamento da sacola é registrado no
+  Financeiro (confirmar à mão deixaria a inscrição confirmada com a sacola em
+  aberto).
+- **Remover** é recusado quando a inscrição já está em jogos do sorteio
+  (`matchesWithRegistration`, `domain/drawSafety.js`): os jogos ficariam
+  apontando para ninguém. Depois do sorteio o caminho é **Cancelar** (jogos e
+  placares ficam). Ao remover, saem juntos o contato privado
+  (`{rid}/private/contact`) e as provas de inscrição provisória — antes o
+  e-mail ficava guardado sem inscrição.
+- No celular os botões de ação quebram linha em vez de sair da tela.
+- Um link `?secao=financeiro` com a sacola desligada (ou no torneio de evento
+  de clube) abre a aba Geral, como toda aba que não existe naquele torneio —
+  antes abria uma aba em branco.
+
 ## 2. Evento de pessoa (flag `events_for_all`, default OFF)
 
 Qualquer conta cria um evento — encontro, confraternização, clínica, viagem —

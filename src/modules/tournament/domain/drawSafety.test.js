@@ -1,5 +1,21 @@
 import { describe, it, expect } from 'vitest';
-import { canDiscardStageMatches, decidedMatchCount, isDecidedMatch } from './drawSafety.js';
+import { canDiscardStageMatches, decidedMatchCount, isDecidedMatch, matchesWithRegistration } from './drawSafety.js';
+
+describe('matchesWithRegistration', () => {
+  const jogos = [
+    { id: 'j1', status: 'finished', side_a_ids: ['r1'], side_b_ids: ['r2'] },
+    { id: 'j2', status: 'cancelled', side_a_ids: ['r3'], side_b_ids: ['r1'] },
+    { id: 'j3', status: 'scheduled', side_a_ids: ['r4'], side_b_ids: ['r3'] },
+  ];
+  it('acha os jogos de verdade da inscrição, sem os cancelados', () => {
+    expect(matchesWithRegistration('r1', jogos).map((j) => j.id)).toEqual(['j1']);
+    expect(matchesWithRegistration('r3', jogos).map((j) => j.id)).toEqual(['j3']);
+  });
+  it('sem jogos ou sem id, nada', () => {
+    expect(matchesWithRegistration('r9', jogos)).toEqual([]);
+    expect(matchesWithRegistration('', jogos)).toEqual([]);
+  });
+});
 import { MATCH_STATUS } from './constants.js';
 
 const jogo = (status) => ({ status });
