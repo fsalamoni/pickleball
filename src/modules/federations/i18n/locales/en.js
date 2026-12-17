@@ -5851,4 +5851,5 @@ export default {
   "Para ver o resultado de cada modalidade no Painel: inscrições menos o que ela custou.": "To see each division's result on the Dashboard: entries minus what it cost.",
   "O torneio todo": "The whole tournament",
   "modalidade": "division",
+  "Premiação prevista": "Planned prizes",
 };

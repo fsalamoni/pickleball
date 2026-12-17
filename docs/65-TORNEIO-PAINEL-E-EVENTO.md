@@ -23,7 +23,7 @@
 | 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | ✅ 5a (parceiros, contratos com parcelas nas contas do evento e contrapartidas, §5), 5b1 (patrocínio na página, §5.3) e 5b2 (relatório ao patrocinador, extras na sacola, resultado por modalidade, §5.4) |
 | 6 | Local e reservas na arena (flag `event_venue`) | ✅ no código (§6) |
 | 7 | Duplicar com escolhas, fechamento, ligar/desligar abas, ajuda e reflexos | ✅ no código (§7) |
-| 10 | O torneio é o evento: ferramentas de organização no próprio torneio (flag `tournament_org_tools`) | ✅ servidor e telas (§10); premiação e brindes ainda não existem |
+| 10 | O torneio é o evento: ferramentas de organização no próprio torneio (flag `tournament_org_tools`) | ✅ servidor e telas (§10) e premiação e brindes (§11) |
 
 ## 1. O Painel do torneio
 
@@ -859,6 +859,7 @@ da tela: flag ligada, `org_tools === true` e origem diferente de `club_event`.
 | Avisos aos inscritos (`avisos`) | recado a todos os inscritos, a quem está fora da lista de espera, à lista de espera ou a quem ainda não pagou (só com a sacola), opcionalmente de uma modalidade; lembretes "é amanhã" e de pagamento | `EventNoticesPanel` |
 | Patrocínio e fornecedores (`parceiros`) | patrocinadores, apoios, fornecedores, prestadores e locações, com parcelas que entram nas contas do torneio | `EventPartnersPanel` |
 | Local (`local`) | onde é, como chegar, áreas e materiais; arena da plataforma com o pedido de quadras | `EventVenuePanel` |
+| Premiação e brindes (`premiacao`) | troféus, medalhas, prêmio em dinheiro, kits e brindes por modalidade e colocação (§11) | `TournamentAwardsPanel` |
 
 São as MESMAS peças do evento, com o alvo `{ kind: 'tournament', id }`. O
 vocabulário troca por contexto: as abas do torneio ficam dentro de
@@ -916,6 +917,48 @@ nas mesmas coleções das ferramentas do evento, com a chave
 
 ### 10.6 O que ainda não existe
 
-Premiação e brindes (troféus e medalhas por modalidade e colocação, prêmios em
-dinheiro, kits e brindes, com origem comprada ou de parceiro) — próxima parte.
+Avaliação da premiação pelo atleta e entrega registrada por pessoa (quem
+recebeu cada medalha) — fora de propósito por ora.
+
+## 11. Premiação e brindes (flag `tournament_org_tools`)
+
+Na gestão do torneio "com ferramentas de organização", a aba **Premiação e
+brindes** (`?secao=premiacao`, `TournamentAwardsPanel`) lista o que o torneio
+entrega: troféu, medalha, prêmio em dinheiro, kit, brinde ou outro, de uma
+modalidade (ou do torneio todo) e de uma colocação (1º a 4º, todos os
+inscritos ou sem colocação), com quantidade, valor por unidade, **quem paga**
+(a organização, um parceiro cadastrado em Patrocínio e fornecedores, ou "já
+temos"), situação (a providenciar, pronto, entregue), prazo e anotações.
+
+- **Montar sugestão**: 1º, 2º e 3º de cada modalidade, medalha ou troféu, com a
+  quantidade contada (atletas por inscrição: simples 1, duplas 2, equipe o
+  `team_config.team_size`; dois 3º lugares quando a última fase é mata-mata
+  sem disputa de 3º). Os itens entram junto com os que existem; nada é
+  apagado (`suggestAwards`, `src/modules/tournament/domain/awards.js`).
+- **Nas contas**: o que a organização paga e ainda está "a providenciar" entra
+  nas contas do torneio como **previsão** (`auto: 'award_planned'`, categoria
+  "Troféus e brindes" ou "Outras despesas" no prêmio em dinheiro, na data do
+  prazo ou na do início do torneio, com a modalidade). A previsão nunca entra
+  no saldo. Comprado (pronto ou entregue), a previsão sai: a despesa de
+  verdade a organização lança à mão no Financeiro — assim nada conta duas
+  vezes. O resultado por modalidade do Painel (`modalityResults`) soma essa
+  previsão na modalidade.
+- **Na página**: o item marcado "Mostrar na página do torneio" vai ao bloco
+  **Premiação** da Visão geral e da página pública `/p/:id`
+  (`TournamentAwardsShowcase`), lido só por `awardsOf`. Vai só o tipo, o nome,
+  a modalidade e a colocação; no prêmio em dinheiro, o valor do prêmio. Custo,
+  quem paga e anotações nunca saem.
+
+Servidor (`functions/tournamentAwards.js`, ações `awards_list`, `award_save`,
+`award_delete`, `awards_add` na `eventManage`): só com a flag
+`tournament_org_tools` e só quem organiza o torneio (criador,
+`tournament_admins`, admin da plataforma). A lista mora em
+`event_ops/tournament_{id}.awards` (sem regra; sai junto quando o torneio é
+apagado) e a vitrine é a cópia `tournaments/{id}.awards_public`, refeita a
+cada mudança (vazia apaga o campo). O servidor confere que a modalidade é do
+torneio e que o parceiro existe; acrescentar vários é tudo ou nada; até 200
+itens. Régua em `functions/tournamentAwardsPolicy.js`, paridade com
+`awards.js` em `tournamentAwardsPolicy.parity.test.js`; testes em
+`functions/tournamentAwards.test.js`. Ids de tipo, colocação, origem e
+situação são gravados: nunca renomeie.
 

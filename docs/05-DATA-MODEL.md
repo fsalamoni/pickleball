@@ -872,6 +872,15 @@ Patrocínio e fornecedores e Local na gestão do torneio. Gravado por quem admin
 básico, nada migrado. Os dados dessas ferramentas moram nas coleções das ferramentas do evento com a
 chave `tournament_{id}` (`event_ops`, `event_tasks`, `event_partners`, `event_venue`…), só pelo servidor.
 
+**Premiação e brindes** (docs/65 §11): a lista mora em `event_ops/tournament_{id}.awards` (vetor de
+`{ id, kind, name, modality_id, place, qty, unit_cents, source, partner_id, status, due, show_public,
+notes, updated_ms }`; `kind` ∈ trophy/medal/money/kit/gift/other, `place` ∈ '1'–'4'/'all'/'',
+`source` ∈ buy/partner/own, `status` ∈ todo/ready/delivered — ids gravados) e a vitrine é o campo
+opcional `tournaments/{id}.awards_public` (`[{ id, kind, name, modality_id, place, prize_cents? }]`, sem
+custo, origem nem anotação). O servidor grava os dois (`functions/tournamentAwards.js`); a vitrine é
+lida só por `awardsOf` (confere o formato: o documento do torneio também é gravável por quem o
+administra); ausente = sem premiação cadastrada.
+
 ### `tournaments/{id}` (torneio de um EVENTO DE PESSOA — docs/65 §3)
 Campos extras opcionais, gravados **só pelo servidor** (`eventManage`, ações `pe_tournament` e
 `pe_attach_tournament`; nenhuma regra nova): `event_id` (o `person_events`) e `event_title` (cópia do

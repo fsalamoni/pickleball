@@ -199,7 +199,9 @@ async function counterpart(ctx, actor, data) {
 async function entradasDasContas(ctx, key) {
   if (!/^(club_event|person_event|tournament)_/.test(String(key))) return [];
   const docs = await parceirosDo(ctx, key);
-  return P.accountEntries(docs);
+  // No torneio, também a premiação que falta comprar, como previsão (docs/65 §11).
+  const premios = await require('./tournamentAwards.js').entradasDasContas(ctx, key);
+  return [...P.accountEntries(docs), ...premios];
 }
 
 /** O torneio do alvo: ele mesmo, o que o evento de pessoa guarda ou o do evento de clube. */

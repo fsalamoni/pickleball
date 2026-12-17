@@ -22,7 +22,7 @@
 | Feature flags ligáveis (`FEATURE_FLAG`) | 40 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1168 |
+| Arquivos de teste (`*.test.js(x)`) | 1172 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 71 |
 
@@ -71,7 +71,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | `search` | 1 | · | · | · | · | · | sim |
 | `sharing` | 1 | · | · | 2 | · | · | sim |
 | `social` | 1 | 1 | 2 | 1 | · | · | sim |
-| `tournament` | 71 | 20 | 8 | 19 | · | 2 | sim |
+| `tournament` | 72 | 20 | 9 | 19 | · | 2 | sim |
 | `training` | 19 | 13 | 12 | · | · | 2 | sim |
 | `trophies` | 2 | 1 | 1 | · | · | · | sim |
 
@@ -94,7 +94,7 @@ o módulo: rode os testes desses módulos também. Ciclos de import em `src/`:
 | `circuits` | 0 | — | — |
 | `clubs` | 8 | `arenas`, `events`, `games`, `help`, `home`, `planner`, `progression`, `training` | `arenas`, `athletes`, `federations`, `games`, `tournament` |
 | `coaches` | 4 | `home`, `progression`, `promo`, `training` | `arenas`, `athletes`, `leveling`, `marketplace`, `promo`, `rating`, `sharing`, `training` |
-| `events` | 1 | `planner` | `arenas`, `athletes`, `clubs`, `federations`, `tournament` |
+| `events` | 2 | `planner`, `tournament` | `arenas`, `athletes`, `clubs`, `federations`, `tournament` |
 | `federations` | 5 | `clubs`, `events`, `leagues`, `promo`, `tournament` | `arenas`, `marketplace`, `tournament` |
 | `feed` | 0 | — | — |
 | `games` | 11 | `arenas`, `athletes`, `career`, `clubs`, `home`, `performance`, `planner`, `progression`, `rating`, `social`, `training` | `analytics`, `arenas`, `athletes`, `clubs`, `performance`, `rating`, `tournament` |
@@ -117,7 +117,7 @@ o módulo: rode os testes desses módulos também. Ciclos de import em `src/`:
 | `search` | 0 | — | `athletes` |
 | `sharing` | 2 | `arenas`, `coaches` | — |
 | `social` | 0 | — | `games`, `tournament` |
-| `tournament` | 16 | `admin`, `arenas`, `athletes`, `career`, `clubs`, `events`, `federations`, `games`, `home`, `linecall`, `performance`, `planner`, `rating`, `social`, `training`, `trophies` | `admin`, `analytics`, `arenas`, `athletes`, `federations`, `home`, `leveling`, `rating` |
+| `tournament` | 16 | `admin`, `arenas`, `athletes`, `career`, `clubs`, `events`, `federations`, `games`, `home`, `linecall`, `performance`, `planner`, `rating`, `social`, `training`, `trophies` | `admin`, `analytics`, `arenas`, `athletes`, `events`, `federations`, `home`, `leveling`, `rating` |
 | `training` | 3 | `career`, `coaches`, `marketplace` | `clubs`, `coaches`, `games`, `home`, `progression`, `rating`, `tournament` |
 | `trophies` | 1 | `career` | `athletes`, `leagues`, `tournament` |
 
