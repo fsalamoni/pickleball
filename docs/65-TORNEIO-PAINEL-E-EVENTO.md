@@ -114,6 +114,12 @@ abertas, o botão **Inscrever-se no torneio**, que leva a `/torneios/:id` —
 sem conta, o login abre e volta para lá (`?next=`). Antes quem chegava pelo
 link compartilhado não via quando era o torneio nem por onde se inscrever.
 
+O local que a organização marca "Mostrar na página" na aba Local
+(`tournaments.venue_public`, gravado só pelo servidor) aparece na Visão geral
+do torneio e na `/p/:id` pelo MESMO `VenueInfo` dos eventos. 🐞 Até
+2026-12-17 a aba oferecia o interruptor, o servidor gravava, e nenhuma tela do
+torneio lia.
+
 ## 2. Evento de pessoa (flag `events_for_all`, default OFF)
 
 Qualquer conta cria um evento — encontro, confraternização, clínica, viagem —

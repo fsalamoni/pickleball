@@ -1404,4 +1404,7 @@ export default {
   "{n} sacolas · esperado {esperado} · recebido {recebido}": "{n} bags · expected {esperado} · received {recebido}",
   "{n} sacolas": "{n} bags",
   "Inscrições": "Registrations",
+  "Aviso enviado para {n} pessoas": ["Notice sent to {n} person", "Notice sent to {n} people"],
+  "Enviar para {n} pessoas": ["Send to {n} person", "Send to {n} people"],
+  "{n} pessoas": ["{n} person", "{n} people"],
 };
