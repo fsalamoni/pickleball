@@ -943,6 +943,21 @@ previsão) — nunca viram lançamento em `event_ledger`. Apagar o evento apaga
 `event_partners` dele (`cleanupPartners`); `pe_delete` é recusado com parcela
 paga. Exclusão de conta: a pessoa sai de responsável (`patchPartner`).
 
+Local e reservas (docs/65 §6; `functions/eventVenue.js`, régua em
+`eventVenuePolicy.js` com paridade; flag `event_venue` e o alvo do evento):
+
+| Ação | O que faz |
+|---|---|
+| `venue_get` | o local (`event_venue`) e os pedidos de quadras do evento (só quem organiza) |
+| `venue_save` | grava o local pela régua `normalizeVenue` (arena: nome, cidade e endereço lidos da arena) e grava ou apaga `venue_public` no evento |
+| `court_request` | pede quadras a uma arena (só quadras dela; até 5 aguardando) e avisa quem gere a arena |
+| `court_request_cancel` | cancela; o confirmado pede motivo, apaga os bloqueios e a locação automática não paga, e avisa a arena |
+| `arena_court_requests` | quem gere a arena (`arena_managers`): os pedidos recebidos |
+| `arena_court_decide` | confirma (confere choque com reservas com quadra e bloqueios gravados; com choque só com `force`; grava `arena_unavailabilities` `source: 'event'` e, com valor e `event_partners`, a locação) ou recusa com motivo; avisa quem organiza |
+
+Apagar o evento cancela os pedidos e devolve os horários (`cleanupVenue`, no
+gatilho do evento de clube e no `pe_delete`).
+
 **Vitrine de patrocínio** (docs/65 §5.3): depois de `partner_save` e
 `partner_delete`, `syncSponsors` grava `sponsors` (só o que `publicSponsors`
 libera: marcado, de tipo público, acordo fechado; sem contato nem valor) no

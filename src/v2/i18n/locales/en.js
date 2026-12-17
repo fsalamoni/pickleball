@@ -885,4 +885,7 @@ export default {
   "Use a barra para títulos, negrito, listas e tabelas. Enter quebra a linha; uma linha em branco começa outro parágrafo.": "Use the toolbar for headings, bold, lists and tables. Enter breaks the line; a blank line starts a new paragraph.",
   "Ler a descrição completa": "Read the full description",
   "Sobre o torneio": "About the tournament",
+  "Pedidos de eventos": "Event requests",
+  "pedido de evento para responder": "event request to answer",
+  "pedidos de eventos para responder": "event requests to answer",
 };

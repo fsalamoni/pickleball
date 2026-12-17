@@ -17,7 +17,7 @@
 import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Bell, CalendarDays, Copy, Eye, Handshake, LayoutDashboard, ListChecks, Palette, Settings, ShieldCheck, Trophy, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
+import { Bell, CalendarDays, Copy, Eye, Handshake, LayoutDashboard, ListChecks, MapPin, Palette, Settings, ShieldCheck, Trophy, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
 import { t, tk } from '@/core/i18n';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -47,6 +47,7 @@ const EventTasksBoard = lazy(() => import('@/v2/components/events/team/EventTask
 const EventCheckinPanel = lazy(() => import('@/v2/components/events/ops/EventCheckinPanel'));
 const EventNoticesPanel = lazy(() => import('@/v2/components/events/ops/EventNoticesPanel'));
 const EventPartnersPanel = lazy(() => import('@/v2/components/events/partners/EventPartnersPanel'));
+const EventVenuePanel = lazy(() => import('@/v2/components/events/venue/EventVenuePanel'));
 const PersonEventAdmins = lazy(() => import('@/v2/components/events/person/PersonEventAdmins'));
 const PersonEventDuplicateDialog = lazy(() => import('@/v2/components/events/person/PersonEventDuplicateDialog'));
 
@@ -63,12 +64,13 @@ const ABAS = {
   competicoes: { label: tk('Competições'), icon: Trophy, dica: 'evento-gerir-competicoes' },
   financeiro: { label: tk('Financeiro'), icon: Wallet, dica: 'evento-gerir-financeiro' },
   parceiros: { label: tk('Parceiros'), icon: Handshake, dica: 'evento-gerir-parceiros' },
+  local: { label: tk('Local'), icon: MapPin, dica: 'evento-gerir-local' },
   pagina: { label: tk('Página'), icon: Palette, dica: 'evento-gerir-pagina' },
 };
 const SITUACAO = { going: tk('Vai'), not_going: tk('Não vai'), invited: tk('Convidado, sem resposta') };
 const MAX_CONVITE = 50;
 /** As abas que vivem atrás de `events_for_all` (o servidor confere de novo). */
-const SO_COM_FLAG = ['painel', 'presenca', 'avisos', 'equipe', 'tarefas', 'administradores', 'parceiros'];
+const SO_COM_FLAG = ['painel', 'presenca', 'avisos', 'equipe', 'tarefas', 'administradores', 'parceiros', 'local'];
 
 const erro = (e, padrao) => toast.error(e?.message || padrao);
 
@@ -81,6 +83,7 @@ export default function V2PersonEventManage() {
   const financeOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
   const eventosOn = useFeatureFlag(FEATURE_FLAG.EVENTS_FOR_ALL);
   const partnersOn = useFeatureFlag(FEATURE_FLAG.EVENT_PARTNERS);
+  const venueOn = useFeatureFlag(FEATURE_FLAG.EVENT_VENUE);
   const q = usePersonEvent(id);
   // Competições: com a flag (para criar) ou quando o evento já tem torneio ou
   // dia de jogo — a flag barra criar, nunca esconde o que já existe.
@@ -89,7 +92,7 @@ export default function V2PersonEventManage() {
   const papel = q.data?.role || {};
   // A equipe do evento de pessoa vive atrás de `events_for_all` (o servidor confere de novo).
   const abas = papel.organizer
-    ? Object.keys(ABAS).filter((a) => (a !== 'financeiro' || financeOn) && (a !== 'parceiros' || partnersOn) && (a !== 'competicoes' || eventosOn || temTorneio || temDia) && (!SO_COM_FLAG.includes(a) || eventosOn))
+    ? Object.keys(ABAS).filter((a) => (a !== 'financeiro' || financeOn) && (a !== 'parceiros' || partnersOn) && (a !== 'local' || venueOn) && (a !== 'competicoes' || eventosOn || temTorneio || temDia) && (!SO_COM_FLAG.includes(a) || eventosOn))
     : staffTabs(papel.staff, eventosOn);
   const aba = abas.includes(params.get('aba')) ? params.get('aba') : abas[0];
 
@@ -160,6 +163,11 @@ export default function V2PersonEventManage() {
       {aba === 'parceiros' && (
         <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
           <EventPartnersPanel alvo={{ kind: 'person_event', id: ev.id }} title={ev.title} financeOn={financeOn} onGo={(a) => setParams({ aba: a }, { replace: true })} />
+        </Suspense>
+      )}
+      {aba === 'local' && (
+        <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
+          <EventVenuePanel alvo={{ kind: 'person_event', id: ev.id }} partnersOn={partnersOn} onGo={(a) => setParams({ aba: a }, { replace: true })} />
         </Suspense>
       )}
       {aba === 'pagina' && <Pagina ev={ev} />}

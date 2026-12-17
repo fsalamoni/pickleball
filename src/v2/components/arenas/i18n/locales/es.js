@@ -1854,4 +1854,7 @@ export default {
   "Filtrar por mesa": "Filtrar por mesa",
   "Por mesa": "Por mesa",
   "Marque todos os esportes que se jogam nela. A mesma quadra pode receber mais de um.": "Marca todos los deportes que se juegan en ella. La misma cancha puede recibir más de uno.",
+  "Pedidos de eventos": "Solicitudes de eventos",
+  "pedido de evento para responder": "solicitud de evento por responder",
+  "pedidos de eventos para responder": "solicitudes de eventos por responder",
 };

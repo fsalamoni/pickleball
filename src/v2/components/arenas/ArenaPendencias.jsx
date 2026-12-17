@@ -23,6 +23,9 @@ import { ARENA_MODULE_ID } from '@/modules/arenas/domain/modules';
 import { arenaPendingItems } from '@/modules/arenas/domain/arenaPending';
 import { todayISO } from '@/modules/arenas/domain/subscription';
 import { t } from '@/core/i18n';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { useArenaEventRequests } from '@/modules/events/hooks/useEventVenue';
 
 export default function ArenaPendencias({ arena, onIrParaAba }) {
   const arenaId = arena?.id;
@@ -36,18 +39,21 @@ export default function ArenaPendencias({ arena, onIrParaAba }) {
   const reservasQ = useArenaBookings(arenaId);
   const vendasQ = useArenaSales(loja ? arenaId : null);
   const mensalidadesQ = useArenaSubscriptions(mensalidade ? arenaId : null);
+  const eventos = useFeatureFlag(FEATURE_FLAG.EVENT_VENUE);
+  const eventosQ = useArenaEventRequests(arenaId, { enabled: eventos });
 
   // `undefined` quando não carregou OU falhou: o item some, não vira zero.
   const bookings = reservasQ.isSuccess ? reservasQ.data : undefined;
   const sales = vendasQ.isSuccess ? vendasQ.data : undefined;
   const subscriptions = mensalidadesQ.isSuccess ? mensalidadesQ.data : undefined;
+  const eventRequests = eventosQ.isSuccess ? eventosQ.data?.requests : undefined;
   const itens = useMemo(
     () => arenaPendingItems(
-      { bookings, sales, subscriptions },
-      { loja, presenca, mensalidade, indicacoes },
+      { bookings, sales, subscriptions, eventRequests },
+      { loja, presenca, mensalidade, indicacoes, eventos },
       { hoje: todayISO(), now: new Date() },
     ),
-    [bookings, sales, subscriptions, loja, presenca, mensalidade, indicacoes],
+    [bookings, sales, subscriptions, eventRequests, loja, presenca, mensalidade, indicacoes, eventos],
   );
 
   if (itens.length === 0) return null;

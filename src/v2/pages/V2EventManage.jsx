@@ -14,7 +14,7 @@
  */
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Bell, CalendarDays, Copy, ExternalLink, Handshake, Info, LayoutDashboard, ListChecks, Lock, Pencil, ShieldCheck, Swords, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
+import { Bell, CalendarDays, Copy, ExternalLink, Handshake, Info, LayoutDashboard, ListChecks, Lock, MapPin, Pencil, ShieldCheck, Swords, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
 import { useClubEvent } from '@/modules/clubs/hooks/useClubs';
 import { useEventRole } from '@/modules/events/hooks/useEventManage';
 import { eventManageTabsWithGames, resolveManageTab } from '@/modules/events/domain/manage';
@@ -40,6 +40,7 @@ const EventTeamPanel = lazy(() => import('@/v2/components/events/team/EventTeamP
 const EventTasksBoard = lazy(() => import('@/v2/components/events/team/EventTasksBoard'));
 const EventDuplicateDialog = lazy(() => import('@/v2/components/events/ops/EventDuplicateDialog'));
 const EventPartnersPanel = lazy(() => import('@/v2/components/events/partners/EventPartnersPanel'));
+const EventVenuePanel = lazy(() => import('@/v2/components/events/venue/EventVenuePanel'));
 const EventGamesPanel = lazy(() => import('@/v2/components/events/games/EventGamesPanel'));
 
 // A âncora de cada aba é escrita por extenso: as dicas guiadas conferem que ela existe (`dicas.test.js`).
@@ -59,6 +60,7 @@ const ROTULOS = {
   administradores: { label: 'Administradores', icon: ShieldCheck, dica: 'evento-gerir-administradores' },
   financeiro: { label: 'Financeiro', icon: Wallet, dica: 'evento-gerir-financeiro' },
   parceiros: { label: 'Parceiros', icon: Handshake, dica: 'evento-gerir-parceiros' },
+  local: { label: 'Local', icon: MapPin, dica: 'evento-gerir-local' },
 };
 
 function quando(value) {
@@ -75,6 +77,7 @@ export default function V2EventManage() {
   const financeOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
   const opsOn = useFeatureFlag(FEATURE_FLAG.EVENT_OPERATIONS);
   const partnersOn = useFeatureFlag(FEATURE_FLAG.EVENT_PARTNERS);
+  const venueOn = useFeatureFlag(FEATURE_FLAG.EVENT_VENUE);
   const gamesOn = useFeatureFlag(FEATURE_FLAG.EVENT_GAMES);
   const [editOpen, setEditOpen] = useState(false);
   const [dupOpen, setDupOpen] = useState(false);
@@ -104,7 +107,7 @@ export default function V2EventManage() {
     );
   }
   const event = evento.data || (soEquipe ? { id: eventId, title: papel.data.title || t('Evento') } : null);
-  const abas = event ? eventManageTabsWithGames(papel.data, { adminsOn, financeOn, opsOn, gamesOn, partnersOn }) : [];
+  const abas = event ? eventManageTabsWithGames(papel.data, { adminsOn, financeOn, opsOn, gamesOn, partnersOn, venueOn }) : [];
   if (!event || abas.length === 0) {
     return (
       <V2Page>
@@ -220,6 +223,11 @@ export default function V2EventManage() {
         {aba === 'parceiros' && (
           <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
             <EventPartnersPanel alvo={{ kind: 'club_event', id: event.id }} title={event.title} financeOn={financeOn} onGo={setAba} />
+          </Suspense>
+        )}
+        {aba === 'local' && (
+          <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
+            <EventVenuePanel alvo={{ kind: 'club_event', id: event.id }} partnersOn={partnersOn} onGo={setAba} />
           </Suspense>
         )}
       </div>

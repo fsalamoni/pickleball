@@ -1710,6 +1710,14 @@ const PSEUDO_SPECS = Object.freeze([
   { label: 'Tarefas de eventos', col: 'event_tasks', wheres: [['assignee_uids', 'array-contains'], ['history_uids', 'array-contains']], patch: (d, uid) => require('./eventTeam.js').patchTask(d, uid) },
   // Parceiros do evento (docs/65 §5): a pessoa deixa de ser a responsável; o parceiro fica.
   { label: 'Responsável por parceiros de eventos', col: 'event_partners', wheres: [['responsible_uid', '==']], patch: (d, uid) => require('./eventPartners.js').patchPartner(d, uid) },
+  // Pedidos de quadras de eventos (docs/65 §6): o pedido fica (é o histórico da arena e do evento), sem a conta.
+  {
+    label: 'Pedidos de quadras de eventos', col: 'event_court_requests', wheres: [['created_by', '=='], ['decided_by', '==']],
+    patch: (d, uid) => {
+      const p = { ...(d.created_by === uid ? { created_by: '' } : {}), ...(d.decided_by === uid ? { decided_by: '' } : {}) };
+      return Object.keys(p).length ? p : null;
+    },
+  },
   // Planejamento do evento (docs/61 §12.5): a categoria/turno marcados e a resposta de turno da pessoa saem.
   { label: 'Planejamento de eventos de clube', col: 'event_planner', wheres: [['person_uids', 'array-contains']], patch: (d, uid) => require('./eventPlanner.js').patchPlanner(d, uid) },
   // o que é social (fica, com "Usuário removido")

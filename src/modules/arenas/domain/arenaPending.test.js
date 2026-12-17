@@ -91,3 +91,17 @@ describe('indicações das reservas para registrar (Onda BY)', () => {
     expect(sem.find((i) => i.id === 'indicacoes')).toBeUndefined();
   });
 });
+
+describe('pedidos de quadras de eventos (docs/65 §6)', () => {
+  const reqs = [
+    { status: 'pending', slots: [{ date: '2026-12-20' }] },
+    { status: 'pending', slots: [{ date: '2026-12-01' }] },
+    { status: 'confirmed', slots: [{ date: '2026-12-20' }] },
+  ];
+  it('conta só o que aguarda e ainda vale — com a flag ligada', () => {
+    const com = arenaPendingItems({ eventRequests: reqs }, { eventos: true }, { hoje: '2026-12-17' });
+    expect(com.find((i) => i.id === 'eventos')).toMatchObject({ count: 1, aba: 'eventos' });
+    expect(arenaPendingItems({ eventRequests: reqs }, {}, { hoje: '2026-12-17' })).toEqual([]);
+    expect(arenaPendingItems({ eventRequests: undefined }, { eventos: true }, { hoje: '2026-12-17' })).toEqual([]);
+  });
+});
