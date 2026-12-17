@@ -26,7 +26,9 @@ const ALERT_TONES = {
 };
 
 const reais = (cents) => fmtMoeda((cents || 0) / 100);
-const quando = (ms) => fmtData(new Date(ms), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const quando = (ms, soDia = false) => fmtData(new Date(ms), soDia
+  ? { day: '2-digit', month: 'short' }
+  : { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Um número do Painel; com `onClick`, leva à aba que o explica. */
 // `pronto`: a leitura chegou. Sem ela o número é "—", nunca um zero que parece resposta.
@@ -74,7 +76,7 @@ function Timeline({ timeline }) {
           <li key={s.id} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${tom}`} aria-current={s.state === 'current' ? 'step' : undefined}>
             <Icone className="h-3.5 w-3.5 shrink-0" />
             {t(s.label)}
-            {s.at && <span className="font-medium opacity-75">· {quando(s.at)}</span>}
+            {s.at && <span className="font-medium opacity-75">· {quando(s.at, s.dayOnly)}</span>}
           </li>
         );
       })}

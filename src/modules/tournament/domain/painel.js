@@ -26,6 +26,20 @@ export const TIMELINE_STEPS = Object.freeze([
 
 const ATIVOS = new Set([MATCH_STATUS.SCHEDULED, MATCH_STATUS.IN_PROGRESS, MATCH_STATUS.FINISHED, MATCH_STATUS.WALKOVER]);
 
+/**
+ * Início e fim do torneio: o texto 'AAAA-MM-DD' é o DIA, à meia-noite local —
+ * `new Date('2027-03-10')` seria meia-noite de Greenwich, 21h do dia anterior
+ * no Brasil. `dayOnly` diz à tela para não inventar um horário.
+ */
+function diaDoTorneio(v) {
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+    const ms = new Date(`${v}T00:00:00`).getTime();
+    return Number.isFinite(ms) ? { ms, dayOnly: true } : null;
+  }
+  const ms = toTime(v);
+  return Number.isFinite(ms) ? { ms, dayOnly: false } : null;
+}
+
 function etapaAtual(tournament, temJogos, agora) {
   switch (effectiveTournamentStatus(tournament, agora)) {
     case TOURNAMENT_STATUS.PUBLISHED: return 1;
@@ -48,15 +62,17 @@ export function tournamentTimeline(tournament = {}, { matches = [], now = Date.n
   const datas = {
     open: instante(tournament.registration_opens_ms),
     closed: instante(tournament.registration_closes_ms),
-    in_progress: Number.isFinite(toTime(tournament.starts_at)) ? toTime(tournament.starts_at) : null,
-    finished: Number.isFinite(toTime(tournament.ends_at)) ? toTime(tournament.ends_at) : null,
+    in_progress: diaDoTorneio(tournament.starts_at),
+    finished: diaDoTorneio(tournament.ends_at),
   };
+  const quando = (d) => (d && typeof d === 'object' ? d : { ms: d ?? null, dayOnly: false });
   return {
     cancelled: tournament.status === TOURNAMENT_STATUS.CANCELLED,
     paymentDeadline: instante(tournament.payment_deadline_ms),
     steps: TIMELINE_STEPS.map((s, i) => ({
       ...s,
-      at: datas[s.id] ?? null,
+      at: quando(datas[s.id]).ms,
+      dayOnly: quando(datas[s.id]).dayOnly,
       state: i < atual ? 'done' : i === atual ? 'current' : 'next',
     })),
   };

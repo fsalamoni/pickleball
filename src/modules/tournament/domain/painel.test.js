@@ -14,6 +14,14 @@ describe('linha do tempo do torneio', () => {
     expect(tl.steps.slice(0, 2).every((s) => s.state === 'done')).toBe(true);
   });
 
+  it('início e fim só com o dia: meia-noite LOCAL e sem horário inventado', () => {
+    const tl = tournamentTimeline({ status: 'published', starts_at: '2027-03-10', ends_at: '2027-03-11' }, { now: AGORA });
+    const inicio = tl.steps.find((s) => s.id === 'in_progress');
+    expect(inicio.at).toBe(new Date(2027, 2, 10).getTime());
+    expect(inicio.dayOnly).toBe(true);
+    expect(tl.steps.find((s) => s.id === 'closed').dayOnly).toBe(false);
+  });
+
   it('encerradas com jogos = sorteio feito; sem jogos, ainda encerradas', () => {
     const t = { status: 'registrations_closed' };
     expect(atual(tournamentTimeline(t, { matches: [], now: AGORA }))).toBe('closed');

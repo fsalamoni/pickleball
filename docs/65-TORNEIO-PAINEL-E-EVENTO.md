@@ -101,6 +101,11 @@ Painel mostram "—" enquanto a leitura não chegou ou falhou, nunca um zero.
 - Textos com número dizem singular e plural de verdade ("1 inscrição
   aguardando…", "1 confirmado") em vez de "inscrição(ões)"; as contas do
   torneio (Financeiro) falam em sacolas e inscritos, nunca em "participações".
+- A linha do tempo do Painel lê o início e o fim (`starts_at`/`ends_at`,
+  texto `AAAA-MM-DD`) como o DIA local e mostra só o dia (`dayOnly`). 🐞 Até
+  2026-12-17 mostrava "9 de mar., 21:00" para um torneio do dia 10 (meia-noite
+  de Greenwich); o mesmo erro estava em "Meus torneios" e no histórico de
+  participação, que agora usam `instanteDoDiaEmMs`.
 
 ### 1.2 Página pública `/p/:id`
 
