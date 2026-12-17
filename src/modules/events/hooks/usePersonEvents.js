@@ -54,6 +54,35 @@ export function usePersonEventAction() {
   });
 }
 
+/**
+ * O torneio dentro do evento (docs/65 §3), para quem ORGANIZA: o servidor
+ * acerta a equipe do torneio com quem organiza o evento antes de a tela
+ * oferecer as modalidades. Uma vez por abertura.
+ */
+export function usePersonEventTournament(id, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: [...personEventKeys.all, 'tournament', id],
+    queryFn: () => manageAction('pe_tournament', { id }),
+    enabled: enabled && Boolean(id),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Ligar e desligar o torneio do evento: o painel do torneio e a lista "meus torneios" também mudam. */
+export function usePersonEventTournamentAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ action, ...data }) => manageAction(action, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: personEventKeys.all });
+      qc.invalidateQueries({ queryKey: ['tournament'] });
+      qc.invalidateQueries({ queryKey: ['my-tournaments'] });
+      qc.invalidateQueries({ queryKey: ['my-managed-tournaments'] });
+      qc.invalidateQueries({ queryKey: ['is-tournament-admin'] });
+    },
+  });
+}
+
 /** Painel admin: todos os eventos de pessoa, com as denúncias. */
 export function useAdminPersonEvents({ enabled = true } = {}) {
   return useQuery({

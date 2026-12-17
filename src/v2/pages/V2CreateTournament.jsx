@@ -50,6 +50,11 @@ const WIZARD_STEPS = [
   { id: 'calendario', label: tk('Calendário') },
 ];
 
+const MODOS = [
+  { evento: false, title: tk('Torneio básico'), description: tk('Modalidades, inscrições, jogos e resultados. O de sempre.') },
+  { evento: true, title: tk('Com ferramentas de evento'), description: tk('O torneio dentro de um evento seu: página, convites, mural e financeiro do evento. Dá para ligar e desligar cada ferramenta depois.') },
+];
+
 export default function V2CreateTournament() {
   const navigate = useNavigate();
   const { isAuthAvailable, user } = useAuth();
@@ -78,6 +83,12 @@ export default function V2CreateTournament() {
   const clubId = params.get('clube') || '';
   const [clubChoice, setClubChoice] = useState(null);
   const roleConsent = useRoleConsent('termos-organizador');
+  // "Torneio básico" (o de sempre) ou "com ferramentas de evento" (docs/65 §3): o
+  // segundo nasce dentro de um evento de pessoa, com mural, financeiro, convites…
+  // Só com a flag e fora dos caminhos de federação e clube, que têm a própria casa.
+  const eventosOn = useFeatureFlag(FEATURE_FLAG.EVENTS_FOR_ALL);
+  const podeEvento = eventosOn && !fedId && !clubId;
+  const [comEvento, setComEvento] = useState(false);
 
   const isLastStep = step === WIZARD_STEPS.length - 1;
   const showStep = (idx) => !wizardOn || step === idx;
@@ -120,6 +131,21 @@ export default function V2CreateTournament() {
         }
         navigate(`/torneios/${id}`);
         return;
+      }
+      if (podeEvento && comEvento) {
+        // O torneio já existe: falhando o evento, ele segue básico e o
+        // "Gerir como evento" da aba Geral faz o mesmo depois.
+        try {
+          const { manageAction } = await import('@/modules/events/services/eventManageService');
+          const res = await manageAction('pe_attach_tournament', { tournament_id: id });
+          toast.success(t('Torneio criado dentro de um evento. Publique os dois quando estiverem prontos.'));
+          navigate(`/eventos/${res.event_id}/gerir?aba=competicoes`);
+          return;
+        } catch (err) {
+          toast.error(t('Torneio criado, mas o evento não foi criado: {erro}. Use "Gerir como evento" na aba Geral.', { erro: err?.message || t('erro desconhecido') }));
+          navigate(`/torneios/${id}`);
+          return;
+        }
       }
       toast.success(t('Torneio criado como rascunho. Publique quando estiver pronto.'));
       navigate(`/torneios/${id}`);
@@ -181,6 +207,23 @@ export default function V2CreateTournament() {
             {wizardOn && <CompetitionStepper steps={WIZARD_STEPS} current={step} onGo={setStep} dica="criar-torneio-etapas" />}
 
             {showStep(0) && (<>
+            {podeEvento && (
+              <fieldset data-dica="criar-torneio-modo" className="space-y-3">
+                <legend className="mb-3 font-display text-lg font-bold text-ink">{t('Como você quer organizar?')}</legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {MODOS.map(({ evento, title, description }) => {
+                    const active = comEvento === evento;
+                    return (
+                      <button key={title} type="button" aria-pressed={active} onClick={() => setComEvento(evento)}
+                        className={cn('rounded-3xl border p-5 text-left transition-all', active ? 'border-acid bg-acid/10' : 'border-gray-200 bg-paper-pure hover:border-ink/30')}>
+                        <div className="font-display text-lg font-bold text-ink">{t(title)}</div>
+                        <p className="mt-2 text-sm leading-6 text-gray-500">{t(description)}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
             <V2SectionHeader eyebrow={t('Identidade')} title={t('Dados do evento')} titleClassName="text-xl" />
             <div data-dica="criar-torneio-nome">
               <V2Field label={t('Nome do torneio')} required>

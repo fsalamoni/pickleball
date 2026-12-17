@@ -82,10 +82,11 @@ async function torneioDoEvento(ctx, ev, eventId) {
 
 /**
  * A equipe do torneio segue quem organiza o evento: entra quem falta; sai só
- * quem ESTE servidor pôs (`source: 'club_event'`) e não organiza mais. Quem o
+ * quem ESTE servidor pôs (`source: 'club_event'`; `person_event` no evento de
+ * pessoa, `personEventGames.js`) e não organiza mais. Quem o
  * torneio nomeou por conta própria (na aba Geral) fica.
  */
-async function sincronizarEquipe(ctx, alvo, torneio) {
+async function sincronizarEquipe(ctx, alvo, torneio, fonte = FONTE) {
   const quem = await organizerUids(ctx, alvo);
   const snap = await ctx.db.collection('tournament_admins').where('tournament_id', '==', torneio.id).get();
   const atuais = new Map(snap.docs.map((d) => [d.data().user_id, d]));
@@ -98,13 +99,13 @@ async function sincronizarEquipe(ctx, alvo, torneio) {
       user_id: uid,
       user_name: await nome(ctx, uid),
       role: uid === torneio.creator_uid ? 'owner' : 'admin',
-      source: FONTE,
+      source: fonte,
       created_at: ctx.Timestamp.fromMillis(ctx.now),
     });
     n += 1;
   }
   for (const [uid, d] of atuais) {
-    if (d.data().source === FONTE && !quem.includes(uid) && uid !== torneio.creator_uid) {
+    if (d.data().source === fonte && !quem.includes(uid) && uid !== torneio.creator_uid) {
       w.delete(d.ref);
       n += 1;
     }

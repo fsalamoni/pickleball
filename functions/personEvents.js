@@ -28,6 +28,7 @@ const { resolveTarget } = require('./eventTargets.js');
 const Wall = require('./eventWall.js');
 const Invite = require('./eventInvite.js');
 const Fin = require('./eventFinance.js');
+const Games = require('./personEventGames.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 
@@ -127,6 +128,8 @@ function vista(id, ev, alvo = null) {
     // As ferramentas ligadas (sinais gravados pelo mural e pelo financeiro).
     wall_on: ev.wall_on === true,
     finance_on: ev.finance_on === true,
+    // O torneio dentro do evento (docs/65 §3); o resumo vem em `pe_get`.
+    tournament_id: ev.tournament_id || null,
   };
   if (alvo && alvo.canModerate) {
     v.hidden_reason = ev.hidden_reason || '';
@@ -172,6 +175,7 @@ async function update(ctx, actor, data) {
   if (data.organizer) patch.organizer = await organizadorDe(ctx, actor, data.organizer, ev.owner_name || '');
   patch.listed = P.isListed({ ...ev, ...patch });
   await ctx.db.collection(COL).doc(alvo.id).update(patch);
+  if (patch.title && patch.title !== ev.title) await Games.renomearEspelho(ctx, alvo.id, ev, patch.title);
   return { ok: true };
 }
 
@@ -244,7 +248,8 @@ async function remove(ctx, actor, data) {
   await Wall.cleanupWall(ctx, alvo.key);
   await Invite.cleanupLinks(ctx, alvo.key);
   await Fin.cleanupFinance(ctx, alvo.key);
-  const w = ctx.db.batch();
+  // O torneio do evento NÃO é apagado: volta a ser um torneio básico (docs/65 §3).
+  const { w } = await Games.soltarTorneio(ctx, alvo.id, alvo.doc);
   w.delete(ctx.db.collection(COL).doc(alvo.id));
   auditoria(ctx, w, actor, 'person_event_deleted', alvo.id, { title: alvo.title });
   await w.commit();
@@ -262,6 +267,9 @@ async function get(ctx, actor, data) {
     role: { organizer: Boolean(alvo.canModerate), owner: Boolean(alvo.owner) },
     me: alvo.me ? { status: alvo.me.status } : null,
     reported: Array.isArray(ev.reports) && ev.reports.some((r) => r && r.uid === actor.uid),
+    // O torneio do evento: rascunho só quem organiza vê (como a regra do torneio).
+    tournament: await Games.resumoDoTorneio(ctx, alvo.id, ev)
+      .then((x) => (x && (x.status !== 'draft' || alvo.canModerate) ? x : null)),
   };
   // Quem vai: para quem organiza sempre; para os outros, se a página mostra.
   if (alvo.canModerate || (ev.page || {}).show_people !== false) {
