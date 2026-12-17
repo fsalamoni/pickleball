@@ -209,6 +209,7 @@ organizador. Datas novas nascem como `game_days` (doc
 | Confirmar inscrição, cabeça de chave, apagar inscrição | ✖ | ✔ | ✔ | ✔ | rules |
 | Check-in / desistir da própria inscrição | ◐ só **quem criou** a inscrição | — | ✔ | ✔ | rules (`created_by`) — o botão só aparece para quem pode (`selfCheckInState`) |
 | Ler contato privado da inscrição | ◐ titular, dupla, quem criou | ✔ (organizador) | ✔ | ✔ | rules (`private/`) |
+| Modalidade abaixo do mínimo: juntar, cancelar, manter, desfazer, reabrir (flag `tournament_format_patterns`, `docs/26` §21) | ✖ | ✔ | ✔ | ✔ | **Cloud Function** `tournamentFormats` (mexe nas inscrições de outras pessoas; o navegador nunca grava `closed`/`merge_log`); o "fazer sozinho" do encerramento é do servidor |
 | Ligar jogador provisório a uma conta | ✖ | ✔ | ✔ | ✔ | **Cloud Function** `tournamentLinkRegistrationAccount` (admin do torneio ou `Plat`) |
 | Nomear / remover outro admin | ✖ | ✔ | ◐ a regra deixa **qualquer** admin criar, alterar e apagar documentos de `tournament_admins`, sem distinguir `owner` | ✔ | rules (`allow update, delete: isTournamentAdmin`) |
 | Espelhar confronto de equipes em `club_event_games` | ✖ | ✔ | ✔ | ✔ | rules (`source == 'team_confrontation'`) |

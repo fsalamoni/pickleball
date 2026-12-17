@@ -62,7 +62,7 @@ import { resolveRegistrationContact } from '@/modules/tournament/domain/registra
 import { hasCheckedIn, isActiveRegistration } from '@/modules/tournament/domain/checkin';
 import { registrationSlotsWithoutAccount } from '@/modules/tournament/domain/registrationAccounts';
 import { isTournamentRankingEligible } from '@/modules/tournament/domain/rankingEligibility';
-import { isPaymentOpen, registrationBlockReason } from '@/modules/tournament/domain/registrationWindow';
+import { isPaymentOpen, modalityBlockReason } from '@/modules/tournament/domain/registrationWindow';
 import { t, fmtLista } from '@/core/i18n';
 
 export default function TournamentRegistrationsTab({ tournament, isAdmin }) {
@@ -190,8 +190,8 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, isAdm
   const isPublic = (tournament.visibility || TOURNAMENT_VISIBILITY.PRIVATE) === TOURNAMENT_VISIBILITY.PUBLIC;
   const alreadyRegistered = registrations.some((r) => registrationIncludesUid(r, currentUserId));
   // Fora da janela (rascunho, antes de abrir, depois de encerrar) só a equipe inscreve.
-  const windowBlock = isAdmin ? null : registrationBlockReason(tournament);
-  const canJoin = isAdmin || (!windowBlock && (isPublic || hasPrivateAccess || alreadyRegistered));
+  const windowBlock = modalityBlockReason(tournament, modality, { isAdmin });
+  const canJoin = !windowBlock && (isAdmin || isPublic || hasPrivateAccess || alreadyRegistered);
   const slotsFull = isRegistrationCapacityReached(occupied, modality.max_entries);
 
   return (

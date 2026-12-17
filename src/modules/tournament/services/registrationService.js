@@ -60,6 +60,7 @@ import { t, tk, tx } from '@/core/i18n';
 import { declaredLevelIn, sportField, sportOf } from '@/core/domain/sports';
 
 import { bagOf, modalityKind } from '@/modules/tournament/domain/bag';
+import { isModalityClosed } from '@/modules/tournament/domain/modalityMinimum';
 
 const COL = 'tournament_registrations';
 const SAFE_BATCH_WRITE_SIZE = 450; // abaixo do limite de 500 operações por batch do Firestore
@@ -110,6 +111,8 @@ export async function createRegistration(input, actor) {
   const modality = await getModality(modality_id);
   if (!modality) throw new Error(t('Modalidade não encontrada.'));
   if (modality.tournament_id !== tournament_id) throw new Error(t('Modalidade não pertence ao torneio.'));
+  // Cancelada ou juntada (docs/26 §21): ninguém entra, nem a equipe — reabrir/desfazer primeiro.
+  if (isModalityClosed(modality)) throw new Error(t('Esta modalidade foi cancelada ou juntada com outra e não recebe inscrições.'));
   const tournament = await getTournament(tournament_id);
   if (!tournament) throw new Error(t('Torneio não encontrado.'));
   const actorIsAdmin = await isTournamentAdmin(tournament_id, actor?.uid);

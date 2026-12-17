@@ -415,6 +415,10 @@ A decisão (`dueScheduleChange`) é cópia de `src/modules/tournament/domain/reg
 
 A conta (`ajusteDoPadrao` em `functions/tournamentFormatsPolicy.js`) é cópia de `followPatch` (`src/modules/tournament/domain/formatPatterns.js`), com paridade número a número em `functions/tournamentFormats.test.js`. Ver `docs/26-TORNEIO-FORMATOS-E-REGRAS.md` §21.
 
+| `tournamentFormats` | callable (`{ action, tournamentId, … }`, 300 s) | o mínimo de inscritos (`functions/tournamentMinimum.js`): `merge` (junta a modalidade em outra compatível), `unmerge` (desfaz, até o destino ter jogo), `cancel` (cancela a modalidade e as inscrições, motivo opcional), `reopen` (até o torneio começar), `keep` (manter assim / `keep: false` volta a perguntar) e `apply_all` (o plano inteiro ou os `ids` dados). Só quem organiza (criador, `tournament_admins`, admin da plataforma) e com a flag `tournament_format_patterns`; tabela de ações lida por `Object.hasOwn`; avisa cada inscrito afetado | `tournament_modalities` (`closed`, `merge_log`, `minimum_ack`), `tournament_registrations` (`modality_id`, `merged_from`, `merged_log_id`, `merged_fee_cents`, `status`, `cancel_origin`, `cancelled_prev_status`), `notifications` |
+
+No encerramento das inscrições, `tournamentScheduleNotify` chama `aoEncerrar`: faz o que o plano marcou "fazer sozinho" e manda UM aviso a quem organiza com o que foi feito e o que espera decisão. A conta (`planMinimum`, `mergeBlockers`, `effectiveMinimum`) é cópia de `src/modules/tournament/domain/modalityMinimum.js` em `functions/tournamentMinimumPolicy.js`, com paridade em 400 cenários (`functions/tournamentMinimum.test.js`).
+
 ### 7.1 Erros do navegador → Error Reporting (`clientErrorReport`)
 
 A única função **HTTP** (`onRequest`, `invoker: 'public'`, `maxInstances: 2`,

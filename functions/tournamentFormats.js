@@ -17,7 +17,7 @@ async function seguirPadrao({ db, FieldValue }, modalityId) {
   const snap = await ref.get();
   if (!snap.exists) return null;
   const modalidade = snap.data();
-  if (!modalidade.format_rule || !modalidade.format_rule.snapshot) return null;
+  if (!modalidade.format_rule || !modalidade.format_rule.snapshot || modalidade.closed) return null;
   const jogos = await db.collection('tournament_matches').where('modality_id', '==', modalityId).limit(1).get();
   if (!jogos.empty) return null;
   const regs = await db.collection('tournament_registrations').where('modality_id', '==', modalityId).get();

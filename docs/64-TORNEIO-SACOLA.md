@@ -55,7 +55,7 @@ regra (só o servidor lê e grava).
 | `event_dues/tournament_{id}__{pessoa}` | a sacola de cada atleta: `lines` (uma por inscrição: `cat` = id da inscrição, `price_cents`, `tier`, `modality_id`, `with`, `outside`), `payments` (com `kind: 'refund'` para devolução), `slot_refs`, `adjust_cents` |
 | `event_ledger` | as contas do torneio (lançamentos e prestação), iguais às do evento |
 | `tournaments/{id}.bag` | **espelho público** só para a tela: `on`, `mode`, `tiers`, `max_per_athlete`, `refund`, `no_refund_after_ms`, `modality_kinds`. Gravado pelo servidor no "Salvar"; nenhuma conta o lê |
-| `tournament_registrations/{id}` | campos opcionais do servidor: `bag_paid_ms` (confirmada pelo pagamento da sacola), `bag_kept` (cancelada depois do prazo de devolução, segue cobrando), `bag_over_max` (recusada por passar do máximo por atleta) |
+| `tournament_registrations/{id}` | campos opcionais do servidor: `bag_paid_ms` (confirmada pelo pagamento da sacola), `bag_kept` (cancelada depois do prazo de devolução, segue cobrando — nunca quando `cancel_origin: 'modality'`, a modalidade cancelada pela organização, que sempre devolve), `bag_over_max` (recusada por passar do máximo por atleta), `merged_fee_cents` (veio de uma modalidade juntada: a taxa é o menor entre a do destino e este valor, `docs/26` §21) |
 
 Quem é "a pessoa" da sacola (`quemPaga` em `functions/tournamentBag.js`): a
 conta do atleta (`uid`); sem conta, o e-mail do contato privado (hash); sem

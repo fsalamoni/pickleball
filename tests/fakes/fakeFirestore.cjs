@@ -51,6 +51,12 @@ function aplicarUpdate(store, ref, data) {
     });
     const ult = partes[partes.length - 1];
     if (v && typeof v === 'object' && v.__delete) { delete alvo[ult]; return; }
+    if (v && typeof v === 'object' && v.__arrayUnion) {
+      const lista = Array.isArray(antes?.[ult]) ? [...antes[ult]] : [];
+      v.__arrayUnion.forEach((x) => { if (!lista.some((y) => JSON.stringify(y) === JSON.stringify(x))) lista.push(x); });
+      alvo[ult] = lista;
+      return;
+    }
     alvo[ult] = v && typeof v === 'object' && '__increment' in v ? (Number(antes?.[ult]) || 0) + v.__increment : v;
   });
   store.docs.set(ref.path, novo);
@@ -104,6 +110,7 @@ const FakeFieldValue = {
   increment: (n) => ({ __increment: n }),
   serverTimestamp: () => ({ __serverTimestamp: true }),
   delete: () => ({ __delete: true }),
+  arrayUnion: (...itens) => ({ __arrayUnion: itens }),
 };
 
 function createFakeDb(seed = {}) {

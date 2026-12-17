@@ -977,5 +977,71 @@ flag).
   nos DOIS ramos — uma e várias fases —, acima do bloco). Só aparece com as
   inscrições e os jogos carregados e sem jogo nenhum.
 
-As partes seguintes (regra do mínimo e junção de modalidades, página
-pública) serão descritas aqui quando existirem.
+**Parte 4: o mínimo de inscritos — juntar, cancelar, manter e desfazer**
+(mesma flag; decisões do dono D3–D5 e o pedido de 2026-12-16 20:47: "local
+apropriado para indicar com qual ou quais seriam juntados", "aviso no painel
+e botão para autorizar", "possível desfazer").
+
+- **O plano da modalidade** (`tournament_modalities.minimum_plan`, opcional,
+  `normalizeMinimumPlan`): `count`, `action` (`ask` = avisar e a organização
+  decide, `merge`, `cancel`, `keep`), `targets` (até 5 modalidades de
+  destino, em ordem de preferência), `only_if_target_below` (só junta se a
+  outra também ficou abaixo), `respect_capacity` (não passa das vagas do
+  destino, padrão sim), `fallback` (sem destino que sirva: perguntar ou
+  cancelar) e `auto` ("fazer sozinho" no encerramento, só para juntar e
+  cancelar). Sem plano, vale o mínimo do padrão seguido (`effectiveMinimum`).
+  No formulário é o `MinimumPlanField` (carregado sob demanda, logo depois de
+  "De onde vem o formato"); os destinos oferecidos são só os COMPATÍVEIS
+  (`mergeBlockers`: mesmo esporte e tipo, gênero e idade que aceitem quem
+  vem — a feminina vai para a aberta, nunca para a masculina; 35+ vai para a
+  livre, nunca o contrário), e o campo diz quantas ficaram de fora e por quê.
+- **Quem conta**: inscrição confirmada, com check-in OU aguardando pagamento
+  (`countsForMinimum`). Confere-se no **encerramento das inscrições** (D3).
+- **A conta é UMA**: `planMinimum` (`tournament/domain/modalityMinimum.js`,
+  cópia no servidor em `functions/tournamentMinimumPolicy.js` com paridade em
+  400 cenários). Ela anda modalidade a modalidade levando em conta as
+  junções que ela mesma já planejou (duas fracas que se juntam param de
+  contar como "abaixo"). Destino que a organização não marcou é **sugestão da
+  plataforma** (a mais abrangente: aberta antes de específica, depois a mais
+  cheia) e nunca é feito sozinho (D2).
+- **No Painel do torneio** (`?secao=resumo`), acima de "Precisa de você", o
+  `MinimumBoard` (só com modalidades, inscrições e jogos carregados):
+  "Modalidades abaixo do mínimo" com, para cada uma, o que o plano manda,
+  **Juntar agora** (com escolha do destino entre os compatíveis e uma
+  confirmação que diz quantas inscrições vão e o que acontece com quem já
+  pagou), **Cancelar a modalidade** (motivo opcional, vai no aviso) e
+  **Manter assim**; "Aplicar as N sugestões" quando há duas ou mais. Embaixo,
+  "Junções e cancelamentos feitos", com **Desfazer** (até o destino ter
+  jogo), **Reabrir** (até o torneio começar) e **Voltar a perguntar**. O
+  "Precisa de você" ganha a linha "N modalidade(s) abaixo do mínimo".
+- **Tudo pelo servidor**: callable `tournamentFormats`
+  (`functions/tournamentMinimum.js`; ações `merge`, `unmerge`, `cancel`,
+  `reopen`, `keep`, `apply_all`), só para quem organiza (criador,
+  `tournament_admins`, admin da plataforma) e com a flag ligada. **Zero regra
+  nova**: mexe nas inscrições de outras pessoas, então nunca pelo navegador.
+- **Juntar (D5)**: as inscrições vivas mudam de `modality_id` e guardam
+  `merged_from`, `merged_log_id` e, se a origem cobrava, `merged_fee_cents`
+  (o valor da origem — com a sacola, nunca se cobra a diferença do destino
+  mais caro). A origem fica `closed: { kind: 'merged', into, … }` e o destino
+  guarda `merge_log[]` (ids das inscrições, quem, quando). Cada pessoa é
+  avisada e pode pedir para sair. A tela mostra "Exceção à regra ·
+  categorias juntadas" no destino (`ModalityClosedNote`).
+- **Cancelar (D4)**: as inscrições viram `cancelled` com
+  `cancel_origin: 'modality'` e `cancelled_prev_status`; com a sacola, quem
+  pagou é sempre devolvido (a regra de "ficar com o valor depois do prazo"
+  não vale quando quem cancelou foi a organização). A modalidade fica
+  `closed: { kind: 'cancelled', reason, … }`.
+- **Desfazer**: a junção volta as inscrições (as do `merge_log`) para a
+  origem e marca a entrada `undone_at_ms` (nada é apagado); reabrir devolve
+  cada inscrição à situação anterior. Os dois avisam as pessoas.
+- **Modalidade fechada** (cancelada ou juntada) não recebe inscrição em
+  nenhuma tela nem serviço (`modalityBlockReason`, `createRegistration`,
+  inscrição de equipe) e, no Sorteio, aparece só com o aviso — nada de
+  sorteio numa modalidade que não existe mais.
+- **No encerramento** (`tournamentScheduleNotify`, quando o status vira
+  `registrations_closed`): `aoEncerrar` faz o que o plano marcou "fazer
+  sozinho" e manda UM aviso a quem organiza com o que foi feito e o que
+  espera decisão, levando ao Painel.
+
+A parte seguinte (página pública das regras) será descrita aqui quando
+existir.

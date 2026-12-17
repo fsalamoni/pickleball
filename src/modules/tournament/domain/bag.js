@@ -111,7 +111,10 @@ export function buildBag({ pricing, regs = [], modalities = {}, keyOf }) {
   const ordem = regs.filter(regCharges).sort((a, b) => (Number(a.created_ms) || 0) - (Number(b.created_ms) || 0) || (String(a.id) < String(b.id) ? -1 : 1));
   for (const r of ordem) {
     const m = modalities[r.modality_id] || {};
-    const fee = Math.max(0, inteiro(m.entry_fee_cents) || 0);
+    const cheio = Math.max(0, inteiro(m.entry_fee_cents) || 0);
+    // Inscrição juntada a outra modalidade (docs/26 §21): nunca paga mais do que a de origem.
+    const travado = inteiro(r.merged_fee_cents);
+    const fee = Number.isFinite(travado) && travado >= 0 ? Math.min(cheio, travado) : cheio;
     const porInscricao = pr.mode !== 'count' || r.kind === 'team';
     for (const slot of regSlots(r, pr)) {
       const who = keyOf(r, slot);

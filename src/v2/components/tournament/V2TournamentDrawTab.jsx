@@ -47,6 +47,8 @@ import { normalizePhase } from '@/modules/tournament/domain/phases';
 import { buildRosterSlots } from '@/modules/tournament/domain/teamFormat';
 import MultiPhaseDrawBlock from '@/modules/tournament/components/MultiPhaseDrawBlock';
 import FormatRuleDrawNotice from '@/v2/components/tournament/formatPatterns/FormatRuleDrawNotice';
+import ModalityClosedNote from '@/modules/tournament/components/ModalityClosedNote';
+import { isModalityClosed } from '@/modules/tournament/domain/modalityMinimum';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import StageExplanation from '@/modules/tournament/components/StageExplanation';
@@ -95,8 +97,15 @@ export default function TournamentDrawTab({ tournament, isAdmin }) {
   // (docs/26 §21): o aviso vale para os DOIS ramos de sorteio, por isso fica aqui.
   return (
     <div className="space-y-4">
-      {modalities.map((m) => (
+      {modalities.map((m) => (isModalityClosed(m) ? (
+        // Cancelada ou juntada (docs/26 §21): nada a sortear; reabrir/desfazer é no Painel.
+        <V2Surface key={m.id} className="p-5">
+          <h3 className="font-display text-base font-bold text-ink">{m.name}</h3>
+          <ModalityClosedNote modality={m} className="mt-2" />
+        </V2Surface>
+      ) : (
         <React.Fragment key={m.id}>
+          {m.merge_log && <ModalityClosedNote modality={m} />}
           {padroesOn && isAdmin && m.format_rule && <FormatRuleDrawNotice tournament={tournament} modality={m} />}
           {multiPhaseEnabled && (m.stages?.length || 0) > 1 ? (
             <MultiPhaseDrawBlock tournament={tournament} modality={m} isAdmin={isAdmin} />
@@ -104,7 +113,7 @@ export default function TournamentDrawTab({ tournament, isAdmin }) {
             <ModalityDrawBlock tournament={tournament} modality={m} isAdmin={isAdmin} />
           )}
         </React.Fragment>
-      ))}
+      )))}
     </div>
   );
 }

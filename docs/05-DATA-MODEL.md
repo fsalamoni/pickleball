@@ -222,6 +222,14 @@ modalidade não tem jogo, o gatilho `tournamentFormatFollow` regrava
 `stages[]`/`match_duration_minutes` pela faixa do número de inscrições ativas
 e `applied_count`; com jogo, ninguém mexe. `null`/ausente = formato
 configurado à mão, como sempre (`docs/26` §21).
+`minimum_plan` (opcional, mesma flag): o que fazer abaixo do mínimo de
+inscritos — `{ count, action: 'ask'|'merge'|'cancel'|'keep', targets[≤5],
+only_if_target_below, respect_capacity, fallback: 'ask'|'cancel', auto }`;
+ausente = o mínimo do padrão seguido. Só o SERVIDOR (callable
+`tournamentFormats`) grava `closed` (`{ kind: 'merged'|'cancelled', into?,
+into_name?, reason?, at_ms, by }`: a modalidade não recebe inscrição nem
+sorteio), `merge_log[]` (no destino: `{ id, from, from_name, regs[], count,
+at_ms, by, undone_at_ms? }`, nunca apagado) e `minimum_ack` ("manter assim").
 
 #### `stages[]` — a configuração de cada fase
 
@@ -288,6 +296,13 @@ torneio mostra nomes), por isso o e-mail NÃO mora aqui: fica em
 `tournament_registrations/{rid}/private/contact` (lê/escreve o admin, o
 organizador do torneio e as partes da inscrição) e a prova de posse em
 `provisional_claims` (abaixo). Equipes: ver "Torneio por equipes".
+
+Junção e cancelamento de modalidade (`docs/26` §21, Parte 4; só o servidor
+grava): `merged_from` / `merged_log_id` (a inscrição veio de uma modalidade
+juntada; saem ao desfazer), `merged_fee_cents` (o valor pago na origem — a
+sacola nunca cobra mais que ele), `cancel_origin: 'modality'` e
+`cancelled_prev_status` (cancelada porque a modalidade foi cancelada; reabrir
+devolve a situação anterior).
 
 ### `tournament_matches/{id}`
 Jogo: modalidade, fase/rodada, duplas/jogadores, placar por set, status

@@ -52,7 +52,7 @@ import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { rolarAte } from '@/v2/ui/rolarAte';
 import { V2Badge, V2Button, V2ErrorState, V2Surface } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
-import { isPaymentOpen, registrationBlockReason } from '@/modules/tournament/domain/registrationWindow';
+import { isPaymentOpen, modalityBlockReason } from '@/modules/tournament/domain/registrationWindow';
 import { formatInstant } from './RegistrationSchedule';
 import { describeTiebreakOrder } from '@/core/domain/tiebreak';
 import { tournamentTiebreakSummary } from '@/modules/tournament/domain/tournamentTiebreak';
@@ -314,7 +314,7 @@ function ModalityCard({ modality, confirmed, tournament, currentUserId, allRegis
   );
   // Fora da janela (rascunho, antes de abrir, depois de encerrar) só a equipe
   // do torneio inscreve; a pessoa vê o motivo no lugar do botão.
-  const windowBlock = isAdmin ? null : registrationBlockReason(tournament);
+  const windowBlock = modalityBlockReason(tournament, modality, { isAdmin });
   const canRegister = !windowBlock && (isAdmin || isPublic || hasPrivateAccess);
   const modalityRegs = allRegistrations.filter((r) => r.modality_id === modality.id);
   const partnerInvitesOn = true;

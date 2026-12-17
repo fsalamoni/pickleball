@@ -20,7 +20,7 @@ import { V2Badge, V2Button, V2Skeleton, V2Surface, V2ErrorState, V2BackLink, V2P
 import { cn } from '@/core/lib/utils';
 import TeamModalityView from '@/v2/components/tournament/TeamModalityView';
 import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat';
-import { registrationBlockReason } from '@/modules/tournament/domain/registrationWindow';
+import { modalityBlockReason } from '@/modules/tournament/domain/registrationWindow';
 import { t } from '@/core/i18n';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 
@@ -98,8 +98,8 @@ export default function V2ModalityPage() {
   const hasPrivateAccess = typeof window !== 'undefined' && Boolean(sessionStorage.getItem(`tournament_access_${tournament.id}`));
   const isPublic = (tournament.visibility || TOURNAMENT_VISIBILITY.PRIVATE) === TOURNAMENT_VISIBILITY.PUBLIC;
   // Fora da janela (rascunho, antes de abrir, depois de encerrar) só a equipe inscreve.
-  const windowBlock = isAdmin ? null : registrationBlockReason(tournament);
-  const canRegister = !!isAdmin || (!windowBlock && (isPublic || hasPrivateAccess));
+  const windowBlock = modalityBlockReason(tournament, modality, { isAdmin: !!isAdmin });
+  const canRegister = !windowBlock && (!!isAdmin || isPublic || hasPrivateAccess);
   const alreadyRegistered = registrations.some((r) => registrationIncludesUid(r, user?.uid));
   const registerLabel = registerLabelFor({ alreadyRegistered, canRegister, slotsFull, isAdmin: !!isAdmin, isTeam, windowBlock });
 

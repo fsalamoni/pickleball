@@ -431,3 +431,13 @@ padrão, o editor de fases some. Até o primeiro jogo, o gatilho
 `followPatch` com paridade) regrava as fases pela faixa do número de
 inscrições ativas; a aba Sorteio avisa se o formato ainda não acompanhou
 (`FormatRuleDrawNotice`, "Aplicar antes de sortear"). Ver `docs/26` §21.
+
+O mínimo de inscritos (Parte 4): o plano da modalidade (`minimum_plan`,
+`MinimumPlanField` no formulário) e a conta única `planMinimum`
+(`domain/modalityMinimum.js`, cópia no servidor com paridade). Juntar,
+cancelar, manter e desfazer saem do Painel do torneio (`MinimumBoard`) pela
+callable `tournamentFormats` (`services/modalityMinimumService.js`,
+`hooks/useModalityMinimum.js`) — nunca pelo navegador direto. Modalidade
+fechada (`isModalityClosed`) não recebe inscrição (`modalityBlockReason`,
+`createRegistration`, equipes) nem sorteio; o aviso na tela é
+`components/ModalityClosedNote.jsx`.

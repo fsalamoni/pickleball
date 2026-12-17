@@ -247,7 +247,9 @@ async function onRegistrationWritten(ctx, antes, depois, id) {
   const cfg = await ctx.db.collection(SETTINGS).doc(`tournament_${r.tournament_id}`).get();
   const pricing = cfg.exists ? reguaDe(cfg.data()) : null;
   if (!pricing || !(await flagLigada(ctx))) return null;
+  // Modalidade cancelada pela organização (docs/26 §21): o dinheiro sempre volta.
   if (antes && depois && depois.status === 'cancelled' && antes.status !== 'cancelled' && B.regCharges(antes)
+    && depois.cancel_origin !== 'modality'
     && pricing.no_refund_after_ms && ctx.now > pricing.no_refund_after_ms && depois.bag_kept !== true) {
     // A próxima escrita (esta) dispara o gatilho de novo e a sacola é refeita lá.
     await ctx.db.collection(REGS).doc(id).update({ bag_kept: true });

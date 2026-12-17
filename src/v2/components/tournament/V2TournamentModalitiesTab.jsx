@@ -13,6 +13,8 @@ import {
 } from '@/modules/tournament/hooks/useTournament';
 import { isActiveRegistration } from '@/modules/tournament/domain/checkin';
 import { followedBand } from '@/modules/tournament/domain/formatPatterns';
+import { isModalityClosed, normalizeMinimumPlan } from '@/modules/tournament/domain/modalityMinimum';
+import ModalityClosedNote from '@/modules/tournament/components/ModalityClosedNote';
 import { courtNumbersText, normalizeCourtNumbers } from '@/core/domain/courtNumbers';
 import { ModalityCourtsField, ModalityCourtConflicts, ModalityCourtsBadge } from '@/v2/components/tournament/ModalityCourts';
 import {
@@ -62,6 +64,7 @@ import { CompetitionTextField, MODALITY_NOTES_MAX } from '@/v2/components/compet
 
 const TournamentPlannerDialog = lazy(() => import('@/v2/components/planner/TournamentPlannerDialog'));
 const FormatRuleField = lazy(() => import('@/v2/components/tournament/formatPatterns/FormatRuleField'));
+const MinimumPlanField = lazy(() => import('@/v2/components/tournament/formatPatterns/MinimumPlanField'));
 
 const PREVIEW_PLAYER_COUNT = 8;
 
@@ -96,6 +99,8 @@ const emptyForm = {
   dupr_submit: null,
   // O padrão de formato que a modalidade segue (docs/26 §21); null = à mão.
   format_rule: null,
+  // O que fazer abaixo do mínimo de inscritos (docs/26 §21, Parte 4); null = o do padrão ou nenhum.
+  minimum_plan: null,
 };
 
 function buildFormState(modality) {
@@ -128,6 +133,7 @@ function buildFormState(modality) {
     adapted_class_label: modality.adapted_class_label || '',
     dupr_submit: typeof modality.dupr_submit === 'boolean' ? modality.dupr_submit : null,
     format_rule: modality.format_rule || null,
+    minimum_plan: modality.minimum_plan || null,
   };
 }
 
@@ -387,6 +393,8 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       // O padrão seguido (docs/26 §21). Com a flag desligada, a modalidade
       // que tinha um padrão só o perde quando alguém muda as fases à mão.
       ...campoDoPadrao,
+      // O plano do mínimo (docs/26 §21, Parte 4): só com a flag; null limpa.
+      ...(padroesOn ? { minimum_plan: normalizeMinimumPlan(form.minimum_plan) } : {}),
     };
 
     try {
@@ -554,6 +562,19 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
                 activeCount={inscritosAtivos}
                 onChoose={chooseFormatRule}
               />
+              <div className="mb-5">
+                <MinimumPlanField
+                  modality={{
+                    id: editingModality?.id, format: form.format, sport: esporte,
+                    team_config: form.team_enabled && !outroEsporte ? form.team_config : null,
+                    gender_category: form.gender_category, age_category: form.age_category,
+                  }}
+                  modalities={modalities.filter((m) => !isModalityClosed(m))}
+                  value={form.minimum_plan}
+                  patternMinimum={seguindoPadrao ? form.format_rule.snapshot?.minimum : null}
+                  onChange={(plano) => set('minimum_plan', plano)}
+                />
+              </div>
             </Suspense>
           )}
           {seguindoPadrao ? null : multiPhaseEnabled ? (
@@ -712,6 +733,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
                     <AdaptedModalityBadge tournament={tournament} modality={m} canCheck={isAdmin} />
                   </div>
                   <h4 className="font-display text-lg font-bold text-ink">{m.name}</h4>
+                  <ModalityClosedNote modality={m} className="mt-2" />
                   {padroesOn && m.format_rule && (
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-500">
                       <Layers className="h-3.5 w-3.5" aria-hidden="true" />

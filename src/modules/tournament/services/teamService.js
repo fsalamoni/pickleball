@@ -30,6 +30,7 @@ import {
   matchToConfrontation, isTeamConfrontation,
 } from '../domain/teamFormat.js';
 import { t } from '@/core/i18n';
+import { isModalityClosed } from '../domain/modalityMinimum.js';
 
 const REG_COL = 'tournament_registrations';
 const MATCH_COL = 'tournament_matches';
@@ -58,6 +59,7 @@ function normalizeMember(m) {
  */
 export async function registerTeam({ tournament, modality, input, actor } = {}) {
   if (!modality?.team_config) throw new Error(t('Modalidade não é de equipes.'));
+  if (isModalityClosed(modality)) throw new Error(t('Esta modalidade foi cancelada ou juntada com outra e não recebe inscrições.'));
   const members = (input?.members || []).map(normalizeMember);
   const check = validateTeamRoster(members, modality.team_config);
   if (!check.valid) throw new Error(check.errors[0] || t('Elenco inválido.'));
