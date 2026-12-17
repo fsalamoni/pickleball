@@ -209,7 +209,7 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.1fr,0.9fr]">
         <V2Surface className="bg-mesh shadow-glow">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs font-bold text-acid">
-            <Sparkles className="h-3.5 w-3.5" /> {t('Visão geral do evento')}
+            <Sparkles className="h-3.5 w-3.5" /> {t('Visão geral do torneio')}
           </div>
           <h3 className="mt-5 font-display text-3xl font-bold text-white">{t('Tudo o que atletas e organização precisam ler primeiro')}</h3>
           <p className="mt-3 max-w-2xl text-sm leading-7 text-white/70 sm:text-base">
@@ -218,7 +218,7 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
 
           <div className="mt-8 grid gap-3 sm:grid-cols-3">
             <SummaryTile icon={Trophy} label={t('Modalidades')} value={modalities.length} description={t('frentes esportivas ativas neste torneio')} />
-            <SummaryTile icon={Users} label={t('Inscrições confirmadas')} value={confirmedRegistrations} description={t('confirmadas no panorama atual do evento')} />
+            <SummaryTile icon={Users} label={t('Inscrições confirmadas')} value={confirmedRegistrations} description={t('confirmadas até agora neste torneio')} />
             <SummaryTile
               icon={isPublic ? Globe : ShieldCheck}
               label={t('Acesso')}
@@ -234,7 +234,9 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
             <InfoSurface
               icon={Trophy}
               title={t('Regras-base do torneio')}
-              description={t('{v1} · a pontuação é definida dentro de cada modalidade e fase', { v1: RULESET_LABELS[tournament.scoring?.ruleset || tournament.ruleset] || '—' })}
+              description={RULESET_LABELS[tournament.scoring?.ruleset || tournament.ruleset]
+                ? t('{v1} · a pontuação é definida dentro de cada modalidade e fase', { v1: RULESET_LABELS[tournament.scoring?.ruleset || tournament.ruleset] })
+                : t('A pontuação é definida dentro de cada modalidade e fase')}
             />
           </div>
 
