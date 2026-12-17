@@ -9,8 +9,8 @@
  */
 import React, { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowDown, ArrowUp, CalendarDays, EyeOff, Handshake, ListChecks, Settings2, Trophy, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
-import { fmtData, t } from '@/core/i18n';
+import { ArrowDown, ArrowUp, CalendarDays, CheckCircle2, CircleAlert, ClipboardCheck, EyeOff, Handshake, ListChecks, Settings2, Trophy, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
+import { fmtData, t, tk } from '@/core/i18n';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { readViewPreference, writeViewPreference } from '@/core/lib/viewPreference';
 import { useEventInvites } from '@/modules/clubs/hooks/useClubs';
@@ -21,7 +21,7 @@ import { useEventFinance } from '@/modules/events/hooks/useEventFinance';
 import { useEventPartners } from '@/modules/events/hooks/useEventPartners';
 import { checkinSummary } from '@/modules/events/domain/ops';
 import {
-  PANEL_CARD_META, nextActivity, panelCards, panelChoices, parseHidden, responseCounts, taskCounts,
+  PANEL_CARD_META, closingReport, eventEnded, nextActivity, panelCards, panelChoices, parseHidden, responseCounts, taskCounts,
 } from '@/modules/events/domain/eventPanel';
 import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { V2Button, V2ErrorState, V2Skeleton, V2Surface, V2Toggle } from '@/v2/ui/primitives';
@@ -87,8 +87,129 @@ export default function EventPanel({ alvo, event, abas = [], onGo, financeOn = f
           {hidden.length === 1 ? t('Mostrar o cartão que você escondeu') : t('Mostrar os {n} cartões que você escondeu', { n: hidden.length })}
         </button>
       )}
+      <Fechamento alvo={alvo} event={event} abas={abas} financeOn={financeLigado} checkins={ops.data?.checkins || {}} onGo={onGo} />
     </div>
   );
+}
+
+/**
+ * FECHAMENTO do evento (docs/65 §7.2): depois do evento, o que ficou em
+ * aberto e o saldo, com o atalho para a aba que resolve. Fechado até a pessoa
+ * abrir (o evento de pessoa que já passou abre sozinho); só então consulta.
+ */
+function Fechamento({ alvo, event, abas, financeOn, checkins, onGo }) {
+  const passou = eventEnded(event);
+  const [aberto, setAberto] = useState(passou);
+  const fontes = [
+    abas.includes('tarefas') && 'tarefas',
+    financeOn && abas.includes('financeiro') && 'financeiro',
+    abas.includes('parceiros') && 'parceiros',
+  ].filter(Boolean);
+  return (
+    <V2Surface className="space-y-3" data-dica="evento-fechamento">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-base font-bold text-ink">
+          <ClipboardCheck className="h-4 w-4 text-gray-500" aria-hidden="true" /> {t('Fechamento do evento')}
+        </h3>
+        <V2Button type="button" size="sm" variant="ghost" aria-expanded={aberto} onClick={() => setAberto((v) => !v)}>
+          {aberto ? t('Esconder') : t('Ver o fechamento')}
+        </V2Button>
+      </div>
+      <p className="text-sm text-gray-500">
+        {passou ? t('O evento já passou. Veja o que ainda falta para encerrar.') : t('Depois do evento, confira aqui o que ficou em aberto antes de encerrar.')}
+      </p>
+      {aberto && <FechamentoCorpo alvo={alvo} abas={abas} fontes={fontes} checkins={checkins} onGo={onGo} />}
+    </V2Surface>
+  );
+}
+
+const ROTULO_FONTE = { tarefas: tk('Tarefas'), financeiro: tk('Financeiro'), parceiros: tk('Parceiros') };
+
+function FechamentoCorpo({ alvo, abas, fontes, checkins, onGo }) {
+  const team = useEventTeam(alvo, { enabled: fontes.includes('tarefas') });
+  const finance = useEventFinance(alvo, { enabled: fontes.includes('financeiro') });
+  const partners = useEventPartners(alvo, { enabled: fontes.includes('parceiros') });
+  const qs = [fontes.includes('tarefas') && team, fontes.includes('financeiro') && finance, fontes.includes('parceiros') && partners].filter(Boolean);
+  if (qs.some((q) => q.isLoading)) return <V2Skeleton lines={3} />;
+  const r = closingReport({ team: team.data, finance: finance.data, partners: partners.data, today: hojeISO() }, fontes);
+  return (
+    <div className="space-y-3">
+      {abas.includes('participantes') && <FechamentoPresenca alvo={alvo} checkins={checkins} presenca={abas.includes('presenca')} />}
+      {r.saldo && (
+        <div className="grid grid-cols-3 gap-2">
+          <Numero valor={formatBrlCents(r.saldo.entrou)} rotulo={t('entrou')} />
+          <Numero valor={formatBrlCents(r.saldo.saiu)} rotulo={t('saiu')} />
+          <Numero valor={formatBrlCents(r.saldo.saldo)} rotulo={t('saldo')} tom={r.saldo.saldo < 0 ? 'alerta' : undefined} />
+        </div>
+      )}
+      {r.itens.length > 0 && (
+        <ul className="divide-y divide-gray-100">
+          {r.itens.map((i) => (
+            <li key={i.id} className="flex items-center gap-2 py-2 text-sm">
+              {i.ok
+                ? <CheckCircle2 className="h-4 w-4 shrink-0 text-green-700" aria-hidden="true" />
+                : <CircleAlert className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />}
+              <span className="min-w-0 flex-1">{textoDoItem(i)}</span>
+              {!i.ok && <V2Button type="button" size="sm" variant="subtle" onClick={() => onGo?.(i.aba)}>{t('Resolver')}</V2Button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {r.itens.length > 0 && r.pendentes === 0 && r.faltam.length === 0 && (
+        <p className="text-sm font-semibold text-green-700">{t('Tudo certo: nada ficou em aberto.')}</p>
+      )}
+      {r.faltam.length > 0 && (
+        <V2ErrorState
+          inline
+          title={t('Não deu para conferir: {partes}', { partes: r.faltam.map((f) => t(ROTULO_FONTE[f])).join(', ') })}
+          description={t('O que aparece acima está certo; falta só esta parte.')}
+          onRetry={() => qs.forEach((q) => q.isError && q.refetch())}
+        />
+      )}
+    </div>
+  );
+}
+
+function FechamentoPresenca({ alvo, checkins, presenca }) {
+  const q = useRespostas(alvo);
+  const c = responseCounts(q.data || []);
+  const p = checkinSummary(q.data || [], checkins);
+  return (
+    <Estado q={q}>
+      <div className="grid grid-cols-3 gap-2">
+        <Numero valor={c.going} rotulo={t('confirmaram')} />
+        {presenca && <Numero valor={`${p.arrived}/${p.people}`} rotulo={t('chegaram')} />}
+        <Numero valor={c.invited} rotulo={t('sem resposta')} />
+      </div>
+    </Estado>
+  );
+}
+
+function textoDoItem(i) {
+  switch (i.id) {
+    case 'tarefas':
+      if (i.ok) return i.total ? t('Todas as tarefas feitas') : t('Nenhuma tarefa no quadro');
+      return i.n === 1 ? t('1 tarefa ainda aberta') : t('{n} tarefas ainda abertas', { n: i.n });
+    case 'pagamentos':
+      if (i.ok) return t('Nenhum pagamento a receber');
+      return i.n > 0
+        ? t('{valor} a receber das participações ({n} atrasados)', { valor: formatBrlCents(i.cents), n: i.n })
+        : t('{valor} a receber das participações', { valor: formatBrlCents(i.cents) });
+    case 'devolucoes':
+      return t('{valor} a devolver a quem pagou a mais ou cancelou', { valor: formatBrlCents(i.cents) });
+    case 'contas':
+      return i.ok
+        ? t('Contas fechadas em {data}', { data: fmtData(i.ms, { day: '2-digit', month: 'short', year: 'numeric' }) })
+        : t('Contas ainda abertas: feche na Prestação de contas');
+    case 'contrapartidas':
+      if (i.ok) return t('Contrapartidas dos parceiros entregues');
+      return i.n === 1 ? t('1 contrapartida a entregar') : t('{n} contrapartidas a entregar', { n: i.n });
+    case 'parcelas':
+      if (i.ok) return t('Nada a receber nem a pagar de parceiros');
+      return t('Parceiros: {receber} a receber e {pagar} a pagar', { receber: formatBrlCents(i.receber), pagar: formatBrlCents(i.pagar) });
+    default:
+      return '';
+  }
 }
 
 function Cartao({ id, onGo, onHide, children }) {

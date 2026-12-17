@@ -29,6 +29,8 @@ import PersonPicker from '@/v2/components/people/PersonPicker';
 import { usePersonEvent, usePersonEventAction, usePersonEventPeople } from '@/modules/events/hooks/usePersonEvents';
 import PersonEventForm from '@/v2/components/events/person/PersonEventForm';
 import { PersonEventStatusBadge } from '@/v2/components/events/person/personEventUi';
+import { useEventOps } from '@/modules/events/hooks/useEventManage';
+import { tabsShown } from '@/modules/events/domain/eventPanel';
 
 // As ferramentas do evento (docs/65 §2.4): as mesmas do evento de clube, só com a flag de cada uma.
 const EventPanel = lazy(() => import('@/v2/components/events/panel/EventPanel'));
@@ -50,6 +52,7 @@ const EventPartnersPanel = lazy(() => import('@/v2/components/events/partners/Ev
 const EventVenuePanel = lazy(() => import('@/v2/components/events/venue/EventVenuePanel'));
 const PersonEventAdmins = lazy(() => import('@/v2/components/events/person/PersonEventAdmins'));
 const PersonEventDuplicateDialog = lazy(() => import('@/v2/components/events/person/PersonEventDuplicateDialog'));
+const EventTabsChoice = lazy(() => import('@/v2/components/events/panel/EventTabsChoice'));
 
 const ABAS = {
   painel: { label: tk('Painel'), icon: LayoutDashboard, dica: 'evento-gerir-painel' },
@@ -91,9 +94,15 @@ export default function V2PersonEventManage() {
   const temDia = (q.data?.event?.game_day_count || 0) > 0;
   const papel = q.data?.role || {};
   // A equipe do evento de pessoa vive atrás de `events_for_all` (o servidor confere de novo).
-  const abas = papel.organizer
+  const todas = papel.organizer
     ? Object.keys(ABAS).filter((a) => (a !== 'financeiro' || financeOn) && (a !== 'parceiros' || partnersOn) && (a !== 'local' || venueOn) && (a !== 'competicoes' || eventosOn || temTorneio || temDia) && (!SO_COM_FLAG.includes(a) || eventosOn))
-    : staffTabs(papel.staff, eventosOn);
+    : [];
+  // As abas que quem organiza desligou neste evento (docs/65 §7.4); o torneio
+  // e os dias de jogo do evento nunca somem da gestão.
+  const opsQ = useEventOps(id, { kind: 'person_event', enabled: Boolean(papel.organizer) && eventosOn });
+  const desligadas = opsQ.data?.tabs_off || [];
+  const manter = temTorneio || temDia ? ['competicoes'] : [];
+  const abas = papel.organizer ? tabsShown(todas, desligadas, { keep: manter }) : staffTabs(papel.staff, eventosOn);
   const aba = abas.includes(params.get('aba')) ? params.get('aba') : abas[0];
 
   if (q.isLoading) return <V2Page className="space-y-4"><V2Skeleton className="h-24" /><V2Skeleton className="h-64" /></V2Page>;
@@ -140,7 +149,12 @@ export default function V2PersonEventManage() {
           {aba === 'administradores' && <PersonEventAdmins ev={ev} admins={papel.admins || []} owner={papel.owner === true} />}
         </Suspense>
       )}
-      {aba === 'geral' && <Geral ev={ev} abas={abas} owner={papel.owner === true} podeDuplicar={eventosOn} onGo={(a) => setParams({ aba: a }, { replace: true })} />}
+      {aba === 'geral' && (
+        <Geral
+          ev={ev} abas={abas} owner={papel.owner === true} podeDuplicar={eventosOn} onGo={(a) => setParams({ aba: a }, { replace: true })}
+          escolhaDeAbas={eventosOn && opsQ.isSuccess ? { todas, off: desligadas, keep: manter } : null}
+        />
+      )}
       {aba === 'participantes' && <Participantes ev={ev} />}
       {aba === 'programacao' && (
         <Suspense fallback={<V2Skeleton className="h-40 rounded-4xl" />}>
@@ -175,7 +189,7 @@ export default function V2PersonEventManage() {
   );
 }
 
-function Geral({ ev, abas, owner, podeDuplicar, onGo }) {
+function Geral({ ev, abas, owner, podeDuplicar, onGo, escolhaDeAbas }) {
   const acao = usePersonEventAction();
   const navigate = useNavigate();
   const [motivo, setMotivo] = useState('');
@@ -241,6 +255,14 @@ function Geral({ ev, abas, owner, podeDuplicar, onGo }) {
       <Suspense fallback={null}>
         <EventToolsCard event={ev} kind="person_event" abas={abas} onGo={onGo} />
       </Suspense>
+      {escolhaDeAbas && (
+        <Suspense fallback={null}>
+          <EventTabsChoice
+            alvo={{ kind: 'person_event', id: ev.id }} abas={escolhaDeAbas.todas} off={escolhaDeAbas.off} keep={escolhaDeAbas.keep}
+            rotuloDe={(a) => t(ABAS[a].label)}
+          />
+        </Suspense>
+      )}
       <V2Surface>
         <h2 className="mb-4 text-lg font-black text-ink">{t('Dados do evento')}</h2>
         <PersonEventForm

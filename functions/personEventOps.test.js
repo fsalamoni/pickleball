@@ -126,6 +126,49 @@ describe('operação do dia no evento de pessoa', () => {
   });
 });
 
+describe('duplicar com escolhas (docs/65 §7.1)', () => {
+  it('equipe volta como convite, tarefas abertas com o prazo andando, parceiros sem valor, local sem o andamento', async () => {
+    const db = cenario();
+    db.store.docs.set('platform_settings/global', { feature_flags: { events_for_all: true, event_partners: true, event_venue: true } });
+    db.store.docs.set('athlete_profiles/bia', { name: 'Bia' });
+    const velho = await publicado(db);
+    const e = { kind: PE, id: velho };
+    await chamar(db, 'dono', { action: 'team_member_save', ...e, member: { uid: 'bia', name: 'Bia', roles: ['referee'] } });
+    await chamar(db, 'bia', { action: 'team_respond', ...e, accept: true });
+    await chamar(db, 'dono', { action: 'team_member_save', ...e, member: { name: 'Seu Zé', roles: ['courts'] } });
+    await chamar(db, 'dono', { action: 'team_task_save', ...e, task: { title: 'Comprar bolas', due: '2026-12-10', assignees: ['u_bia'], col: 'done', checklist: [{ text: 'Cotar', done: true }] } });
+    await chamar(db, 'dono', { action: 'partner_save', ...e, partner: { name: 'Loja X', type: 'sponsor', status: 'closed', money: 'receive', installments: [{ due: '2026-12-01', amount_cents: 50000 }], counterparts: [{ text: 'Logo na camisa', due: '2026-12-05' }], show_public: true } });
+    await chamar(db, 'dono', { action: 'venue_save', ...e, venue: { kind: 'outside', name: 'Parque', show_public: true, materials: [{ name: 'Rede', qty: 2, status: 'got', loan: true }] } });
+    const { id: novo } = await chamar(db, 'dono', { action: 'pe_create', event: { title: 'Festa 2', starts_ms: NOW + 400 * HORA } });
+    const r = await chamar(db, 'dono', { action: 'copy_from', kind: PE, id: novo, from: velho, include: ['team', 'board', 'partners', 'venue', 'inventado'] });
+    expect(r.copied).toEqual(expect.arrayContaining(['team', 'board', 'partners', 'venue']));
+    const ops = doc(db, `event_ops/person_event_${novo}`);
+    expect(ops.team.map((m) => [m.name, m.status])).toEqual([['Bia', 'invited'], ['Seu Zé', 'active']]);
+    expect(ops.team_uids).toEqual(['bia']);
+    expect(avisos(db, 'bia').some((a) => a.link === `/eventos/${novo}/gerir?aba=equipe`)).toBe(true);
+    const tarefas = [...db.store.docs.entries()].filter(([p]) => p.startsWith(`event_tasks/person_event_${novo}__`)).map(([, d]) => d);
+    expect(tarefas).toHaveLength(1);
+    expect(tarefas[0]).toMatchObject({ title: 'Comprar bolas', col: 'todo', done: false, due: '2026-12-26', assignees: ['u_bia'], assignee_uids: [] });
+    expect(tarefas[0].checklist[0].done).toBe(false);
+    const parc = [...db.store.docs.entries()].filter(([p]) => p.startsWith(`event_partners/person_event_${novo}__`)).map(([, d]) => d);
+    expect(parc).toHaveLength(1);
+    expect(parc[0]).toMatchObject({ name: 'Loja X', status: 'talking', installments: [], show_public: false });
+    expect(parc[0].counterparts).toEqual([expect.objectContaining({ text: 'Logo na camisa', due: '' })]);
+    expect(doc(db, `event_venue/person_event_${novo}`).materials[0]).toMatchObject({ name: 'Rede', status: 'needed', loan: false });
+    expect(doc(db, `person_events/${novo}`).venue_public).toMatchObject({ name: 'Parque' });
+  });
+
+  it('sem escolha, nada disso vai (como antes)', async () => {
+    const db = cenario();
+    db.store.docs.set('athlete_profiles/bia', { name: 'Bia' });
+    const velho = await publicado(db);
+    await chamar(db, 'dono', { action: 'team_member_save', kind: PE, id: velho, member: { uid: 'bia', name: 'Bia', roles: ['referee'] } });
+    const { id: novo } = await chamar(db, 'dono', { action: 'pe_create', event: { title: 'Festa 2', starts_ms: NOW + 400 * HORA } });
+    await chamar(db, 'dono', { action: 'copy_from', kind: PE, id: novo, from: velho });
+    expect(doc(db, `event_ops/person_event_${novo}`)).toBeUndefined();
+  });
+});
+
 describe('painel do evento e "Precisa de você" (docs/65 §4.4)', () => {
   it('quem organiza escolhe os cartões e a ordem; só ids conhecidos; null volta ao padrão; duplicar leva junto', async () => {
     const db = cenario();
@@ -142,6 +185,20 @@ describe('painel do evento e "Precisa de você" (docs/65 §4.4)', () => {
     await chamar(db, 'dono', { action: 'panel_set', kind: PE, id, panel: null });
     expect((await chamar(db, 'dono', { action: 'ops', kind: PE, id })).panel).toBeNull();
     expect(O.PANEL_CARDS).toEqual(['participantes', 'presenca', 'tarefas', 'equipe', 'financeiro', 'parceiros', 'programacao', 'competicoes']);
+  });
+
+  it('tabs_set: abas desligadas no evento, só quem organiza, e o duplicar as leva (docs/65 §7.4)', async () => {
+    const db = cenario();
+    const id = await publicado(db);
+    expect((await chamar(db, 'dono', { action: 'ops', kind: PE, id })).tabs_off).toEqual([]);
+    await expect(chamar(db, 'bia', { action: 'tabs_set', kind: PE, id, off: ['parceiros'] })).rejects.toThrow(/organiza/);
+    await expect(chamar(db, 'dono', { action: 'tabs_set', kind: PE, id, off: 'parceiros' })).rejects.toThrow(/abas/);
+    const r = await chamar(db, 'dono', { action: 'tabs_set', kind: PE, id, off: ['parceiros', 'geral', 'local', 'parceiros'] });
+    expect(r.tabs_off).toEqual(['parceiros', 'local']);
+    const { id: novo } = await chamar(db, 'dono', { action: 'pe_create', event: { title: 'Festa 2', starts_ms: NOW + 400 * HORA } });
+    await chamar(db, 'dono', { action: 'copy_from', kind: PE, id: novo, from: id });
+    expect(doc(db, `event_ops/person_event_${novo}`).tabs_off).toEqual(['parceiros', 'local']);
+    expect((await chamar(db, 'dono', { action: 'tabs_set', kind: PE, id, off: [] })).tabs_off).toEqual([]);
   });
 
   it('team_mine: só as minhas tarefas abertas (do prazo mais perto) e os convites de equipe sem resposta', async () => {

@@ -16,7 +16,8 @@ import React, { Suspense, lazy, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Bell, CalendarDays, Copy, ExternalLink, Handshake, Info, LayoutDashboard, ListChecks, Lock, MapPin, Pencil, ShieldCheck, Swords, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
 import { useClubEvent } from '@/modules/clubs/hooks/useClubs';
-import { useEventRole } from '@/modules/events/hooks/useEventManage';
+import { useEventOps, useEventRole } from '@/modules/events/hooks/useEventManage';
+import { tabsShown } from '@/modules/events/domain/eventPanel';
 import { eventManageTabsWithGames, resolveManageTab } from '@/modules/events/domain/manage';
 import { CLUB_EVENT_TYPE, eventTypeLabel, isGameDayEvent, isPrivateEvent } from '@/modules/clubs/domain/constants';
 import { EventFormDialog } from '@/modules/clubs/components/EventFormDialog';
@@ -42,6 +43,7 @@ const EventDuplicateDialog = lazy(() => import('@/v2/components/events/ops/Event
 const EventPartnersPanel = lazy(() => import('@/v2/components/events/partners/EventPartnersPanel'));
 const EventVenuePanel = lazy(() => import('@/v2/components/events/venue/EventVenuePanel'));
 const EventGamesPanel = lazy(() => import('@/v2/components/events/games/EventGamesPanel'));
+const EventTabsChoice = lazy(() => import('@/v2/components/events/panel/EventTabsChoice'));
 
 // A âncora de cada aba é escrita por extenso: as dicas guiadas conferem que ela existe (`dicas.test.js`).
 const ROTULOS = {
@@ -83,6 +85,9 @@ export default function V2EventManage() {
   const [dupOpen, setDupOpen] = useState(false);
   const [params, setParams] = useSearchParams();
   const publica = `/clubes/${clubId}/eventos/${eventId}`;
+  // As abas que quem organiza desligou neste evento (docs/65 §7.4).
+  const opsQ = useEventOps(eventId, { enabled: Boolean(papel.data?.organizer) && opsOn });
+  const desligadas = opsQ.data?.tabs_off || [];
 
   if (evento.isLoading || papel.isLoading) {
     return (
@@ -107,7 +112,8 @@ export default function V2EventManage() {
     );
   }
   const event = evento.data || (soEquipe ? { id: eventId, title: papel.data.title || t('Evento') } : null);
-  const abas = event ? eventManageTabsWithGames(papel.data, { adminsOn, financeOn, opsOn, gamesOn, partnersOn, venueOn }) : [];
+  const todas = event ? eventManageTabsWithGames(papel.data, { adminsOn, financeOn, opsOn, gamesOn, partnersOn, venueOn }) : [];
+  const abas = papel.data?.organizer ? tabsShown(todas, desligadas) : todas;
   if (!event || abas.length === 0) {
     return (
       <V2Page>
@@ -185,6 +191,11 @@ export default function V2EventManage() {
         {aba === 'geral' && (
           <Suspense fallback={null}>
             <EventToolsCard event={event} abas={abas} onGo={setAba} />
+            {opsQ.isSuccess && (
+              <div className="mt-4">
+                <EventTabsChoice alvo={{ kind: 'club_event', id: event.id }} abas={todas} off={desligadas} rotuloDe={(a) => t(ROTULOS[a].label)} />
+              </div>
+            )}
           </Suspense>
         )}
         {aba === 'datas' && <V2EventDatesPanel event={event} clubId={clubId} showGames={showGames} gerir />}

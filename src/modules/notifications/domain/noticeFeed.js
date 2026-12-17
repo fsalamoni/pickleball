@@ -53,7 +53,7 @@ export const NOTICE_AREAS = Object.freeze([
   { id: NOTICE_AREA.JOGOS, label: tk('Dias de jogo e jogos'), curto: tk('Jogos') },
   { id: NOTICE_AREA.TORNEIOS, label: tk('Torneios'), curto: tk('Torneios') },
   { id: NOTICE_AREA.ARENAS, label: tk('Arenas e reservas'), curto: tk('Arenas') },
-  { id: NOTICE_AREA.CLUBES, label: tk('Clubes'), curto: tk('Clubes') },
+  { id: NOTICE_AREA.CLUBES, label: tk('Clubes e eventos'), curto: tk('Clubes') },
   { id: NOTICE_AREA.AULAS, label: tk('Aulas'), curto: tk('Aulas') },
   { id: NOTICE_AREA.TREINO, label: tk('Treino'), curto: tk('Treino') },
   { id: NOTICE_AREA.MERCADO, label: tk('Mercado'), curto: tk('Mercado') },
@@ -120,6 +120,8 @@ const AREA_DO_CAMINHO = Object.freeze({
   carreira: NOTICE_AREA.TORNEIOS,
   clubes: NOTICE_AREA.CLUBES,
   c: NOTICE_AREA.CLUBES,
+  // O evento de pessoa (`/eventos/:id`, docs/65 §2) mora com os do clube.
+  eventos: NOTICE_AREA.CLUBES,
   aulas: NOTICE_AREA.AULAS,
   'minhas-aulas': NOTICE_AREA.AULAS,
   coaches: NOTICE_AREA.AULAS,

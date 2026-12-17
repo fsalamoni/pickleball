@@ -304,4 +304,21 @@ const ACOES = {
   arena_court_decide: decide,
 };
 
-module.exports = { ACOES, cleanupVenue, VENUE, REQS };
+/**
+ * DUPLICAR (docs/65 §7.1): o local vai para o evento novo — onde, instruções,
+ * áreas e a lista de materiais de volta a "Precisa" e sem empréstimo marcado.
+ * Os pedidos de quadras ficam: são das datas daquela edição. Devolve as escritas.
+ */
+async function copiarLocal(ctx, actor, velho, novo) {
+  const s = await ctx.db.collection(VENUE).doc(velho.key).get();
+  if (!s.exists) return [];
+  const r = V.normalizeVenue({ ...s.data(), materials: (s.data().materials || []).map((m) => ({ ...m, status: 'needed', loan: false })) });
+  if (r.error) return [];
+  const pub = V.publicVenue(r.value);
+  return [
+    [ctx.db.collection(VENUE).doc(novo.key), { ...r.value, target_key: novo.key, kind: novo.kind, event_id: novo.id, updated_ms: ctx.now, updated_by: actor.uid }],
+    [ctx.db.collection(colDoAlvo(novo)).doc(novo.id), { venue_public: pub || ctx.FieldValue.delete() }, { merge: true }],
+  ];
+}
+
+module.exports = { ACOES, cleanupVenue, copiarLocal, VENUE, REQS };

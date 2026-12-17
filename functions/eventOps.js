@@ -29,6 +29,16 @@ const HORA = 60 * 60 * 1000;
  * `src/modules/events/domain/eventPanel.js` (paridade em `personEventOps.test.js`).
  */
 const PANEL_CARDS = Object.freeze(['participantes', 'presenca', 'tarefas', 'equipe', 'financeiro', 'parceiros', 'programacao', 'competicoes']);
+/**
+ * As abas de "Gerir evento" que quem organiza pode DESLIGAR neste evento
+ * (docs/65 §7.4, `event_ops.tabs_off`). Desligar só tira a aba da gestão e o
+ * cartão do Painel: nada é apagado e religar traz tudo de volta. Ids gravados
+ * (cópia em `events/domain/eventPanel.js`, com paridade): nunca renomeie.
+ */
+const OPTIONAL_TABS = Object.freeze(['programacao', 'presenca', 'avisos', 'equipe', 'tarefas', 'financeiro', 'parceiros', 'local', 'competicoes']);
+function normalizeTabsOff(v) {
+  return Array.isArray(v) ? [...new Set(v.map(String).filter((x) => OPTIONAL_TABS.includes(x)))] : [];
+}
 /** A escolha gravada: só ids conhecidos, sem repetir; `null` = o padrão (todos, na ordem). */
 function normalizePanel(v) {
   if (!Array.isArray(v)) return null;
@@ -82,6 +92,7 @@ async function lerOps(ctx, key) {
     reminders_on: d.reminders_on === true,
     last_notice_ms: Number(d.last_notice_ms) || 0,
     panel: normalizePanel(d.panel),
+    tabs_off: normalizeTabsOff(d.tabs_off),
   };
 }
 
@@ -104,6 +115,7 @@ function paraTela(ops) {
     reminders_on: ops.reminders_on,
     next_notice_ms: ops.last_notice_ms ? ops.last_notice_ms + LIMITS.NOTICE_GAP_MS : 0,
     panel: ops.panel,
+    tabs_off: ops.tabs_off,
   };
 }
 
@@ -244,6 +256,18 @@ async function panelSet(ctx, actor, data) {
   return { ok: true, panel };
 }
 
+/** As abas desligadas neste evento (`[]` liga todas de novo). */
+async function tabsSet(ctx, actor, data) {
+  const alvo = await organiza(ctx, actor, data);
+  if (!Array.isArray(data.off)) falha('invalid-argument', 'Diga quais abas ficam desligadas.');
+  const off = normalizeTabsOff(data.off);
+  const w = ctx.db.batch();
+  w.set(ctx.db.collection(COL).doc(alvo.key), { ...base(alvo, ctx), tabs_off: off }, { merge: true });
+  auditoria(ctx, w, actor, 'event_tabs_set', alvo, { off });
+  await w.commit();
+  return { ok: true, tabs_off: off };
+}
+
 /**
  * DUPLICAR: o evento novo já foi criado pela tela (`createClubEvent`, como
  * qualquer evento); aqui ele recebe os AJUSTES do anterior — vagas e
@@ -251,6 +275,8 @@ async function panelSet(ctx, actor, data) {
  * administradores, os lembretes e as tarefas (desmarcadas). Nada de quem
  * participou, pagou ou lançou vai junto, nem prazos (são de outra data).
  */
+const INCLUDE = Object.freeze(['team', 'board', 'partners', 'venue']);
+
 async function copyFrom(ctx, actor, data) {
   const novo = await organiza(ctx, actor, data);
   if (!novo.owner) falha('permission-denied', 'Só quem criou o evento novo copia os ajustes.');
@@ -307,16 +333,40 @@ async function copyFrom(ctx, actor, data) {
       copiado.push('admins');
     }
   }
-  if (op.reminders_on || op.tasks.length || op.panel) {
+  if (op.reminders_on || op.tasks.length || op.panel || op.tabs_off.length) {
     w.set(ctx.db.collection(COL).doc(novo.key), {
       ...base(novo, ctx), reminders_on: op.reminders_on,
       tasks: op.tasks.map((x) => ({ id: x.id, text: x.text, who: x.who || '', done: false })),
       ...(op.panel ? { panel: op.panel } : {}),
+      ...(op.tabs_off.length ? { tabs_off: op.tabs_off } : {}),
     }, { merge: true });
     copiado.push('ops');
   }
+  // O que a pessoa escolheu levar além dos ajustes (docs/65 §7.1): equipe,
+  // quadro e tarefas, parceiros (como contatos) e o local. Sem escolha, nada disso.
+  const inc = new Set((Array.isArray(data.include) ? data.include : []).filter((x) => INCLUDE.includes(x)));
+  const extras = [];
+  if (inc.has('team') || inc.has('board')) {
+    const r = await require('./eventTeam.js').copiarEquipe(ctx, actor, velho, novo, { team: inc.has('team'), board: inc.has('board') });
+    extras.push(...r.escritas);
+    copiado.push(...r.copiado);
+  }
+  if (inc.has('partners')) {
+    const r = await require('./eventPartners.js').copiarParceiros(ctx, velho, novo);
+    if (r.length) { extras.push(...r); copiado.push('partners'); }
+  }
+  if (inc.has('venue')) {
+    const r = await require('./eventVenue.js').copiarLocal(ctx, actor, velho, novo);
+    if (r.length) { extras.push(...r); copiado.push('venue'); }
+  }
   auditoria(ctx, w, actor, 'event_duplicated', novo, { from: velho.id, copied: copiado });
   await w.commit();
+  // Até 300 tarefas e 200 parceiros: em lotes (o lote do Firestore vai até 500).
+  for (let i = 0; i < extras.length; i += 400) {
+    const b = ctx.db.batch();
+    extras.slice(i, i + 400).forEach(([ref, dados, opts]) => (opts ? b.set(ref, dados, opts) : b.set(ref, dados)));
+    await b.commit();
+  }
   return { ok: true, copied: copiado };
 }
 
@@ -472,7 +522,8 @@ const ACOES = {
   task_remove: taskRemove,
   reminders_set: remindersSet,
   panel_set: panelSet,
+  tabs_set: tabsSet,
   copy_from: copyFrom,
 };
 
-module.exports = { ACOES, reminders, cleanupOps, lembretesDoEvento, msDaData, COL, LIMITS, SEGMENTS, PANEL_CARDS, normalizePanel };
+module.exports = { ACOES, reminders, cleanupOps, lembretesDoEvento, msDaData, COL, LIMITS, SEGMENTS, PANEL_CARDS, normalizePanel, OPTIONAL_TABS, normalizeTabsOff };

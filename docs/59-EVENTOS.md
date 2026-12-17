@@ -818,7 +818,9 @@ inclusive) e só com a flag.
   organiza): vagas e acompanhantes, o financeiro (categorias, extras, Pix,
   tesoureiros, transparência), a escolha do mural (sem as publicações), os
   administradores que ainda são membros, os
-  lembretes e as tarefas desmarcadas. **Não** vão datas, respostas, pagamentos,
+  lembretes e as tarefas desmarcadas. Em "Levar também" a pessoa marca ainda a
+  equipe, o quadro com as tarefas, os parceiros (como contatos) e o local
+  (docs/65 §7.1). **Não** vão datas, respostas, pagamentos,
   lançamentos, rateio, fechamento nem prazos. A tela leva às Datas do evento
   novo; se a cópia falhar, o evento novo fica e a tela avisa.
 

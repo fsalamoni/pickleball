@@ -22,6 +22,8 @@ vi.mock('@/modules/events/hooks/useEventManage', () => ({
   useEventRole: () => (estado.roleError
     ? { data: undefined, isLoading: false, isError: true, refetch: vi.fn() }
     : { data: estado.role, isLoading: false, isError: false, refetch: vi.fn() }),
+  // As abas desligadas (docs/65 §7.4); `isSuccess: false` não monta a escolha.
+  useEventOps: () => ({ data: { tabs_off: estado.tabsOff || [] }, isSuccess: false }),
 }));
 vi.mock('@/core/lib/FeatureFlagsContext', () => ({ useFeatureFlag: (k) => estado.flags[k] === true }));
 vi.mock('@/core/lib/FirebaseAuthContext', () => ({ useAuth: () => ({ user: { uid: 'ana' }, isPlatformAdmin: false }) }));
@@ -96,6 +98,15 @@ describe('Gerir evento', () => {
     await act(async () => { botao('Duplicar').click(); });
     await act(async () => { await new Promise((r) => { setTimeout(r, 0); }); });
     expect(container.textContent).toContain('diálogo de duplicar');
+  });
+
+  it('aba desligada pela organização some da gestão', async () => {
+    estado.flags = { event_operations: true };
+    estado.tabsOff = ['avisos'];
+    await montar('/clubes/c1/eventos/ev1/gerir?aba=avisos');
+    expect(botao('Avisos')).toBeFalsy();
+    expect(botao('Tarefas')).toBeTruthy();
+    estado.tabsOff = [];
   });
 
   it('operação desligada: sem as abas nem o duplicar', async () => {

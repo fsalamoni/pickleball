@@ -70,6 +70,15 @@ Ajuda: sete artigos e sete guias dos eventos (`help/domain/helpCenter.js` e
   sai para zero, conta antes e leva `sent_by` (é texto de pessoa, não do servidor).
 - **Duplicar copia AJUSTES, nunca pessoas nem dinheiro**: datas, respostas,
   pagamentos, lançamentos, rateio, fechamento e prazos ficam no evento antigo.
+  O que a pessoa marca em "Levar também" (`DuplicateChoices.jsx`, `include` no
+  `copy_from`) vem sem compromisso: a equipe recebe o convite de novo, as tarefas
+  chegam abertas, os parceiros como contatos (sem valores nem acordos) e o local
+  sem os pedidos de quadra (docs/65 §7.1).
+- **Desligar uma aba não apaga nada** (`tabs_set` → `event_ops.tabs_off`,
+  `tabsShown`, docs/65 §7.4): só tira a aba e o cartão do Painel de quem
+  organiza; Competições fica enquanto houver torneio ou dia de jogo.
+- **O fechamento do evento não grava nada** (`closingReport`, docs/65 §7.2):
+  fonte que falhou vai para "Não deu para conferir", nunca vira "tudo certo".
 - Os dias de jogo do evento seguem a lista por `event_admin_uids`: nunca troque
   `admin_uids` inteiro a partir da lista do evento (apagaria quem o dia nomeou).
 

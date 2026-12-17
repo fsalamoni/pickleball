@@ -17,6 +17,7 @@ import TiebreakCaption from '@/v2/components/tournament/TiebreakCaption';
 import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
 import TournamentFormatRules from '@/v2/components/tournament/formatPatterns/TournamentFormatRules';
 import { t, fmtData } from '@/core/i18n';
+import { modalitySponsor, sponsorsOf } from '@/core/domain/sponsors';
 import ExceptionBadge, { PhaseExceptionNotes } from '@/modules/tournament/components/ExceptionBadge';
 
 /**
@@ -96,6 +97,12 @@ export default function PrintTournament() {
             {tournament.city ? `${tournament.city} · ` : ''}
             {t('Código: {invite_code}', { invite_code: tournament.invite_code })}
           </p>
+          {/* Os patrocinadores do evento saem na folha (docs/65 §5.3): só o nome, como a vitrine pública. */}
+          {sponsorsOf(tournament).length > 0 && (
+            <p className="text-xs text-gray-500">
+              {t('Patrocínio: {nomes}', { nomes: sponsorsOf(tournament).map((s) => s.name).join(', ') })}
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -228,6 +235,9 @@ function PrintModality({ tournament, modality }) {
           {isDefaultSport(modality) ? '' : `${sportLabel(sportOf(modality))} · `}{MODALITY_FORMAT_LABELS[modality.format] || modality.format}
         </span>
       </h2>
+      {modalitySponsor(tournament, modality.id) && (
+        <p className="-mt-1 mb-2 text-xs text-gray-500">{t('Apresentada por {nome}', { nome: modalitySponsor(tournament, modality.id).name })}</p>
+      )}
 
       {partesQueFalharam.length > 0 && (
         <p className="mb-2 rounded border border-amber-400 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-900">
