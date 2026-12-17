@@ -12,7 +12,7 @@ import { Medal, Share2 } from 'lucide-react';
 import { useArena } from '@/modules/arenas/hooks/useArenas';
 import { brandingOf } from '@/modules/arenas/domain/whiteLabel';
 import { isAllowedImageUrl } from '@/core/domain/storageUrl.js';
-import { modalitySponsor } from '@/core/domain/sponsors';
+import { cardSponsors, modalitySponsor } from '@/core/domain/sponsors';
 import { useModalityPodium } from '@/modules/trophies/hooks/useTrophies';
 import { CARD_MODE } from '@/modules/trophies/domain/medalCard.js';
 import { withSportLabel } from '@/modules/trophies/domain/trophies.js';
@@ -41,6 +41,8 @@ export function eventOf(tournament, modality) {
     date: tournament?.ends_at || tournament?.starts_at || null,
     city: tournament?.city || '', state: tournament?.state || '',
     kind: 'torneio',
+    // As logos que vão ao cartão: quem apresenta a modalidade e o evento e as cotas "Logo nos cartões".
+    sponsors: cardSponsors(tournament, modality?.id),
   };
 }
 

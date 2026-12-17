@@ -45,6 +45,7 @@ export const TELAO_KIND_LABELS = Object.freeze({
   chave: tk('Chaves (mata-mata)'),
   dia_de_jogo: tk('Dias de jogo de hoje'),
   agenda: tk('Programação do dia'),
+  patrocinio: tk('Patrocinadores'),
 });
 
 const janelaTexto = (m) => (m === 0 ? t('Todos')

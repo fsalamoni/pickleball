@@ -471,3 +471,15 @@ anteriores ao jogo; no telão, jogo com mais de 5 min de atraso aparece como "At
 **Zero banco** nos ajustes: `?janela=` e `?distantes=` juntam-se a
 `rodar`/`tempo`/`telas` na URL (**contrato de link**) e na preferência por
 pessoa.
+
+### 6.5 A tela dos patrocinadores (2026-12-17)
+
+O telão do torneio (e o do evento, que monta o do torneio) ganha a tela
+**Patrocinadores** (`kind: 'patrocinio'`, acrescentada no FIM de
+`TELAO_SLIDE_KINDS` — `?telas=…,patrocinio` é contrato). Uma tela por
+patrocinador que mandou a **imagem do telão** (16:9, mostrada inteira) e, sem
+ela, para quem **apresenta o evento** (banner ou logo num cartão branco), na
+ordem da vitrine, no máximo 6 (`telaoSponsors` em `core/domain/sponsors.js`,
+montadas no fim de `buildTournamentTelaoSlides`). Na lista de jogos, a quadra
+patrocinada mostra a logo de quem dá nome a ela. Cadastro, medidas e onde mais
+aparece: docs/65 §5.5.

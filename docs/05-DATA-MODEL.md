@@ -649,7 +649,11 @@ parte 8 (docs/65 §8.4) ganha também `team_role_grants` (opcional,
 `team_roles_save`) e cada `team[]` ganha `modalities` (opcional, até 20 ids de
 modalidade do torneio do evento: quem coordena) e `partner_tiers` (opcional,
 até 10 `{ id, name, amount_cents, counterparts[] }`: as cotas de patrocínio,
-gravado só por `partner_tiers_save`, docs/65 §8.5).
+gravado só por `partner_tiers_save`, docs/65 §8.5; a ORDEM da lista é a ordem
+da vitrine; desde docs/65 §5.5 cada cota leva também `size` (`xl`|`lg`|`md`|`sm`),
+`card` (logo nos cartões de campeões), `offer` (divulgar "Seja patrocinador"),
+`description` ≤ 400, `image_url` (`uploads/{uid}/patrocinio/`), `link_url`
+(`https://`), `slots` 0–99 (0 = sem limite) e `show_price`).
 
 ### `event_task_templates/{uid}` (2026-12-17, docs/65 §8.3)
 **Sem regra**: só a `eventManage` (ações `team_template*`). Os modelos de
@@ -689,7 +693,10 @@ AAAA-MM-DD, `amount_cents`, `paid_at`, `paid_by`), `in_kind_cents`,
 ≤ 2.000, `responsible_name` (cópia do nome), `created_ms`, `updated_ms`. Só nos
 tipos públicos (patrocínio, apoio, institucional, mídia; docs/65 §5.3):
 `show_public`, `logo_url` (só `uploads/{uid}/patrocinio/`), `presents`
-(`''`|`event`|`modality`|`court`), `modality_id`, `court` ≤ 30. Até 200 por evento, uma
+(`''`|`event`|`modality`|`court`), `modality_id`, `court` ≤ 30; e, desde docs/65 §5.5,
+`banner_url`/`banner_alt` (4:1) e `screen_url`/`screen_alt` (16:9, a tela do telão) — as
+duas só de `uploads/{uid}/patrocinio/`, descrição ≤ 200 —, `description` ≤ 400,
+`link_url` (só `https://`, ≤ 300) e `link_label` ≤ 30. Até 200 por evento, uma
 consulta por `target_key` (zero índice). A parcela paga vira linha automática
 das contas (`event_finance` não grava nada); apagado com o evento; a exclusão
 de conta tira a pessoa de responsável. A locação criada pela confirmação de
@@ -901,8 +908,13 @@ nome, refeita quando o evento é renomeado). Desde docs/65 §10 nenhuma tela cri
 existem seguem e só se desfazem. O criado pelo evento leva ainda `origin: 'person_event'`.
 Também `sponsors[]` (a vitrine de patrocínio do evento, docs/65 §5.3: `id`, `name`, `tier`,
 `logo_url`, `link`, `presents`, `modality_id`, `court` — nunca contato nem valor), gravado por
-`eventPartners.syncSponsors` também no torneio de evento de CLUBE.
-"Voltar a torneio básico" (`pe_detach_tournament`) apaga os campos do evento (e `sponsors`) e nada mais. Em
+`eventPartners.syncSponsors` também no torneio de evento de CLUBE; desde docs/65 §5.5 cada
+patrocinador leva ainda `link_label`, `size`, `card`, `banner_url`/`banner_alt`,
+`screen_url`/`screen_alt` e `description`, e o documento ganha `sponsor_offers[]` (as cotas
+marcadas "Divulgar": `id`, `name`, `description`, `image_url`, `link`, `slots`, `left`,
+`price_cents` só com `show_price`, `counterparts` — nunca contato), os dois também no
+evento de pessoa e no de clube, e lidos só por `sponsorsOf`/`sponsorOffersOf`.
+"Voltar a torneio básico" (`pe_detach_tournament`) apaga os campos do evento (e `sponsors`/`sponsor_offers`) e nada mais. Em
 `tournament_admins`, a equipe que vem do evento leva `source: 'person_event'`. Ausente = torneio comum.
 
 ### `arena_courts/{id}` (Sprint 1 ARE-01)

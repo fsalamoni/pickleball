@@ -422,7 +422,14 @@ function ModalityCard({ modality, tournament, currentUserId, allRegistrations, i
             {alreadyRegistered && <V2Badge tone="green">{t('Você está inscrito')}</V2Badge>}
             {myInviteBadge && <V2Badge tone={myInviteBadge.tone}>{myInviteBadge.text}</V2Badge>}
           </div>
-          {apresenta && <p className="mt-1 text-xs text-gray-500">{t('Apresentada por {nome}', { nome: apresenta.name })}</p>}
+          {apresenta && (
+            <p className="mt-1 flex items-center gap-2 text-xs text-gray-500">
+              {apresenta.logo_url && <img src={apresenta.logo_url} alt="" loading="lazy" className="h-6 max-w-[5rem] object-contain" />}
+              {apresenta.link ? (
+                <a href={apresenta.link} target="_blank" rel="noopener noreferrer sponsored" className="hover:underline">{t('Apresentada por {nome}', { nome: apresenta.name })}</a>
+              ) : t('Apresentada por {nome}', { nome: apresenta.name })}
+            </p>
+          )}
           <div className="mt-3 flex flex-wrap gap-1.5">
             <SportBadges sports={[sportOf(modality)]} />
             <V2Badge tone="neutral">{MODALITY_FORMAT_LABELS[modality.format]}</V2Badge>

@@ -2445,7 +2445,7 @@ const ATLETA = {
       flags: ['event_partners'],
       title: tk('Patrocinadores, fornecedores e locações do evento'),
       summary: tk('Cada parceiro com contato, acordo, parcelas e contrapartidas.'),
-      keywords: ['evento', 'parceiro', 'patrocinador', 'patrocínio', 'apoio', 'fornecedor', 'prestador', 'locação', 'aluguel', 'contrato', 'contrapartida', 'parcela', 'relatório'],
+      keywords: ['evento', 'parceiro', 'patrocinador', 'patrocínio', 'apoio', 'fornecedor', 'prestador', 'locação', 'aluguel', 'contrato', 'contrapartida', 'parcela', 'relatório', 'banner', 'logo', 'telão', 'cota', 'mídia kit'],
       blocks: [
         p(tk('Em Gerir evento → Parceiros, quem organiza guarda cada patrocinador, apoio, parceiro institucional, mídia, fornecedor, prestador de serviço e locação, do primeiro contato ao fim do acordo. Só a organização vê.')),
         list(
@@ -2453,6 +2453,8 @@ const ATLETA = {
           tk('DINHEIRO — a receber (patrocínio), a pagar (fornecedor, locação), permuta ou sem valor. Cada parcela tem vencimento; a paga entra sozinha nas contas do evento e a que falta entra como prevista.'),
           tk('CONTRAPARTIDAS — o que o evento entrega ao parceiro (logo, faixa, nome da quadra), com prazo, marcadas como entregues.'),
           tk('NA PÁGINA — o patrocinador com acordo fechado pode aparecer na página do evento e no torneio dele, apresentando o evento, uma modalidade ou uma quadra.'),
+          tk('BANNER, TELÃO E DESCRIÇÃO — em "Na página", envie o banner (4:1, ideal 1600 × 400 px), a imagem do telão (16:9, ideal 1920 × 1080 px), um texto sobre a marca e o link. O banner aparece na faixa do patrocínio, a imagem do telão vira uma tela do telão, e tocar na logo abre a ficha com tudo.'),
+          tk('COTAS — em Cotas, a ordem da lista é a ordem na página; cada cota escolhe o tamanho da logo, se vai para os cartões de campeões e se aparece em "Seja patrocinador", com descrição, imagem, vagas e o link do mídia kit.'),
           tk('RELATÓRIO AO PATROCINADOR — um texto pronto para mandar à marca: o que foi combinado, as contrapartidas entregues e os números do evento (presenças, inscrições, atletas e jogos), sem nome nem contato de ninguém.'),
         ),
         warn(tk('Parcela paga não muda nem some: desfaça o pagamento antes. Com as contas do evento fechadas, o dinheiro dos parceiros fica travado até alguém reabrir.')),

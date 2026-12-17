@@ -973,7 +973,12 @@ gatilho do evento de clube e no `pe_delete`).
 libera: marcado, de tipo público, acordo fechado; sem contato nem valor) no
 evento e no torneio dele; `games_tournament` e `pe_tournament` o chamam ao
 criar o torneio, e `pe_detach_tournament` apaga o `sponsors` do torneio.
-`partners_list` devolve também o `tournament_id` do evento.
+`partners_list` devolve também o `tournament_id` do evento. Desde docs/65 §5.5
+a mesma passada grava `sponsor_offers` (`publicTierOffers`: as cotas marcadas
+"Divulgar", com as vagas que sobram) e `partner_tiers_save` também refaz a
+vitrine (a ordem e o tamanho vêm da cota); banner, imagem do telão e imagem da
+cota só de `uploads/{uid}/patrocinio/`, link só `https://` (`normalizePartner`,
+`normalizeTiers`, paridade em `eventPartnersPolicy.parity.test.js`).
 
 Exclusão de conta: `person_events` (sem o nome do dono) e
 `person_event_people` (sem o nome) em `accountDeletion.js`.
