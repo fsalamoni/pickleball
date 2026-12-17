@@ -13,6 +13,7 @@ import { describeFormat, describeStage } from '@/modules/tournament/domain/forma
 import TiebreakCriteriaList from '@/v2/components/tournament/TiebreakCriteriaList';
 import StageExplanation from './StageExplanation';
 import { t } from '@/core/i18n';
+import { modalityPriceView } from '@/modules/tournament/domain/bag';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 
 function formatBRL(cents) {
@@ -28,7 +29,7 @@ function formatConfirmedCount(count) {
  * Conteúdo de "informações gerais" de uma modalidade — reutilizado pelo modal
  * (ModalityInfoModal) e pela página própria da modalidade (aba Informações).
  */
-export default function ModalityInfoContent({ modality, tournament, registrationsCount = 0 }) {
+export default function ModalityInfoContent({ modality, tournament, registrationsCount = 0, sacola = null }) {
   if (!modality) return null;
   const stages = Array.isArray(modality.stages) && modality.stages.length > 0 ? modality.stages : [];
   const isMultiPhase = stages.length > 1;
@@ -37,7 +38,8 @@ export default function ModalityInfoContent({ modality, tournament, registration
   const seedCount = stages[0]?.seed_count || 0;
   const qualifiersPerGroup = Number(stages[0]?.qualifiers_per_group ?? 2);
   const legs = Number(stages[0]?.round_robin_legs) === 2 ? 2 : 1;
-  const fee = Number(modality.entry_fee_cents || 0);
+  const preco = modalityPriceView(sacola, modality);
+  const fee = preco.kind === 'fee' ? preco.cents : 0;
 
   return (
     <div className="space-y-4 text-sm text-gray-600">
@@ -70,7 +72,7 @@ export default function ModalityInfoContent({ modality, tournament, registration
           <li><strong>{t('Categoria de gênero:')}</strong> {GENDER_CATEGORY_LABELS[modality.gender_category]}</li>
           <li><strong>{t('Faixa etária:')}</strong> {ageCategoryText(modality)} <span className="text-xs text-gray-500">{t('(a plataforma é aberta a todas as idades; esta categoria define apenas a faixa elegível para esta modalidade)')}</span></li>
           <li><strong>{t('Nível recomendado:')}</strong> {modalityLevelLabel(modality)}</li>
-          <li className="flex items-center gap-1"><Wallet className="w-3 h-3" /> <strong>{t('Taxa de inscrição:')}</strong> {fee > 0 ? formatBRL(fee) : t('Gratuita')}</li>
+          {preco.kind !== 'bag' && <li className="flex items-center gap-1"><Wallet className="w-3 h-3" /> <strong>{t('Taxa de inscrição:')}</strong> {fee > 0 ? formatBRL(fee) : t('Gratuita')}</li>}
         </ul>
       </section>
 

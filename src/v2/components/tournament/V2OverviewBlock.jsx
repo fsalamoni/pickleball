@@ -49,8 +49,7 @@ import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat'
 import { finderStatsFrom } from '@/modules/tournament/domain/modalityFinder';
 import { useRespondPartnerInvite, useSelfCheckIn } from '@/modules/tournament/hooks/useTournament';
 import { toast } from 'sonner';
-import { bagOf, modalityKind, tiersText } from '@/modules/tournament/domain/bag';
-import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
+import { bagOf, modalityKind } from '@/modules/tournament/domain/bag';
 import { rolarAte } from '@/v2/ui/rolarAte';
 import { V2Badge, V2Button, V2ErrorState, V2Surface } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
@@ -157,6 +156,7 @@ function TiebreakCard({ tournament, modalities, modalitiesFailed }) {
 export function V2TournamentOverview({ tournament, isAdmin }) {
   const { user, userProfile } = useAuth();
   const finderOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_MODALITY_FINDER);
+  const sacolaDoTorneio = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) ? bagOf(tournament) : null;
   // "Ler a descrição completa" da capa chega com #torneio-sobre.
   useHashScroll();
   const { data: modalities = [], isError: modalitiesFailed, refetch: refetchModalities } = useModalities(tournament.id);
@@ -301,6 +301,7 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
         modality={infoModality}
         tournament={tournament}
         registrationsCount={infoModality ? confirmedByModality(infoModality.id) : 0}
+        sacola={sacolaDoTorneio}
         open={Boolean(infoModality)}
         onClose={() => setInfoModalityId(null)}
       />
@@ -485,7 +486,7 @@ function ModalityCard({ modality, tournament, currentUserId, allRegistrations, i
           <div className="mt-2 flex items-center gap-2 text-sm font-medium text-ink">
             <Wallet className="h-4 w-4 text-ink" />
             {tipoNaSacola === 'count'
-              ? t('Pela tabela: {tabela}', { tabela: tiersText(sacola.tiers, formatBrlCents) })
+              ? t('Cobrada na sacola de inscrições do torneio')
               : tipoNaSacola === 'free' || !(fee > 0) ? t('Gratuita') : formatBRL(fee)}
           </div>
           <p className="mt-3 text-xs leading-5 text-gray-500">
