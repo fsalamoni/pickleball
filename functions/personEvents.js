@@ -30,6 +30,7 @@ const Invite = require('./eventInvite.js');
 const Fin = require('./eventFinance.js');
 const Games = require('./personEventGames.js');
 const Program = require('./personEventProgram.js');
+const Team = require('./eventTeam.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 
@@ -252,6 +253,9 @@ async function remove(ctx, actor, data) {
   await Wall.cleanupWall(ctx, alvo.key);
   await Invite.cleanupLinks(ctx, alvo.key);
   await Fin.cleanupFinance(ctx, alvo.key);
+  // A equipe (no `event_ops`) e as tarefas (docs/65 §4) também.
+  await Team.cleanupTasks(ctx, alvo.key);
+  await ctx.db.collection('event_ops').doc(alvo.key).delete();
   // O torneio do evento NÃO é apagado: volta a ser um torneio básico (docs/65 §3).
   const { w } = await Games.soltarTorneio(ctx, alvo.id, alvo.doc);
   w.delete(ctx.db.collection(COL).doc(alvo.id));
@@ -263,12 +267,14 @@ async function remove(ctx, actor, data) {
 async function get(ctx, actor, data) {
   exigeConta(actor);
   const alvo = await alvoDe(ctx, actor, data.id);
-  if (!alvo.canSee) falha('permission-denied', 'Este evento não está aberto para você.');
+  // Quem é da equipe (docs/65 §4) abre o evento mesmo em rascunho, para a Equipe e as Tarefas.
+  const membro = alvo.canModerate ? null : await Team.daEquipe(ctx, alvo.key, actor.uid);
+  if (!alvo.canSee && !membro) falha('permission-denied', 'Este evento não está aberto para você.');
   const ev = alvo.doc;
   const out = {
     ok: true,
     event: vista(alvo.id, ev, alvo),
-    role: { organizer: Boolean(alvo.canModerate), owner: Boolean(alvo.owner) },
+    role: { organizer: Boolean(alvo.canModerate), owner: Boolean(alvo.owner), staff: membro ? membro.status : null },
     me: alvo.me ? { status: alvo.me.status } : null,
     reported: Array.isArray(ev.reports) && ev.reports.some((r) => r && r.uid === actor.uid),
     // O torneio do evento: rascunho só quem organiza vê (como a regra do torneio).

@@ -12,7 +12,7 @@
 | 1 | Painel do torneio (também no básico) | ✅ no código |
 | 2 | Evento de pessoa (`person_events`, flag `events_for_all`) | ✅ no código: 2a (o evento, §2) e 2b (mural, convite por link e financeiro nele, §2.4); operação do dia e equipe vêm na parte 4 |
 | 3 | Torneio básico ou com ferramentas de evento | ✅ no código: 3a (o torneio dentro do evento, §3) e 3b (programação §3.4, dias de jogo §3.5, "Organizar" na Minha área §3.6) |
-| 4 | Equipe, funções e tarefas (quadro ou lista) | ⏳ |
+| 4 | Equipe, funções e tarefas (quadro ou lista) | 🟡 4a no código (equipe e quadro de tarefas, §4); 4b (operação do dia no evento de pessoa, "Precisa de você", Painel com cartões) a fazer |
 | 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | ⏳ |
 | 6 | Local e reservas na arena | ⏳ |
 | 7 | Duplicar, fechamento, ajuda e revisão | ⏳ |
@@ -217,3 +217,66 @@ Falha da lista é dita ("Não carregou os seus eventos"), nunca "nenhum evento".
 **Testes (3b)**: `functions/personEventProgram.test.js`,
 `functions/personEventPolicy.parity.test.js`,
 `src/modules/events/domain/personEvent.test.js` (`organizerEventsView`).
+
+## 4. Equipe e tarefas (parte 4a)
+
+Vale no **evento de clube** (com a flag `event_operations`, abas de
+`/clubes/:clubId/eventos/:eventId/gerir`) e no **evento de pessoa** (com
+`events_for_all`, abas de `/eventos/:id/gerir`). O torneio com ferramentas de
+evento usa as do evento que o contém. Tudo pelo servidor: ações `team_*` da
+callable `eventManage` (`functions/eventTeam.js`, régua em
+`functions/eventTeamPolicy.js` com cópia no cliente
+`src/modules/events/domain/eventTeam.js`, paridade em
+`functions/eventTeamPolicy.parity.test.js`). **Zero regra nova**: os dados
+moram em `event_ops/{alvo}` (sem regra) e na coleção nova `event_tasks`
+(sem regra, só o servidor lê e grava).
+
+### 4.1 A equipe (aba Equipe, `?aba=equipe`)
+
+- Quem organiza chama **pessoas da plataforma** (`PersonPicker`) ou **de fora,
+  só pelo nome** (sem conta), com uma ou mais **funções**: diretor(a),
+  co-diretor(a), financeiro e tesouraria, mesa de controle, arbitragem,
+  quadras e logística, comunicação e mídia, atendimento ao participante,
+  saúde e primeiros socorros, voluntário(a) — ids gravados em `TEAM_ROLES`,
+  nunca renomeie — e até 10 **funções próprias** do evento (`team_roles`,
+  ids `c_…`). Contato (telefone ou e-mail) é opcional e só quem organiza vê.
+- Pessoa com conta entra **convidada** (`status: 'invited'`) e recebe um aviso
+  que leva a `?aba=equipe`; ela aceita ou recusa (`team_respond`). Pessoa de fora
+  entra direto (`active`). Até 60 pessoas.
+- Quem é da equipe e **não organiza** entra em "Gerir evento" só nas abas
+  Equipe e Tarefas (convidada, só Equipe), mesmo sem ser do clube ou com o
+  evento em rascunho: o servidor devolve `role.staff` (`'invited'`/`'active'`)
+  em `role` e em `pe_get`, e a tela pergunta a `eventManageTabs`. Na página do
+  evento de pessoa aparece "Equipe e tarefas" (ou "Convite para a equipe"); na
+  do clube, "Gerir evento".
+- Sair (`team_member_remove` sobre si) ou ser tirada solta as tarefas da
+  pessoa (ficam sem responsável). Ser da equipe **não** dá poder de organizar.
+
+### 4.2 O quadro de tarefas (aba Tarefas, `?aba=tarefas`)
+
+- Cada tarefa é um documento `event_tasks/{alvo}__{id}`: título, descrição,
+  responsáveis (da equipe, até 5), prazo (dia), prioridade, etiquetas (até 5),
+  itens (até 20), coluna e um histórico curto (quem criou, editou, moveu,
+  marcou). Até 300 por evento.
+- **Quadro ou lista**: o padrão do evento é de quem organiza ("Configurar":
+  2 a 8 colunas, renomear, reordenar, apagar, qual é a de "feito"); cada pessoa
+  escolhe ver em quadro ou lista no próprio aparelho (`viewPreference`
+  `eventos:tarefas:visao`, zero banco). Coluna apagada leva as tarefas para a
+  primeira. Filtros: todas, minhas, atrasadas, sem responsável, por pessoa e
+  por etiqueta.
+- Quem organiza cria, edita e apaga. O **responsável** move a própria tarefa
+  (arrastar ou "Mover para") e marca os itens; o resto da equipe só vê.
+- **Modelos prontos** ("Checklist do diretor de torneio", "Checklist de
+  evento"): as tarefas entram com prazo contado da primeira data do evento.
+- **Avisos**: responsável novo com conta é avisado; na véspera do prazo a
+  varredura `eventReminders` avisa os responsáveis da tarefa que não está em
+  "feito" (id determinístico `evt_{tarefa}_{uid}_{prazo}`, uma vez só).
+- As tarefas simples de antes (`event_ops.tasks` do evento de clube) **não
+  foram migradas**: seguem no fim da aba, em "Tarefas simples (de antes)".
+- Apagar o evento apaga as tarefas dele. Na exclusão de conta, a pessoa sai da
+  equipe e das tarefas (responsável e histórico ficam sem ela).
+
+**Testes (4a)**: `functions/eventTeam.test.js`,
+`functions/eventTeamPolicy.parity.test.js`,
+`src/modules/events/domain/eventTeam.test.js`,
+`src/modules/events/domain/manage.test.js`.

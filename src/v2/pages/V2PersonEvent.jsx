@@ -108,6 +108,13 @@ function Pagina({ dados }) {
                 <Link to={`/eventos/${ev.id}/gerir`} data-dica="evento-gerir"><Settings className="h-4 w-4" aria-hidden="true" /> {t('Gerir evento')}</Link>
               </V2Button>
             )}
+            {!role.organizer && role.staff && (
+              <V2Button asChild variant="secondary">
+                <Link to={`/eventos/${ev.id}/gerir?aba=${role.staff === 'active' ? 'tarefas' : 'equipe'}`}>
+                  <Settings className="h-4 w-4" aria-hidden="true" /> {role.staff === 'active' ? t('Equipe e tarefas') : t('Convite para a equipe')}
+                </Link>
+              </V2Button>
+            )}
           </div>
         </div>
       </V2Surface>

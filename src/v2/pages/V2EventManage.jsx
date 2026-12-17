@@ -9,11 +9,12 @@
  *
  * Quem entra é decidido pelo SERVIDOR (`useEventRole`): o documento do evento
  * é gravável por quem participa e não diz quem organiza. Tesoureiro vê só o
- * financeiro. A aba mora na URL (`?aba=`), contrato do aviso ao administrador.
+ * financeiro; quem é da equipe (docs/65 §4), Equipe e Tarefas — mesmo sem ser
+ * do clube. A aba mora na URL (`?aba=`), contrato do aviso ao administrador.
  */
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Bell, CalendarDays, Copy, ExternalLink, Info, ListChecks, Lock, Pencil, ShieldCheck, Swords, UserCheck, Users, Wallet } from 'lucide-react';
+import { Bell, CalendarDays, Copy, ExternalLink, Info, ListChecks, Lock, Pencil, ShieldCheck, Swords, UserCheck, Users, UsersRound, Wallet } from 'lucide-react';
 import { useClubEvent } from '@/modules/clubs/hooks/useClubs';
 import { useEventRole } from '@/modules/events/hooks/useEventManage';
 import { eventManageTabsWithGames, resolveManageTab } from '@/modules/events/domain/manage';
@@ -34,6 +35,8 @@ const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/Even
 const EventCheckinPanel = lazy(() => import('@/v2/components/events/ops/EventCheckinPanel'));
 const EventNoticesPanel = lazy(() => import('@/v2/components/events/ops/EventNoticesPanel'));
 const EventTasksPanel = lazy(() => import('@/v2/components/events/ops/EventTasksPanel'));
+const EventTeamPanel = lazy(() => import('@/v2/components/events/team/EventTeamPanel'));
+const EventTasksBoard = lazy(() => import('@/v2/components/events/team/EventTasksBoard'));
 const EventDuplicateDialog = lazy(() => import('@/v2/components/events/ops/EventDuplicateDialog'));
 const EventGamesPanel = lazy(() => import('@/v2/components/events/games/EventGamesPanel'));
 
@@ -44,6 +47,8 @@ const ROTULOS = {
   // Com os jogos do evento (flag `event_games`, docs/59 §12) a aba Datas vira Jogos.
   jogos: { label: 'Jogos', icon: Swords, dica: 'evento-gerir-jogos' },
   participantes: { label: 'Participantes', icon: Users, dica: 'evento-gerir-participantes' },
+  // A equipe e o quadro de tarefas (docs/65 §4): quem é da equipe também entra.
+  equipe: { label: 'Equipe', icon: UsersRound, dica: 'evento-gerir-equipe' },
   presenca: { label: 'Presença', icon: UserCheck, dica: 'evento-gerir-presenca' },
   avisos: { label: 'Avisos', icon: Bell, dica: 'evento-gerir-avisos' },
   tarefas: { label: 'Tarefas', icon: ListChecks, dica: 'evento-gerir-tarefas' },
@@ -78,7 +83,10 @@ export default function V2EventManage() {
       </V2Page>
     );
   }
-  if (evento.isError || papel.isError) {
+  // Quem é só da EQUIPE (docs/65 §4) pode não ser do clube e não ler o
+  // documento do evento: a Equipe e as Tarefas vêm do servidor, e o título também.
+  const soEquipe = Boolean(papel.data?.staff) && !papel.data?.organizer && !papel.data?.treasurer;
+  if (papel.isError || (evento.isError && !soEquipe)) {
     return (
       <V2Page>
         <V2ErrorState
@@ -89,7 +97,7 @@ export default function V2EventManage() {
       </V2Page>
     );
   }
-  const event = evento.data;
+  const event = evento.data || (soEquipe ? { id: eventId, title: papel.data.title || t('Evento') } : null);
   const abas = event ? eventManageTabsWithGames(papel.data, { adminsOn, financeOn, opsOn, gamesOn }) : [];
   if (!event || abas.length === 0) {
     return (
@@ -172,14 +180,19 @@ export default function V2EventManage() {
           </Suspense>
         )}
         {aba === 'participantes' && <V2EventParticipantsPanel event={event} clubId={clubId} gestao />}
-        {['presenca', 'avisos', 'tarefas'].includes(aba) && (
+        {['presenca', 'avisos'].includes(aba) && (
           <V2Surface>
             <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}>
               {aba === 'presenca' && <EventCheckinPanel event={event} financeOn={financeOn && event.finance_on === true} />}
               {aba === 'avisos' && <EventNoticesPanel event={event} financeOn={financeOn && event.finance_on === true} />}
-              {aba === 'tarefas' && <EventTasksPanel event={event} />}
             </Suspense>
           </V2Surface>
+        )}
+        {['equipe', 'tarefas'].includes(aba) && (
+          <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}>
+            {aba === 'equipe' && <EventTeamPanel alvo={{ kind: 'club_event', id: event.id }} />}
+            {aba === 'tarefas' && <EventTasksBoard alvo={{ kind: 'club_event', id: event.id }} legacy={<EventTasksPanel event={event} />} />}
+          </Suspense>
         )}
         {aba === 'administradores' && (
           <V2Surface>

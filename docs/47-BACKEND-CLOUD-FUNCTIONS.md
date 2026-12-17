@@ -845,7 +845,7 @@ A gestão do evento de clube (docs/59 §8) mora em `functions/eventManage.js`
 | `eventManage` (jogos, `functions/eventGames.js`) | callable | ação `games_tournament` (docs/59 §12): só quem organiza o evento; com `create` e a flag `event_games`, cria o torneio do evento (`club_event_id`, `origin: 'club_event'`, `club_id` do evento, `registrations_closed`, auditoria `event_tournament_created`); sempre acerta `tournament_admins` (`source: 'club_event'`) com quem organiza o evento. `admins_set` refaz esse acerto. Testes: `eventGames.test.js` | `V2EventManage` (aba Jogos) |
 | `eventManage` (planejamento, `functions/eventPlanner.js`) | callable | flag `format_planner`, a ÚNICA leitura e escrita de `event_planner` (docs/61 §12.5): `planner_get`/`planner_save` (só quem organiza; rascunho limpo pelo servidor, com `sport`/`singles` opcionais do esporte do planejamento, docs/62 §5K; respostas preservadas, transação) e `planner_turns`/`planner_turn_set` (quem participa: só a própria resposta, só turno que existe, só com a pergunta ligada). Apagado com o evento (`cleanupPlanner`); exclusão de conta por `patchPlanner` | `EventPlannerDialog`, `EventTurnQuestion` |
 | `eventManage` (operação, `functions/eventOps.js`) | callable | flag `event_operations`, só quem organiza, a ÚNICA escrita de `event_ops`: `ops` (presença, tarefas, avisos enviados, lembretes), `checkin` (só quem confirmou), `notice_preview` + `notify` (aviso a um grupo, até 500 caracteres, 10 min entre avisos, `sent_by`, auditoria `event_notice_sent`), `task_add`/`task_toggle`/`task_remove` (transação), `reminders_set`, `copy_from` (duplicar: vagas, financeiro, administradores, lembretes e tarefas; auditoria `event_duplicated`) | `V2EventManage` |
-| `eventReminders` | `onSchedule` `20 * * * *` (Brasília) | nos eventos com `reminders_on`: "Amanhã" (data entre 20 h e 28 h), "Responda" (48 h antes do prazo de resposta), "Pagamento" (72 h antes do prazo de pagamento), id determinístico `evr_…`; um evento que falha não segura os outros | — |
+| `eventReminders` | `onSchedule` `20 * * * *` (Brasília) | nos eventos com `reminders_on`: "Amanhã" (data entre 20 h e 28 h), "Responda" (48 h antes do prazo de resposta), "Pagamento" (72 h antes do prazo de pagamento), id determinístico `evr_…`; um evento que falha não segura os outros. Na mesma passada, `eventTeam.dueReminders`: as tarefas do quadro (`event_tasks`, `due ==` amanhã em Brasília, fora de "feito") avisam os responsáveis, id `evt_{tarefa}_{uid}_{prazo}` (docs/65 §4.2) | — |
 
 O financeiro do evento (docs/59 §6) mora em `functions/eventFinance.js`
 (régua em `eventFinancePolicy.js`, paridade em `eventFinance.test.js`). Desde
@@ -900,6 +900,23 @@ vira a ficha `source: 'link'` e passa por `pe_attend`. Doc:
 | `pe_detach_tournament` | quem organiza: tira a ligação dos dois lados, sem apagar nada; auditoria. `pe_delete` solta o torneio antes de apagar o evento, e `pe_update` renomeia o espelho `event_title` |
 | `pe_schedule` | quem organiza (`functions/personEventProgram.js`): grava a programação inteira em `person_events.schedule[]` pela régua `normalizeSchedule` (até 40, com nome e hora, fim depois do início; paridade com `eventSchedule.js`); auditoria. `pe_get` entrega só as atividades públicas a quem não organiza (docs/65 §3.4) |
 | `pe_game_day_link` / `pe_game_day_unlink` | quem organiza: põe ou tira um dia de jogo em `person_events.game_day_ids[]` (até 10), só dia que a pessoa criou (ou admin), nunca arquivado nem de clube; **nada é gravado no `game_days`**; auditoria. `pe_get` devolve os dias (`diasDoEvento`): todos a quem organiza, só os públicos aos outros (docs/65 §3.5) |
+
+Equipe e tarefas (docs/65 §4; `functions/eventTeam.js`, régua em
+`eventTeamPolicy.js` com paridade; alvo `club_event` com `event_operations`,
+`person_event` com `events_for_all`):
+
+| Ação | O que faz |
+|---|---|
+| `team_get` | a equipe, as funções, o quadro e as tarefas; o contato só para quem organiza; o convidado recebe só o convite. `role` (evento de clube) e `pe_get` devolvem `staff` (`invited`/`active`) e deixam a equipe entrar |
+| `team_member_save` / `team_member_remove` | quem organiza chama (conta ⇒ convite com aviso; de fora ⇒ só o nome) ou tira; a própria pessoa sai. Quem sai solta as tarefas dela. Transação |
+| `team_respond` | a convidada aceita ou recusa |
+| `team_roles_save` / `team_board_save` | funções próprias (tirar uma a tira de quem a tinha); colunas e modo do quadro (coluna apagada leva as tarefas para a primeira) |
+| `team_task_save` / `team_task_delete` / `team_template_apply` | quem organiza cria, edita, apaga, ou aplica um modelo (prazos contados da primeira data do evento); responsável novo com conta é avisado |
+| `team_task_move` / `team_task_check` | quem organiza ou o responsável move a tarefa e marca os itens; histórico |
+
+Apagar o evento (de clube ou de pessoa) apaga `event_tasks` dele
+(`cleanupTasks`). Exclusão de conta: "Equipe de eventos" e "Tarefas de eventos"
+em `accountDeletion.js` (sai da equipe, dos responsáveis e do histórico).
 
 Exclusão de conta: `person_events` (sem o nome do dono) e
 `person_event_people` (sem o nome) em `accountDeletion.js`.

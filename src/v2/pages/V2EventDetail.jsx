@@ -111,7 +111,7 @@ export default function V2EventDetail() {
   // "Gerir evento" (docs/59 §8): a administração fica FORA desta página. Sem a
   // resposta do servidor, quem criou e quem administra o clube ainda chegam lá.
   const organizaAqui = user?.uid === event.created_by || membership?.role === 'admin' || isPlatformAdmin === true;
-  const gere = papel.data ? papel.data.organizer === true || papel.data.treasurer === true : organizaAqui;
+  const gere = papel.data ? papel.data.organizer === true || papel.data.treasurer === true || Boolean(papel.data.staff) : organizaAqui;
   if (financeiroVisivel) tabs.push({ value: 'financeiro', label: t('Financeiro'), icon: Wallet, dica: 'evento-financeiro-aba' });
   const abaAtiva = (tab === 'mural' && !(muralOn && event.wall_on === true)) || (tab === 'financeiro' && !financeiroVisivel) ? 'detalhes' : tab;
 
