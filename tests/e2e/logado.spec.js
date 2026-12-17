@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { deflateSync } from 'node:zlib';
 import { PROJETO, AUTH, FIRESTORE, campo } from './emulador.js';
 
 /**
@@ -128,6 +129,42 @@ async function semear(caminho, dados) {
     body: JSON.stringify({ fields }),
   });
   expect(r.ok, `semear ${caminho}`).toBe(true);
+}
+
+
+/** Um PNG de uma cor só, do tamanho pedido, para subir como imagem de verdade. */
+function png(name, width, height, [r, g, b]) {
+  const crcTab = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf) => {
+    let c = 0xffffffff;
+    for (const x of buf) c = crcTab[(c ^ x) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const bloco = (tipo, dados) => {
+    const tam = Buffer.alloc(4);
+    tam.writeUInt32BE(dados.length);
+    const corpo = Buffer.concat([Buffer.from(tipo), dados]);
+    const fim = Buffer.alloc(4);
+    fim.writeUInt32BE(crc(corpo));
+    return Buffer.concat([tam, corpo, fim]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // 8 bits por canal
+  ihdr[9] = 2; // RGB
+  const linha = Buffer.alloc(1 + width * 3);
+  for (let x = 0; x < width; x += 1) linha.set([r, g, b], 1 + x * 3);
+  const cru = Buffer.concat(Array.from({ length: height }, () => linha));
+  const buffer = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    bloco('IHDR', ihdr), bloco('IDAT', deflateSync(cru)), bloco('IEND', Buffer.alloc(0)),
+  ]);
+  return { name, mimeType: 'image/png', buffer };
 }
 
 // As telas que quase todo mundo abre. Cada uma tem de montar sem erro e sem
@@ -363,6 +400,97 @@ test.describe('@emuladores com conta', () => {
     await expect(page.locator('main')).toContainText('3º lugar');
     // Um toque, uma sugestão: 1º, 2º e 3º (🐞 no celular ela entrava em dobro).
     await expect(page.locator('div', { has: page.locator('dt', { hasText: 'A providenciar' }) }).last().locator('dd')).toHaveText('3');
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  // Patrocínio de ponta a ponta (docs/65 §5.5): quem organiza cadastra o
+  // patrocinador com logo, banner e imagem do telão SUBINDO os arquivos de
+  // verdade (Storage no emulador), e a marca aparece na página do torneio, na
+  // ficha, na página pública (também para quem não entrou) e no telão.
+  test('⭐ patrocínio: sobe logo, banner e imagem do telão e eles aparecem em cada lugar', async ({ page, browser }) => {
+    test.setTimeout(150_000); // a primeira chamada acorda o processo das funções
+    const errosDaPagina = [];
+    page.on('pageerror', (e) => errosDaPagina.push(`${page.url()}: ${e.message}`));
+    await ligarFlag('tournament_org_tools');
+    await ligarFlag('event_partners');
+    const conta = await criarAtleta();
+    const tid = `e2e-pat-${Date.now()}`;
+    await semear(`tournaments/${tid}`, {
+      id: tid, name: 'Aberto do Patrocínio', status: 'published', creator_uid: conta.uid, org_tools: true,
+      city: 'Porto Alegre', state: 'RS', starts_at: '2027-03-10',
+    });
+    await semear(`tournament_admins/${tid}_${conta.uid}`, { tournament_id: tid, user_id: conta.uid, role: 'owner' });
+    await semear(`tournament_modalities/${tid}-m1`, {
+      id: `${tid}-m1`, tournament_id: tid, name: 'Mista 4.0', format: 'doubles', stages: [{ type: 'knockout' }], created_at: new Date(),
+    });
+    await entrar(page, conta);
+    await aceitar(page, page.getByRole('dialog', { name: 'Antes de continuar' }), 'Aceitar e continuar');
+
+    await page.goto(`/torneios/${tid}/gerenciar?secao=parceiros`);
+    await tocar(page.getByRole('button', { name: 'Novo parceiro' }));
+    const dialogo = page.getByRole('dialog', { name: 'Novo parceiro' });
+    await dialogo.getByLabel('Nome', { exact: true }).fill('Loja Alfa');
+    await dialogo.getByLabel('Situação').selectOption('closed');
+    await dialogo.getByRole('checkbox', { name: /^Mostrar na página/ }).check();
+
+    // Escolher o arquivo como a pessoa: o botão abre o seletor do aparelho.
+    const subir = async (botao, arquivo, enviado) => {
+      const [seletor] = await Promise.all([page.waitForEvent('filechooser'), tocar(botao)]);
+      await seletor.setFiles(arquivo);
+      await expect(enviado).toBeVisible({ timeout: 20_000 });
+    };
+    await subir(dialogo.getByRole('button', { name: 'Enviar logo' }).first(), png('logo.png', 400, 200, [30, 90, 200]),
+      dialogo.getByRole('button', { name: 'Alterar' }));
+    await dialogo.getByLabel('Sobre o patrocinador').fill('Loja de esportes de raquete com 20 anos em Porto Alegre.');
+    await dialogo.getByLabel('Link na página').fill('https://loja-alfa.example.com');
+    await dialogo.getByLabel('Texto do link').fill('Ver ofertas');
+
+    const banner = dialogo.locator('details', { hasText: 'Banner na página' });
+    await tocar(banner.locator('summary'));
+    await subir(banner.getByRole('button', { name: 'Escolher a imagem' }), png('banner.png', 1600, 400, [220, 60, 40]),
+      banner.getByText('Imagem atual: 1600 × 400 px'));
+    await banner.getByLabel('Descrição da imagem').fill('Loja Alfa: raquetes com 15% de desconto');
+
+    const telao = dialogo.locator('details', { hasText: 'Imagem no telão' });
+    await tocar(telao.locator('summary'));
+    await subir(telao.getByRole('button', { name: 'Escolher a imagem' }), png('telao.png', 1920, 1080, [20, 140, 80]),
+      telao.getByText('Imagem atual: 1920 × 1080 px'));
+    await telao.getByLabel('Descrição da imagem').fill('Loja Alfa, patrocinadora oficial');
+
+    await tocar(dialogo.getByRole('button', { name: 'Cadastrar' }));
+    await expect(dialogo).toBeHidden({ timeout: 30_000 });
+    await expect(page.locator('main')).toContainText('Loja Alfa');
+
+    // A imagem tem de CARREGAR, não só existir no código da página.
+    const carregou = async (img) => {
+      await img.scrollIntoViewIfNeeded();
+      await expect.poll(() => img.evaluate((e) => e.complete && e.naturalWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+    };
+
+    // Página do torneio: o banner e a ficha do patrocinador.
+    await page.goto(`/torneios/${tid}`);
+    const faixa = page.getByRole('region', { name: 'Patrocínio' }).first();
+    await expect(faixa).toBeVisible({ timeout: 20_000 });
+    await carregou(faixa.getByRole('img', { name: 'Loja Alfa: raquetes com 15% de desconto' }));
+    await tocar(faixa.getByRole('button', { name: 'Sobre Loja Alfa' }).first());
+    const ficha = page.getByRole('dialog');
+    await expect(ficha).toContainText('Loja de esportes de raquete com 20 anos');
+    await expect(ficha.getByRole('link', { name: /Ver ofertas/ })).toHaveAttribute('href', 'https://loja-alfa.example.com');
+    await page.keyboard.press('Escape');
+
+    // Telão: a tela do patrocinador, com a imagem 16:9.
+    await page.goto(`/torneios/${tid}/telao?rodar=1&telas=patrocinio`);
+    await carregou(page.getByRole('img', { name: 'Loja Alfa, patrocinadora oficial' }));
+
+    // Página pública, para quem não entrou na plataforma.
+    const visitante = await browser.newContext();
+    const publica = await visitante.newPage();
+    await publica.goto(`/p/${tid}`);
+    const faixaPublica = publica.getByRole('region', { name: 'Patrocínio' }).first();
+    await expect(faixaPublica).toBeVisible({ timeout: 20_000 });
+    await carregou(faixaPublica.getByRole('img', { name: 'Loja Alfa: raquetes com 15% de desconto' }));
+    await visitante.close();
+
     expect(errosDaPagina).toEqual([]);
   });
 });

@@ -276,7 +276,7 @@ fora) e o servidor limpa de novo. Só no site publicado. Ver
 | Guardas de fonte | `src/core/guards/*.test.js` | ver §6 |
 | Regras do Firestore/Storage | `tests/rules/*.rules.test.js` | `npm run test:rules` (emulador, precisa de Java; config `vitest.rules.config.js`) |
 | Paridade cliente × servidor | `*.parity.test.js` (motores de rating, ranking, mercado, avisos) | mexer num lado só quebra o teste, de propósito |
-| E2E | `tests/e2e/*.spec.js` | `npm run e2e` (Playwright; Chromium desktop e Pixel 5) no build deste código com Auth e Firestore nos emuladores — no CI em todo PR. Inclui uma conta que entra e abre as telas principais e o axe nas rotas públicas. `npm run e2e:producao` roda as públicas no site no ar (também depois de cada deploy). Ver `docs/03-WORKFLOW.md` §7.2 |
+| E2E | `tests/e2e/*.spec.js` | `npm run e2e` (Playwright; Chromium desktop e Pixel 5) no build deste código com Auth, Firestore, Storage e as funções nos emuladores — no CI em todo PR. Inclui uma conta que entra e abre as telas principais e o axe nas rotas públicas. `npm run e2e:producao` roda as públicas no site no ar (também depois de cada deploy). Ver `docs/03-WORKFLOW.md` §7.2 |
 
 Contagens e arquivos atuais: `docs/46-INVENTARIO.md`.
 

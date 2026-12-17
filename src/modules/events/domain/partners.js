@@ -5,6 +5,7 @@
  * GRAVADOS: nunca renomeie.
  */
 import { t, tk } from '@/core/i18n';
+import { SPONSOR_LOGO_RE } from '@/core/domain/sponsors';
 
 export const PARTNER_TYPES = Object.freeze(['sponsor', 'supporter', 'institutional', 'media', 'supplier', 'service', 'rental']);
 export const PARTNER_STATUS = Object.freeze(['talking', 'proposal', 'closed', 'delivered', 'finished', 'declined']);
@@ -39,8 +40,8 @@ export const PARTNER_PUBLIC_TYPES = Object.freeze(['sponsor', 'supporter', 'inst
 export const PARTNER_PRESENTS = Object.freeze(['', 'event', 'modality', 'court']);
 /** Só o acordo fechado vai a público (conversa e proposta não). */
 export const PARTNER_PUBLIC_STATUS = Object.freeze(['closed', 'delivered', 'finished']);
-/** A logo só pode ser uma imagem enviada à pasta `uploads/{uid}/patrocinio/` deste projeto. */
-export const PARTNER_LOGO_RE = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[^/?#]+\/o\/uploads%2F[A-Za-z0-9_-]+%2Fpatrocinio%2F[^\s]+$/;
+/** A logo só pode ser uma imagem enviada à pasta `uploads/{uid}/patrocinio/` deste projeto (a MESMA conta da vitrine). */
+export const PARTNER_LOGO_RE = SPONSOR_LOGO_RE;
 export const PARTNER_PRESENTS_LABELS = Object.freeze({
   '': tk('Só na lista de parceiros'), event: tk('Apresenta o evento'), modality: tk('Apresenta uma modalidade'), court: tk('Dá nome a uma quadra'),
 });
