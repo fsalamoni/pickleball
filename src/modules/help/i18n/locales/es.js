@@ -2661,7 +2661,7 @@ export default {
   "Veja como o público vê": "Mira cómo lo ve el público",
   "A página do torneio mostra a mesma ordem que você salvou.": "La página del torneo muestra el mismo orden que guardaste.",
   "O critério na capa": "El criterio en la portada",
-  "Na Visão geral, o cartão \"Critério de classificação\" lista a ordem que vale — a mesma da tabela, do avanço de fase e do pódio. A página pública e a versão para impressão também a dizem embaixo da classificação.": "En la Visión general, la tarjeta \"Criterio de clasificación\" lista el orden vigente — el mismo de la tabla, del avance de fase y del podio. La página pública y la versión para imprimir también lo indican debajo de la clasificación.",
+  "Na Visão geral, abra \"Regras e classificação\": o cartão \"Critério de classificação\" lista a ordem que vale — a mesma da tabela, do avanço de fase e do pódio. A página pública e a versão para impressão também a dizem embaixo da classificação.": "En la Visión general, abre \"Reglas y clasificación\": la tarjeta \"Criterio de clasificación\" lista el orden vigente — el mismo de la tabla, del avance de fase y del podio. La página pública y la versión para imprimir también lo indican debajo de la clasificación.",
   "Entrar numa liga": "Entrar en una liga",
   "Achar a liga, escolher a divisão e acompanhar as rodadas.": "Encontrar la liga, elegir la división y seguir las rondas.",
   "Abertas ou as suas": "Abiertas o las tuyas",

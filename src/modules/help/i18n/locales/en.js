@@ -2661,7 +2661,7 @@ export default {
   "Veja como o público vê": "See it as the public does",
   "A página do torneio mostra a mesma ordem que você salvou.": "The tournament page shows the same order you saved.",
   "O critério na capa": "The criteria on the cover",
-  "Na Visão geral, o cartão \"Critério de classificação\" lista a ordem que vale — a mesma da tabela, do avanço de fase e do pódio. A página pública e a versão para impressão também a dizem embaixo da classificação.": "In the Overview, the \"Ranking criteria\" card lists the order in force — the same as the table, phase advancement and the podium. The public page and the print version also state it below the standings.",
+  "Na Visão geral, abra \"Regras e classificação\": o cartão \"Critério de classificação\" lista a ordem que vale — a mesma da tabela, do avanço de fase e do pódio. A página pública e a versão para impressão também a dizem embaixo da classificação.": "In the Overview, open \"Rules and standings\": the \"Ranking criteria\" card lists the order in force — the same as the table, phase advancement and the podium. The public page and the print version also state it below the standings.",
   "Entrar numa liga": "Join a league",
   "Achar a liga, escolher a divisão e acompanhar as rodadas.": "Find the league, pick the division and follow the rounds.",
   "Abertas ou as suas": "Open or yours",

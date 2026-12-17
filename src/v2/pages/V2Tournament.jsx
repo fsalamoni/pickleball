@@ -2,8 +2,15 @@ import React from 'react';
 import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  Archive, Calendar, CalendarClock, CalendarPlus, Check, Copy, Eye, EyeOff, Hash, Images, MapPin, MonitorPlay, Share2, ShieldCheck, Trophy, Users,
+  Archive, ArrowDown, Calendar, CalendarClock, CalendarPlus, Check, Copy, Eye, EyeOff, Hash, Images, ListOrdered, MapPin, MonitorPlay, MoreHorizontal, Share2, ShieldCheck, Trophy, Users,
 } from 'lucide-react';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { coverOf } from '@/modules/tournament/domain/coverImage';
+import { bagOf, entryPriceRange } from '@/modules/tournament/domain/bag';
+import { TournamentRegisterBar, entryPriceText } from '@/v2/components/tournament/TournamentRegisterBar';
+import { rolarAte } from '@/v2/ui/rolarAte';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { MyNextMatchStrip, V2FollowPlayers, V2MyParticipation } from '@/v2/components/tournament/TournamentTimeline';
@@ -35,7 +42,7 @@ import { TournamentSanctionBadge } from '@/v2/components/federations/FedTags';
 import ClubTournamentBadge from '@/v2/components/clubs/ClubTournamentBadge';
 import { PublishTournamentBanner, RegistrationWindowNote, registrationFactText } from '@/v2/components/tournament/RegistrationSchedule';
 import { placeFullLine, placeLine, resolvedPlace } from '@/core/domain/venuePlace';
-import { effectiveTournamentStatus } from '@/modules/tournament/domain/registrationWindow';
+import { REG_WINDOW, effectiveTournamentStatus, registrationWindow } from '@/modules/tournament/domain/registrationWindow';
 import TournamentIntegrityNotice from '@/v2/components/federations/integrity/TournamentIntegrityNotice';
 import { TournamentRefereeCrew } from '@/v2/components/federations/referees/RefereesPublic';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
@@ -62,6 +69,7 @@ export default function V2Tournament() {
   const tvModeOn = true;
   const adminConsoleOn = true;
   const { copy, copied } = useClipboard();
+  const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG);
 
   if (isLoading) {
     return (
@@ -170,6 +178,29 @@ export default function V2Tournament() {
   // explorador: escolhida em Jogos, ela continua escolhida em Ranking.
   const goTab = (v) => navigate(`/torneios/${tournamentId}/${v}${buscaAtual}`);
 
+  // Quem chega para JOGAR procura uma coisa: em que categoria eu entro e como
+  // me inscrevo (docs/26 §25). Um botão principal, que muda com o momento.
+  const janela = registrationWindow(tournament);
+  const inscricoesAbertas = janela === REG_WINDOW.OPEN && modalities.length > 0;
+  const emJogo = [TOURNAMENT_STATUS.IN_PROGRESS, TOURNAMENT_STATUS.FINISHED].includes(statusAgora);
+  const irParaCategorias = () => {
+    if (activeTab === 'visao-geral') {
+      rolarAte(document.getElementById('torneio-modalidades'));
+      return;
+    }
+    navigate(`/torneios/${tournamentId}/visao-geral${buscaAtual}#torneio-modalidades`);
+  };
+  const precoInscricao = entryPriceText(entryPriceRange(bagOn ? bagOf(tournament) : null, modalities));
+  const chamada = personalOn && eu
+    ? { label: t('Minha participação'), icon: CalendarClock, onClick: () => goTab('minha-participacao') }
+    : inscricoesAbertas
+      ? { label: t('Ver modalidades e se inscrever'), icon: ArrowDown, onClick: irParaCategorias }
+      : emJogo
+        ? { label: t('Jogos e resultados'), icon: ListOrdered, onClick: () => goTab('jogos') }
+        : modalities.length > 0
+          ? { label: t('Ver modalidades'), icon: ArrowDown, onClick: irParaCategorias }
+          : null;
+
   const tabs = [
     // Quem está inscrito vê a própria linha do tempo primeiro na barra.
     ...(personalOn && eu ? [{ value: 'minha-participacao', label: t('Minha participação'), icon: CalendarClock }] : []),
@@ -206,6 +237,7 @@ export default function V2Tournament() {
 
       <CompetitionHero
         icon={Trophy}
+        cover={coverOf(tournament)}
         title={tournament.name}
         description={capa.summary || t('Acompanhe as modalidades, os jogos e a classificação do torneio.')}
         moreTo={capa.more ? `/torneios/${tournament.id}/visao-geral#torneio-sobre` : undefined}
@@ -239,34 +271,56 @@ export default function V2Tournament() {
                 <ShieldCheck className="h-4 w-4" /> {t('Gerenciar torneio')}
               </Link>
             )}
+            {chamada && (
+              <button type="button" onClick={chamada.onClick} data-dica="torneio-chamada"
+                className={adminConsoleOn && isAdmin ? HERO_ACTION : HERO_ACTION_PRIMARY}>
+                <chamada.icon className="h-4 w-4" /> {chamada.label}
+              </button>
+            )}
             {doEvento && (
               <Link to={doEvento.page} className={HERO_ACTION}>
                 <CalendarClock className="h-4 w-4" /> {tournament.event_id ? t('Parte do evento {nome}', { nome: doEvento.title || '' }).trim() : t('Ver o evento do clube')}
               </Link>
-            )}
-            {tournament.invite_code && (
-              <button type="button" onClick={() => copy(tournament.invite_code, t('Código copiado!'))} className={HERO_ACTION}>
-                {copied ? <Check className="h-4 w-4 text-acid" /> : <Copy className="h-4 w-4" />} {t('Código:')} <strong>{tournament.invite_code}</strong>
-              </button>
             )}
             {isPublic && !isDraft && (
               <button type="button" onClick={() => copy(publicUrl, t('Link público copiado!'))} className={HERO_ACTION}>
                 <Share2 className="h-4 w-4" /> {t('Compartilhar link')}
               </button>
             )}
-            <a href={`/p/${tournament.id}`} target="_blank" rel="noopener noreferrer" className={HERO_ACTION}>
-              <Eye className="h-4 w-4" /> {t('Visão pública')}
-            </a>
-            {tvModeOn && (
-              <a href={`/torneios/${tournament.id}/telao`} target="_blank" rel="noopener noreferrer" className={HERO_ACTION}>
-                <MonitorPlay className="h-4 w-4" /> {t('Telão')}
-              </a>
-            )}
-            {calendarExportOn && toDateSafe(tournament.starts_at) && (
-              <button type="button" onClick={downloadTournamentIcs} className={HERO_ACTION}>
-                <CalendarPlus className="h-4 w-4" /> {t('Adicionar ao calendário')}
-              </button>
-            )}
+            {/* O resto é de quem já sabe o que quer: fica num menu, para o
+                topo não virar uma parede de botões. */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className={HERO_ACTION} aria-label={t('Mais opções do torneio')}>
+                  <MoreHorizontal className="h-4 w-4" /> {t('Mais')}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-[14rem]">
+                {tournament.invite_code && (
+                  <DropdownMenuItem onSelect={() => copy(tournament.invite_code, t('Código copiado!'))}>
+                    {copied ? <Check className="mr-2 h-4 w-4" /> : <Copy className="mr-2 h-4 w-4" />}
+                    {t('Copiar o código')} <strong className="ml-1">{tournament.invite_code}</strong>
+                  </DropdownMenuItem>
+                )}
+                {calendarExportOn && toDateSafe(tournament.starts_at) && (
+                  <DropdownMenuItem onSelect={downloadTournamentIcs}>
+                    <CalendarPlus className="mr-2 h-4 w-4" /> {t('Adicionar ao calendário')}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem asChild>
+                  <a href={`/p/${tournament.id}`} target="_blank" rel="noopener noreferrer">
+                    <Eye className="mr-2 h-4 w-4" /> {t('Visão pública')}
+                  </a>
+                </DropdownMenuItem>
+                {tvModeOn && (
+                  <DropdownMenuItem asChild>
+                    <a href={`/torneios/${tournament.id}/telao`} target="_blank" rel="noopener noreferrer">
+                      <MonitorPlay className="mr-2 h-4 w-4" /> {t('Telão')}
+                    </a>
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
         )}
       />
@@ -304,6 +358,10 @@ export default function V2Tournament() {
       <div className="mt-6">
         {activeTab === 'visao-geral' && <TournamentBagCard tournament={tournament} />}
         {activeTab === 'visao-geral' && <V2TournamentOverview tournament={tournament} isAdmin={isAdmin} />}
+        {activeTab === 'visao-geral' && inscricoesAbertas && !(personalOn && eu) && (
+          <TournamentRegisterBar targetId="torneio-modalidades" priceText={precoInscricao}
+            deadline={registrationFactText(tournament)} onGo={irParaCategorias} />
+        )}
         {activeTab === 'jogos' && <V2TournamentMatches tournament={tournament} />}
         {activeTab === 'ranking' && <V2TournamentRanking tournament={tournament} />}
         {activeTab === 'minha-participacao' && <V2MyParticipation tournament={tournament} onGoOverview={() => goTab('visao-geral')} />}

@@ -15,7 +15,7 @@ import { safeHttpUrl } from './externalUrl';
  * No build dos testes de navegador (`VITE_FIREBASE_USE_EMULATORS`, nunca o de produção) o link do
  * Storage é o do emulador — sem isso nenhum teste consegue subir a imagem e salvar o parceiro.
  */
-const STORAGE_HOST = import.meta.env?.VITE_FIREBASE_USE_EMULATORS === 'true'
+export const STORAGE_HOST = import.meta.env?.VITE_FIREBASE_USE_EMULATORS === 'true'
   ? String.raw`(?:https:\/\/firebasestorage\.googleapis\.com|http:\/\/(?:localhost|127\.0\.0\.1):9199)`
   : String.raw`https:\/\/firebasestorage\.googleapis\.com`;
 export const SPONSOR_LOGO_RE = new RegExp(String.raw`^${STORAGE_HOST}\/v0\/b\/[^/?#]+\/o\/uploads%2F[A-Za-z0-9_-]+%2Fpatrocinio%2F[^\s]+$`);

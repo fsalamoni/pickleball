@@ -617,7 +617,7 @@ const GUIAS_BASE = [
         route: '/torneios/*',
         target: 'torneio-criterio',
         title: tk('O critério na capa'),
-        body: tk('Na Visão geral, o cartão "Critério de classificação" lista a ordem que vale — a mesma da tabela, do avanço de fase e do pódio. A página pública e a versão para impressão também a dizem embaixo da classificação.'),
+        body: tk('Na Visão geral, abra "Regras e classificação": o cartão "Critério de classificação" lista a ordem que vale — a mesma da tabela, do avanço de fase e do pódio. A página pública e a versão para impressão também a dizem embaixo da classificação.'),
       },
     ],
   },

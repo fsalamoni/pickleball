@@ -212,7 +212,7 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
             <Suspense fallback={carregando}><EventToolSummary alvo={alvo} onGo={setActiveTab} /></Suspense>
           </section>
         )}
-        {activeTab === 'geral' && <TournamentAdminTab tournament={tournament} fullAdmin={!staffOnly} onGo={orgOn ? setActiveTab : undefined} />}
+        {activeTab === 'geral' && <TournamentAdminTab tournament={tournament} fullAdmin={!staffOnly} onGo={orgOn ? setActiveTab : undefined} onGoParceiros={parceirosAba ? setActiveTab : undefined} />}
         {activeTab === 'listas' && listasOn && (
           <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}><V2TournamentListsTab tournament={tournament} /></Suspense>
         )}

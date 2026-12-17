@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { modalityPriceView } from './bag.js';
+import { entryPriceRange, modalityPriceView } from './bag.js';
 import { facetValues } from './modalityFinder.js';
 
 const sacola = { mode: 'count', tiers: [10000, 7500], modality_kinds: { livre: 'free', propria: 'own' } };
@@ -24,5 +24,18 @@ describe('modalityPriceView — a modalidade não fala de valor quando a sacola 
   it('o explorador não põe a modalidade da contagem no filtro de valor', () => {
     expect(facetValues('valor', { id: 'a' }, { sacola })).toEqual([]);
     expect(facetValues('valor', { id: 'a' }, {})[0].key).toBe('gratuita');
+  });
+});
+
+describe('entryPriceRange — o valor de entrada que a capa mostra (docs/26 §25)', () => {
+  it('sem modalidades: nada a dizer', () => {
+    expect(entryPriceRange(null, [])).toBeNull();
+  });
+  it('menor e maior; gratuita conta como zero', () => {
+    expect(entryPriceRange(null, [{ id: 'a', entry_fee_cents: 9000 }, { id: 'b', entry_fee_cents: 6000 }, { id: 'c' }]))
+      .toEqual({ min: 0, max: 9000 });
+  });
+  it('sacola por contagem: a modalidade da contagem custa o 1º degrau', () => {
+    expect(entryPriceRange(sacola, [{ id: 'a' }, { id: 'propria', entry_fee_cents: 4000 }])).toEqual({ min: 4000, max: 10000 });
   });
 });

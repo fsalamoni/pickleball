@@ -3,12 +3,15 @@ import { sportOf } from '@/core/domain/sports';
 import { SportBadges } from '@/v2/components/sports/SportChips';
 import { Link } from 'react-router-dom';
 import {
+  BookOpen,
   Info,
   Trophy,
   Plus,
   Users,
   Wallet,
 } from 'lucide-react';
+import V2CollapsibleCard from '@/v2/ui/V2CollapsibleCard';
+import { entryPriceText } from '@/v2/components/tournament/TournamentRegisterBar';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -43,11 +46,11 @@ import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat'
 import { finderStatsFrom } from '@/modules/tournament/domain/modalityFinder';
 import { useRespondPartnerInvite, useSelfCheckIn } from '@/modules/tournament/hooks/useTournament';
 import { toast } from 'sonner';
-import { bagOf, modalityKind } from '@/modules/tournament/domain/bag';
+import { bagOf, entryPriceRange, modalityKind } from '@/modules/tournament/domain/bag';
 import { rolarAte } from '@/v2/ui/rolarAte';
 import { V2Badge, V2Button, V2ErrorState, V2Surface } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
-import { isPaymentOpen, modalityBlockReason } from '@/modules/tournament/domain/registrationWindow';
+import { REG_WINDOW, isPaymentOpen, modalityBlockReason, registrationWindow } from '@/modules/tournament/domain/registrationWindow';
 import { describeTiebreakOrder, tiebreakPresetOf } from '@/core/domain/tiebreak';
 import { isTeamModality, tournamentTiebreakSummary } from '@/modules/tournament/domain/tournamentTiebreak';
 import { BRACKET_FORMATS, normalizePhases } from '@/modules/tournament/domain/phases';
@@ -62,7 +65,7 @@ import { modalitySponsor } from '@/core/domain/sponsors';
 import { useHashScroll } from '@/v2/ui/useHashScroll';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 import {
-  CapacityBar, CriteriaCard, RankingRule, SummaryTile, ruleOrder,
+  CapacityBar, CriteriaCard, RankingRule, ruleOrder,
 } from '@/v2/components/competition/CompetitionOverview';
 
 // O explorador só baixa quando a flag está ligada (docs/63).
@@ -106,12 +109,11 @@ function TiebreakCard({ tournament, modalities, modalitiesFailed }) {
       <CriteriaCard
         title={t('Como a classificação é definida')}
         description={t('Todas as modalidades são em chave (mata-mata): avança quem vence cada jogo, até a final. Não há tabela de pontos nem critério de desempate.')}
-        dica="torneio-criterio"
       />
     );
   }
   return (
-    <CriteriaCard title={t('Como a classificação é definida')} dica="torneio-criterio">
+    <CriteriaCard title={t('Como a classificação é definida')}>
       {incerto ? (
         <p className="mt-3 text-sm leading-7 text-white/60 sm:text-base" role="status">
           {t('Não deu para carregar as modalidades agora, então não dá para mostrar a ordem de desempate deste torneio. Recarregue a página para tentar de novo.')}
@@ -170,8 +172,10 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
   const { user, userProfile } = useAuth();
   const finderOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_MODALITY_FINDER);
   const sacolaDoTorneio = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) ? bagOf(tournament) : null;
-  // "Ler a descrição completa" da capa chega com #torneio-sobre.
+  // "Ler a descrição completa" da capa chega com #torneio-sobre; o botão
+  // "Ver modalidades" de outra aba chega com #torneio-modalidades.
   useHashScroll();
+  const [hashAtual] = useState(() => (typeof window !== 'undefined' ? window.location.hash : ''));
   const { data: modalities = [], isError: modalitiesFailed, refetch: refetchModalities } = useModalities(tournament.id);
   const { data: registrations = [], isError: registrationsFailed } = useRegistrationsByTournament(tournament.id);
   const [infoModalityId, setInfoModalityId] = useState(null);
@@ -208,6 +212,15 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
     typeof window !== 'undefined' && Boolean(sessionStorage.getItem(`tournament_access_${tournament.id}`));
   const isPublic = (tournament.visibility || TOURNAMENT_VISIBILITY.PRIVATE) === TOURNAMENT_VISIBILITY.PUBLIC;
   const confirmedRegistrations = registrations.filter(isActiveRegistration).length;
+  const abertas = registrationWindow(tournament) === REG_WINDOW.OPEN;
+  const regrasDoJogo = RULESET_LABELS[tournament.scoring?.ruleset || tournament.ruleset] || t('Oficiais do esporte');
+  // Uma linha que responde "quantas, quanta gente, quanto custa" antes da lista.
+  const resumoModalidades = modalitiesFailed || modalities.length === 0 ? '' : [
+    modalities.length === 1 ? t('1 modalidade') : t('{n} modalidades', { n: modalities.length }),
+    registrationsFailed ? null
+      : confirmedRegistrations === 1 ? t('1 inscrição confirmada') : t('{n} inscrições confirmadas', { n: confirmedRegistrations }),
+    abertas ? entryPriceText(entryPriceRange(sacolaDoTorneio, modalities)) : null,
+  ].filter(Boolean).join(' · ');
 
   // A capa mostra o primeiro parágrafo; o texto inteiro só aparece aqui
   // quando há mais que isso (senão seria a mesma frase duas vezes).
@@ -215,44 +228,15 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
 
   return (
     <div className="space-y-6">
-      <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.1fr,0.9fr]">
-        {/* O que a capa NÃO diz: quantos já se inscreveram, a regra do jogo e
-            o texto completo. Local, datas, prazos e acesso ficam só na capa
-            (docs/26 §21) — antes este cartão repetia todos eles. */}
-        <V2Surface className="bg-mesh shadow-glow">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <SummaryTile
-              icon={Users}
-              label={t('Inscrições confirmadas')}
-              value={registrationsFailed ? '—' : confirmedRegistrations}
-              description={registrationsFailed ? t('Não deu para contar agora.') : t('somando todas as modalidades')}
-            />
-            <SummaryTile
-              icon={Trophy}
-              label={t('Regras do jogo')}
-              value={RULESET_LABELS[tournament.scoring?.ruleset || tournament.ruleset] || t('Oficiais do esporte')}
-              description={t('a pontuação está em cada modalidade')}
-            />
-          </div>
-          {sobreCompleto && <CompetitionAbout id="torneio-sobre" title={t('Sobre o torneio')} text={tournament.description} />}
-        </V2Surface>
-
-        <SponsorsStrip doc={tournament} />
-        {/* O local que a organização marcou "Mostrar na página" (aba Local). */}
-        <VenueInfo id="torneio-local" doc={tournament} fallback={placeOf(tournament.venue, tournament.city, tournament.state)} />
-        <TournamentAwardsShowcase tournament={tournament} modalities={modalities} />
-
-        <TiebreakCard tournament={tournament} modalities={modalities} modalitiesFailed={modalitiesFailed} />
-
-        {!modalitiesFailed && <TournamentFormatRules tournament={tournament} modalities={modalities} />}
-
-      </section>
-
-      <section className="space-y-4">
+      {/* Quem chega procura primeiro ONDE jogar (docs/26 §25): as modalidades
+          abrem a página. O resto vem depois, do mais pedido ao mais técnico. */}
+      <section id="torneio-modalidades" className="scroll-mt-4 space-y-4" aria-labelledby="torneio-modalidades-titulo">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <div className="font-display text-xs font-bold uppercase tracking-widest text-gray-500">{t('Modalidades')}</div>
-            <h3 className="mt-2 font-display text-2xl font-bold text-ink">{t('Escolha onde jogar ou o que acompanhar')}</h3>
+            <h2 id="torneio-modalidades-titulo" className="font-display text-2xl font-bold text-ink">
+              {abertas ? t('Escolha sua modalidade') : t('Modalidades')}
+            </h2>
+            {resumoModalidades && <p className="mt-1 text-sm text-gray-500">{resumoModalidades}</p>}
           </div>
           {!isPublic && !hasPrivateAccess && !isAdmin && (
             <div className="rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
@@ -288,6 +272,42 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
           </div>
         )}
       </section>
+
+      <SponsorsStrip doc={tournament} />
+
+      {/* Sobre e local lado a lado no computador; um só ocupa a linha toda. */}
+      <section className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:[&>*:only-child]:col-span-2">
+        {sobreCompleto && (
+          <V2Surface className="bg-mesh">
+            <CompetitionAbout id="torneio-sobre" title={t('Sobre o torneio')} text={tournament.description} />
+          </V2Surface>
+        )}
+        {/* O local que a organização marcou "Mostrar na página" (aba Local). */}
+        <VenueInfo id="torneio-local" doc={tournament} fallback={placeOf(tournament.venue, tournament.city, tournament.state)} />
+      </section>
+
+      <TournamentAwardsShowcase tournament={tournament} modalities={modalities} />
+
+      {/* Regras e desempate: quem precisa abre. Recolhido, o cabeçalho diz as
+          regras do jogo, que é o que a maioria quer saber. */}
+      <V2CollapsibleCard
+        icon={BookOpen}
+        iconClassName="text-ink"
+        title={t('Regras e classificação')}
+        summary={regrasDoJogo}
+        sectionId="torneio:regras"
+        defaultCollapsed
+        forceOpen={['#torneio-criterio', '#torneio-formatos'].includes(hashAtual)}
+        dica="torneio-criterio"
+        id="torneio-regras"
+        bodyClassName="space-y-4"
+      >
+        <p className="text-sm text-gray-600">
+          <strong className="text-ink">{t('Regras do jogo:')}</strong> {regrasDoJogo}. {t('A pontuação de cada modalidade está na página dela.')}
+        </p>
+        <TiebreakCard tournament={tournament} modalities={modalities} modalitiesFailed={modalitiesFailed} />
+        {!modalitiesFailed && <TournamentFormatRules tournament={tournament} modalities={modalities} />}
+      </V2CollapsibleCard>
 
       <ModalityInfoModal
         modality={infoModality}
