@@ -375,6 +375,10 @@ quem foi chamado para a equipe do evento (status `active`); o convidado só vê 
 | Escolher os cartões do Painel do evento para toda a organização | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`panel_set`); esconder um cartão só para si é do navegador |
 | Ver a equipe (sem o contato) e as tarefas | ✖ | ✔ | ✔ (com o contato) | ✔ | ✔ | **Cloud Function** (`team_get`) |
 | Mover a tarefa e marcar os itens | ✖ | ✔ só nas que é responsável | ✔ | ✔ | ✔ | **Cloud Function** (`team_task_move`, `team_task_check`) |
+| Criar, editar e apagar tarefas como equipe | ✖ | ✔ todas, se a função libera `tasks`; só as das modalidades que coordena | ✔ | ✔ | ✔ | **Cloud Function** (`team_task_save`/`_delete`, `podeMexerNasTarefas`; docs/65 §8.4) |
+| Marcar a presença no dia como equipe | ✖ | ✔ se a função libera `checkin` | ✔ | ✔ | ✔ | **Cloud Function** (`checkin`, `checkin_people`) |
+| Registrar pagamentos do evento como equipe | ✖ | ✔ se a função libera `finance` (vale como tesoureiro; não na sacola do torneio) | ✔ | ✔ | ✔ | **Cloud Function** (`eventFinance`, contexto `staff`) |
+| Escolher o que cada função libera e quem coordena cada modalidade | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`team_roles_save` com `grants`, `team_member_save` com `modalities`) |
 
 Local e reservas (docs/65 §6; flag `event_venue`), `event_venue` e
 `event_court_requests` sem regra: o local e os pedidos só quem organiza

@@ -99,7 +99,8 @@ export default function V2EventManage() {
   }
   // Quem é só da EQUIPE (docs/65 §4) pode não ser do clube e não ler o
   // documento do evento: a Equipe e as Tarefas vêm do servidor, e o título também.
-  const soEquipe = Boolean(papel.data?.staff) && !papel.data?.organizer && !papel.data?.treasurer;
+  // Quem é da equipe e virou tesoureiro pela função (docs/65 §8.4) também pode ser de fora do clube.
+  const soEquipe = Boolean(papel.data?.staff) && !papel.data?.organizer;
   if (papel.isError || (evento.isError && !soEquipe)) {
     return (
       <V2Page>
@@ -208,7 +209,7 @@ export default function V2EventManage() {
         {['presenca', 'avisos'].includes(aba) && (
           <V2Surface>
             <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}>
-              {aba === 'presenca' && <EventCheckinPanel event={event} financeOn={financeOn && event.finance_on === true} />}
+              {aba === 'presenca' && <EventCheckinPanel event={event} staff={!papel.data?.organizer} financeOn={financeOn && event.finance_on === true && Boolean(papel.data?.organizer || papel.data?.treasurer)} />}
               {aba === 'avisos' && <EventNoticesPanel event={event} financeOn={financeOn && event.finance_on === true} />}
             </Suspense>
           </V2Surface>

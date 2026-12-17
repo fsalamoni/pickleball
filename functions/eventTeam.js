@@ -39,12 +39,28 @@ async function daEquipe(ctx, key, uid) {
 }
 
 function lerEquipe(d) {
+  const roles = Array.isArray(d.team_roles) ? d.team_roles : [];
   return {
     team: Array.isArray(d.team) ? d.team : [],
-    roles: Array.isArray(d.team_roles) ? d.team_roles : [],
+    roles,
     board: d.board && Array.isArray(d.board.columns) ? d.board : P.DEFAULT_BOARD,
+    // O que cada função libera (docs/65 §8.4); ausente = nada além de Equipe e Tarefas.
+    grants: P.normalizeRoleGrants(d.team_role_grants, [...P.ROLES, ...roles.map((r) => r.id)]),
   };
 }
+
+/**
+ * A pessoa ATIVA da equipe tem a concessão `grant` neste evento? (docs/65
+ * §8.4). Usada pela presença (`eventOps`) e pelo financeiro (`eventFinance`).
+ */
+async function grantsDaPessoa(ctx, key, uid) {
+  if (!uid) return [];
+  const s = await ctx.db.collection(OPS).doc(key).get();
+  if (!s.exists) return [];
+  const eq = lerEquipe(s.data());
+  return P.grantsOf(eq.team.find((m) => m.uid === uid), eq.grants);
+}
+const concede = async (ctx, key, uid, grant) => (await grantsDaPessoa(ctx, key, uid)).includes(grant);
 
 const linkDasTarefas = (alvo) => (alvo.kind === 'person_event'
   ? `/eventos/${alvo.id}/gerir?aba=tarefas`
@@ -67,7 +83,19 @@ async function acesso(ctx, actor, data, { org = false, ativo = true } = {}) {
   const me = eq.team.find((m) => m.uid === actor.uid) || null;
   const pode = alvo.canModerate || (!org && me && (me.status === 'active' || !ativo));
   if (!pode) falha('permission-denied', org ? 'Só quem organiza o evento faz isso.' : 'Você não está na equipe deste evento.');
-  return { alvo, ref, d, ...eq, me, org: Boolean(alvo.canModerate) };
+  return { alvo, ref, d, ...eq, me, org: Boolean(alvo.canModerate), my_grants: P.grantsOf(me, eq.grants) };
+}
+
+/**
+ * Criar, editar e apagar tarefas (docs/65 §8.4): quem organiza, quem tem a
+ * função com "tarefas" liberado, ou quem COORDENA as modalidades da tarefa
+ * (todas as modalidades envolvidas — a de antes e a de agora — são dela).
+ */
+function podeMexerNasTarefas(a, modalidades) {
+  if (a.org || a.my_grants.includes('tasks')) return;
+  const minhas = (a.me && a.me.modalities) || [];
+  const ok = minhas.length && modalidades.length && modalidades.every((m) => m && minhas.includes(m));
+  if (!ok) falha('permission-denied', 'Só quem organiza, quem tem a função liberada ou quem coordena a modalidade mexe nesta tarefa.');
 }
 
 function base(alvo, ctx) {
@@ -91,7 +119,7 @@ function aviso(ctx, w, uid, { title, message, link }) {
 
 /** A pessoa como a tela vê: o contato só para quem organiza. */
 const membroParaTela = (m, org) => ({
-  id: m.id, uid: m.uid || null, name: m.name, roles: m.roles || [], status: m.status,
+  id: m.id, uid: m.uid || null, name: m.name, roles: m.roles || [], status: m.status, modalities: m.modalities || [],
   ...(org && m.contact ? { contact: m.contact } : {}),
 });
 
@@ -142,6 +170,8 @@ async function get(ctx, actor, data) {
     me: a.me ? a.me.id : null,
     team: a.team.map((m) => membroParaTela(m, a.org)),
     roles: a.roles,
+    grants: a.grants,
+    my_grants: a.my_grants,
     board: a.board,
     tasks: docs.map((d) => tarefaParaTela(d.id.split('__')[1], d.data())),
     // As tarefas simples de antes (só do evento de clube) seguem como estão, sem migração.
@@ -167,6 +197,10 @@ async function memberSave(ctx, actor, data) {
   const m = data.member || {};
   const n = P.normalizeMember(m, { customRoleIds: a.roles.map((r) => r.id) });
   if (n.error) falha('invalid-argument', n.error);
+  if (n.value.modalities.length) {
+    const doEvento = new Set((await modalidadesDoEvento(ctx, a.alvo)).map((x) => x.id));
+    if (!n.value.modalities.every((x) => doEvento.has(x))) falha('invalid-argument', 'Essa modalidade não é do torneio deste evento.');
+  }
   let novo = null;
   if (!m.id) {
     const uid = m.uid ? String(m.uid).slice(0, 128) : null;
@@ -176,7 +210,7 @@ async function memberSave(ctx, actor, data) {
       if (!perfil.exists) falha('not-found', 'Pessoa não encontrada.');
       name = String(perfil.data().name || perfil.data().display_name || name).slice(0, P.LIMITS.name);
     }
-    novo = { id: uid ? `u_${uid}` : novoId(ctx, 'x'), uid, name, roles: n.value.roles, contact: n.value.contact, status: uid && uid !== actor.uid ? 'invited' : 'active', since_ms: ctx.now };
+    novo = { id: uid ? `u_${uid}` : novoId(ctx, 'x'), uid, name, roles: n.value.roles, contact: n.value.contact, modalities: n.value.modalities, status: uid && uid !== actor.uid ? 'invited' : 'active', since_ms: ctx.now };
   }
   const team = await mudarEquipe(ctx, a, (atual) => {
     if (novo) {
@@ -186,7 +220,7 @@ async function memberSave(ctx, actor, data) {
     }
     if (!atual.some((x) => x.id === m.id)) falha('not-found', 'Pessoa não encontrada na equipe.');
     // O nome de quem tem conta vem do perfil; muda só o de quem é de fora.
-    return atual.map((x) => (x.id === m.id ? { ...x, roles: n.value.roles, contact: n.value.contact, ...(x.uid ? {} : { name: n.value.name }) } : x));
+    return atual.map((x) => (x.id === m.id ? { ...x, roles: n.value.roles, contact: n.value.contact, modalities: n.value.modalities, ...(x.uid ? {} : { name: n.value.name }) } : x));
   });
   const w = ctx.db.batch();
   if (novo && novo.status === 'invited') {
@@ -244,13 +278,26 @@ async function rolesSave(ctx, actor, data) {
   const a = await acesso(ctx, actor, data, { org: true });
   const n = P.normalizeRoles(data.roles);
   if (n.error) falha('invalid-argument', n.error);
-  const validas = new Set([...P.ROLES, ...n.value.map((r) => r.id)]);
-  await ctx.db.runTransaction(async (t) => {
+  const ids = [...P.ROLES, ...n.value.map((r) => r.id)];
+  const validas = new Set(ids);
+  // `grants` é opcional: sem ele, o que cada função libera segue como está (só some o da função apagada).
+  if (data.grants !== undefined && (!data.grants || typeof data.grants !== 'object' || Array.isArray(data.grants))) {
+    falha('invalid-argument', 'Diga o que cada função libera.');
+  }
+  const grants = await ctx.db.runTransaction(async (t) => {
     const s = await t.get(a.ref);
-    const team = lerEquipe(s.exists ? s.data() : {}).team.map((m) => ({ ...m, roles: (m.roles || []).filter((r) => validas.has(r)) }));
-    t.set(a.ref, { ...base(a.alvo, ctx), team_roles: n.value, team }, { merge: true });
+    const eq = lerEquipe(s.exists ? s.data() : {});
+    const team = eq.team.map((m) => ({ ...m, roles: (m.roles || []).filter((r) => validas.has(r)) }));
+    const g = P.normalizeRoleGrants(data.grants !== undefined ? data.grants : eq.grants, ids);
+    t.set(a.ref, { ...base(a.alvo, ctx), team_roles: n.value, team, team_role_grants: g }, { merge: true });
+    return g;
   });
-  return { ok: true, roles: n.value };
+  if (data.grants !== undefined) {
+    const w = ctx.db.batch();
+    auditoria(ctx, w, actor, 'event_team_grants_set', a.alvo, { grants });
+    await w.commit();
+  }
+  return { ok: true, roles: n.value, grants };
 }
 
 async function boardSave(ctx, actor, data) {
@@ -278,9 +325,10 @@ const historico = (x, ctx, actor, what, extra = {}) => ({
 });
 
 async function taskSave(ctx, actor, data) {
-  const a = await acesso(ctx, actor, data, { org: true });
+  const a = await acesso(ctx, actor, data);
   const n = P.normalizeTask(data.task, { memberIds: a.team.map((m) => m.id), colIds: a.board.columns.map((c) => c.id) });
   if (n.error) falha('invalid-argument', n.error);
+  podeMexerNasTarefas(a, [n.value.modality_id]);
   if (n.value.modality_id && !(await modalidadesDoEvento(ctx, a.alvo)).some((m) => m.id === n.value.modality_id)) {
     falha('invalid-argument', 'Essa modalidade não é do torneio deste evento.');
   }
@@ -295,6 +343,7 @@ async function taskSave(ctx, actor, data) {
       const s = await t.get(ref);
       if (!s.exists) falha('not-found', 'Tarefa não encontrada.');
       const x = s.data();
+      podeMexerNasTarefas(a, [n.value.modality_id, x.modality_id]);
       t.update(ref, { ...n.value, assignee_uids: assigneeUids, done, updated_ms: ctx.now, ...historico(x, ctx, actor, 'edited') });
       return x.assignee_uids || [];
     });
@@ -330,7 +379,8 @@ async function mudarTarefa(ctx, actor, data, fn) {
     const s = await t.get(ref);
     if (!s.exists) falha('not-found', 'Tarefa não encontrada.');
     const x = s.data();
-    if (!a.org && !(x.assignees || []).includes(a.me.id)) falha('permission-denied', 'Só quem organiza ou quem é responsável mexe nesta tarefa.');
+    // Quem é responsável mexe na sua; o resto, como em editar (docs/65 §8.4).
+    if (!(a.me && (x.assignees || []).includes(a.me.id))) podeMexerNasTarefas(a, [x.modality_id]);
     t.update(ref, { ...fn(x, a), updated_ms: ctx.now });
   });
   return { ok: true };
@@ -348,9 +398,14 @@ const taskCheck = (ctx, actor, data) => mudarTarefa(ctx, actor, data, (x) => {
 });
 
 async function taskDelete(ctx, actor, data) {
-  const a = await acesso(ctx, actor, data, { org: true });
+  const a = await acesso(ctx, actor, data);
   const tid = String(data.task_id || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
-  await ctx.db.collection(TASKS).doc(`${a.alvo.key}__${tid}`).delete();
+  const ref = ctx.db.collection(TASKS).doc(`${a.alvo.key}__${tid}`);
+  if (!a.org && !a.my_grants.includes('tasks')) {
+    const s = await ref.get();
+    podeMexerNasTarefas(a, [s.exists ? s.data().modality_id : '']);
+  }
+  await ref.delete();
   return { ok: true };
 }
 
@@ -522,12 +577,12 @@ async function copiarEquipe(ctx, actor, velho, novo, { team = false, board = fal
   const escritas = [];
   const copiado = [];
   const equipe = team ? eq.team.map((m) => ({
-    id: m.id, uid: m.uid || null, name: m.name, roles: m.roles || [], contact: m.contact || '',
+    id: m.id, uid: m.uid || null, name: m.name, roles: m.roles || [], contact: m.contact || '', modalities: [],
     status: m.uid && m.uid !== actor.uid ? 'invited' : 'active', since_ms: ctx.now,
   })) : [];
   const ops = {};
   if (team && (equipe.length || eq.roles.length)) {
-    Object.assign(ops, { team: equipe, team_uids: equipe.map((m) => m.uid).filter(Boolean), team_roles: eq.roles });
+    Object.assign(ops, { team: equipe, team_uids: equipe.map((m) => m.uid).filter(Boolean), team_roles: eq.roles, team_role_grants: eq.grants });
     copiado.push('team');
   }
   if (board && s.exists && s.data().board) { ops.board = eq.board; }
@@ -600,4 +655,4 @@ const ACOES = {
   team_template_delete: templateDelete,
 };
 
-module.exports = { ACOES, daEquipe, dueReminders, cleanupTasks, patchOps, patchTask, copiarEquipe, TASKS, MY_TPL };
+module.exports = { ACOES, daEquipe, concede, grantsDaPessoa, dueReminders, cleanupTasks, patchOps, patchTask, copiarEquipe, TASKS, MY_TPL };

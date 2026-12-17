@@ -22,6 +22,9 @@ describe('abas de "Gerir evento"', () => {
     expect(eventManageTabs({ staff: 'invited' }, { opsOn: true })).toEqual(['equipe']);
     expect(eventManageTabs({ staff: 'active' }, { opsOn: false })).toEqual([]);
     expect(eventManageTabs({ staff: 'active', treasurer: true }, { opsOn: true, financeOn: true })).toEqual(['equipe', 'tarefas', 'financeiro']);
+    // A função que libera a presença (docs/65 §8.4); convidada não ganha nada.
+    expect(eventManageTabs({ staff: 'active', grants: ['checkin'] }, { opsOn: true })).toEqual(['equipe', 'tarefas', 'presenca']);
+    expect(eventManageTabs({ staff: 'invited', grants: ['checkin'] }, { opsOn: true })).toEqual(['equipe']);
   });
 
   it('com `event_games`, "Datas" vira "Jogos" no mesmo lugar; os links antigos seguem chegando', () => {

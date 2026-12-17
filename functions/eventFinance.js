@@ -115,7 +115,9 @@ async function contexto(ctx, actor, data) {
   if (!(await flagLigada(ctx, data.kind))) falha('failed-precondition', 'O financeiro não está disponível.');
   const alvo = await resolveTarget(ctx, actor, { kind: data.kind, id: data.id }, FINANCE_KINDS);
   const cfg = await lerAjustes(ctx, alvo);
-  const staff = alvo.canModerate || cfg.treasurers.includes(actor.uid);
+  // Tesoureiro: o nomeado no financeiro ou quem é da equipe com a função que libera "finance" (docs/65 §8.4).
+  const staff = alvo.canModerate || cfg.treasurers.includes(actor.uid)
+    || (alvo.kind !== 'tournament' && await require('./eventTeam.js').concede(ctx, alvo.key, actor.uid, 'finance'));
   if (!alvo.canSee && !staff) falha('permission-denied', 'Você não tem acesso a este evento.');
   return { alvo, cfg, staff };
 }

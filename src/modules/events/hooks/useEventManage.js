@@ -81,6 +81,19 @@ export function useEventOps(eventId, { enabled = true, kind = 'club_event' } = {
   });
 }
 
+/**
+ * A lista do dia para quem marca a presença pela função da equipe (docs/65
+ * §8.4): quem confirmou e as marcas, sem contato. Fica sob a chave da
+ * operação, então marcar uma chegada atualiza esta lista também.
+ */
+export function useEventCheckinPeople(eventId, { enabled = true, kind = 'club_event' } = {}) {
+  return useQuery({
+    queryKey: [...chaveOps(eventId, kind), 'checkin-people'],
+    queryFn: () => manageAction('checkin_people', comKind(kind, { id: eventId })),
+    enabled: enabled && Boolean(eventId),
+  });
+}
+
 /** Quantas pessoas cada grupo de aviso alcança, antes de enviar. */
 export function useEventNoticePreview(eventId, { enabled = true, kind = 'club_event' } = {}) {
   return useQuery({

@@ -684,8 +684,42 @@ histórico não vão. Até 10 modelos por pessoa, 100 tarefas cada.
   leva os modelos (`task_templates` em `collectPersonEventsExport`, falha
   dita em `incomplete`).
 
+### 8.4 O que cada função libera e quem coordena a modalidade
+
+Na aba Equipe, quem organiza marca, numa tabela **função × permissão** ("O que
+cada função libera", `RoleGrants` em `EventTeamPanel`), o que mais cada função
+pode fazer além de ver a equipe e mover as próprias tarefas. As permissões são
+uma lista fechada, ids gravados (`TEAM_GRANTS` em `events/domain/eventTeam.js`,
+`GRANTS` em `functions/eventTeamPolicy.js`, com paridade):
+
+- `tasks` — criar, editar e apagar QUALQUER tarefa do quadro;
+- `checkin` — marcar a presença no dia (aba Presença; a lista vem da ação
+  `checkin_people`, só quem vai, sem contato);
+- `finance` — registrar pagamentos como tesoureiro do financeiro do evento
+  (aba Financeiro; não vale na sacola do torneio, que segue com os
+  tesoureiros dela).
+
+Grava `event_ops.team_role_grants` (`{ <função>: [permissões] }`) pela mesma
+ação `team_roles_save` (campo `grants` opcional: sem ele, a escolha de antes
+fica). Só vale para quem **aceitou** o convite (`grantsOf`); tirar a função de
+alguém tira o que ela liberava. Ausente = ninguém da equipe ganha nada além do
+de antes.
+
+Cada pessoa da equipe pode também **coordenar modalidades**
+(`team[].modalities`, até 20, só do torneio deste evento — o servidor confere
+por `modalidadesDoEvento`): ela cria, edita e apaga as tarefas DAQUELAS
+modalidades, sem mexer no resto do quadro. Na tela, `taskPowers` decide o que o
+botão e o formulário oferecem; no servidor, `podeMexerNasTarefas` confere de novo
+(na edição, a modalidade antiga e a nova). Duplicar leva as permissões das
+funções e nunca as modalidades (são de outro torneio).
+
+Limite: os avisos automáticos do financeiro (pagamento declarado) seguem indo
+só aos tesoureiros nomeados e a quem organiza, não a quem tem `finance` pela
+função.
+
 **Testes**: `functions/eventOps.test.js` (lembretes desligados),
 `functions/eventTeam.test.js` (valor, modalidade de outro torneio, modelo
-da pessoa), `functions/eventTeamPolicy.parity.test.js`,
+da pessoa, o que cada função libera e quem coordena, §8.4),
+`functions/eventTeamPolicy.parity.test.js`, `events/domain/manage.test.js`,
 `events/domain/eventTeam.test.js`, `EventOpsPanels.runtime.test.jsx`,
 `EventTasksBoard.runtime.test.jsx` e `personEventsExport.test.js`.

@@ -47,7 +47,7 @@ describe('evento de pessoa: criar e publicar', () => {
       status: 'draft', listed: false, owner_uid: 'bia', state: 'RS', organizer: { type: 'athlete', id: 'bia', name: 'Bia' },
     });
     await expect(chamar(db, 'caio', { action: 'pe_get', id })).rejects.toThrow(/aberto/);
-    expect((await chamar(db, 'bia', { action: 'pe_get', id })).role).toEqual({ organizer: true, owner: true, staff: null, admins: [] });
+    expect((await chamar(db, 'bia', { action: 'pe_get', id })).role).toEqual({ organizer: true, owner: true, staff: null, admins: [], grants: [] });
   });
 
   it('sem a flag ninguém cria (o admin da plataforma sim); o que existe segue', async () => {

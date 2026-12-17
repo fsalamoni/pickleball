@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
 import {
   BOARD_MODES, DEFAULT_BOARD, TASK_PRIORITIES, TASK_TEMPLATES, TEAM_LIMITS, TEAM_MEMBER_STATUS, TEAM_ROLES,
-  addDays, normalizeBoard, normalizeTask, normalizeTeamMember, normalizeTeamRoles,
+  addDays, normalizeBoard, normalizeTask, normalizeTeamMember, normalizeTeamRoles, TEAM_GRANTS, normalizeRoleGrants, grantsOf,
 } from '@/modules/events/domain/eventTeam.js';
 
 const require = createRequire(import.meta.url);
@@ -19,6 +19,7 @@ describe('paridade da equipe e das tarefas', () => {
     expect([...s.PRIORITIES]).toEqual([...TASK_PRIORITIES]);
     expect([...s.BOARD_MODES]).toEqual([...BOARD_MODES]);
     expect([...s.MEMBER_STATUS]).toEqual([...TEAM_MEMBER_STATUS]);
+    expect([...s.GRANTS]).toEqual([...TEAM_GRANTS]);
     expect({ ...s.LIMITS }).toEqual({ ...TEAM_LIMITS });
     expect(JSON.parse(JSON.stringify(s.DEFAULT_BOARD))).toEqual(JSON.parse(JSON.stringify(DEFAULT_BOARD)));
     expect(Object.keys(s.TEMPLATES)).toEqual([...TASK_TEMPLATES]);
@@ -33,7 +34,12 @@ describe('paridade da equipe e das tarefas', () => {
     quadros.forEach((q) => expect(normalizeBoard(q)).toEqual(s.normalizeBoard(q)));
     const funcoes = [[{ id: 'c_dj', name: 'DJ' }], [{ id: 'dj', name: 'DJ' }], [{ id: 'c_a', name: 'X' }, { id: 'c_b', name: 'x' }]];
     funcoes.forEach((f) => expect(normalizeTeamRoles(f)).toEqual(s.normalizeRoles(f)));
-    const pessoas = [[{ name: ' Ana ', roles: ['finance', 'zz', 'c_dj'], contact: ' 51 ' }, { customRoleIds: ['c_dj'] }], [{ name: 'A', roles: ['finance'] }, {}], [{ name: 'Ana', roles: [] }, {}]];
+    const pessoas = [[{ name: ' Ana ', roles: ['finance', 'zz', 'c_dj'], contact: ' 51 ' }, { customRoleIds: ['c_dj'] }], [{ name: 'A', roles: ['finance'] }, {}], [{ name: 'Ana', roles: [] }, {}], [{ name: 'Ana', roles: ['finance'], modalities: ['m1', 'm1', 'a/b'] }, {}], [{ name: 'Ana', roles: ['finance'], modalities: Array.from({ length: 21 }, (_, i) => `m${i}`) }, {}]];
+    const concessoes = [[{ volunteer: ['tasks', 'zz', 'checkin'], c_dj: ['finance'], nada: ['tasks'], courts: [] }, ['volunteer', 'c_dj', 'courts']], [['tasks'], ['volunteer']], [null, []]];
+    concessoes.forEach(([g, r]) => expect(normalizeRoleGrants(g, r)).toEqual(s.normalizeRoleGrants(g, r)));
+    const mapa = { volunteer: ['checkin'], courts: ['finance', 'tasks'] };
+    [{ status: 'active', roles: ['volunteer', 'courts'] }, { status: 'invited', roles: ['courts'] }, null, { status: 'active', roles: ['zz'] }]
+      .forEach((m) => expect(grantsOf(m, mapa)).toEqual(s.grantsOf(m, mapa)));
     pessoas.forEach(([m, o]) => expect(normalizeTeamMember(m, o)).toEqual(s.normalizeMember(m, o)));
     const tarefas = [
       [{ title: ' Som ', assignees: ['u_a', 'x'], due: '2027-01-02', priority: 'high', labels: [' a ', 'a', 'b'], checklist: [{ text: 'um' }, { id: 'k', text: 'dois', done: true }], col: 'doing' }, { memberIds: ['u_a'], colIds: ['todo', 'doing'] }],
