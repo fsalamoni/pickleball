@@ -9,7 +9,7 @@
  *  - A contagem de cada opção já considera os OUTROS filtros ligados; opção
  *    que daria zero aparece apagada, nunca some.
  *  - "Serve para você" usa a MESMA régua da inscrição
- *    (`evaluatePlayerEligibility`): idade e categoria barram, nível só avisa.
+ *    (`evaluatePlayerEligibility`): idade, categoria e nível ABAIXO barram; nível acima só avisa.
  *    A lista nunca diz "serve" para algo que a inscrição vai recusar.
  *
  * Lógica pura (sem React nem Firebase).
@@ -193,7 +193,7 @@ export const FIT = Object.freeze({ FITS: 'fits', WARN: 'warn', BLOCKED: 'blocked
 /**
  * A modalidade serve para a pessoa? `{ status, reasons }` ou `null` sem perfil.
  *  - `fits`: pode se inscrever sem aviso;
- *  - `warn`: pode, com aviso de nível (o nível nunca barra);
+ *  - `warn`: pode, com aviso de nível (categoria acima do nível registrado);
  *  - `blocked`: a inscrição vai recusar (idade, categoria);
  *  - `unknown`: falta dado no perfil (data de nascimento, categoria) para saber.
  *
@@ -222,7 +222,7 @@ const PESO = { [FIT.FITS]: 0, [FIT.WARN]: 1, [FIT.UNKNOWN]: 2, [FIT.BLOCKED]: 3 
 
 /**
  * "Para mim e minha dupla": onde os DOIS podem jogar JUNTOS. Cada um passa pela
- * régua da inscrição (idade e categoria de cada um, nível só avisa); simples
+ * régua da inscrição (idade e categoria de cada um, nível acima só avisa); simples
  * não é "juntos"; misto em duplas exige um homem e uma mulher
  * (`evaluateMixedDoublesEligibility`). Vale o pior dos dois. Só MOSTRA: quem
  * decide na inscrição continua sendo a régua de lá.

@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { V2Badge, V2Button, V2ErrorState, V2FilterChip, V2SearchInput, V2Select, V2Surface } from '@/v2/ui/primitives';
 import PersonPicker from '@/v2/components/people/PersonPicker';
 import { useAthlete } from '@/modules/athletes/hooks/useAthletes';
+import { useMyUnifiedLevel } from '@/modules/rating/hooks/useMyUnifiedLevel';
 import { useClipboard } from '@/core/lib/useClipboard';
 import { cn } from '@/core/lib/utils';
 import { t, fmtMoeda } from '@/core/i18n';
@@ -204,7 +205,10 @@ function FiltersDialog({ open, onClose, facets, state, setFilters, total }) {
  *   Com `onSelect` (abas Jogos e Ranking, página pública), tocar na modalidade
  *   a ESCOLHE em vez de abrir o detalhe.
  */
-export default function ModalityFinder({ modalities, stats = {}, profile, uid, tournament, renderDetail, onSelect }) {
+export default function ModalityFinder({ modalities, stats = {}, profile: perfil, uid, tournament, renderDetail, onSelect }) {
+  // O nível 2–8 medido pela plataforma entra na régua (tabela de padronização).
+  const { platform } = useMyUnifiedLevel();
+  const profile = useMemo(() => (perfil ? { ...perfil, platform_rating: platform } : perfil), [perfil, platform]);
   const [params, setParams] = useSearchParams();
   const state = useMemo(() => finderStateFromParams(params), [params]);
   const [prefs, setPrefs] = useState(() => lerPreferencias(uid));

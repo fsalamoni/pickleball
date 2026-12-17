@@ -73,11 +73,14 @@ describe('vizinhos', () => {
     expect(forte.strength).toBeGreaterThan(fraco.strength);
   });
 
-  it('a elegibilidade avisa pela classe do esporte, e nunca pelo nível de pickleball', () => {
+  it('a elegibilidade compara pela classe do esporte, e nunca pelo nível de pickleball', () => {
     const perfil = (nivel) => ({ leveling_level: 'pro', sports: [SPORT.TENNIS], sport_levels: { [SPORT.TENNIS]: nivel } });
     expect(evaluatePlayerEligibility(tenis, perfil('c3')).warnings).toEqual([]);
-    expect(evaluatePlayerEligibility(tenis, perfil('c5')).warnings[0]).toMatch(/inferior/);
-    expect(evaluatePlayerEligibility(tenis, perfil('c1')).warnings[0]).toMatch(/superior/);
+    expect(evaluatePlayerEligibility(tenis, perfil('c3')).errors).toEqual([]);
+    // Classe mais fraca que a categoria: jogar para cima, com aviso.
+    expect(evaluatePlayerEligibility(tenis, perfil('c5')).warnings[0]).toMatch(/acima do seu nível registrado/);
+    // Classe mais forte: jogar para baixo, barra.
+    expect(evaluatePlayerEligibility(tenis, perfil('c1')).errors[0]).toMatch(/abaixo do seu nível registrado/);
     // Sem nível declarado no esporte, ou categoria OPEN: nenhum aviso.
     expect(evaluatePlayerEligibility(tenis, { leveling_level: 'pro' }).warnings).toEqual([]);
     expect(evaluatePlayerEligibility({ ...tenis, skill_level: SKILL_LEVEL.OPEN }, perfil('c5')).warnings).toEqual([]);

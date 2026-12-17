@@ -171,6 +171,17 @@ function fromDuprScale(value) {
 }
 
 /**
+ * O nível 2.0–8.0 MEDIDO pela plataforma (rating estilo DUPR com jogos), ou
+ * `null` — a semente sem jogo é o nível declarado com outro nome. É o "nível
+ * 2–8 da plataforma" da tabela de padronização (`core/domain/levelStandard`).
+ */
+export function platformSkillLevel(sources = {}) {
+  const skillGames = Number(sources.platformSkillGames);
+  const skill = fromDuprScale(sources.platformSkillRating);
+  return skill !== null && (!Number.isFinite(skillGames) || skillGames > 0) ? skill : null;
+}
+
+/**
  * Resolve o nível unificado de um atleta a partir de tudo que se sabe dele.
  *
  * @param {{

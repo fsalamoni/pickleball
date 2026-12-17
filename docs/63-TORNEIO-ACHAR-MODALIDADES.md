@@ -84,7 +84,7 @@ Tudo o que a lista decide mora em `src/modules/tournament/domain/modalityFinder.
   considera a busca, o "para você" e os OUTROS filtros, nunca o dela; opção que
   daria zero aparece apagada, não some.
 - **"Serve para você" usa a régua da inscrição** (`evaluatePlayerEligibility`):
-  `fits` (serve), `warn` (serve, com aviso de nível — o nível nunca barra),
+  `fits` (serve), `warn` (serve, com aviso de nível — categoria acima do nível registrado; abaixo barra, docs/13 §9),
   `blocked` (idade ou categoria recusam) e `unknown` (falta data de nascimento
   ou categoria no perfil). "Para você" esconde só `blocked`. A lista nunca diz
   "serve" para algo que a inscrição vai recusar.
