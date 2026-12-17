@@ -497,3 +497,12 @@ O padrão público (Parte 5): `publicPatternsOf` escolhe o que aparece e
 `TournamentFormatRules` o mostra na Visão geral, em `/p/:id` e na
 impressão (zero banco). Ajuda `formatos-padrao` e guias
 `torneio-formatos-padrao`/`modalidade-padrao-formato`, atrás da flag.
+
+## A página do torneio: local único e "Classificação" (docs/26 §25, docs/66 §6)
+
+- O local que aparece em toda tela sai de `resolvedPlace` (`core/domain/venuePlace.js`):
+  a aba Local vale; sem ela, `venue`/`city`/`state`. Nunca monte "cidade / UF" à mão.
+- Cada informação fica num lugar só: local, datas e inscrições na capa; o cartão
+  escuro da Visão geral mostra só inscrições confirmadas e regras do jogo.
+- A ordem dos inscritos é a **classificação** (a aba `?tab=ranking` se chama
+  "Classificação"); "ranking" é só o da plataforma (docs/18).

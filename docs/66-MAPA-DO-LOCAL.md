@@ -17,7 +17,7 @@
 | Página do clube (`V2ClubDetail`) | o selo do local da casa (`home_venue`) vira link "Como chegar" | `home_venue` + `city`/`state` |
 | Agenda da federação (`AgendaEventView`) | mapa no evento que não foi cancelado | `place.name`/`address`/`city`/`state` |
 | Datas do evento de clube (`V2EventDatesPanel`, data aberta) | links (`compact`), no corpo da data — o cabeçalho é um botão e não pode ter link dentro | `location` da data |
-| Liga (Visão geral, `LeagueOverview`) | links no cartão "Local dos jogos" (`compact onDark`, fundo escuro) | `location` + `city`/`state` da liga |
+| Liga (capa, `V2League`) | links "Como chegar" debaixo do número de inscritos (`compact onDark`, fundo escuro) | `location` + `city`/`state` da liga |
 | Convite por link (`/convite/evento/:token`, `V2EventInvite`) | links, também para quem não tem conta | `location` do convite |
 | Minhas aulas (`V2StudentLessons`) | links na aula que tem local | `location` da aula |
 
@@ -85,3 +85,25 @@ para o lugar errado. Com só cidade/UF, nada aparece (e a prévia pede o endere�
   "local" ali é uma anotação interna (quadra 2, recepção), não um endereço.
 - Conferido em 2026-12-17 num iPhone 13 emulado: o mapa carrega e o pino cai no
   lugar certo.
+
+## 6. O local que vale: a aba Local (2026-12-17)
+
+O torneio tinha dois locais: o da aba Geral (`venue`, `city`, `state`) e o da
+aba Local (`venue_public`, gravado pelo servidor quando quem organiza marca
+"Mostrar na página"). A capa lia um, o cartão do mapa o outro. Agora é UMA
+conta, `src/core/domain/venuePlace.js`:
+
+- `resolvedPlace(doc)` — a aba Local vale quando tem nome, endereço ou cidade;
+  senão, os campos do documento. A aba Local não pergunta a UF: ela vem do
+  documento quando a cidade é a mesma. `source: 'local' | 'doc' | null`.
+- `placeLine` (capa, listas, cartão de compartilhar, página pública),
+  `placeFullLine` (calendário .ics, impressão), `placeCityText` ("Torres / RS").
+- `VenueInfo` mostra a aba Local (com a UF do documento) e o mapa leva a UF na
+  busca — sem ela, "Praia Grande" caía em São Paulo.
+- Na liga, a visão geral não repete o local: o "Como chegar" fica na capa,
+  debaixo do número de inscritos (`V2League`).
+
+Na aba Geral, com a aba Local publicada, o campo "Local (quadra/clube)" vira o
+aviso "Local na página: …" com "Editar na aba Local"; a cidade e a UF da aba
+Geral seguem valendo para a busca por região. Nada foi migrado: torneio sem
+aba Local publicada mostra o da aba Geral, como antes.

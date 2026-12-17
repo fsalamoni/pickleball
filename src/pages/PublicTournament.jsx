@@ -44,6 +44,9 @@ import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
 import TournamentAwardsShowcase from '@/v2/components/tournament/awards/TournamentAwardsShowcase';
 import VenueInfo from '@/v2/components/events/venue/VenueInfo';
 import { placeOf } from '@/core/domain/maps';
+import { placeLine, resolvedPlace } from '@/core/domain/venuePlace';
+import { registrationFactText } from '@/v2/components/tournament/RegistrationSchedule';
+import { REG_WINDOW, registrationWindow } from '@/modules/tournament/domain/registrationWindow';
 import { plainTextExcerpt } from '@/core/domain/richText';
 import TournamentIntegrityNotice from '@/v2/components/federations/integrity/TournamentIntegrityNotice';
 import ModalityRegistrants from '@/v2/components/tournament/ModalityRegistrants';
@@ -102,10 +105,12 @@ export default function PublicTournament() {
     refetchInterval: 30_000,
   });
 
+  // O local que vale é o da aba Local, quando publicado (docs/66 §5).
+  const lugar = resolvedPlace(tournament);
   useDocumentMeta({
     title: tournament?.name,
     description: plainTextExcerpt(tournament?.description, 200)
-      || (tournament ? t('Torneio de pickleball{v1}. Acompanhe modalidades, jogos e ranking.', { v1: tournament.city ? t(' em {city}', { city: tournament.city }) : '' }) : ''),
+      || (tournament ? t('Torneio de pickleball{v1}. Acompanhe modalidades, jogos e classificação.', { v1: lugar.city ? t(' em {city}', { city: lugar.city }) : '' }) : ''),
     url: publicUrl,
   }, !!tournament);
   const {
@@ -208,11 +213,10 @@ export default function PublicTournament() {
             <div className="mt-3 flex items-center gap-3 text-xs text-gray-500 flex-wrap">
               <TournamentSanctionBadge tournament={tournament} link={false} />
               <ClubTournamentBadge tournament={tournament} link={false} />
-              {tournament.city && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="w-3 h-3" /> {tournament.city}
-                  {tournament.state ? ` / ${tournament.state}` : ''}
-                </span>
+              {placeLine(lugar) && (
+                <a href={lugar.name || lugar.address ? "#torneio-local" : undefined} className="inline-flex items-center gap-1 hover:underline">
+                  <MapPin className="w-3 h-3" /> {placeLine(lugar)}
+                </a>
               )}
               {tournament.invite_code && (
                 <span className="inline-flex items-center gap-1">
@@ -228,6 +232,11 @@ export default function PublicTournament() {
                 <Trophy className="w-3 h-3" />{' '}
                 {TOURNAMENT_STATUS_LABELS[effectiveTournamentStatus(tournament)] || tournament.status}
               </span>
+              {[REG_WINDOW.SOON, REG_WINDOW.OPEN].includes(registrationWindow(tournament)) && (
+                <span className="inline-flex items-center gap-1">
+                  <Hash className="w-3 h-3" /> {t('Inscrições:')} {registrationFactText(tournament)}
+                </span>
+              )}
               <Link
                 to={`/torneios/${tournament.id}/imprimir`}
                 className="inline-flex items-center gap-1 font-bold text-ink hover:underline"
@@ -252,7 +261,7 @@ export default function PublicTournament() {
         <TournamentIntegrityNotice tournament={tournament} />
 
         <SponsorsStrip doc={tournament} />
-        <VenueInfo doc={tournament} fallback={placeOf(tournament.venue, tournament.city, tournament.state)} />
+        <VenueInfo id="torneio-local" doc={tournament} fallback={placeOf(tournament.venue, tournament.city, tournament.state)} />
         <TournamentAwardsShowcase tournament={tournament} modalities={modalities} />
 
         {falhouModalidades && (
@@ -472,12 +481,12 @@ function PublicModalityBlock({ tournament, modality }) {
 
   // ⚠️ Três consultas alimentam esta modalidade, e a falha de cada uma tem um
   // sintoma DIFERENTE e silencioso: sem os jogos, a tela diz "ainda não
-  // publicados"; sem o ranking, a classificação simplesmente some; sem os
+  // publicados"; sem a classificação, a tabela simplesmente some; sem os
   // inscritos, `renderSide` cai no `id` e o público lê identificadores do
   // banco no lugar dos nomes. Um aviso só, dizendo o que faltou.
   const partesQueFalharam = [
     falhouJogos && t('os jogos'),
-    falhouRanking && t('o ranking'),
+    falhouRanking && t('a classificação'),
     falhouInscritos && t('os nomes dos inscritos'),
   ].filter(Boolean);
 
@@ -510,7 +519,7 @@ function PublicModalityBlock({ tournament, modality }) {
         )}
         {rankingPhases.length > 0 && (
           <div className="space-y-3">
-            <h4 className="text-sm font-semibold">{t('Ranking')}</h4>
+            <h4 className="text-sm font-semibold">{t('Classificação')}</h4>
             {rankingPhases.map((phase) => (
               <div key={phase.stageIndex} className="space-y-3">
                 {showRankingPhaseHeaders && (

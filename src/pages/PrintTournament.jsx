@@ -18,6 +18,7 @@ import TiebreakCaption from '@/v2/components/tournament/TiebreakCaption';
 import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
 import TournamentFormatRules from '@/v2/components/tournament/formatPatterns/TournamentFormatRules';
 import { t, fmtData } from '@/core/i18n';
+import { placeFullLine, resolvedPlace } from '@/core/domain/venuePlace';
 import { modalitySponsor, sponsorsOf } from '@/core/domain/sponsors';
 import ExceptionBadge, { PhaseExceptionNotes } from '@/modules/tournament/components/ExceptionBadge';
 
@@ -97,7 +98,8 @@ export default function PrintTournament() {
           <p className="text-xs text-gray-500">
             {/* Só o que existe: sem código de convite, nada de "Código: {invite_code}" na folha. */}
             {[
-              [tournament.city, tournament.state].filter(Boolean).join(' / '),
+              // O local que vale (aba Local, quando publicado): na folha vai o endereço.
+              placeFullLine(resolvedPlace(tournament)),
               tournamentPeriodLabel(tournament),
               tournament.invite_code ? t('Código: {invite_code}', { invite_code: tournament.invite_code }) : null,
             ].filter(Boolean).join(' · ')}

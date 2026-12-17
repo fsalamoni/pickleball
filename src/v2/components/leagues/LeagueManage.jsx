@@ -16,7 +16,6 @@ import {
   V2Badge, V2Button, V2Field, V2Input, V2SectionHeader, V2Select, V2Skeleton, V2Surface, V2Textarea, V2Toggle, V2ErrorState,
 } from '@/v2/ui/primitives';
 import { V2SectionNav } from '@/v2/ui/V2SectionNav';
-import { CompetitionAdminHub } from '@/v2/components/competition/CompetitionHero';
 import { CompetitionTextField } from '@/v2/components/competition/CompetitionText';
 import PersonPicker from '@/v2/components/people/PersonPicker';
 import { useAllAthletes } from '@/modules/athletes/hooks/useAthletes';
@@ -59,15 +58,10 @@ export default function LeagueManage(props) {
   const [params, setParams] = useSearchParams();
   const secao = SECOES.some((s) => s.value === params.get('secao')) ? params.get('secao') : 'situacao';
   const escada = isLadderFormat(props.league.format);
-  // O mesmo topo da gestão do torneio: a faixa escura e a barra de seções.
+  // O mesmo topo da gestão do torneio: a barra de seções.
   return (
     <div className="space-y-6">
-      <CompetitionAdminHub
-        title={t('Controle a temporada da liga.')}
-        description={escada
-          ? t('Situação, temporada, divisões, inscrições, sessões e organização — separados da visão do atleta.')
-          : t('Situação, temporada, divisões, inscrições, rodadas e organização — separados da visão do atleta.')}
-      />
+      {/* O cabeçalho "Gestão da liga" já diz onde a pessoa está: a faixa escura só repetia. */}
       <V2SectionNav
         sections={SECOES.map((s) => ({ id: s.value, icon: s.icon, dica: s.dica, label: s.value === 'rodadas' && escada ? t('Sessões') : t(s.label) }))}
         activeId={secao}

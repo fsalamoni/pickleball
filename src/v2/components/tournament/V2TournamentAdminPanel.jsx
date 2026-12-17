@@ -186,12 +186,7 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
             ? t('Aqui ficam as tarefas, a equipe e as partes da gestão que a organização deu a você.')
             : t('Aqui ficam as tarefas e a equipe. O resto da gestão é de quem organiza.')}
         />
-      ) : (
-        <CompetitionAdminHub
-          title={t('Controle a operação do torneio.')}
-          description={t('Status, modalidades, inscrições, sorteio e resultados — separados da visão do atleta.')}
-        />
-      )}
+      ) : null /* Quem organiza: o cabeçalho "Gestão do torneio" já diz onde está — a faixa só repetia. */}
 
       {/* Quebra em linhas no celular em vez de rolar para o lado: aba que não
           cabe na tela não é vista. */}
@@ -211,7 +206,7 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
             <Suspense fallback={carregando}><EventToolSummary alvo={alvo} onGo={setActiveTab} /></Suspense>
           </section>
         )}
-        {activeTab === 'geral' && <TournamentAdminTab tournament={tournament} fullAdmin={!staffOnly} />}
+        {activeTab === 'geral' && <TournamentAdminTab tournament={tournament} fullAdmin={!staffOnly} onGo={orgOn ? setActiveTab : undefined} />}
         {activeTab === 'listas' && listasOn && (
           <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}><V2TournamentListsTab tournament={tournament} /></Suspense>
         )}

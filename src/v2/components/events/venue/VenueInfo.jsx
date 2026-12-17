@@ -13,22 +13,9 @@ import { t } from '@/core/i18n';
 import { V2Surface } from '@/v2/ui/primitives';
 import { placeQuery } from '@/core/domain/maps';
 import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeCityText, resolvedPlace, venuePublicOf } from '@/core/domain/venuePlace';
 
 const txt = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
-
-/** O local público de um evento, já conferido; `null` sem nada para mostrar. */
-function venuePublicOf(doc) {
-  const v = doc?.venue_public;
-  if (!v || typeof v !== 'object') return null;
-  const out = {
-    arena_id: v.kind === 'arena' ? txt(v.arena_id, 60) : '',
-    name: txt(v.name, 120), address: txt(v.address, 200), city: txt(v.city, 80),
-    instructions: txt(v.instructions, 1000),
-    areas: (Array.isArray(v.areas) ? v.areas : []).slice(0, 20)
-      .map((a) => ({ name: txt(a?.name, 60), note: txt(a?.note, 200) })).filter((a) => a.name),
-  };
-  return out.name || out.address || out.instructions || out.areas.length ? out : null;
-}
 
 /**
  * Sem o local da aba Local, o lugar que o próprio documento já diz
@@ -38,16 +25,21 @@ function venuePublicOf(doc) {
  */
 function fallbackOf(f) {
   if (!f || typeof f !== 'object') return null;
-  const out = { arena_id: '', name: txt(f.name, 120), address: txt(f.address, 200), city: txt(f.city, 80), instructions: '', areas: [] };
+  const out = { arena_id: '', name: txt(f.name, 120), address: txt(f.address, 200), city: txt(f.city, 80), state: txt(f.state, 2), instructions: '', areas: [] };
   return out.name || out.address ? out : null;
 }
 
-export default function VenueInfo({ doc, fallback = null, className = '' }) {
-  const v = venuePublicOf(doc) || fallbackOf(fallback);
-  if (!v) return null;
-  const onde = [v.address, v.city].filter(Boolean).join(' · ');
+export default function VenueInfo({ id, doc, fallback = null, className = '' }) {
+  // A aba Local vale (docs/66 §5); publicada só com instruções ou áreas, o
+  // lugar segue sendo o do documento, com as instruções dela.
+  const pub = venuePublicOf(doc);
+  // A aba Local não pergunta a UF: vem do documento quando a cidade é a mesma.
+  const lugar = pub && (pub.name || pub.address || pub.city) ? { ...pub, state: resolvedPlace(doc).state } : fallbackOf(fallback);
+  if (!lugar && !pub) return null;
+  const v = { ...(lugar || { arena_id: '', name: '', address: '', city: '' }), instructions: pub?.instructions || '', areas: pub?.areas || [] };
+  const onde = [v.address, placeCityText(v)].filter(Boolean).join(' · ');
   return (
-    <V2Surface className={className}>
+    <V2Surface id={id} className={`scroll-mt-4 ${className}`.trim()}>
       <h2 className="mb-3 flex items-center gap-2 text-lg font-black text-ink">
         <MapPin className="h-5 w-5 text-gray-500" aria-hidden />{t('Local')}
       </h2>
@@ -58,7 +50,7 @@ export default function VenueInfo({ doc, fallback = null, className = '' }) {
       )}
       {onde && <p className="text-sm text-gray-500">{onde}</p>}
       {/* O mapa do Google a partir do que já está escrito (docs/66). */}
-      <PlaceMap className="mt-3" title={v.name} query={placeQuery(v)} />
+      <PlaceMap className="mt-3" title={v.name} query={placeQuery({ ...v, city: placeCityText(v) })} />
       {v.instructions && <p className="mt-2 whitespace-pre-line text-sm text-gray-700">{v.instructions}</p>}
       {v.areas.length > 0 && (
         <ul className="mt-3 space-y-1 text-sm">

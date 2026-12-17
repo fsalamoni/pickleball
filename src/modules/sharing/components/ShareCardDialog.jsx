@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { useClipboard } from '@/core/lib/useClipboard';
 import { buildTournamentSharePayload } from '../domain/shareLinks.js';
 import { t } from '@/core/i18n';
+import { placeLine, resolvedPlace } from '@/core/domain/venuePlace';
 
 /**
  * Diálogo de compartilhamento (UGC): mostra um card visual do torneio com QR
@@ -110,10 +111,11 @@ export default function ShareCardDialog({ tournament, open, onOpenChange }) {
           </h3>
 
           <div className="mt-2 space-y-1 text-sm text-white/70">
-            {(tournament?.city || tournament?.state) && (
+            {/* O local que vale é o da aba Local, quando publicado (docs/66 §5). */}
+            {placeLine(resolvedPlace(tournament)) && (
               <div className="flex items-center gap-1.5">
                 <MapPin className="h-4 w-4" />
-                {[tournament?.city, tournament?.state].filter(Boolean).join(' / ')}
+                {placeLine(resolvedPlace(tournament))}
               </div>
             )}
             {tournament?.invite_code && (

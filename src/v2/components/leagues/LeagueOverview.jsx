@@ -1,33 +1,32 @@
 /**
  * A VISÃO GERAL da liga, no MESMO desenho da visão geral do torneio: o cartão
- * escuro do panorama (divisões, inscrições, acesso, temporada, local, como se
- * joga), o cartão do critério de classificação (a regra da tabela e os
+ * escuro do panorama (o calendário da temporada e como se joga — o que a capa
+ * já diz, local, acesso, inscritos e organização, não se repete aqui), o cartão do critério de classificação (a regra da tabela e os
  * critérios de desempate — os MESMOS da tabela, saídos da configuração da
  * liga) e as divisões em cards como as modalidades, com as vagas, a minha
  * inscrição e o "Inscrever-se", que abre o diálogo. As peças visuais são as
  * de `v2/components/competition/CompetitionOverview`.
  */
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, Globe, Info, Layers, Link2, ListOrdered, MapPin, Plus, Sparkles, Trophy, Users } from 'lucide-react';
+import { CalendarDays, Info, Layers, ListOrdered, Plus } from 'lucide-react';
 import { t } from '@/core/i18n';
 import { cn } from '@/core/lib/utils';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { describeTiebreakOrder } from '@/core/domain/tiebreak';
 import { V2Badge, V2Button, V2ErrorState, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
 import {
-  CapacityBar, CriteriaCard, InfoSurface, RankingRule, SummaryTile, ruleOrder,
+  CapacityBar, CriteriaCard, InfoSurface, RankingRule, ruleOrder,
 } from '@/v2/components/competition/CompetitionOverview';
 import { formatMeta } from '@/modules/leagues/domain/leagueFormats';
 import { currentRound, normalizeSeason, roundCalendar } from '@/modules/leagues/domain/leagueSeason';
-import { STANDINGS_MODE_LABELS, leagueTiebreakOrder, matchWinner } from '@/modules/leagues/domain/leagueResults';
+import { leagueTiebreakOrder, matchWinner } from '@/modules/leagues/domain/leagueResults';
 import { hojeLocal } from '@/modules/home/domain/freshness';
 import { isLadderFormat, ladderTiebreakOrder } from '@/modules/leagues/domain/leagueLadder';
 import LeagueRegisterDialog, { LeaveLeagueButton, selfRegistrationOpen } from './LeagueRegister';
 import { divisionSummary, entryNoun, shortDate } from './leagueUi';
 import { CompetitionAbout } from '@/v2/components/competition/CompetitionText';
+import { textSummary } from '@/core/domain/richText';
 import { useHashScroll } from '@/v2/ui/useHashScroll';
-import PlaceMap from '@/v2/components/maps/PlaceMap';
-import { placeOf, placeQuery } from '@/core/domain/maps';
 
 export default function LeagueOverview({ league, divisions, entries, matches, onGo }) {
   const { user } = useAuth();
@@ -44,21 +43,13 @@ export default function LeagueOverview({ league, divisions, entries, matches, on
   const agora = rodadas ? currentRound(calendario, hojeLocal()) : null;
   const ativos = useMemo(() => (entries.data || []).filter((e) => e.status === 'active'), [entries.data]);
   const pts = league.standings || {};
-  const publica = league.visibility !== 'unlisted';
   const carregou = divisions.isSuccess && entries.isSuccess;
 
-  const local = [league.city && `${league.city}${league.state ? ` / ${league.state}` : ''}`, league.location].filter(Boolean).join(' · ');
   const proxima = agora
     ? `${rotulo(agora.round)}${agora.date ? ` · ${shortDate(agora.date)}` : ''}${agora.deadline ? ` · ${t('Prazo até {data}', { data: shortDate(agora.deadline) })}` : ''}`
     : escada
       ? (rodadas ? t('As sessões previstas já passaram.') : t('A organização monta as quadras de cada sessão com quem vier.'))
       : (rodadas ? t('As rodadas desta temporada já passaram.') : t('As rodadas aparecem quando a organização gerar o calendário.'));
-  const pontuacao = escada
-    ? t('A classificação é a posição na escada: a cada sessão o 1º de cada quadra sobe e o último desce.')
-    : pts.mode === 'win_pct'
-      ? t(STANDINGS_MODE_LABELS.win_pct)
-      : t('Vitória {v} · derrota {d} · W.O. {w}', { v: pts.win ?? 3, d: pts.loss ?? 1, w: pts.wo_loss ?? 0 });
-
   // Os critérios do cartão são os MESMOS que a tabela usa (configuração da liga).
   const criterios = describeTiebreakOrder(escada ? ladderTiebreakOrder(pts.tiebreak_order) : leagueTiebreakOrder(pts.tiebreak_order));
   const primeira = escada
@@ -71,26 +62,7 @@ export default function LeagueOverview({ league, divisions, entries, matches, on
     <div className="space-y-6">
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-[1.1fr,0.9fr]">
         <V2Surface className="bg-mesh shadow-glow">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs font-bold text-acid">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> {t('Visão geral da liga')}
-          </div>
-          <h3 className="mt-5 font-display text-3xl font-bold text-white">{t('Tudo o que atletas e organização precisam ler primeiro')}</h3>
-          <p className="mt-3 max-w-2xl text-sm leading-7 text-white/70 sm:text-base">
-            {t('Temporada, local, regra da tabela e as divisões da liga.')}
-          </p>
-
-          <div className="mt-8 grid gap-3 sm:grid-cols-3">
-            <SummaryTile icon={Layers} label={t('Divisões')} value={carregou ? (divisions.data || []).length : '—'} description={t('cada uma com a sua tabela')} />
-            <SummaryTile icon={Users} label={t('Inscrições ativas')} value={carregou ? ativos.length : '—'} description={t('{quem} jogando a temporada', { quem: entryNoun(league.format, true) })} />
-            <SummaryTile
-              icon={publica ? Globe : Link2}
-              label={t('Acesso')}
-              value={publica ? t('Na lista de ligas') : t('Só com o link')}
-              description={publica ? t('qualquer atleta encontra a liga e pode se inscrever') : t('a liga não aparece na lista; entra quem recebe o link')}
-            />
-          </div>
-
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <InfoSurface icon={CalendarDays} title={agora ? t('Agora na temporada') : t('Temporada')} description={proxima}>
               {calendario.length > 0 && (
                 <ol className="mt-3 space-y-1 text-sm">
@@ -103,15 +75,11 @@ export default function LeagueOverview({ league, divisions, entries, matches, on
                 </ol>
               )}
             </InfoSurface>
-            <InfoSurface icon={MapPin} title={t('Local dos jogos')} description={local || t('Quadra ou clube ainda não informado.')}>
-              {/* "Como chegar" ao local (docs/66); só a cidade não vira mapa. */}
-              <PlaceMap compact onDark className="mt-2 text-sm" query={placeQuery(placeOf(league.location, league.city, league.state))} />
-            </InfoSurface>
             <InfoSurface icon={Info} title={t('Como se joga')} description={meta ? t(meta.how) : '—'} />
-            <InfoSurface icon={Trophy} title={t('Pontuação')} description={pontuacao} />
           </div>
 
-          <CompetitionAbout id="liga-sobre" title={t('Sobre a liga')} text={league.description} />
+          {/* A capa já mostra o primeiro parágrafo: o texto inteiro só aparece quando há mais. */}
+          {textSummary(league.description).more && <CompetitionAbout id="liga-sobre" title={t('Sobre a liga')} text={league.description} />}
         </V2Surface>
 
         <CriteriaCard

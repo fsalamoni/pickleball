@@ -3171,7 +3171,7 @@ const GUIAS_BASE = [
         route: '/clubes/*/eventos/*/gerir',
         target: 'evento-novo-jogo',
         title: tk('Novo jogo'),
-        body: tk('Um dia de jogo (os jogadores lançam os placares e chamam os jogos), uma modalidade de torneio (simples, duplas ou equipes, com chave e ranking, só a organização lança) ou só uma data de presença. As inscrições saem dos participantes do evento.'),
+        body: tk('Um dia de jogo (os jogadores lançam os placares e chamam os jogos), uma modalidade de torneio (simples, duplas ou equipes, com chave e classificação, só a organização lança) ou só uma data de presença. As inscrições saem dos participantes do evento.'),
       },
       {
         id: 'telao',

@@ -8,7 +8,6 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import {
   PlatformFormSection,
-  PlatformMetricCard,
   PlatformSurfaceCard,
 } from '@/components/ui/platform-page';
 import TournamentSanctionCard from '@/v2/components/federations/TournamentSanctionCard';
@@ -28,7 +27,6 @@ import {
   Play,
   Save,
   Settings2,
-  ShieldAlert,
   Trash2,
   UserPlus,
   Users,
@@ -55,7 +53,6 @@ import {
 import ConfirmDialog from '@/components/ConfirmDialog';
 import {
   TOURNAMENT_STATUS,
-  TOURNAMENT_STATUS_LABELS,
   TOURNAMENT_ADMIN_ROLE,
   RULESET,
   RULESET_LABELS,
@@ -73,6 +70,7 @@ import { AGE_REF, AGE_REF_HINTS, AGE_REF_LABELS, ageRefOf, isOpenAge, normalizeA
 import { CompetitionTextField } from '@/v2/components/competition/CompetitionText';
 import PlaceMap from '@/v2/components/maps/PlaceMap';
 import { placeOf, placeQuery } from '@/core/domain/maps';
+import { placeLine, resolvedPlace } from '@/core/domain/venuePlace';
 import {
   REGISTRANTS_VISIBILITY, REGISTRANTS_VISIBILITY_HINTS, REGISTRANTS_VISIBILITY_LABELS, registrantsVisibilityOf,
 } from '@/modules/tournament/domain/registrantsView';
@@ -127,7 +125,7 @@ const STATUS_ACTIONS = [
   {
     value: TOURNAMENT_STATUS.IN_PROGRESS,
     label: tk('Iniciar torneio'),
-    description: tk('Marca o evento como em andamento.'),
+    description: tk('Marca o torneio como em andamento.'),
     icon: Settings2,
   },
   {
@@ -143,7 +141,7 @@ const STATUS_ACTIONS = [
  * (docs/65 §10.2) edita os dados e o status, mas não mexe nos admins, na
  * chancela, nas ferramentas de organização, no arquivo nem duplica.
  */
-export default function TournamentAdminTab({ tournament, fullAdmin = true }) {
+export default function TournamentAdminTab({ tournament, fullAdmin = true, onGo }) {
   const { user, isPlatformAdmin } = useAuth();
   const { data: admins = [] } = useTournamentAdmins(tournament.id);
   const addMutation = useAddTournamentAdmin(tournament.id);
@@ -170,6 +168,7 @@ export default function TournamentAdminTab({ tournament, fullAdmin = true }) {
   const announcementsOn = true;
   // Ferramentas de organização (docs/65 §10): o torneio é o evento; fora o do
   // evento de clube, que se organiza no próprio evento.
+  const lugarDaPagina = resolvedPlace(tournament);
   const orgToolsOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_ORG_TOOLS) && tournament.origin !== 'club_event';
   const listsOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_LISTS);
   const registrantsOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_REGISTRANTS_VIEW);
@@ -303,33 +302,14 @@ export default function TournamentAdminTab({ tournament, fullAdmin = true }) {
     }
   }
 
-  const infoCards = [
-    {
-      label: t('Status atual'),
-      value: TOURNAMENT_STATUS_LABELS[tournament.status],
-      icon: ShieldAlert,
-    },
-    {
-      label: t('Acesso'),
-      value: TOURNAMENT_VISIBILITY_LABELS[form.visibility],
-      icon: Lock,
-    },
-    {
-      label: t('Admins ativos'),
-      value: admins.length,
-      icon: Users,
-    },
-  ];
-
   return (
     <div className="space-y-5">
       <PlatformSurfaceCard>
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div>
-              <div className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">{t('Parâmetros centrais')}</div>
-              <h3 className="mt-2 text-2xl font-semibold text-ink">{t('Edite o torneio sem perder contexto operacional')}</h3>
+              <h3 className="text-2xl font-semibold text-ink">{t('Dados do torneio')}</h3>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-500">
-                {t('Nome, local, regras, datas e acesso ficam concentrados aqui para facilitar revisão antes de abrir inscrições ou iniciar partidas.')}
+                {t('Nome, descrição, cidade, datas, regras e acesso. O que você salvar aqui vale na página do torneio.')}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -399,11 +379,6 @@ export default function TournamentAdminTab({ tournament, fullAdmin = true }) {
             </div>
           )}
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-3">
-            {infoCards.map(({ label, value, icon: Icon }) => (
-              <PlatformMetricCard key={label} label={label} value={value} icon={Icon} />
-            ))}
-          </div>
       </PlatformSurfaceCard>
 
       <div className="grid gap-5 xl:grid-cols-[1.15fr,0.85fr]">
@@ -432,12 +407,29 @@ export default function TournamentAdminTab({ tournament, fullAdmin = true }) {
                   <Label>{t('UF')}</Label>
                   <Input value={form.state} onChange={(e) => set('state', e.target.value)} maxLength={2} className="mt-2" />
                 </div>
-                <div className="md:col-span-2">
-                  <Label>{t('Local (quadra/clube)')}</Label>
-                  <Input value={form.venue} onChange={(e) => set('venue', e.target.value)} className="mt-2" />
-                  <p className="mt-1 text-xs text-gray-500">{t('O nome do lugar e, se puder, o endereço: vira o mapa com "Como chegar" na página do torneio.')}</p>
-                  {form.venue.trim() && <PlaceMap preview className="mt-3" title={form.venue} query={placeQuery(placeOf(form.venue, form.city, form.state))} />}
-                </div>
+                {/* Um local só (docs/66 §5): publicado na aba Local, é ele que a
+                    página mostra — aqui fica só o aviso, para não haver dois. */}
+                {lugarDaPagina.source === 'local' ? (
+                  <div className="md:col-span-2 rounded-2xl border border-gray-100 bg-gray-50 p-4 text-sm">
+                    <p className="font-semibold text-ink">{t('Local na página: {local}', { local: placeLine(lugarDaPagina) })}</p>
+                    <p className="mt-1 text-gray-500">{t('É o da aba Local, e é ele que aparece na capa, no mapa, na página pública e na impressão. A cidade e a UF daqui servem para a busca por região.')}</p>
+                    {onGo && (
+                      <button type="button" onClick={() => onGo('local')} className="mt-2 font-semibold text-ink underline underline-offset-4 coarse:min-h-11">
+                        {t('Editar na aba Local')}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="md:col-span-2">
+                    <Label>{t('Local (quadra/clube)')}</Label>
+                    <Input value={form.venue} onChange={(e) => set('venue', e.target.value)} className="mt-2" />
+                    <p className="mt-1 text-xs text-gray-500">
+                      {t('O nome do lugar e, se puder, o endereço: vira o mapa com "Como chegar" na página do torneio.')}
+                      {onGo && <> {t('Com a aba Local publicada (endereço, instruções e áreas), ela passa a valer no lugar deste campo.')}</>}
+                    </p>
+                    {form.venue.trim() && <PlaceMap preview className="mt-3" title={form.venue} query={placeQuery(placeOf(form.venue, form.city, form.state))} />}
+                  </div>
+                )}
               </div>
             </section>
 
@@ -658,10 +650,9 @@ export default function TournamentAdminTab({ tournament, fullAdmin = true }) {
 
         <div className="space-y-5">
           <PlatformSurfaceCard data-dica="torneio-status">
-            <div className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">{t('Status da operação')}</div>
-            <h4 className="mt-2 text-xl font-semibold text-ink">{t('Atualize o estado do evento com clareza')}</h4>
+            <h4 className="text-xl font-semibold text-ink">{t('Situação do torneio')}</h4>
             <p className="mt-2 text-sm leading-6 text-gray-500">
-              {t('Escolha uma ação abaixo para refletir o momento atual do torneio em toda a plataforma.')}
+              {t('Mude a situação quando o torneio mudar de momento: ela aparece na página, nas listas e nos avisos.')}
             </p>
 
             {isDraft ? (
@@ -743,7 +734,7 @@ export default function TournamentAdminTab({ tournament, fullAdmin = true }) {
                       <div>
                         <div className="font-semibold text-red-700">{t('Cancelar torneio')}</div>
                         <p className="mt-1 text-sm leading-6 text-red-600/80">
-                          {t('Marca o evento como cancelado e libera o arquivamento. Reversível.')}
+                          {t('Marca o torneio como cancelado e libera o arquivamento. Reversível.')}
                         </p>
                       </div>
                     </button>
@@ -819,7 +810,7 @@ export default function TournamentAdminTab({ tournament, fullAdmin = true }) {
                   <p className="mt-1 text-sm leading-6 text-gray-500">
                     {isArchived
                       ? t('O torneio está fora das listas públicas e da visão de espectador. Você ainda consegue consultá-lo por aqui para reabri-lo quando quiser.')
-                      : t('Arquivar esconde o torneio da UI pública, do /p/:id e da Dashboard dos atletas. O histórico (modalidades, jogos, ranking) fica preservado para você e para o admin da plataforma.')}
+                      : t('Arquivar esconde o torneio da UI pública, do /p/:id e da Dashboard dos atletas. O histórico (modalidades, jogos, classificação) fica preservado para você e para o admin da plataforma.')}
                   </p>
                 </div>
               </div>
@@ -827,7 +818,7 @@ export default function TournamentAdminTab({ tournament, fullAdmin = true }) {
               {!isArchived && !isCancelled && (
                 <div className="mt-4 rounded-[1.25rem] border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
                   {t('Para arquivar, o torneio precisa estar com o status')}
-                  <strong> {t('"Cancelado"')}</strong>. {t('Cancele o torneio primeiro (use o card "Status da operação" à esquerda) e só depois arquive — assim a galera é avisada do cancelamento antes do torneio sumir.')}
+                  <strong> {t('"Cancelado"')}</strong>. {t('Cancele o torneio primeiro (no quadro "Situação do torneio") e só depois arquive — assim a galera é avisada do cancelamento antes do torneio sumir.')}
                 </div>
               )}
 
