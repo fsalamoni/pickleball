@@ -94,4 +94,18 @@ describe('equipe do torneio com as áreas da gestão', () => {
     await S.cleanupStaff(ctx(db), 't1');
     expect(staff(db, 'bia')).toBeUndefined();
   });
+
+  it('a equipe montada com a flag desligada passa a valer quando o admin a liga', async () => {
+    const db = cenario();
+    await entra(db, 'bia', { roles: ['referee'], grants: ['results'] });
+    db.store.docs.set('platform_settings/global', { feature_flags: { tournament_org_tools: false } });
+    await S.syncStaff(ctx(db), 't1');
+    expect(staff(db, 'bia')).toBeUndefined();
+    const ligou = { feature_flags: { tournament_org_tools: true } };
+    expect(S.flagOrgTools(ligou)).toBe(true);
+    expect(S.flagOrgTools({ feature_flags: {} })).toBe(false);
+    db.store.docs.set('platform_settings/global', ligou);
+    expect(await S.syncAllStaff(ctx(db))).toMatchObject({ torneios: 1, gravados: 1 });
+    expect(staff(db, 'bia').areas).toContain('results');
+  });
 });

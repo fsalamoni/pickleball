@@ -64,6 +64,25 @@ async function temArea(ctx, tid, uid, area) {
   return Boolean(s.exists && Array.isArray(s.data().areas) && s.data().areas.includes(area));
 }
 
+/**
+ * O admin ligou ou desligou `tournament_org_tools`: refaz as áreas de todo
+ * torneio com as ferramentas ligadas (a equipe montada antes passa a valer —
+ * ou deixa de valer — sem ninguém precisar salvar de novo). Uma igualdade
+ * só, sem índice; roda só quando a flag muda.
+ */
+const flagOrgTools = (doc) => Boolean(doc && (doc.feature_flags || {}).tournament_org_tools === true);
+async function syncAllStaff(ctx) {
+  const snap = await ctx.db.collection('tournaments').where('org_tools', '==', true).get();
+  let gravados = 0;
+  let apagados = 0;
+  for (const d of snap.docs) {
+    const r = await syncStaff(ctx, d.id);
+    gravados += r.gravados;
+    apagados += r.apagados;
+  }
+  return { torneios: snap.size, gravados, apagados };
+}
+
 /** O torneio foi apagado: as áreas saem junto. */
 async function cleanupStaff(ctx, tid) {
   const snap = await ctx.db.collection(COL).where('tournament_id', '==', String(tid)).get();
@@ -73,4 +92,4 @@ async function cleanupStaff(ctx, tid) {
   await w.commit();
 }
 
-module.exports = { COL, staffAreas, syncStaff, cleanupStaff, temArea };
+module.exports = { COL, staffAreas, syncStaff, syncAllStaff, flagOrgTools, cleanupStaff, temArea };

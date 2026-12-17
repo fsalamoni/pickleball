@@ -18,7 +18,7 @@
 | Coleções raiz no `firestore.rules` | 243 |
 | Blocos `match` (raiz + subcoleções) | 272 |
 | Índices compostos (`firestore.indexes.json`) | 38 |
-| Cloud Functions exportadas | 150 |
+| Cloud Functions exportadas | 151 |
 | Feature flags ligáveis (`FEATURE_FLAG`) | 41 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 15 |
@@ -351,6 +351,7 @@ Cada coleção raiz tem um bloco `match`; a linha leva à regra exata. Campos e 
 | `recomputeRankingOnLeagueMatch` | gatilho Firestore | `leagues/{leagueId}/matches/{matchId}` |
 | `recomputeRankingOnLeagueChange` | gatilho Firestore | `leagues/{leagueId}` |
 | `recomputeRankingOnPolicyChange` | gatilho Firestore | `platform_settings/ranking_policy` |
+| `tournamentStaffOnFlag` | gatilho Firestore | `platform_settings/global` |
 | `catchUpPlatformRankings` | agendada | `every 30 minutes` |
 | `advanceOpenSlotWaitlist` | agendada | `every 10 minutes` |
 | `promoteOpenSlotWaitlistOnSlot` | gatilho Firestore | `arena_open_slots/{slotId}` |

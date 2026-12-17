@@ -1094,7 +1094,10 @@ escrevem.
 equipe (`event_ops/tournament_{id}`: funções + atribuições da pessoa) uma
 coleção **só do servidor**, `tournament_staff/{torneio}_{uid}`
 (`{ tournament_id, uid, areas[], updated_ms }`, `functions/tournamentStaff.js`,
-`syncStaff`), refeita a cada mudança da equipe e quando `org_tools` muda;
+`syncStaff`), refeita a cada mudança da equipe, quando `org_tools` muda e,
+em todo torneio com `org_tools`, quando o admin liga ou desliga a flag
+`tournament_org_tools` (gatilho `tournamentStaffOnFlag`, `syncAllStaff`: a
+equipe montada antes passa a valer sem ninguém salvar de novo);
 existe só com a flag, `org_tools` e origem diferente de `club_event`, e some
 com o torneio (`cleanupStaff`). A regra lê esse documento por `tA(torneio,
 [áreas])` (`firestore.rules`): inscrições `registrations`; modalidades
