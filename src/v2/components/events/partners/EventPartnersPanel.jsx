@@ -19,6 +19,7 @@ import { V2Badge, V2Button, V2ErrorState, V2Select, V2Skeleton, V2Surface } from
 import PartnerDialog from './PartnerDialog';
 import SponsorReportDialog from './SponsorReportDialog';
 import TiersDialog from './TiersDialog';
+import { useToolText } from '@/v2/components/events/toolKind';
 
 const erro = (e) => toast.error(e?.message || t('Não foi possível concluir. Tente de novo.'));
 const hojeISO = () => {
@@ -29,6 +30,7 @@ const dia = (iso) => fmtData(`${iso}T12:00:00`, { day: '2-digit', month: '2-digi
 const TOM = { talking: 'neutral', proposal: 'blue', closed: 'green', delivered: 'green', finished: 'neutral', declined: 'red' };
 
 export default function EventPartnersPanel({ alvo, title = '', financeOn = false, onGo }) {
+  const tt = useToolText();
   const { user } = useAuth();
   const q = useEventPartners(alvo);
   const acao = useEventPartnersAction(alvo);
@@ -67,7 +69,7 @@ export default function EventPartnersPanel({ alvo, title = '', financeOn = false
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-lg font-bold text-ink"><Handshake className="h-5 w-5 text-gray-500" aria-hidden="true" /> {t('Parceiros e contratos')}</h2>
-            <p className="text-sm text-gray-500">{t('Patrocínio, apoio, mídia, fornecedores, serviços e locações do evento. Só quem organiza vê.')}</p>
+            <p className="text-sm text-gray-500">{tt('Patrocínio, apoio, mídia, fornecedores, serviços e locações do evento. Só quem organiza vê.')}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <V2Button type="button" variant="secondary" data-dica="evento-parceiros-cotas" onClick={() => setCotas(true)}>
@@ -85,11 +87,11 @@ export default function EventPartnersPanel({ alvo, title = '', financeOn = false
           {s.overdue_installments > 0 && <Numero rotulo={t('parcelas atrasadas')} valor={s.overdue_installments} alerta />}
           {s.late_counterparts > 0 && <Numero rotulo={t('contrapartidas atrasadas')} valor={s.late_counterparts} alerta />}
         </dl>
-        {fechadas && <p className="text-sm text-amber-800">{t('As contas do evento estão fechadas: valores e pagamentos dos parceiros não mudam até reabrir.')}</p>}
+        {fechadas && <p className="text-sm text-amber-800">{tt('As contas do evento estão fechadas: valores e pagamentos dos parceiros não mudam até reabrir.')}</p>}
         {financeOn ? (
-          <button type="button" className="text-sm font-semibold text-ink underline underline-offset-2" onClick={() => onGo?.('financeiro')}>{t('Ver as parcelas nas contas do evento')}</button>
+          <button type="button" className="text-sm font-semibold text-ink underline underline-offset-2" onClick={() => onGo?.('financeiro')}>{tt('Ver as parcelas nas contas do evento')}</button>
         ) : (
-          <p className="text-xs text-gray-500">{t('Com o Financeiro do evento ligado, as parcelas aparecem também nas contas e na prestação de contas.')}</p>
+          <p className="text-xs text-gray-500">{tt('Com o Financeiro do evento ligado, as parcelas aparecem também nas contas e na prestação de contas.')}</p>
         )}
       </V2Surface>
 
@@ -99,21 +101,21 @@ export default function EventPartnersPanel({ alvo, title = '', financeOn = false
             {t('Tipo')}
             <V2Select value={filtro.type} onChange={(e) => setFiltro((f) => ({ ...f, type: e.target.value }))}>
               <option value="">{t('Todos')}</option>
-              {PARTNER_TYPES.map((x) => <option key={x} value={x}>{t(PARTNER_TYPE_LABELS[x])}</option>)}
+              {PARTNER_TYPES.map((x) => <option key={x} value={x}>{tt(PARTNER_TYPE_LABELS[x])}</option>)}
             </V2Select>
           </label>
           <label className="flex items-center gap-2 text-sm text-gray-600">
             {t('Situação')}
             <V2Select value={filtro.status} onChange={(e) => setFiltro((f) => ({ ...f, status: e.target.value }))}>
               <option value="">{t('Todas')}</option>
-              {PARTNER_STATUS.map((x) => <option key={x} value={x}>{t(PARTNER_STATUS_LABELS[x])}</option>)}
+              {PARTNER_STATUS.map((x) => <option key={x} value={x}>{tt(PARTNER_STATUS_LABELS[x])}</option>)}
             </V2Select>
           </label>
         </div>
       )}
 
       {partners.length === 0 ? (
-        <V2Surface><p className="text-sm text-gray-500">{t('Nenhum parceiro cadastrado ainda. Comece pelos patrocinadores ou pelo que o evento precisa contratar (quadra, bolas, arbitragem, fotografia).')}</p></V2Surface>
+        <V2Surface><p className="text-sm text-gray-500">{tt('Nenhum parceiro cadastrado ainda. Comece pelos patrocinadores ou pelo que o evento precisa contratar (quadra, bolas, arbitragem, fotografia).')}</p></V2Surface>
       ) : visiveis.length === 0 ? (
         <p className="text-sm text-gray-500">{t('Nenhum parceiro com estes filtros.')}</p>
       ) : (
@@ -127,12 +129,12 @@ export default function EventPartnersPanel({ alvo, title = '', financeOn = false
                     <div className="min-w-0">
                       <h3 className="truncate font-bold text-ink">{p.name}</h3>
                       <p className="text-xs text-gray-500">
-                        {t(PARTNER_TYPE_LABELS[p.type])}{p.tier ? ` · ${p.tier}` : ''}{p.segment ? ` · ${p.segment}` : ''} · {t(PARTNER_MONEY_LABELS[p.money])}
+                        {tt(PARTNER_TYPE_LABELS[p.type])}{p.tier ? ` · ${p.tier}` : ''}{p.segment ? ` · ${p.segment}` : ''} · {tt(PARTNER_MONEY_LABELS[p.money])}
                       </p>
                     </div>
                     <div className="flex items-center gap-1">
                       {p.show_public && <V2Badge tone="cyan">{t('Na página')}</V2Badge>}
-                      <V2Badge tone={TOM[p.status]}>{t(PARTNER_STATUS_LABELS[p.status])}</V2Badge>
+                      <V2Badge tone={TOM[p.status]}>{tt(PARTNER_STATUS_LABELS[p.status])}</V2Badge>
                       <V2Button type="button" variant="ghost" size="sm" aria-label={t('Editar {nome}', { nome: p.name })} onClick={() => setAberto(p)}><Pencil className="h-4 w-4" aria-hidden="true" /></V2Button>
                     </div>
                   </div>

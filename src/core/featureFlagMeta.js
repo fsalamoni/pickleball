@@ -85,6 +85,10 @@ export const FEATURE_FLAG_META = Object.freeze({
     label: tk('Torneio — sacola e valor por número de inscrições'),
     description: tk('Cada torneio pode cobrar por modalidade (como sempre) ou pelo número de inscrições da pessoa: 1ª, 2ª, 3ª e as seguintes com valor próprio, sem importar a ordem. O atleta vê a "sacola" com as inscrições, o total e o que falta pagar, e paga por Pix ou por um link de pagamento da organização. A aba Financeiro do torneio tem os pagamentos, o comprovante, a devolução, os tesoureiros e as contas, como no evento. Desligada, a sacola some; nada é apagado e o pagamento por inscrição volta a valer.'),
   },
+  [FEATURE_FLAG.TOURNAMENT_ORG_TOOLS]: {
+    label: tk('Torneio — ferramentas de organização'),
+    description: tk('O torneio é o próprio evento: ao criar, a pessoa escolhe "Torneio básico" ou "Com ferramentas de organização" (e pode ligar depois, na aba Geral). Com as ferramentas, a gestão do torneio ganha Equipe (funções como diretor, mesa de controle, arbitragem), Tarefas em quadro, Avisos aos inscritos (todos, por modalidade ou quem não pagou) e lembretes, Patrocínio e fornecedores (contratos e parcelas nas contas), Local (arena da plataforma, com pedido de quadras, ou outro lugar) e Premiação e brindes (troféus, medalhas, kits e prêmios). Quem é da equipe e não administra o torneio vê só as próprias tarefas. Desligada, as abas somem; nada é apagado.'),
+  },
   [FEATURE_FLAG.FORMAT_EXCEPTIONS]: {
     label: tk('Torneio — exceções de formato'),
     description: tk('Quando o número de inscritos não fecha o formato, a aba de sorteio oferece uma exceção à regra. Hoje: o Americano com jogo de complemento (por exemplo, 7 inscritos): sobra uma dupla, que faz um jogo a mais contra os dois últimos colocados (ou dois sorteados, ou escolhidos), e a organização decide como esse jogo conta na classificação. A exceção aparece sempre com o aviso "Exceção à regra" nos jogos, na classificação, na página pública, no telão e na impressão. Desligada, a opção some; o que já foi configurado continua valendo.'),

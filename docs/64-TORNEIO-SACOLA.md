@@ -141,6 +141,16 @@ pagamento por inscrição de sempre; nada é apagado nem migrado.
   o resultado previsto (docs/65 §8.6); as despesas sem modalidade ficam numa
   linha à parte.
 
+## 7a. Sacola e ferramentas de organização (docs/65 §10)
+
+A sacola continua sendo O financeiro do torneio, com ou sem as ferramentas de
+organização (`tournament_org_tools`): por modalidade ou pelo número de
+inscrições. As ferramentas só somam, nas contas do torneio, as parcelas de
+patrocínio e fornecedores (linha automática) e usam "quem ainda não pagou" da
+sacola como grupo de aviso. O torneio ligado a um evento de pessoa voltou a
+usar a sacola (PR #532); só o torneio de evento de CLUBE usa o financeiro do
+evento.
+
 ## 8. Fora do escopo
 
 Ligas (não usam a sacola). Pix com baixa automática (a federação tem, docs/50

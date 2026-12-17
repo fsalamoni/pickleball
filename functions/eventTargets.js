@@ -22,8 +22,63 @@ const { FederationError } = require('./federations.js');
 
 const falha = (code, msg) => { throw new FederationError(code, msg); };
 const KINDS = ['club_event', 'game_day', 'person_event'];
-/** O financeiro também serve ao torneio (a sacola, docs/64); as outras ferramentas, não. */
+/** O financeiro também serve ao torneio (a sacola, docs/64). */
 const FINANCE_KINDS = [...KINDS, 'tournament'];
+/**
+ * As ferramentas de ORGANIZAÇÃO (equipe, tarefas, avisos, painel, parceiros,
+ * local, premiação): o evento de clube, o de pessoa e o TORNEIO, que é o
+ * próprio evento (docs/65 §10) — nada de evento separado em volta dele.
+ */
+const TOOL_KINDS = ['club_event', 'person_event', 'tournament'];
+/** O tipo pedido pela tela, entre os das ferramentas (o padrão é o evento de clube). */
+const toolKind = (data) => (data && ['person_event', 'tournament'].includes(data.kind) ? data.kind : 'club_event');
+/**
+ * A flag que libera as ferramentas em cada tipo: no clube a de cada
+ * ferramenta (`clube`), no evento de pessoa a `events_for_all` junto, e no
+ * torneio a `tournament_org_tools` sozinha (uma chave para todas).
+ */
+function toolsOn(flags, kind, clube) {
+  const f = flags || {};
+  if (kind === 'tournament') return f.tournament_org_tools === true;
+  if (kind === 'person_event') return f[clube] === true && (clube === 'events_for_all' || f.events_for_all === true);
+  return f[clube] === true;
+}
+/** A gestão do alvo, numa aba (`?aba=` no evento, `?secao=` no torneio). */
+function linkDaGestao(alvo, aba) {
+  if (alvo.kind === 'tournament') return `/torneios/${alvo.id}/gerenciar?secao=${aba}`;
+  if (alvo.kind === 'person_event') return `/eventos/${alvo.id}/gerir?aba=${aba}`;
+  return `/clubes/${alvo.clubId}/eventos/${alvo.id}/gerir?aba=${aba}`;
+}
+/** O torneio do alvo: ele mesmo, o do evento de pessoa ou o do evento de clube. */
+async function torneioDoAlvo(ctx, alvo) {
+  if (!alvo) return null;
+  if (alvo.kind === 'tournament') return alvo.id;
+  if (alvo.kind === 'person_event') return (alvo.doc && alvo.doc.tournament_id) || null;
+  if (alvo.kind !== 'club_event') return null;
+  const t = await require('./eventGames.js').torneioDoEvento(ctx, alvo.doc || {}, alvo.id);
+  return (t && t.id) || null;
+}
+/**
+ * Os INSCRITOS do torneio (com conta), no formato das respostas do evento
+ * (`{ user_id, status, modality_id }`, `going` ou `waitlist`): quem joga numa
+ * inscrição que não foi cancelada nem desistida. A equipe que inscreveu
+ * responde pela equipe.
+ */
+async function inscritosDoTorneio(ctx, tournamentId) {
+  const snap = await ctx.db.collection('tournament_registrations').where('tournament_id', '==', String(tournamentId)).get();
+  const out = [];
+  const visto = new Set();
+  snap.docs.map((d) => d.data()).filter((r) => !['cancelled', 'withdrawn'].includes(r.status)).forEach((r) => {
+    const uids = r.kind === 'team' ? [r.user_id || r.created_by] : [r.player_a_user_id, r.player_b_user_id];
+    uids.filter(Boolean).forEach((u) => {
+      const k = `${u}|${r.modality_id || ''}`;
+      if (visto.has(k)) return;
+      visto.add(k);
+      out.push({ user_id: u, status: r.status === 'waitlist' ? 'waitlist' : 'going', modality_id: r.modality_id || '' });
+    });
+  });
+  return out;
+}
 
 async function ler(ctx, col, id) {
   const s = await ctx.db.collection(col).doc(String(id)).get();
@@ -93,15 +148,17 @@ async function alvoTorneio(ctx, actor, id) {
   const t = await ler(ctx, 'tournaments', id);
   if (!t) falha('not-found', 'Torneio não encontrado.');
   const uid = actor && actor.uid;
-  const organiza = Boolean(actor && actor.isPlatformAdmin) || Boolean(uid && t.creator_uid === uid)
-    || Boolean(uid && (await ler(ctx, 'tournament_admins', `${id}_${uid}`)));
+  // DONO: quem criou (e o admin da plataforma); os administradores do
+  // torneio (`tournament_admins`) organizam igual.
+  const dono = Boolean(actor && actor.isPlatformAdmin) || Boolean(uid && t.creator_uid === uid);
+  const organiza = dono || Boolean(uid && (await ler(ctx, 'tournament_admins', `${id}_${uid}`)));
   const ve = organiza || (Boolean(uid) && t.status !== 'draft');
   return {
     kind: 'tournament', id: String(id), key: `tournament_${id}`, doc: t,
     title: String(t.name || 'Torneio').slice(0, 80),
     clubId: null,
     link: `/torneios/${id}`,
-    canSee: ve, participates: ve, canModerate: organiza,
+    canSee: ve, participates: ve, canModerate: organiza, owner: dono,
   };
 }
 
@@ -163,6 +220,8 @@ async function organizerUids(ctx, alvo) {
 }
 
 /** A coleção do documento do alvo, onde vão os sinais públicos (`wall_on`, `finance_on`). */
-const colDoAlvo = (alvo) => ({ club_event: 'club_events', person_event: 'person_events' }[alvo.kind] || 'game_days');
+const colDoAlvo = (alvo) => ({ club_event: 'club_events', person_event: 'person_events', tournament: 'tournaments' }[alvo.kind] || 'game_days');
 
-module.exports = { resolveTarget, organizerUids, colDoAlvo, KINDS, FINANCE_KINDS };
+module.exports = {
+  resolveTarget, organizerUids, colDoAlvo, KINDS, FINANCE_KINDS, TOOL_KINDS, toolKind, toolsOn, linkDaGestao, torneioDoAlvo, inscritosDoTorneio,
+};

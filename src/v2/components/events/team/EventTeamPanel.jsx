@@ -17,10 +17,13 @@ import {
 } from '@/modules/events/domain/eventTeam';
 import PersonPicker from '@/v2/components/people/PersonPicker';
 import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Field, V2Input, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
+import { grantsFor, useToolKind, useToolText } from '@/v2/components/events/toolKind';
 
 const erro = (e) => toast.error(e?.message || t('Não foi possível concluir. Tente de novo.'));
 
 export default function EventTeamPanel({ alvo }) {
+  const tt = useToolText();
+  const kind = useToolKind();
   const q = useEventTeam(alvo);
   const acao = useEventTeamAction(alvo);
   const { user } = useAuth();
@@ -36,7 +39,7 @@ export default function EventTeamPanel({ alvo }) {
       <V2Surface className="space-y-4" data-dica="evento-equipe-convite">
         <h2 className="text-lg font-black text-ink">{t('Convite para a equipe')}</h2>
         <p className="text-sm text-gray-600">
-          {t('Você foi chamado para a equipe de "{evento}" como: {funcoes}.', {
+          {tt('Você foi chamado para a equipe de "{evento}" como: {funcoes}.', {
             evento: d.invite.title,
             funcoes: d.invite.roles.map((r) => t(teamRoleLabel(r, d.roles))).join(', '),
           })}
@@ -55,7 +58,7 @@ export default function EventTeamPanel({ alvo }) {
 
   const meuId = user?.uid ? `u_${user.uid}` : null;
   const nomeDaModalidade = Object.fromEntries((d.modalities || []).map((m) => [m.id, m.name]));
-  const meusExtras = d.my_grants || [];
+  const meusExtras = grantsFor(kind).filter((g) => (d.my_grants || []).includes(g));
   return (
     <div className="space-y-6" data-dica="evento-equipe">
       <V2Surface className="space-y-4">
@@ -113,9 +116,9 @@ export default function EventTeamPanel({ alvo }) {
             ))}
           </ul>
         )}
-        {!d.org && <p className="text-xs text-gray-500">{t('Quem organiza o evento monta a equipe. Você vê as tarefas e move as suas.')}</p>}
+        {!d.org && <p className="text-xs text-gray-500">{tt('Quem organiza o evento monta a equipe. Você vê as tarefas e move as suas.')}</p>}
         {!d.org && meusExtras.length > 0 && (
-          <p className="text-xs text-gray-500">{t('Sua função também libera: {lista}.', { lista: meusExtras.map((g) => t(TEAM_GRANT_LABELS[g]).toLowerCase()).join('; ') })}</p>
+          <p className="text-xs text-gray-500">{t('Sua função também libera: {lista}.', { lista: meusExtras.map((g) => tt(TEAM_GRANT_LABELS[g]).toLowerCase()).join('; ') })}</p>
         )}
       </V2Surface>
       {d.org && <RoleGrants d={d} acao={acao} />}
@@ -212,6 +215,8 @@ function MemberForm({ d, membro, pending, onCancel, onSave }) {
  * vazio: nada muda para quem já estava na equipe até quem organiza marcar.
  */
 function RoleGrants({ d, acao }) {
+  const tt = useToolText();
+  const kind = useToolKind();
   const todas = [...TEAM_ROLES.map((r) => ({ id: r, name: teamRoleLabel(r) })), ...d.roles];
   const [g, setG] = useState(() => d.grants || {});
   const alternar = (r, x) => setG((atual) => {
@@ -234,19 +239,19 @@ function RoleGrants({ d, acao }) {
             <thead>
               <tr className="text-xs text-gray-500">
                 <th scope="col" className="py-2 pr-3 font-semibold">{t('Função')}</th>
-                {TEAM_GRANTS.map((x) => <th key={x} scope="col" className="px-2 py-2 font-semibold">{t(TEAM_GRANT_LABELS[x])}</th>)}
+                {grantsFor(kind).map((x) => <th key={x} scope="col" className="px-2 py-2 font-semibold">{tt(TEAM_GRANT_LABELS[x])}</th>)}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {todas.map((r) => (
                 <tr key={r.id}>
                   <th scope="row" className="py-2 pr-3 font-semibold text-ink">{t(r.name)}</th>
-                  {TEAM_GRANTS.map((x) => (
+                  {grantsFor(kind).map((x) => (
                     <td key={x} className="px-2 py-2">
                       <input
                         type="checkbox"
                         className="h-5 w-5 accent-ink"
-                        aria-label={t('{funcao}: {permissao}', { funcao: t(r.name), permissao: t(TEAM_GRANT_LABELS[x]) })}
+                        aria-label={t('{funcao}: {permissao}', { funcao: t(r.name), permissao: tt(TEAM_GRANT_LABELS[x]) })}
                         checked={(g[r.id] || []).includes(x)}
                         onChange={() => alternar(r.id, x)}
                       />
@@ -257,7 +262,7 @@ function RoleGrants({ d, acao }) {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-xs text-gray-500">{t('"Registrar pagamentos" vale como tesoureiro do financeiro do evento: vê quem pagou e confirma pagamentos.')}</p>
+        {grantsFor(kind).includes('finance') && <p className="mt-2 text-xs text-gray-500">{tt('"Registrar pagamentos" vale como tesoureiro do financeiro do evento: vê quem pagou e confirma pagamentos.')}</p>}
         <div className="mt-3 flex justify-end">
           <V2Button type="button" disabled={acao.isPending || !mudou} onClick={salvar}>{t('Salvar permissões')}</V2Button>
         </div>
@@ -267,13 +272,14 @@ function RoleGrants({ d, acao }) {
 }
 
 function CustomRoles({ d, acao }) {
+  const tt = useToolText();
   const id = useId();
   const [nome, setNome] = useState('');
   const salvar = (roles, ok) => acao.mutate({ action: 'team_roles_save', roles }, { onSuccess: () => { toast.success(ok); setNome(''); }, onError: erro });
   return (
     <V2Surface className="space-y-3">
-      <h2 className="text-lg font-black text-ink">{t('Funções próprias do evento')}</h2>
-      <p className="text-sm text-gray-600">{t('Além das funções de sempre, crie as do seu evento (ex.: DJ, fotografia, cozinha). Até {n}.', { n: TEAM_LIMITS.customRoles })}</p>
+      <h2 className="text-lg font-black text-ink">{tt('Funções próprias do evento')}</h2>
+      <p className="text-sm text-gray-600">{tt('Além das funções de sempre, crie as do seu evento (ex.: DJ, fotografia, cozinha). Até {n}.', { n: TEAM_LIMITS.customRoles })}</p>
       {d.roles.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {d.roles.map((r) => (

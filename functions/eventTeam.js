@@ -11,7 +11,9 @@
  * equipe e as tarefas e move as SUAS. Flag: `event_operations` no evento de
  * clube e `events_for_all` no evento de pessoa.
  */
-const { resolveTarget, colDoAlvo } = require('./eventTargets.js');
+const {
+  resolveTarget, colDoAlvo, TOOL_KINDS, toolKind, toolsOn, linkDaGestao, torneioDoAlvo,
+} = require('./eventTargets.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
 const P = require('./eventTeamPolicy.js');
@@ -20,14 +22,16 @@ const OPS = 'event_ops';
 const TASKS = 'event_tasks';
 /** Os modelos de tarefas guardados pela PESSOA (docs/65 §8.3), `{uid}`, sem regra: só o servidor. */
 const MY_TPL = 'event_task_templates';
-const FLAG = { club_event: 'event_operations', person_event: 'events_for_all' };
+/** No clube a flag da operação; no evento de pessoa a `events_for_all`; no torneio a `tournament_org_tools` (`toolsOn`). */
+const FLAG = { club_event: 'event_operations', person_event: 'events_for_all', tournament: 'tournament_org_tools' };
+const ligadaEm = (flags, kind) => toolsOn(flags, kind, FLAG[kind] || FLAG.club_event);
 
 const falha = (code, msg) => { throw new FederationError(code, msg); };
 const novoId = (ctx, p) => `${p}${ctx.now.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
 
 async function flagLigada(ctx, kind) {
   const s = await ctx.db.collection('platform_settings').doc('global').get();
-  return Boolean(s.exists && (s.data().feature_flags || {})[FLAG[kind]] === true);
+  return ligadaEm(s.exists ? s.data().feature_flags : {}, kind);
 }
 
 /** A pessoa na equipe do evento (convidada ou ativa), ou `null`. */
@@ -62,10 +66,8 @@ async function grantsDaPessoa(ctx, key, uid) {
 }
 const concede = async (ctx, key, uid, grant) => (await grantsDaPessoa(ctx, key, uid)).includes(grant);
 
-const linkDasTarefas = (alvo) => (alvo.kind === 'person_event'
-  ? `/eventos/${alvo.id}/gerir?aba=tarefas`
-  : `/clubes/${alvo.clubId}/eventos/${alvo.id}/gerir?aba=tarefas`);
-const linkDaEquipe = (alvo) => linkDasTarefas(alvo).replace('aba=tarefas', 'aba=equipe');
+const linkDasTarefas = (alvo) => linkDaGestao(alvo, 'tarefas');
+const linkDaEquipe = (alvo) => linkDaGestao(alvo, 'equipe');
 
 /**
  * Quem chama e o que pode: `org` (organiza) ou `me` (a pessoa da equipe).
@@ -73,9 +75,9 @@ const linkDaEquipe = (alvo) => linkDasTarefas(alvo).replace('aba=tarefas', 'aba=
  */
 async function acesso(ctx, actor, data, { org = false, ativo = true } = {}) {
   if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
-  const kind = data.kind === 'person_event' ? 'person_event' : 'club_event';
+  const kind = toolKind(data);
   if (!(await flagLigada(ctx, kind))) falha('failed-precondition', 'A equipe e as tarefas não estão disponíveis.');
-  const alvo = await resolveTarget(ctx, actor, { kind, id: data.id });
+  const alvo = await resolveTarget(ctx, actor, { kind, id: data.id }, TOOL_KINDS);
   const ref = ctx.db.collection(OPS).doc(alvo.key);
   const s = await ref.get();
   const d = s.exists ? s.data() : {};
@@ -133,9 +135,7 @@ const tarefaParaTela = (id, x) => ({
 
 /** As modalidades do torneio do evento (id e nome), para ligar a tarefa a uma delas (docs/65 §8.2). */
 async function modalidadesDoEvento(ctx, alvo) {
-  const tid = alvo.kind === 'person_event'
-    ? (alvo.doc && alvo.doc.tournament_id) || null
-    : ((await require('./eventGames.js').torneioDoEvento(ctx, alvo.doc || {}, alvo.id)) || {}).id || null;
+  const tid = await torneioDoAlvo(ctx, alvo);
   if (!tid) return [];
   const s = await ctx.db.collection('tournament_modalities').where('tournament_id', '==', String(tid)).get();
   return s.docs.map((d) => ({ id: d.id, name: String(d.data().name || '') }));
@@ -148,6 +148,10 @@ async function tarefasDo(ctx, key) {
 
 /** O 1º dia do evento (`AAAA-MM-DD`, horário de Brasília) para contar os prazos dos modelos. */
 async function diaDoEvento(ctx, alvo) {
+  if (alvo.kind === 'tournament') {
+    const d = String((alvo.doc && alvo.doc.starts_at) || '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+  }
   if (alvo.kind === 'person_event') {
     const ms = Number(alvo.doc.starts_ms);
     return ms > 0 ? new Date(ms - 3 * 3600000).toISOString().slice(0, 10) : null;
@@ -489,15 +493,16 @@ async function templateApply(ctx, actor, data) {
  * é amanhã); id determinístico, nunca repete.
  */
 async function dueReminders(ctx) {
-  const [clube, pessoa] = await Promise.all([flagLigada(ctx, 'club_event'), flagLigada(ctx, 'person_event')]);
-  if (!clube && !pessoa) return { avisos: 0, desligada: true };
+  const s = await ctx.db.collection('platform_settings').doc('global').get();
+  const flags = (s.exists && s.data().feature_flags) || {};
+  if (!TOOL_KINDS.some((k) => ligadaEm(flags, k))) return { avisos: 0, desligada: true };
   const hoje = new Date(ctx.now - 3 * 3600000).toISOString().slice(0, 10);
   const amanha = P.addDays(hoje, 1);
   const snap = await ctx.db.collection(TASKS).where('due', '==', amanha).get();
   const fila = [];
   snap.docs.forEach((d) => {
     const x = d.data();
-    if (x.done === true || !(x.kind === 'person_event' ? pessoa : clube)) return;
+    if (x.done === true || !ligadaEm(flags, x.kind || 'club_event')) return;
     (x.assignee_uids || []).forEach((u) => fila.push({ id: `evt_${d.id}_${u}_${amanha}`.replace(/\//g, '_').slice(0, 300), uid: u, x }));
   });
   let avisos = 0;
@@ -533,8 +538,8 @@ async function mine(ctx, actor) {
   if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
   const s = await ctx.db.collection('platform_settings').doc('global').get();
   const flags = (s.exists && s.data().feature_flags) || {};
-  const ligado = (kind) => flags[FLAG[kind]] === true;
-  if (!ligado('club_event') && !ligado('person_event')) return { ok: true, tasks: [], invites: [] };
+  const ligado = (kind) => ligadaEm(flags, kind || 'club_event');
+  if (!TOOL_KINDS.some(ligado)) return { ok: true, tasks: [], invites: [] };
   const [tSnap, oSnap] = await Promise.all([
     ctx.db.collection(TASKS).where('assignee_uids', 'array-contains', actor.uid).limit(300).get(),
     ctx.db.collection(OPS).where('team_uids', 'array-contains', actor.uid).limit(100).get(),

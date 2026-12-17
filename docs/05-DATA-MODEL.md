@@ -865,10 +865,18 @@ participantes do evento) com a visibilidade do evento. O torneio do evento é o 
 sem índice. `listPublicTournaments` não o lista. Em `tournament_admins`, a equipe que vem do evento
 leva `source: 'club_event'` (o servidor a acerta com quem organiza o evento; sem `source` = posta à mão).
 
+### `tournaments/{id}` — ferramentas de organização (2026-12-17, docs/65 §10, flag `tournament_org_tools`)
+Campo opcional `org_tools` (boolean): `true` mostra as abas Equipe, Tarefas, Avisos aos inscritos,
+Patrocínio e fornecedores e Local na gestão do torneio. Gravado por quem administra o torneio (criação
+"Com ferramentas de organização" ou aba Geral), pela regra de sempre de `tournaments`; ausente = torneio
+básico, nada migrado. Os dados dessas ferramentas moram nas coleções das ferramentas do evento com a
+chave `tournament_{id}` (`event_ops`, `event_tasks`, `event_partners`, `event_venue`…), só pelo servidor.
+
 ### `tournaments/{id}` (torneio de um EVENTO DE PESSOA — docs/65 §3)
 Campos extras opcionais, gravados **só pelo servidor** (`eventManage`, ações `pe_tournament` e
 `pe_attach_tournament`; nenhuma regra nova): `event_id` (o `person_events`) e `event_title` (cópia do
-nome, refeita quando o evento é renomeado). O criado pelo evento leva ainda `origin: 'person_event'`.
+nome, refeita quando o evento é renomeado). Desde docs/65 §10 nenhuma tela cria esse elo; os que já
+existem seguem e só se desfazem. O criado pelo evento leva ainda `origin: 'person_event'`.
 Também `sponsors[]` (a vitrine de patrocínio do evento, docs/65 §5.3: `id`, `name`, `tier`,
 `logo_url`, `link`, `presents`, `modality_id`, `court` — nunca contato nem valor), gravado por
 `eventPartners.syncSponsors` também no torneio de evento de CLUBE.

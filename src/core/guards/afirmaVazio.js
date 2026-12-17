@@ -81,6 +81,9 @@ const HOOKS_DO_REACT = new Set([
   // Só lê um contexto montado por quem já tem o dia de jogo em mãos (o placar
   // do esporte, `games/hooks/useDayScoring.js`): não busca nada.
   'useDayScoring',
+  // Só leem o tipo do alvo (evento ou torneio) num contexto e trocam o texto
+  // (`v2/components/events/toolKind.js`, docs/65 §10): não buscam nada.
+  'useToolText', 'useToolKind',
 ]);
 
 /** A tela consulta alguma coisa? (sem consulta, não há falha possível) */

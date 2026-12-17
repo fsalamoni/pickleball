@@ -19,7 +19,8 @@ import { FEATURE_FLAG } from '@/core/featureFlags';
 import { useTournament, useIsTournamentAdmin } from '@/modules/tournament/hooks/useTournament';
 import { TOURNAMENT_STATUS_LABELS } from '@/modules/tournament/domain/constants';
 import { eventTournamentLinks } from '@/modules/events/domain/eventGames';
-import V2TournamentAdminPanel from '@/v2/components/tournament/V2TournamentAdminPanel';
+import V2TournamentAdminPanel, { orgToolsOn } from '@/v2/components/tournament/V2TournamentAdminPanel';
+import { useEventTeam } from '@/modules/events/hooks/useEventTeam';
 import V2TutorialLauncher from '@/v2/components/tutorial/V2TutorialLauncher';
 import { TUTORIAL_ID } from '@/modules/help/domain/tutorials';
 import { V2Button, V2Skeleton, V2BackLink, V2Page } from '@/v2/ui/primitives';
@@ -31,11 +32,16 @@ export default function V2TournamentAdmin() {
   const linhasOn = useFeatureFlag(FEATURE_FLAG.LINE_CONTROL);
   const { data: tournament, isLoading } = useTournament(tournamentId);
   const { data: isAdmin, isLoading: loadingAdmin } = useIsTournamentAdmin(tournamentId);
+  // Quem é só da EQUIPE do torneio (docs/65 §10) entra para ver as tarefas e a
+  // equipe: o servidor responde a equipe só a quem está nela (ou a convidado).
+  const orgOn = orgToolsOn(useFeatureFlag(FEATURE_FLAG.TOURNAMENT_ORG_TOOLS), tournament);
+  const equipe = useEventTeam({ kind: 'tournament', id: tournamentId }, { enabled: orgOn && !loadingAdmin && !isAdmin });
+  const daEquipe = !isAdmin && orgOn && Boolean(equipe.data);
 
   // Flag desligada: a gestão continua embutida na página pública (aba Admin).
   if (!consoleOn) return <Navigate to={`/torneios/${tournamentId}`} replace />;
 
-  if (isLoading || loadingAdmin) {
+  if (isLoading || loadingAdmin || (orgOn && !isAdmin && equipe.isLoading)) {
     return (
       <V2Page className="space-y-4">
         <V2Skeleton className="h-16 rounded-2xl" />
@@ -45,12 +51,12 @@ export default function V2TournamentAdmin() {
   }
 
   // Não é criador/admin: volta para a visão pública (sem vazar a gestão).
-  if (!tournament || !isAdmin) return <Navigate to={`/torneios/${tournamentId}`} replace />;
+  if (!tournament || (!isAdmin && !daEquipe)) return <Navigate to={`/torneios/${tournamentId}`} replace />;
 
-  // Torneio de um EVENTO (de clube, docs/59 §12; de pessoa, docs/65 §3): as
-  // modalidades se gerem em "Gerir evento" (aba Jogos / Competições).
+  // Torneio de um evento de CLUBE (docs/59 §12): as modalidades se gerem em
+  // "Gerir evento" → Jogos. O de evento de pessoa se gere aqui (docs/65 §10).
   const doEvento = eventTournamentLinks(tournament);
-  if (doEvento) return <Navigate to={doEvento.manage} replace />;
+  if (doEvento?.manage) return <Navigate to={doEvento.manage} replace />;
 
   return (
     <V2Page>
@@ -62,8 +68,8 @@ export default function V2TournamentAdmin() {
       >
         {/* O tutorial abre sozinho na primeira vez que alguém entra na gestão
             de um torneio, e fica aqui para rever quando quiser. */}
-        <V2TutorialLauncher tutorialId={TUTORIAL_ID.TOURNAMENT} dica="torneio-como-funciona" />
-        {linhasOn && (
+        {isAdmin && <V2TutorialLauncher tutorialId={TUTORIAL_ID.TOURNAMENT} dica="torneio-como-funciona" />}
+        {linhasOn && isAdmin && (
           <V2Button asChild size="sm" variant="ghost">
             <Link to={`/torneios/${tournamentId}/linhas`}><Camera className="h-4 w-4" /> {t('Controle de linhas')}</Link>
           </V2Button>
@@ -75,7 +81,7 @@ export default function V2TournamentAdmin() {
 
       <V2BackLink to="/perfil/torneios" className="mb-4">{t('Meus torneios')}</V2BackLink>
 
-      <V2TournamentAdminPanel tournament={tournament} />
+      <V2TournamentAdminPanel tournament={tournament} staffOnly={!isAdmin} />
     </V2Page>
   );
 }

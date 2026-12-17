@@ -6,6 +6,13 @@
 > resultados, como sempre) ou **com ferramentas de evento** (equipe, tarefas,
 > patrocínio, fornecedores, locação…). Sai em sete partes; este documento
 > descreve o que JÁ existe no código e cresce a cada parte.
+>
+> **Correção de rumo do dono (2026-12-17, §10): o torneio É o evento.** As
+> ferramentas de organização (equipe, tarefas, avisos aos inscritos, patrocínio
+> e fornecedores, local) passaram a morar no PRÓPRIO torneio, com a flag
+> `tournament_org_tools`, e o evento de pessoa deixou de criar ou ligar torneio.
+> As §3 e §9 descrevem o caminho anterior, que segue valendo só para os torneios
+> que já estavam ligados a um evento.
 
 | Parte | O que é | Estado |
 |---|---|---|
@@ -16,6 +23,7 @@
 | 5 | Patrocínio, fornecedores, prestadores, locações, serviços (flag `event_partners`) | ✅ 5a (parceiros, contratos com parcelas nas contas do evento e contrapartidas, §5), 5b1 (patrocínio na página, §5.3) e 5b2 (relatório ao patrocinador, extras na sacola, resultado por modalidade, §5.4) |
 | 6 | Local e reservas na arena (flag `event_venue`) | ✅ no código (§6) |
 | 7 | Duplicar com escolhas, fechamento, ligar/desligar abas, ajuda e reflexos | ✅ no código (§7) |
+| 10 | O torneio é o evento: ferramentas de organização no próprio torneio (flag `tournament_org_tools`) | ✅ servidor e telas (§10); premiação e brindes ainda não existem |
 
 ## 1. O Painel do torneio
 
@@ -815,3 +823,99 @@ cadastrar patrocinador com parcela e marcá-la recebida. O que mudou:
   ligado ao campo (`htmlFor`/`id`), para leitor de tela e toque no rótulo.
 
 **Testes**: `financeSubTab.test.js` e `EventFinancePanel.runtime.test.jsx`.
+
+## 10. O torneio é o evento: ferramentas de organização no próprio torneio (flag `tournament_org_tools`, default OFF)
+
+O dono corrigiu o rumo em 2026-12-17: não existe um evento separado do
+torneio. Quem organiza um torneio organiza a realização dele — local (arena da
+plataforma ou não), patrocínio, fornecedores e locações, equipe, tarefas e o
+recado aos inscritos — e no torneio se fala em **inscritos** e **equipe**,
+nunca em "participantes". O dinheiro é o Financeiro de sempre (a sacola,
+docs/64): por modalidade ou pelo número de inscrições.
+
+### 10.1 Ligar e desligar
+
+- **Na criação** (`/torneios/criar`, etapa Identidade): "Torneio básico"
+  (padrão) ou **"Com ferramentas de organização"**, que grava
+  `tournaments.org_tools: true` (campo opcional; ausente = básico). Só com a
+  flag e fora dos caminhos `?federacao=`/`?clube=`. Nenhum evento é criado.
+- **Depois**: aba Geral → cartão "Ferramentas de organização"
+  (`TournamentOrgToolsCard`), interruptor que grava `org_tools` pelo
+  `updateTournament` de sempre (a regra de `tournaments` já deixa quem
+  administra mudar o campo). Desligar só esconde as abas: nada é apagado.
+- O torneio de **evento de clube** (`origin: 'club_event'`) não tem o cartão
+  nem as abas: ele se organiza no próprio evento (docs/59).
+- Nada foi migrado: torneio antigo segue básico até alguém ligar.
+
+`orgToolsOn(flag, torneio)` (`V2TournamentAdminPanel.jsx`) é a pergunta única
+da tela: flag ligada, `org_tools === true` e origem diferente de `club_event`.
+
+### 10.2 As abas (gestão do torneio)
+
+| Aba (`?secao=`) | O que é | Peça |
+|---|---|---|
+| Equipe (`equipe`) | quem trabalha no torneio, com funções; o convite chega à Minha área | `EventTeamPanel` |
+| Tarefas (`tarefas`) | quadro ou lista, responsável, prazo, valor previsto, modalidade | `EventTasksBoard` |
+| Avisos aos inscritos (`avisos`) | recado a todos os inscritos, a quem está fora da lista de espera, à lista de espera ou a quem ainda não pagou (só com a sacola), opcionalmente de uma modalidade; lembretes "é amanhã" e de pagamento | `EventNoticesPanel` |
+| Patrocínio e fornecedores (`parceiros`) | patrocinadores, apoios, fornecedores, prestadores e locações, com parcelas que entram nas contas do torneio | `EventPartnersPanel` |
+| Local (`local`) | onde é, como chegar, áreas e materiais; arena da plataforma com o pedido de quadras | `EventVenuePanel` |
+
+São as MESMAS peças do evento, com o alvo `{ kind: 'tournament', id }`. O
+vocabulário troca por contexto: as abas do torneio ficam dentro de
+`ToolKindContext` (`src/v2/components/events/toolKind.js`) e os textos dessas
+peças passam por `useToolText()` (`tt`), que troca "evento" por "torneio"; as
+traduções dessas variantes estão no catálogo de eventos e o teste
+`toolKind.test.js` confere que cada uma existe. O Painel (`?secao=resumo`)
+ganha a seção "Organização do torneio" com os cartões de tarefas, equipe e
+parceiros (`EventToolSummary`).
+
+### 10.3 Quem entra
+
+- **Quem organiza**: o criador, os administradores do torneio
+  (`tournament_admins`) e o admin da plataforma — veem tudo.
+- **A equipe** (aceitou o convite e não administra o torneio): abre
+  `/torneios/:id/gerenciar` e vê só **Tarefas** e **Equipe**
+  (`staffOnly`), com o aviso "Você está na equipe do torneio". Quem decide é o
+  servidor (`team_get`, `useEventTeam`). No torneio a única função extra que se
+  dá a alguém da equipe é **tarefas**: a presença é o check-in das inscrições e
+  quem recebe pagamentos é nomeado no Financeiro (`grantsFor('tournament')`).
+
+### 10.4 Servidor
+
+Nenhuma regra, coleção ou índice novo. O alvo `tournament` entrou em
+`resolveTarget` (`functions/eventTargets.js`, `alvoTorneio`): os dados ficam
+nas mesmas coleções das ferramentas do evento, com a chave
+`tournament_{id}`, e só as callables `eventManage`/`eventFinance` escrevem.
+
+- A flag `tournament_org_tools` libera todas as ferramentas do torneio no
+  servidor (`toolsOn`); `org_tools` é só a escolha de mostrar as abas.
+- Avisos (`functions/eventOps.js`): os grupos vêm das inscrições
+  (`inscritosDoTorneio`), com `modality_id` opcional; os lembretes são "é
+  amanhã" e "pagar" (não há "responder"); presença e "duplicar" são recusados
+  no torneio.
+- Contas: a parcela recebida de um parceiro entra nas contas do torneio como
+  linha automática, como no evento. A equipe do torneio não ganha a função de
+  financeiro pelo `eventFinance`.
+- Testes: `functions/tournamentOrgTools.test.js`.
+
+### 10.5 O que mudou no evento de pessoa
+
+- A aba Competições de "Gerir evento" não cria nem liga torneio novo: sem
+  torneio ela mostra "Criar um torneio" (leva a `/torneios/criar`). O cartão
+  "Gerir como evento" da aba Geral do torneio saiu.
+- O torneio que **já estava** ligado a um evento segue funcionando; ele é
+  gerido em `/torneios/:id/gerenciar` (`eventTournamentLinks` só redireciona o
+  torneio de evento de clube), mostra na aba Geral a que evento está ligado, e
+  "Voltar a torneio básico" (Competições do evento, `pe_detach_tournament`)
+  desfaz o elo sem apagar nada.
+- O servidor ainda aceita `pe_tournament` com `create` e
+  `pe_attach_tournament` (nenhuma tela os oferece; ficam para não quebrar
+  quem chama e os testes).
+- A sacola volta a valer no torneio ligado a um evento de pessoa (PR #532):
+  só o torneio de evento de clube usa o financeiro do evento.
+
+### 10.6 O que ainda não existe
+
+Premiação e brindes (troféus e medalhas por modalidade e colocação, prêmios em
+dinheiro, kits e brindes, com origem comprada ou de parceiro) — próxima parte.
+

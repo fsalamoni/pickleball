@@ -221,13 +221,31 @@ function Cartao({ id, onGo, onHide, children }) {
         <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
           <Icon className="h-4 w-4 text-gray-500" aria-hidden="true" /> {t(meta.label)}
         </h3>
-        <button type="button" onClick={onHide} className="rounded-full p-2 text-gray-500 hover:bg-gray-100 hover:text-ink" aria-label={t('Esconder "{cartao}" só para mim', { cartao: t(meta.label) })} title={t('Esconder só para mim')}>
+        {onHide && <button type="button" onClick={onHide} className="rounded-full p-2 text-gray-500 hover:bg-gray-100 hover:text-ink" aria-label={t('Esconder "{cartao}" só para mim', { cartao: t(meta.label) })} title={t('Esconder só para mim')}>
           <EyeOff className="h-4 w-4" aria-hidden="true" />
-        </button>
+        </button>}
       </div>
       <div className="flex-1">{children}</div>
       <V2Button type="button" size="sm" variant="subtle" onClick={() => onGo?.(meta.aba)}>{t('Abrir')}</V2Button>
     </V2Surface>
+  );
+}
+
+/**
+ * Os cartões das ferramentas no PAINEL DO TORNEIO (docs/65 §10): tarefas,
+ * equipe e parceiros, os mesmos do evento, sem personalizar.
+ */
+export function EventToolSummary({ alvo, ids = ['tarefas', 'equipe', 'parceiros'], onGo }) {
+  return (
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {ids.map((id) => (
+        <li key={id}>
+          <Cartao id={id} onGo={onGo}>
+            <Conteudo id={id} alvo={alvo} event={{}} ops={null} />
+          </Cartao>
+        </li>
+      ))}
+    </ul>
   );
 }
 

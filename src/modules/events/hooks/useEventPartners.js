@@ -4,6 +4,8 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { manageAction } from '@/modules/events/services/eventManageService';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
 
 const chave = (alvo) => ['eventPartners', alvo?.kind, alvo?.id];
 
@@ -19,12 +21,15 @@ export function useEventPartners(alvo, { enabled = true } = {}) {
 
 /**
  * Os parceiros que podem FORNECER um item extra (docs/65 §8.7): só no evento
- * (de clube ou de pessoa), com a flag `event_partners`; só quem organiza lê a
- * lista, então quem não pode recebe vazio, sem erro na tela. → `{ lista, nomes }`.
+ * (de clube ou de pessoa), com a flag `event_partners`, e no torneio, com
+ * `tournament_org_tools` (docs/65 §10); só quem organiza lê a lista, então quem
+ * não pode recebe vazio, sem erro na tela. → `{ lista, nomes }`.
  */
 export function useEventSuppliers(alvo, on) {
+  const torneioOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_ORG_TOOLS);
   const evento = alvo?.kind === 'club_event' || alvo?.kind === 'person_event';
-  const q = useEventPartners(alvo, { enabled: Boolean(on && evento) });
+  const ligado = alvo?.kind === 'tournament' ? torneioOn : on && evento;
+  const q = useEventPartners(alvo, { enabled: Boolean(ligado) });
   const lista = (q.data?.partners || []).filter((p) => p.status !== 'declined');
   return { lista, nomes: Object.fromEntries(lista.map((p) => [p.id, p.name])) };
 }

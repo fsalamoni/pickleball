@@ -224,6 +224,16 @@ export const FEATURE_FLAG = Object.freeze({
    * some e o servidor recusa — nada é apagado.
    */
   TOURNAMENT_BAG: 'tournament_bag',
+  /**
+   * FERRAMENTAS DE ORGANIZAÇÃO DO TORNEIO (docs/65 §10): o torneio é o
+   * próprio evento. Quem cria escolhe "Com ferramentas de organização"
+   * (`tournaments.org_tools`) e a gestão do torneio ganha equipe, tarefas,
+   * avisos aos inscritos, patrocínio e fornecedores, local (arena da
+   * plataforma ou outro lugar) e premiação e brindes — tudo pelas funções
+   * `eventManage`/`eventFinance` com o alvo `tournament`, sem evento em
+   * volta. Desligada, as abas somem e o servidor recusa; nada é apagado.
+   */
+  TOURNAMENT_ORG_TOOLS: 'tournament_org_tools',
 
   /**
    * LISTAS DO TORNEIO (docs/26 §22): a organização escolhe as listas do

@@ -52,7 +52,7 @@ const WIZARD_STEPS = [
 
 const MODOS = [
   { evento: false, title: tk('Torneio básico'), description: tk('Modalidades, inscrições, jogos e resultados. O de sempre.') },
-  { evento: true, title: tk('Com ferramentas de evento'), description: tk('O torneio gerido como um evento: painel, equipe e tarefas, financeiro e contas, patrocinadores e fornecedores, local e quadras, programação e convites. Cada ferramenta liga e desliga depois.') },
+  { evento: true, title: tk('Com ferramentas de organização'), description: tk('Além do básico: equipe com funções, quadro de tarefas, avisos aos inscritos, patrocínio, fornecedores e locações, e o local. Liga e desliga depois, na aba Geral.') },
 ];
 
 export default function V2CreateTournament() {
@@ -83,11 +83,10 @@ export default function V2CreateTournament() {
   const clubId = params.get('clube') || '';
   const [clubChoice, setClubChoice] = useState(null);
   const roleConsent = useRoleConsent('termos-organizador');
-  // "Torneio básico" (o de sempre) ou "com ferramentas de evento" (docs/65 §3): o
-  // segundo nasce dentro de um evento de pessoa, com mural, financeiro, convites…
-  // Só com a flag e fora dos caminhos de federação e clube, que têm a própria casa.
-  const eventosOn = useFeatureFlag(FEATURE_FLAG.EVENTS_FOR_ALL);
-  const podeEvento = eventosOn && !fedId && !clubId;
+  // "Torneio básico" (o de sempre) ou "com ferramentas de organização" (docs/65 §10):
+  // o torneio É o evento — o segundo só liga `org_tools`, as abas de organização.
+  const orgToolsOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_ORG_TOOLS);
+  const podeEvento = orgToolsOn && !fedId && !clubId;
   const [comEvento, setComEvento] = useState(false);
 
   const isLastStep = step === WIZARD_STEPS.length - 1;
@@ -117,6 +116,7 @@ export default function V2CreateTournament() {
         ...(clubChoice || {}),
         // Torneio novo conta a idade no ano (31/12, USA Pickleball); a aba Geral troca (docs/26 §22).
         ...(listsOn ? { age_ref: AGE_REF.DEC31 } : {}),
+        ...(podeEvento && comEvento ? { org_tools: true } : {}),
       };
       const id = await createMutation.mutateAsync(payload);
       await roleConsent.recordAfterSuccess();
@@ -131,21 +131,6 @@ export default function V2CreateTournament() {
         }
         navigate(`/torneios/${id}`);
         return;
-      }
-      if (podeEvento && comEvento) {
-        // O torneio já existe: falhando o evento, ele segue básico e o
-        // "Gerir como evento" da aba Geral faz o mesmo depois.
-        try {
-          const { manageAction } = await import('@/modules/events/services/eventManageService');
-          const res = await manageAction('pe_attach_tournament', { tournament_id: id });
-          toast.success(t('Torneio criado dentro de um evento. Publique os dois quando estiverem prontos.'));
-          navigate(`/eventos/${res.event_id}/gerir?aba=competicoes`);
-          return;
-        } catch (err) {
-          toast.error(t('Torneio criado, mas o evento não foi criado: {erro}. Use "Gerir como evento" na aba Geral.', { erro: err?.message || t('erro desconhecido') }));
-          navigate(`/torneios/${id}`);
-          return;
-        }
       }
       toast.success(t('Torneio criado como rascunho. Publique quando estiver pronto.'));
       navigate(`/torneios/${id}`);

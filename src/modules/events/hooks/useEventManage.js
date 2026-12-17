@@ -69,8 +69,8 @@ export function useEventGuestEmailAction(eventId) {
 }
 
 const chaveOps = (eventId, kind = 'club_event') => ['eventManage', 'ops', kind, eventId];
-/** O evento de pessoa leva `kind` (docs/65 §4.3); o de clube vai como sempre foi. */
-const comKind = (kind, data) => (kind === 'person_event' ? { ...data, kind } : data);
+/** O evento de pessoa e o torneio levam `kind` (docs/65 §4.3 e §10); o de clube vai como sempre foi. */
+const comKind = (kind, data) => (kind === 'person_event' || kind === 'tournament' ? { ...data, kind } : data);
 
 /** A operação do evento (presença, tarefas, avisos enviados, lembretes) — só quem organiza, com a flag. */
 export function useEventOps(eventId, { enabled = true, kind = 'club_event' } = {}) {
@@ -95,10 +95,11 @@ export function useEventCheckinPeople(eventId, { enabled = true, kind = 'club_ev
 }
 
 /** Quantas pessoas cada grupo de aviso alcança, antes de enviar. */
-export function useEventNoticePreview(eventId, { enabled = true, kind = 'club_event' } = {}) {
+export function useEventNoticePreview(eventId, { enabled = true, kind = 'club_event', modalityId = '' } = {}) {
   return useQuery({
-    queryKey: ['eventManage', 'notice-preview', kind, eventId],
-    queryFn: () => manageAction('notice_preview', comKind(kind, { id: eventId })),
+    queryKey: ['eventManage', 'notice-preview', kind, eventId, modalityId],
+    // No torneio a contagem pode ser só de uma modalidade (docs/65 §10).
+    queryFn: () => manageAction('notice_preview', comKind(kind, modalityId ? { id: eventId, modality_id: modalityId } : { id: eventId })),
     enabled: enabled && Boolean(eventId),
   });
 }

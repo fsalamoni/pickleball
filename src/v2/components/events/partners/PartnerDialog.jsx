@@ -20,6 +20,7 @@ import { ImageUpload } from '@/components/ui/image-upload';
 import { categoryLabel } from '@/modules/federations/domain/accounts';
 import { parseBrlCents } from '@/modules/federations/domain/charges';
 import { V2Button, V2Field, V2Input, V2Select, V2Textarea } from '@/v2/ui/primitives';
+import { useToolText } from '@/v2/components/events/toolKind';
 
 const erro = (e) => toast.error(e?.message || t('Não foi possível concluir. Tente de novo.'));
 const reais = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
@@ -27,6 +28,7 @@ let seq = 0;
 const novoId = (p) => `${p}n${Date.now().toString(36)}${(seq += 1)}`;
 
 export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, tournamentId = null, tiers = [], segmentos = [], onClose }) {
+  const tt = useToolText();
   const id = useId();
   const [f, setF] = useState(() => ({
     name: parceiro?.name || '',
@@ -119,20 +121,20 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
         <DialogTitle>{parceiro ? t('Editar parceiro') : t('Novo parceiro')}</DialogTitle>
-        <DialogDescription>{t('Só quem organiza o evento vê os parceiros, os contatos e os valores.')}</DialogDescription>
+        <DialogDescription>{tt('Só quem organiza o evento vê os parceiros, os contatos e os valores.')}</DialogDescription>
         <form className="space-y-5" onSubmit={salvar}>
           <div className="grid gap-3 sm:grid-cols-2">
             <V2Field label={t('Nome')} htmlFor={`${id}-n`}>
               <V2Input id={`${id}-n`} value={f.name} maxLength={PARTNER_LIMITS.name} onChange={muda('name')} required />
             </V2Field>
-            <V2Field label={t('Tipo')} htmlFor={`${id}-t`} hint={t(PARTNER_TYPE_HINTS[f.type])}>
+            <V2Field label={t('Tipo')} htmlFor={`${id}-t`} hint={tt(PARTNER_TYPE_HINTS[f.type])}>
               <V2Select id={`${id}-t`} value={f.type} onChange={trocaTipo}>
-                {PARTNER_TYPES.map((x) => <option key={x} value={x}>{t(PARTNER_TYPE_LABELS[x])}</option>)}
+                {PARTNER_TYPES.map((x) => <option key={x} value={x}>{tt(PARTNER_TYPE_LABELS[x])}</option>)}
               </V2Select>
             </V2Field>
             <V2Field label={t('Situação')} htmlFor={`${id}-s`}>
               <V2Select id={`${id}-s`} value={f.status} onChange={muda('status')} disabled={travaDinheiro}>
-                {PARTNER_STATUS.map((x) => <option key={x} value={x}>{t(PARTNER_STATUS_LABELS[x])}</option>)}
+                {PARTNER_STATUS.map((x) => <option key={x} value={x}>{tt(PARTNER_STATUS_LABELS[x])}</option>)}
               </V2Select>
             </V2Field>
             {cota && (
@@ -158,11 +160,11 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
 
           <fieldset className="space-y-3">
             <legend className="text-sm font-bold text-ink">{t('Dinheiro')}</legend>
-            {travaDinheiro && <p className="text-sm text-amber-800">{t('As contas do evento estão fechadas: valores, parcelas e a situação não mudam até reabrir.')}</p>}
+            {travaDinheiro && <p className="text-sm text-amber-800">{tt('As contas do evento estão fechadas: valores, parcelas e a situação não mudam até reabrir.')}</p>}
             <div className="grid gap-3 sm:grid-cols-2">
               <V2Field label={t('Sentido')} htmlFor={`${id}-m`}>
                 <V2Select id={`${id}-m`} value={f.money} onChange={(e) => setF((x) => ({ ...x, money: e.target.value, category: '' }))} disabled={travaDinheiro}>
-                  {PARTNER_MONEY.map((x) => <option key={x} value={x}>{t(PARTNER_MONEY_LABELS[x])}</option>)}
+                  {PARTNER_MONEY.map((x) => <option key={x} value={x}>{tt(PARTNER_MONEY_LABELS[x])}</option>)}
                 </V2Select>
               </V2Field>
               {caixa && (
@@ -180,7 +182,7 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
             </div>
             {caixa && (
               <div className="space-y-2">
-                <p className="text-sm text-gray-600">{t('Cada parcela paga entra sozinha nas contas do evento; a que falta aparece como prevista.')}</p>
+                <p className="text-sm text-gray-600">{tt('Cada parcela paga entra sozinha nas contas do evento; a que falta aparece como prevista.')}</p>
                 <ul className="space-y-2">
                   {f.installments.map((x, i) => (
                     <li key={x.id || i} className="flex flex-wrap items-end gap-2">
@@ -223,7 +225,7 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-bold text-ink">{t('Contrapartidas')}</legend>
-            <p className="text-sm text-gray-600">{t('O que o evento entrega em troca: logo na camiseta, faixa na quadra, post, estande…')}</p>
+            <p className="text-sm text-gray-600">{tt('O que o evento entrega em troca: logo na camiseta, faixa na quadra, post, estande…')}</p>
             <ul className="space-y-2">
               {f.counterparts.map((x, i) => (
                 <li key={x.id || i} className="flex flex-wrap items-end gap-2">
@@ -251,7 +253,7 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
               <legend className="text-sm font-bold text-ink">{t('Na página')}</legend>
               <label className="flex items-start gap-2 text-sm text-gray-700">
                 <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ink" checked={f.show_public} onChange={(e) => setF((x) => ({ ...x, show_public: e.target.checked }))} />
-                <span>{t('Mostrar na página do evento e do torneio, no telão e no cartão dos campeões')}</span>
+                <span>{tt('Mostrar na página do evento e do torneio, no telão e no cartão dos campeões')}</span>
               </label>
               {f.show_public && !PARTNER_PUBLIC_STATUS.includes(f.status) && (
                 <p className="text-xs text-amber-700">{t('Aparece quando o acordo estiver fechado. Conversa e proposta não vão a público.')}</p>
@@ -268,7 +270,7 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <V2Field label={t('Destaque')} htmlFor={`${id}-pr`}>
                       <V2Select id={`${id}-pr`} value={f.presents} onChange={muda('presents')}>
-                        {presentes.map((x) => <option key={x || 'nada'} value={x}>{t(PARTNER_PRESENTS_LABELS[x])}</option>)}
+                        {presentes.map((x) => <option key={x || 'nada'} value={x}>{tt(PARTNER_PRESENTS_LABELS[x])}</option>)}
                       </V2Select>
                     </V2Field>
                     {f.presents === 'modality' && (

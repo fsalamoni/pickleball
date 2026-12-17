@@ -14,10 +14,12 @@ import { PARTNER_LIMITS, normalizeTiers, tierUsage } from '@/modules/events/doma
 import { parseBrlCents } from '@/modules/federations/domain/charges';
 import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { V2Button, V2Field, V2Input, V2Textarea } from '@/v2/ui/primitives';
+import { useToolText } from '@/v2/components/events/toolKind';
 
 const reais = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
 
 export default function TiersDialog({ tiers = [], partners = [], acao, onClose }) {
+  const tt = useToolText();
   const id = useId();
   const [linhas, setLinhas] = useState(() => tiers.map((x) => ({ id: x.id, name: x.name, valor: reais(x.amount_cents), contras: x.counterparts.join('\n') })));
   const uso = Object.fromEntries(tierUsage(tiers, partners).map((x) => [x.id, x]));
@@ -42,7 +44,7 @@ export default function TiersDialog({ tiers = [], partners = [], acao, onClose }
       <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
         <DialogTitle>{t('Cotas de patrocínio')}</DialogTitle>
         <DialogDescription>
-          {t('Dê nome às cotas deste evento, o valor de referência e o que cada uma entrega. No cadastro do patrocinador, a cota preenche o valor e as contrapartidas, que você ainda pode mudar.')}
+          {tt('Dê nome às cotas deste evento, o valor de referência e o que cada uma entrega. No cadastro do patrocinador, a cota preenche o valor e as contrapartidas, que você ainda pode mudar.')}
         </DialogDescription>
         <form onSubmit={salvar} className="space-y-4">
           {linhas.length === 0 && <p className="text-sm text-gray-500">{t('Nenhuma cota ainda. Exemplo: Master, Ouro, Prata e Apoio.')}</p>}

@@ -879,7 +879,11 @@ Lógica em `functions/personEvents.js`, régua dos campos em
 `functions/personEventPolicy.js` (paridade com
 `src/modules/events/domain/personEvent.js`). As ações entram na função
 `eventManage` (prefixo `pe_`); quem vê e quem organiza sai de
-`resolveTarget` (`eventTargets.js`, tipo `person_event`), que também serve as
+`resolveTarget` (`eventTargets.js`, tipo `person_event`; desde docs/65 §10 também o tipo
+`tournament`, `alvoTorneio`: quem organiza é o criador e `tournament_admins`, a chave é
+`tournament_{id}` e a flag `tournament_org_tools` libera equipe, tarefas, avisos, parceiros e
+local; os avisos vão às inscrições, com `modality_id` opcional, e presença e duplicar são
+recusados — testes em `functions/tournamentOrgTools.test.js`), que também serve as
 ferramentas `eventWall`, `eventFinance` e `eventInvite` nele (parte 2b; a
 operação do dia e os administradores seguem só no evento de clube). O
 `wall_on`/`finance_on` vai para a coleção do alvo por `colDoAlvo`, o link de

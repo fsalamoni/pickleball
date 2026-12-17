@@ -18,6 +18,7 @@ import { parseBrlCents } from '@/modules/federations/domain/charges';
 import {
   V2Badge, V2Button, V2ErrorState, V2Field, V2Input, V2Select, V2Skeleton, V2Surface, V2Textarea, V2Toggle,
 } from '@/v2/ui/primitives';
+import { useToolText } from '@/v2/components/events/toolKind';
 
 const erro = (e) => toast.error(e?.message || t('Não foi possível concluir. Tente de novo.'));
 const dia = (iso) => fmtData(`${iso}T12:00:00`, { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -26,6 +27,7 @@ const VAZIO = { kind: '', arena_id: '', name: '', address: '', city: '', instruc
 const reais = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
 
 export default function EventVenuePanel({ alvo, partnersOn = false, onGo }) {
+  const tt = useToolText();
   const q = useEventVenue(alvo);
   const acao = useEventVenueAction(alvo);
   const [form, setForm] = useState(null);
@@ -78,7 +80,7 @@ export default function EventVenuePanel({ alvo, partnersOn = false, onGo }) {
               <V2Input id="venue-name" value={form.name} maxLength={120} onChange={(e) => set({ name: e.target.value })} />
             </V2Field>
             <p className="rounded-2xl bg-gray-50 p-3 text-sm text-gray-600">
-              {t('O aluguel de um local de fora é uma locação: cadastre em Parceiros, com as parcelas, para entrar nas contas do evento.')}
+              {tt('O aluguel de um local de fora é uma locação: cadastre em Parceiros, com as parcelas, para entrar nas contas do evento.')}
               {partnersOn && onGo && <> {' '}<button type="button" className="font-semibold text-ink underline" onClick={() => onGo('parceiros')}>{t('Abrir Parceiros')}</button></>}
             </p>
           </>
@@ -121,7 +123,7 @@ export default function EventVenuePanel({ alvo, partnersOn = false, onGo }) {
               </p>
             )}
           </div>
-          <p className="text-xs text-gray-500">{t('O que o evento precisa: quantidade, quem fornece, custo e o que foi emprestado. Nunca vai à página.')}</p>
+          <p className="text-xs text-gray-500">{tt('O que o evento precisa: quantidade, quem fornece, custo e o que foi emprestado. Nunca vai à página.')}</p>
           {form.materials.map((m, i) => (
             <div key={m.id || i} className="grid gap-2 rounded-2xl border border-gray-100 p-3 sm:grid-cols-[2fr_5rem_2fr_7rem_9rem_auto]">
               <V2Input aria-label={t('Material')} className="h-10" value={m.name} maxLength={80} placeholder={t('Material')} onChange={(e) => linha('materials', i, { name: e.target.value })} />
@@ -129,7 +131,7 @@ export default function EventVenuePanel({ alvo, partnersOn = false, onGo }) {
               <V2Input aria-label={t('Quem fornece')} className="h-10" value={m.provider || ''} maxLength={80} placeholder={t('Quem fornece')} onChange={(e) => linha('materials', i, { provider: e.target.value })} />
               <V2Input aria-label={t('Custo (R$)')} className="h-10" inputMode="decimal" value={m.custo || ''} placeholder={t('Custo')} onChange={(e) => linha('materials', i, { custo: e.target.value })} />
               <V2Select aria-label={t('Situação')} className="h-10" value={m.status || 'needed'} onChange={(e) => linha('materials', i, { status: e.target.value })}>
-                {MATERIAL_STATUS.filter((s) => s !== 'returned' || m.loan).map((s) => <option key={s} value={s}>{t(MATERIAL_STATUS_LABELS[s])}</option>)}
+                {MATERIAL_STATUS.filter((s) => s !== 'returned' || m.loan).map((s) => <option key={s} value={s}>{tt(MATERIAL_STATUS_LABELS[s])}</option>)}
               </V2Select>
               <div className="flex items-center gap-2">
                 <label className="flex items-center gap-1 text-xs text-gray-600">
@@ -146,7 +148,7 @@ export default function EventVenuePanel({ alvo, partnersOn = false, onGo }) {
           {custoTotal > 0 && <p className="text-xs text-gray-500">{t('O custo aqui é para planejar: o que for pago entra nas contas pelo Financeiro ou por um fornecedor em Parceiros.')}</p>}
         </div>
 
-        <V2Toggle id="venue-public" checked={form.show_public} onChange={(v) => set({ show_public: v })} label={t('Mostrar na página')} hint={t('O local, as instruções e as áreas aparecem na página do evento. Materiais e custos nunca.')} />
+        <V2Toggle id="venue-public" checked={form.show_public} onChange={(v) => set({ show_public: v })} label={t('Mostrar na página')} hint={tt('O local, as instruções e as áreas aparecem na página do evento. Materiais e custos nunca.')} />
         <div className="flex justify-end">
           <V2Button type="button" onClick={salvar} disabled={acao.isPending}>{t('Salvar o local')}</V2Button>
         </div>
@@ -176,6 +178,7 @@ const SLOT_VAZIO = { date: '', start_time: '08:00', end_time: '18:00', court_ids
 
 /** Os pedidos de quadras e o formulário de um novo (só com a arena escolhida e salva). */
 function CourtRequests({ acao, requests, arenaId, partnersOn }) {
+  const tt = useToolText();
   const courts = useArenaCourts(arenaId || null);
   const [slots, setSlots] = useState([SLOT_VAZIO]);
   const [valor, setValor] = useState('');
@@ -213,7 +216,7 @@ function CourtRequests({ acao, requests, arenaId, partnersOn }) {
             <li key={r.id} className="space-y-2 rounded-2xl border border-gray-100 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold text-ink">{r.arena_name}</p>
-                <V2Badge tone={TOM[r.status] || 'neutral'}>{t(REQUEST_STATUS_LABELS[r.status] || r.status)}</V2Badge>
+                <V2Badge tone={TOM[r.status] || 'neutral'}>{tt(REQUEST_STATUS_LABELS[r.status] || r.status)}</V2Badge>
               </div>
               <ul className="text-sm text-gray-600">
                 {r.slots.map((s, i) => (
