@@ -2863,4 +2863,8 @@ export default {
   "A organização mostra só os números das inscrições, sem os nomes.": "La organización muestra solo la cantidad de inscripciones, sin los nombres.",
   "Crie a primeira modalidade em \"Gerenciar torneio\" → Modalidades.": "Crea la primera modalidad en \"Gestionar torneo\" → Modalidades.",
   "A organização ainda não cadastrou as modalidades deste torneio.": "La organización todavía no registró las modalidades de este torneo.",
+  "A organização não mudou a ordem de desempate, então vale a da plataforma: {nome}.": "La organización no cambió el orden de desempate, así que vale el de la plataforma: {nome}.",
+  "Ordem de desempate escolhida pela organização: {nome}.": "Orden de desempate elegido por la organización: {nome}.",
+  "Ordem de desempate montada pela própria organização deste torneio.": "Orden de desempate armado por la propia organización de este torneo.",
+  "Modalidades de equipes têm critérios próprios do formato, que a organização não muda: vitórias de confronto → saldo de etapas → saldo de pontos → confronto direto.": "Las modalidades por equipos tienen criterios propios del formato, que la organización no cambia: victorias de enfrentamiento → saldo de etapas → saldo de puntos → enfrentamiento directo.",
 };

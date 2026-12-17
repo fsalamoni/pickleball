@@ -525,4 +525,6 @@ export default {
   "Por enquanto, só as ligas de pickleball vão para o ranking da plataforma e o DUPR, e têm o formato de equipes.": "Por ahora, solo las ligas de pickleball cuentan para el ranking de la plataforma y el DUPR, y tienen el formato por equipos.",
   "Cada divisão é uma tabela própria: quem entra nela só enfrenta quem está nela. Separe pelo nível do esporte e por categoria.": "Cada división es una tabla propia: quien entra en ella solo se enfrenta a quien está en ella. Separe por nivel del deporte y por categoría.",
   "Uma divisão por nível do esporte": "Una división por nivel del deporte",
+  "Ordem de desempate montada pela organização desta liga.": "Orden de desempate armado por la organización de esta liga.",
+  "A organização não mudou a ordem de desempate, então vale a padrão da plataforma.": "La organización no cambió el orden de desempate, así que vale el predeterminado de la plataforma.",
 };

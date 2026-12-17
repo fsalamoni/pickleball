@@ -1361,6 +1361,19 @@ inscrições e histórico dizem "classificação". Quando **todas** as modalidad
 são chave (mata-mata) e nenhuma é de equipes, o cartão não lista critérios de
 desempate: diz que avança quem vence cada jogo, até a final.
 
+**Os critérios são os que a organização escolheu** (pedido do Flavio,
+2026-12-17: "o texto não pode ser padrão e imutável"). O cartão lista a ordem
+de `tournamentTiebreakSummary` (a do torneio, aba Geral → Classificação e
+desempate; no torneio antigo, a das fases) e diz de onde ela veio, por
+`tiebreakPresetOf` (`core/domain/tiebreak.js`): "Ordem de desempate escolhida
+pela organização: Oficial (USA Pickleball)" (ou outra ordem pronta), "montada
+pela própria organização" quando não bate com nenhuma pronta, e "a organização
+não mudou a ordem, então vale a da plataforma" quando o torneio não tem ordem
+gravada. O rodapé só cita o confronto direto quando ele está na ordem. As
+modalidades de equipes têm critérios do formato, que a organização não muda, e
+o cartão diz isso. Na liga, o cartão diz se a ordem é da organização da liga
+(`standings.tiebreak_order`) ou a padrão.
+
 **Uma informação, um lugar.**
 
 | O quê | Onde fica | Saiu de |

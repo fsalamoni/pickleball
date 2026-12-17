@@ -525,4 +525,6 @@ export default {
   "Por enquanto, só as ligas de pickleball vão para o ranking da plataforma e o DUPR, e têm o formato de equipes.": "For now, only pickleball leagues count toward the platform ranking and DUPR, and offer the team format.",
   "Cada divisão é uma tabela própria: quem entra nela só enfrenta quem está nela. Separe pelo nível do esporte e por categoria.": "Each division is its own table: players only face others in the same division. Split by sport level and by category.",
   "Uma divisão por nível do esporte": "One division per sport level",
+  "Ordem de desempate montada pela organização desta liga.": "Tiebreak order set up by this league's organizers.",
+  "A organização não mudou a ordem de desempate, então vale a padrão da plataforma.": "The organizers did not change the tiebreak order, so the platform's default applies.",
 };
