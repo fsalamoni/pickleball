@@ -283,6 +283,16 @@ Ver `docs/55-TORNEIO-MINHA-PARTICIPACAO.md`.
 
 Ver `docs/63-TORNEIO-ACHAR-MODALIDADES.md`.
 
+## Inscritos e vagas da modalidade (docs/26 §23)
+
+`domain/registrantsView.js` é a conta única: `modalitySeats` (vagas ocupadas,
+livres, confirmadas, pendentes e lista de espera — pendente ocupa vaga),
+`registrantsFor` (o que cada um vê: quem organiza vê todas com a situação, a
+pessoa vê a própria, o público vê `tournaments.registrants_visibility`) e
+`registrantsVisibilityOf` (flag `tournament_registrants_view`; ausente =
+`confirmed`). Tela: `v2/components/tournament/ModalityRegistrants.jsx`, na
+página da modalidade e na `/p/:id`. Escolha de tela, não sigilo no banco.
+
 ## Classificação e colocação: uma conta só (2026-12-06)
 
 - `domain/phaseStandings.js` (`phaseStandings`, `phaseFinalOrder`) monta as
