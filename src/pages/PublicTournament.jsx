@@ -10,6 +10,7 @@ import { AvatarGroup } from '@/components/ui/user-avatar';
 import { Trophy, MapPin, Calendar, Hash, Eye, Printer, Share2, Copy, Check } from 'lucide-react';
 import { getTournament } from '@/modules/tournament/services/tournamentService';
 import { effectiveTournamentStatus } from '@/modules/tournament/domain/registrationWindow';
+import { tournamentPeriodLabel } from '@/modules/tournament/domain/tournamentPeriod';
 import { listModalities } from '@/modules/tournament/services/modalityService';
 import { listAllMatchesForModality } from '@/modules/tournament/services/matchService';
 import { listRegistrations } from '@/modules/tournament/services/registrationService';
@@ -55,20 +56,6 @@ function formatPublicMatchTime(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
   return fmtData(d, { hour: '2-digit', minute: '2-digit' });
-}
-
-/** Data do torneio (texto 'AAAA-MM-DD', Timestamp ou Date) → rótulo curto, ou null. */
-function dataDoTorneio(v) {
-  if (!v) return null;
-  const d = typeof v === 'string' ? new Date(`${v.slice(0, 10)}T00:00:00`) : v?.toDate ? v.toDate() : new Date(v);
-  return Number.isNaN(d.getTime()) ? null : fmtData(d, { day: '2-digit', month: 'short', year: 'numeric' });
-}
-
-function periodoDoTorneio(t0) {
-  const ini = dataDoTorneio(t0.starts_at);
-  const fim = dataDoTorneio(t0.ends_at);
-  if (ini && fim && ini !== fim) return t('{inicio} a {fim}', { inicio: ini, fim });
-  return ini || fim;
 }
 
 function roundLabel(m) {
@@ -231,9 +218,9 @@ export default function PublicTournament() {
                   <Hash className="w-3 h-3" /> {t('Código:')} <strong className="text-ink">{tournament.invite_code}</strong>
                 </span>
               )}
-              {periodoDoTorneio(tournament) && (
+              {tournamentPeriodLabel(tournament) && (
                 <span className="inline-flex items-center gap-1">
-                  <Calendar className="w-3 h-3" /> {periodoDoTorneio(tournament)}
+                  <Calendar className="w-3 h-3" /> {tournamentPeriodLabel(tournament)}
                 </span>
               )}
               <span className="inline-flex items-center gap-1">

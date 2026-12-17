@@ -114,6 +114,12 @@ abertas, o botão **Inscrever-se no torneio**, que leva a `/torneios/:id` —
 sem conta, o login abre e volta para lá (`?next=`). Antes quem chegava pelo
 link compartilhado não via quando era o torneio nem por onde se inscrever.
 
+A versão para impressão (`/torneios/:id/imprimir`) traz cidade, período e o
+código só quando existe (🐞 a folha saía com "Código: {invite_code}" em todo
+torneio sem código) e diz "Jogos ainda não publicados." na modalidade ainda
+sem sorteio. O período das duas telas é UMA conta,
+`tournamentPeriodLabel` (`tournament/domain/tournamentPeriod.js`).
+
 O local que a organização marca "Mostrar na página" na aba Local
 (`tournaments.venue_public`, gravado só pelo servidor) aparece na Visão geral
 do torneio e na `/p/:id` pelo MESMO `VenueInfo` dos eventos. 🐞 Até
