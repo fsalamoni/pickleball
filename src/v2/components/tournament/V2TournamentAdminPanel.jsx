@@ -97,8 +97,11 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   }, [novaModalidade]);
   const opsOn = true;
   useAutoCloseTournament(tournament);
-  // No torneio de um evento de clube o dinheiro é o do evento (docs/59 §6).
-  const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && !embedded;
+  // O dinheiro do torneio é a sacola dele (valor por modalidade ou por número
+  // de inscrições, docs/64) em qualquer lugar onde a gestão abre. Só o torneio
+  // de um evento de CLUBE (aba Jogos, docs/59 §12) cobra pelo financeiro do
+  // evento: lá a organização inscreve quem já pagou a participação.
+  const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && tournament?.origin !== 'club_event';
 
   const abas = [...ADMIN_TABS.filter((a) => !a.flag || flagLigada(a.value)), ...(bagOn ? [TAB_FINANCEIRO] : [])].map((a) => ({ ...a, label: t(a.label) }));
   const tabs = opsOn

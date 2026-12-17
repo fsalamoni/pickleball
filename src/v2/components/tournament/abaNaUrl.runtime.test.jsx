@@ -16,6 +16,9 @@ vi.mock('@/v2/components/tournament/V2TournamentRegistrationsTab', () => ({ defa
 vi.mock('@/v2/components/tournament/V2TournamentDrawTab', () => ({ default: () => <p>aba-sorteio</p> }));
 vi.mock('@/v2/components/tournament/V2MatchesBlock', () => ({ V2TournamentMatches: () => <p>aba-resultados</p> }));
 vi.mock('@/modules/tournament/components/TournamentAdminTab', () => ({ default: () => <p>aba-geral</p> }));
+// Só a sacola ligada (docs/64); as outras flags seguem desligadas.
+vi.mock('@/core/lib/FeatureFlagsContext', () => ({ useFeatureFlag: (k) => k === 'tournament_bag' }));
+vi.mock('@/v2/components/events/finance/EventFinancePanel', () => ({ default: () => <p>aba-financeiro</p> }));
 vi.mock('@/modules/tournament/hooks/useTournament', () => ({
   useModalities: () => ({ data: [] }),
   useMatchesByTournament: () => ({ data: [] }),
@@ -67,5 +70,26 @@ describe('aba da gestão do torneio no endereço', () => {
     clicar('Sorteio');
     expect(el.textContent).toContain('aba-sorteio');
     expect(local.search).toBe('?aba=jogos');
+  });
+
+  // 🐞 2026-12-17: dentro do evento de pessoa a aba Financeiro sumia, e com ela
+  // o valor por número de inscrições. Só o torneio do evento de CLUBE fica sem.
+  it('a sacola do torneio aparece também dentro do evento de pessoa', () => {
+    montar('/eventos/e/gerir?aba=competicoes', { embedded: true });
+    expect(el.textContent).toContain('Financeiro');
+  });
+
+  it('o torneio do evento de clube segue sem a sacola (cobra pelo evento)', () => {
+    el = document.createElement('div');
+    document.body.appendChild(el);
+    root = createRoot(el);
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={['/clubes/c/eventos/e/gerir?aba=jogos']}>
+          <Painel tournament={{ id: 't1', status: 'published', origin: 'club_event' }} embedded />
+        </MemoryRouter>,
+      );
+    });
+    expect(el.textContent).not.toContain('Financeiro');
   });
 });
