@@ -18,6 +18,7 @@ import {
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
+import TournamentFormatRules from '@/v2/components/tournament/formatPatterns/TournamentFormatRules';
 import { useModalities, useRegistrationsByTournament } from '@/modules/tournament/hooks/useTournament';
 import {
   MODALITY_FORMAT_LABELS,
@@ -236,6 +237,8 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
         </V2Surface>
 
         <TiebreakCard tournament={tournament} modalities={modalities} modalitiesFailed={modalitiesFailed} />
+
+        {!modalitiesFailed && <TournamentFormatRules tournament={tournament} modalities={modalities} />}
 
       </section>
 

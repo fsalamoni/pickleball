@@ -4,7 +4,7 @@ import {
   normalizePattern, normalizePatterns, validatePattern, bandFor, patternOutcome,
   simulatePattern, patternApplies, patternsFor, platformPatterns, buildFormatRule,
   formatRuleOutcome, modalityKind, bandLabel, describeStages, withNextVersion,
-  followPatch, followedBand,
+  followPatch, followedBand, publicPatternsOf,
 } from './formatPatterns.js';
 import { TOURNAMENT_STAGE_TYPE as T, PHASE_DIVISION_MODE } from './constants.js';
 
@@ -183,5 +183,27 @@ describe('a modalidade que segue o padrão', () => {
     expect(followedBand(p, 6).from).toBe(6);
     expect(followedBand(p, 0).from).toBe(4);
     expect(followedBand(p, 40)).toBeNull();
+  });
+});
+
+describe('publicPatternsOf (Regras do torneio)', () => {
+  it('mostra os públicos do torneio e os que uma modalidade segue com a cópia pública', () => {
+    const pub = { id: 'a', name: 'Clube', public: true, bands: [] };
+    const priv = { id: 'b', name: 'Interno', public: false, bands: [] };
+    const plat = { id: 'p', name: 'Padrão PickleRush', public: true, bands: [] };
+    const out = publicPatternsOf({ format_patterns: [pub, priv] }, [
+      { name: 'Duplas 4.0', format_rule: { origin: 'tournament', pattern_id: 'a', snapshot: pub } },
+      { name: 'Duplas 3.0', format_rule: { origin: 'tournament', pattern_id: 'b', snapshot: priv } },
+      { name: 'Mista', format_rule: { origin: 'platform', pattern_id: 'p', snapshot: plat } },
+      { name: 'À mão' },
+    ]);
+    expect(out.map((o) => [o.key, o.modalities])).toEqual([
+      ['tournament:a', ['Duplas 4.0']],
+      ['platform:p', ['Mista']],
+    ]);
+  });
+
+  it('sem nada público, nada a mostrar', () => {
+    expect(publicPatternsOf({}, [])).toEqual([]);
   });
 });

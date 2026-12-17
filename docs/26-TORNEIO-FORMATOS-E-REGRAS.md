@@ -872,7 +872,7 @@ lista: as quebras de linha que o organizador digitou sumiam.
 com as quebras de linha que já tinha (`preserveLineBreaks`). Avisos e
 comunicados seguem texto simples (vão para notificação e WhatsApp).
 
-## 21. Padrões de formato por número de inscritos (2026-12-16, em construção)
+## 21. Padrões de formato por número de inscritos (2026-12-16/17)
 
 Pedido do dono: o torneio (e a plataforma, no Painel admin) guarda PADRÕES
 que dizem como a modalidade é jogada conforme o número de inscritos — "até
@@ -1043,5 +1043,28 @@ e botão para autorizar", "possível desfazer").
   sozinho" e manda UM aviso a quem organiza com o que foi feito e o que
   espera decisão, levando ao Painel.
 
-A parte seguinte (página pública das regras) será descrita aqui quando
-existir.
+**Parte 5: o padrão público, a ajuda e as dicas** (mesma flag, D8).
+
+- **"Formato pelo número de inscritos"** (`TournamentFormatRules`,
+  `v2/components/tournament/formatPatterns/`): os padrões do torneio marcados
+  como públicos e os que alguma modalidade segue com a cópia pública, cada
+  um com "Vale para: …" (as modalidades), o mínimo, a ação abaixo dele e as
+  faixas. A lista sai de `publicPatternsOf(torneio, modalidades)`
+  (`formatPatterns.js`) — zero banco: o documento do torneio e as
+  modalidades que a página já leu. Aparece na Visão geral (depois do
+  critério de classificação), na página pública `/p/:id` e na impressão;
+  com as modalidades falhando, não aparece (não dá para dizer quais seguem o
+  padrão). Sem nada público, não desenha nada: "não público" só quer dizer
+  que não aparece. Como nas ligas, a flag gateia CRIAR, não ver — padrão
+  público já gravado segue aparecendo com a flag desligada.
+- `PatternSummary` saiu para um arquivo próprio, leve (sem o editor), que o
+  editor, o campo da modalidade e as páginas públicas importam.
+- **Ajuda**: artigo "Formatos padrão pelo número de inscritos"
+  (`formatos-padrao`, `flags: ['tournament_format_patterns']`), na pista
+  de `/torneios/*/gerenciar`. **Dicas**: guias `torneio-formatos-padrao`
+  (aba Padrões → "Novo padrão", âncora `padroes-novo`) e
+  `modalidade-padrao-formato` (`modalidade-padrao-formato`,
+  `modalidade-minimo`, `painel-minimo`). A seção pública tem a âncora
+  `torneio-formatos` (`#torneio-formatos`).
+
+Com a parte 5 o plano está completo.

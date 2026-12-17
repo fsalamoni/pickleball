@@ -2003,6 +2003,29 @@ const ATLETA = {
       ],
     },
     {
+      id: 'formatos-padrao',
+      flags: ['tournament_format_patterns'],
+      title: tk('Formatos padrão pelo número de inscritos'),
+      summary: tk('O formato da modalidade muda sozinho com o número de inscrições, e o que fazer abaixo do mínimo fica combinado antes.'),
+      keywords: ['formato padrão', 'padrões', 'número de inscritos', 'faixa', 'mínimo', 'juntar', 'cancelar', 'mesclar', 'desfazer', 'grupos', 'formato'],
+      guias: ['torneio-formatos-padrao', 'modalidade-padrao-formato'],
+      blocks: [
+        p(tk('Um formato padrão diz, para cada faixa de inscritos, como a modalidade é jogada: "até 5, um grupo só"; "6 ou 7, um grupo de 3 e um de 4, passam 2". A plataforma tem os dela (Painel admin → Torneios → Formatos padrão) e cada torneio pode ter os seus, na aba Padrões da gestão.')),
+        steps(
+          tk('Na gestão do torneio, abra Padrões e toque em "Novo padrão" (ou copie um da plataforma).'),
+          tk('Diga para quem vale (simples, duplas, equipes), o mínimo de inscritos e o que fazer abaixo dele, e monte as faixas com as mesmas opções de fase de sempre. O que ficar em branco é decidido na modalidade.'),
+          tk('Ao criar ou editar a modalidade, escolha em "De onde vem o formato" um padrão do torneio, um da plataforma ou "Configurar aqui, à mão".'),
+        ),
+        list(
+          tk('ATÉ O SORTEIO — as fases da modalidade acompanham o número de inscritos. Depois do sorteio, nada muda sozinho.'),
+          tk('ABAIXO DO MÍNIMO — na modalidade, escolha juntar com outra (em ordem de preferência, com as condições), cancelar ou manter. Ao encerrar as inscrições, o Painel do torneio mostra o que ficou abaixo, com "Juntar agora" e "Aplicar as sugestões"; marcado "Fazer sozinho quando as inscrições encerrarem", a plataforma já faz e avisa.'),
+          tk('DESFAZER — a junção volta enquanto o destino não tiver jogos, e a modalidade cancelada pode ser reaberta até o torneio começar. Quem foi mudado de modalidade é avisado.'),
+          tk('PÚBLICO — o padrão marcado como público aparece na página do torneio, na pública e na impressão, em "Formato pelo número de inscritos".'),
+        ),
+        warn(tk('Modalidade cancelada pela organização sempre devolve o valor das inscrições.')),
+      ],
+    },
+    {
       id: 'dois-turnos',
       title: tk('Dois turnos (ida e volta)'),
       summary: tk('Cada confronto duas vezes, com os lados trocados no returno.'),
@@ -3397,6 +3420,7 @@ export const HELP_ROUTE_HINTS = Object.freeze([
       [HELP_SECTION.ATHLETE, 'sugerir-modalidades'],
       [HELP_SECTION.ATHLETE, 'excecoes-de-formato'],
       [HELP_SECTION.ATHLETE, 'inscritos-numero-incomum'],
+      [HELP_SECTION.ATHLETE, 'formatos-padrao'],
       [HELP_SECTION.ATHLETE, 'durante-torneio'],
     ] },
   { pattern: '/torneios/*/modalidades/*', label: tk('a modalidade'),

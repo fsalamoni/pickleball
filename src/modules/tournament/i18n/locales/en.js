@@ -2495,4 +2495,7 @@ export default {
   "Sua modalidade voltou: \"{torneio}\"": "Your event is back: \"{torneio}\"",
   "As inscrições encerraram e {n} modalidade(s) ficaram abaixo do mínimo, esperando a sua decisão no Painel do torneio.": "Registration closed and {n} event(s) are below the minimum, waiting for your decision on the tournament Dashboard.",
   "As inscrições encerraram: {feitas} modalidade(s) foram juntadas ou canceladas como o plano mandava e {n} espera(m) a sua decisão no Painel do torneio.": "Registration closed: {feitas} event(s) were merged or cancelled as the plan said and {n} await your decision on the tournament Dashboard.",
+  "Formato pelo número de inscritos": "Format by number of registrations",
+  "Nestas modalidades o formato depende de quantas inscrições chegarem. Até o sorteio, o formato acompanha esse número; abaixo do mínimo, a organização segue o que está escrito aqui.": "In these events the format depends on how many registrations come in. Until the draw, the format follows that number; below the minimum, the organizers do what is written here.",
+  "Vale para: {nomes}": "Applies to: {nomes}",
 };

@@ -408,7 +408,7 @@ resumo de `textSummary` e os cartões, `plainTextExcerpt`. Nunca desenhe a
 descrição como texto corrido nem com `dangerouslySetInnerHTML`. Texto antigo
 não é migrado: as quebras de linha dele valem (`preserveBreaks`).
 
-## Padrões de formato por número de inscritos (docs/26 §21, em construção)
+## Padrões de formato por número de inscritos (docs/26 §21)
 
 Regra em `domain/formatPatterns.js`: faixas de inscritos com as MESMAS
 `stages[]` da modalidade, o mínimo (cancelar/juntar/decidir), a fotografia
@@ -441,3 +441,8 @@ callable `tournamentFormats` (`services/modalityMinimumService.js`,
 fechada (`isModalityClosed`) não recebe inscrição (`modalityBlockReason`,
 `createRegistration`, equipes) nem sorteio; o aviso na tela é
 `components/ModalityClosedNote.jsx`.
+
+O padrão público (Parte 5): `publicPatternsOf` escolhe o que aparece e
+`TournamentFormatRules` o mostra na Visão geral, em `/p/:id` e na
+impressão (zero banco). Ajuda `formatos-padrao` e guias
+`torneio-formatos-padrao`/`modalidade-padrao-formato`, atrás da flag.

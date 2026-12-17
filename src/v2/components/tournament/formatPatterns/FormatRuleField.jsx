@@ -12,7 +12,7 @@ import { usePlatformFormatPatterns } from '@/modules/tournament/hooks/useFormatP
 import {
   buildFormatRule, normalizePattern, normalizePatterns, outcomeLine, patternsFor,
 } from '@/modules/tournament/domain/formatPatterns';
-import { PatternSummary } from './FormatPatternsManager';
+import { PatternSummary } from './PatternSummary';
 import { V2Button, V2Field, V2Select } from '@/v2/ui/primitives';
 import { t, tn } from '@/core/i18n';
 

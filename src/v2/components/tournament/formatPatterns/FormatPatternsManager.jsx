@@ -8,13 +8,13 @@ import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
-  MINIMUM_ACTION_LABELS, PATTERN_KIND, PATTERN_KIND_LABELS, PATTERN_LIMITS,
-  bandLabel, describeStages, newPatternId, normalizePattern, withNextVersion,
+  PATTERN_KIND, PATTERN_LIMITS,
+  newPatternId, normalizePattern, withNextVersion,
 } from '@/modules/tournament/domain/formatPatterns';
 import { TOURNAMENT_STAGE_TYPE, PHASE_DIVISION_MODE } from '@/modules/tournament/domain/constants';
-import { sportLabel } from '@/core/domain/sports';
 import FormatPatternEditor from './FormatPatternEditor';
-import { V2Badge, V2Button, V2EmptyState, V2Select, V2Surface } from '@/v2/ui/primitives';
+import { PatternSummary } from './PatternSummary';
+import { V2Button, V2EmptyState, V2Select, V2Surface } from '@/v2/ui/primitives';
 import { t } from '@/core/i18n';
 
 function novoPadrao() {
@@ -24,33 +24,6 @@ function novoPadrao() {
     minimum: { count: 4 },
     bands: [{ from: 4, to: 5, stages: [{ type: TOURNAMENT_STAGE_TYPE.ROUND_ROBIN, division_mode: PHASE_DIVISION_MODE.SINGLE }] }],
   });
-}
-
-/** Um padrão na lista: o que ele diz, faixa a faixa. */
-export function PatternSummary({ pattern }) {
-  const p = pattern;
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {p.applies.kinds.map((k) => <V2Badge key={k}>{t(PATTERN_KIND_LABELS[k])}</V2Badge>)}
-        {p.applies.sport && <V2Badge tone="blue">{sportLabel(p.applies.sport)}</V2Badge>}
-        {p.public && <V2Badge tone="green">{t('Público')}</V2Badge>}
-      </div>
-      {p.description && <p className="text-xs text-gray-500">{p.description}</p>}
-      <ul className="space-y-1 text-xs text-gray-600">
-        <li>
-          <strong className="text-ink">{t('Menos de {n}', { n: p.minimum.count })}</strong>
-          {' · '}{t(MINIMUM_ACTION_LABELS[p.minimum.action])}{p.minimum.auto ? ` (${t('sozinho')})` : ''}
-        </li>
-        {p.bands.map((b) => (
-          <li key={`${b.from}-${b.to}`}>
-            <strong className="text-ink">{bandLabel(b)}</strong> · {describeStages(b.stages, b.from)}
-            {b.note ? <span className="text-gray-500"> — {b.note}</span> : null}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 /**
@@ -103,7 +76,7 @@ export default function FormatPatternsManager({
       <V2Surface className="space-y-3 p-4">
         {intro}
         <div className="flex flex-wrap items-center gap-2">
-          <V2Button type="button" onClick={() => setEditando({ pattern: novoPadrao(), index: -1 })} disabled={cheio || saving}>
+          <V2Button type="button" data-dica="padroes-novo" onClick={() => setEditando({ pattern: novoPadrao(), index: -1 })} disabled={cheio || saving}>
             <Plus className="h-4 w-4" /> {t('Novo padrão')}
           </V2Button>
           {copyFrom && copyFrom.length > 0 && (

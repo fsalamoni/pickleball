@@ -454,3 +454,26 @@ const FACTORY_RAW = [
 
 /** Os padrões de fábrica, já normalizados (nomes e textos traduzidos na tela por `t()`). */
 export const FACTORY_PATTERNS = Object.freeze(FACTORY_RAW.map((p) => Object.freeze(normalizePattern(p))));
+
+/**
+ * Os padrões que a página pública mostra ("Regras do torneio", docs/26 §21
+ * Parte 5): os do torneio marcados públicos e os que uma modalidade segue
+ * com a fotografia pública (inclusive os da plataforma), cada um com as
+ * modalidades que o seguem. "Não público" só não é mostrado (D8).
+ */
+export function publicPatternsOf(tournament, modalities = []) {
+  const out = new Map();
+  const add = (chave, pattern) => {
+    if (!out.has(chave)) out.set(chave, { key: chave, pattern: normalizePattern(pattern), modalities: [] });
+    return out.get(chave);
+  };
+  normalizePatterns(tournament?.format_patterns).filter((p) => p.public).forEach((p) => add(`tournament:${p.id}`, p));
+  (modalities || []).forEach((m) => {
+    const r = m?.format_rule;
+    if (!r?.snapshot) return;
+    const chave = `${r.origin === 'platform' ? 'platform' : 'tournament'}:${r.pattern_id}`;
+    if (!out.has(chave) && !r.snapshot.public) return;
+    add(chave, r.snapshot).modalities.push(m.name || '');
+  });
+  return [...out.values()];
+}

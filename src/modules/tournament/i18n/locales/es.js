@@ -2495,4 +2495,7 @@ export default {
   "Sua modalidade voltou: \"{torneio}\"": "Su modalidad volvió: \"{torneio}\"",
   "As inscrições encerraram e {n} modalidade(s) ficaram abaixo do mínimo, esperando a sua decisão no Painel do torneio.": "Las inscripciones cerraron y {n} modalidad(es) quedaron por debajo del mínimo, esperando su decisión en el Panel del torneo.",
   "As inscrições encerraram: {feitas} modalidade(s) foram juntadas ou canceladas como o plano mandava e {n} espera(m) a sua decisão no Painel do torneio.": "Las inscripciones cerraron: {feitas} modalidad(es) se fusionaron o cancelaron según el plan y {n} espera(n) su decisión en el Panel del torneo.",
+  "Formato pelo número de inscritos": "Formato según el número de inscritos",
+  "Nestas modalidades o formato depende de quantas inscrições chegarem. Até o sorteio, o formato acompanha esse número; abaixo do mínimo, a organização segue o que está escrito aqui.": "En estas modalidades el formato depende de cuántas inscripciones lleguen. Hasta el sorteo, el formato sigue ese número; por debajo del mínimo, la organización hace lo que está escrito aquí.",
+  "Vale para: {nomes}": "Vale para: {nomes}",
 };

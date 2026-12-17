@@ -18,19 +18,11 @@
 | Coleções raiz no `firestore.rules` | 243 |
 | Blocos `match` (raiz + subcoleções) | 272 |
 | Índices compostos (`firestore.indexes.json`) | 38 |
-<<<<<<< HEAD
 | Cloud Functions exportadas | 149 |
-| Feature flags ligáveis (`FEATURE_FLAG`) | 35 |
+| Feature flags ligáveis (`FEATURE_FLAG`) | 36 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1134 |
-=======
-| Cloud Functions exportadas | 147 |
-| Feature flags ligáveis (`FEATURE_FLAG`) | 35 |
-| Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
-| Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1133 |
->>>>>>> origin/main
+| Arquivos de teste (`*.test.js(x)`) | 1139 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 71 |
 
@@ -504,11 +496,7 @@ Cada coleção raiz tem um bloco `match`; a linha leva à regra exata. Campos e 
 
 ## 8. Feature flags
 
-<<<<<<< HEAD
-**Ligáveis pelo admin (`FEATURE_FLAG`, padrão desligado):** `dupr_official_sync`, `gameday_mexicano`, `gameday_king_of_court`, `marketplace`, `federations`, `club_association`, `multi_language`, `external_messaging`, `line_control`, `athlete_career`, `avatar_creator`, `tournament_personal_view`, `tournament_modality_finder`, `tournament_format_patterns`, `format_exceptions`, `format_planner`, `tournament_bag`, `leagues_athletes`, `leagues_clubs`, `leagues_arenas`, `leagues_coaches`, `leagues_federations`, `event_rich_text`, `event_wall`, `event_invite_links`, `event_finance`, `event_admins`, `event_operations`, `event_games`, `sport_beach_tennis`, `sport_tennis`, `sport_padel`, `sport_badminton`, `sport_table_tennis`, `sport_squash`.
-=======
-**Ligáveis pelo admin (`FEATURE_FLAG`, padrão desligado):** `dupr_official_sync`, `gameday_mexicano`, `gameday_king_of_court`, `marketplace`, `federations`, `club_association`, `multi_language`, `external_messaging`, `line_control`, `athlete_career`, `avatar_creator`, `tournament_personal_view`, `tournament_modality_finder`, `format_exceptions`, `format_planner`, `tournament_bag`, `leagues_athletes`, `leagues_clubs`, `leagues_arenas`, `leagues_coaches`, `leagues_federations`, `event_rich_text`, `event_wall`, `event_invite_links`, `event_finance`, `event_admins`, `event_operations`, `event_games`, `events_for_all`, `sport_beach_tennis`, `sport_tennis`, `sport_padel`, `sport_badminton`, `sport_table_tennis`, `sport_squash`.
->>>>>>> origin/main
+**Ligáveis pelo admin (`FEATURE_FLAG`, padrão desligado):** `dupr_official_sync`, `gameday_mexicano`, `gameday_king_of_court`, `marketplace`, `federations`, `club_association`, `multi_language`, `external_messaging`, `line_control`, `athlete_career`, `avatar_creator`, `tournament_personal_view`, `tournament_modality_finder`, `tournament_format_patterns`, `format_exceptions`, `format_planner`, `tournament_bag`, `leagues_athletes`, `leagues_clubs`, `leagues_arenas`, `leagues_coaches`, `leagues_federations`, `event_rich_text`, `event_wall`, `event_invite_links`, `event_finance`, `event_admins`, `event_operations`, `event_games`, `events_for_all`, `sport_beach_tennis`, `sport_tennis`, `sport_padel`, `sport_badminton`, `sport_table_tennis`, `sport_squash`.
 
 **Incorporadas (`PERMANENT_FEATURE`, sempre ligadas, 33):** `dupr_match_export`, `action_home`, `smart_matchmaking`, `post_game_flow`, `push_notifications`, `arena_ops_kpis`, `arena_unified_checkout`, `arena_dynamic_pricing`, `arena_member_crm`, `coach_public_discovery`, `coach_booking_pay`, `coach_student_progress`, `coach_level_rating_seed`, `gamification_v2`, `play_smart_rotation`, `play_groups`, `gameday_americano_live`, `help_center`, `arena_game_day`, `arena_modules`, `personalized_home`, `home_cards`, `platform_marketing`, `coach_marketing`, `dark_mode`, `guided_tips`, `essential_profile`, `my_region`, `notifications_center`, `tournament_americano_etapas`, `user_hub`, `training_center`, `game_debrief`.
 
