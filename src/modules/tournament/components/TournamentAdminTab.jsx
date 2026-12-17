@@ -76,6 +76,7 @@ import {
 } from '@/modules/tournament/domain/registrantsView';
 
 const TournamentOrgToolsCard = React.lazy(() => import('@/v2/components/tournament/TournamentOrgToolsCard'));
+const TournamentPageImagesCard = React.lazy(() => import('@/v2/components/tournament/TournamentPageImagesCard'));
 
 function buildFormState(tournament) {
   return {
@@ -856,6 +857,10 @@ export default function TournamentAdminTab({ tournament, fullAdmin = true, onGo 
       </div>
 
       {announcementsOn && <TournamentAnnouncementsCard tournament={tournament} />}
+
+      {fullAdmin && (
+        <React.Suspense fallback={null}><TournamentPageImagesCard tournament={tournament} onGo={onGo} /></React.Suspense>
+      )}
 
       {fullAdmin && orgToolsOn && (
         <React.Suspense fallback={null}><TournamentOrgToolsCard tournament={tournament} /></React.Suspense>

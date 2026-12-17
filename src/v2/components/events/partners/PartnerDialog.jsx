@@ -49,7 +49,7 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
     notes: parceiro?.notes || '',
     installments: (parceiro?.installments || []).map((x) => ({ ...x, valor: reais(x.amount_cents) })),
     counterparts: parceiro?.counterparts || [],
-    show_public: parceiro?.show_public === true,
+    show_public: parceiro ? parceiro.show_public === true : true,
     logo_url: parceiro?.logo_url || '',
     presents: parceiro?.presents || '',
     modality_id: parceiro?.modality_id || '',
@@ -310,8 +310,8 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
                       <V2Input id={`${id}-plt`} value={f.link_label} maxLength={PARTNER_LIMITS.link_label} onChange={muda('link_label')} placeholder={t('Ex.: Ver ofertas')} />
                     </V2Field>
                   </div>
-                  <details className="rounded-2xl border border-gray-100 p-3" open={Boolean(f.banner.image_url)}>
-                    <summary className="cursor-pointer text-sm font-bold text-ink">{t('Banner na página')}{f.banner.image_url ? ` · ${t('enviado')}` : ''}</summary>
+                  <section className="rounded-2xl border border-gray-100 p-3" aria-label={t('Banner na página')}>
+                    <h3 className="text-sm font-bold text-ink">{t('Banner na página')}{f.banner.image_url ? ` · ${t('enviado')}` : ''}</h3>
                     <div className="mt-3 space-y-3">
                       <BannerUploader value={f.banner} onChange={(p) => setF((x) => ({ ...x, banner: { ...x.banner, ...p } }))}
                         spec={SPONSOR_BANNER_SPEC} guide={sponsorImageGuide(SPONSOR_BANNER_SPEC)} folder="patrocinio" diagram={false}
@@ -323,9 +323,9 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
                         </V2Button>
                       )}
                     </div>
-                  </details>
-                  <details className="rounded-2xl border border-gray-100 p-3" open={Boolean(f.screen.image_url)}>
-                    <summary className="cursor-pointer text-sm font-bold text-ink">{t('Imagem no telão')}{f.screen.image_url ? ` · ${t('enviada')}` : ''}</summary>
+                  </section>
+                  <section className="rounded-2xl border border-gray-100 p-3" aria-label={t('Imagem no telão')}>
+                    <h3 className="text-sm font-bold text-ink">{t('Imagem no telão')}{f.screen.image_url ? ` · ${t('enviada')}` : ''}</h3>
                     <div className="mt-3 space-y-3">
                       <BannerUploader value={f.screen} onChange={(p) => setF((x) => ({ ...x, screen: { ...x.screen, ...p } }))}
                         spec={SPONSOR_SCREEN_SPEC} guide={sponsorImageGuide(SPONSOR_SCREEN_SPEC)} folder="patrocinio" diagram={false}
@@ -337,7 +337,7 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
                         </V2Button>
                       )}
                     </div>
-                  </details>
+                  </section>
                   <p className="text-xs text-gray-500">{t('Vão a público só o nome, a cota, a logo, o banner, a imagem do telão, a descrição e o link. Contato, valores e anotações continuam só da organização.')}</p>
                 </>
               )}

@@ -113,6 +113,7 @@ export async function createTournament(creator, data) {
     ...(data.registration_questions?.length ? { registration_questions: normalizeQuestions(data.registration_questions) } : {}),
     invite_code: data.invite_code || inviteCode(),
     cover_image_url: data.cover_image_url || '',
+    ...(data.cover_image_alt ? { cover_image_alt: String(data.cover_image_alt).slice(0, 200) } : {}),
     starts_at: data.starts_at || null,
     ends_at: data.ends_at || null,
     // O dia (AAAA-MM-DD) segue gravado para quem ainda lê só ele; o instante

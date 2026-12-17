@@ -69,6 +69,22 @@ export function tierPrice(tiers, n) {
   return t0[Math.min(n, t0.length) - 1];
 }
 
+/**
+ * Quanto custa entrar no torneio, para a capa e a barra de inscrição da página
+ * (docs/26 §25): o menor e o maior valor da PRIMEIRA inscrição entre as
+ * modalidades. Pela sacola por contagem, a modalidade da contagem custa o 1º
+ * degrau. → `{ min, max }` em centavos, ou `null` sem modalidades.
+ */
+export function entryPriceRange(sacola, modalities = []) {
+  const valores = (modalities || []).map((m) => {
+    const v = modalityPriceView(sacola, m);
+    if (v.kind === 'bag') return Number(tierPrice(sacola.tiers, 1)) || 0;
+    return v.kind === 'fee' ? v.cents : 0;
+  });
+  if (!valores.length) return null;
+  return { min: Math.min(...valores), max: Math.max(...valores) };
+}
+
 /** O total de quem tem `n` inscrições na contagem: a soma dos degraus de 1 até n. */
 export function tierTotal(tiers, n) {
   let total = 0;

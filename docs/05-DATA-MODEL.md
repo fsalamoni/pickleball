@@ -190,6 +190,12 @@ Registro auditável de aceites legais (LGPD).
   Ausente/vazio = torneio antigo: vale o `stages[].tiebreak_order` de cada fase
   (ou a oficial). Lido por `effectiveTiebreakOrder`; nada migrado. Ver
   `docs/26-TORNEIO-FORMATOS-E-REGRAS.md` §3.
+- **Capa da página** (2026-12-17, opcional, sem flag): `cover_image_url`
+  (só link do Storage do projeto, pasta `uploads/{uid}/capa-torneio/`),
+  `cover_image_alt` (até 200, obrigatória para mostrar), `cover_image_path`,
+  `cover_image_width`, `cover_image_height`. Gravados por quem administra o
+  torneio (Gerir → Geral → "Capa e patrocinadores"); lidos só por `coverOf`.
+  Ver `docs/26-TORNEIO-FORMATOS-E-REGRAS.md` §26.
 - **Inscritos visíveis ao público** (2026-12-17, opcional, flag
   `tournament_registrants_view`): `registrants_visibility` —
   `confirmed` (padrão), `all` ou `count`. Só a tela lê (`registrantsVisibilityOf`);

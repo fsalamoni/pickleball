@@ -445,14 +445,12 @@ test.describe('@emuladores com conta', () => {
     await dialogo.getByLabel('Link na página').fill('https://loja-alfa.example.com');
     await dialogo.getByLabel('Texto do link').fill('Ver ofertas');
 
-    const banner = dialogo.locator('details', { hasText: 'Banner na página' });
-    await tocar(banner.locator('summary'));
+    const banner = dialogo.getByRole('region', { name: 'Banner na página' });
     await subir(banner.getByRole('button', { name: 'Escolher a imagem' }), png('banner.png', 1600, 400, [220, 60, 40]),
       banner.getByText('Imagem atual: 1600 × 400 px'));
     await banner.getByLabel('Descrição da imagem').fill('Loja Alfa: raquetes com 15% de desconto');
 
-    const telao = dialogo.locator('details', { hasText: 'Imagem no telão' });
-    await tocar(telao.locator('summary'));
+    const telao = dialogo.getByRole('region', { name: 'Imagem no telão' });
     await subir(telao.getByRole('button', { name: 'Escolher a imagem' }), png('telao.png', 1920, 1080, [20, 140, 80]),
       telao.getByText('Imagem atual: 1920 × 1080 px'));
     await telao.getByLabel('Descrição da imagem').fill('Loja Alfa, patrocinadora oficial');

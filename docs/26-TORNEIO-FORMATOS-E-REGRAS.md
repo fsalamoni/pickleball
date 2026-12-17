@@ -1385,9 +1385,9 @@ o cartão diz isso. Na liga, o cartão diz se a ordem é da organização da lig
 | Modalidades | a lista da Visão geral | os atalhos sob a capa (seguem nas OUTRAS abas) e o quadro "Modalidades" |
 | Texto completo | "Sobre o torneio", só quando há mais que o primeiro parágrafo (`textSummary().more`) | — |
 
-O cartão escuro da Visão geral ficou com o que a capa não diz: quantas
-inscrições confirmadas (falha de leitura é "—", nunca zero) e as regras do
-jogo. A liga recebeu a mesma limpeza (`LeagueOverview`: saíram o título, as
+O cartão escuro da Visão geral saiu no §26: as inscrições confirmadas foram
+para a linha sob "Escolha sua modalidade" e as regras do jogo para o cartão
+recolhido "Regras e classificação". A liga recebeu a mesma limpeza (`LeagueOverview`: saíram o título, as
 inscrições, o acesso, o local e a pontuação, que o cartão do critério já
 mostra). Na gestão, a faixa escura "Hub administrativo · Controle a operação
 do torneio/da temporada" saiu para quem organiza (o cabeçalho "Gestão do
@@ -1402,3 +1402,53 @@ lista de espera, e "só os números" é dito uma vez.
 
 O local é UMA conta, `resolvedPlace` (docs/66 §6). Testes:
 `venuePlace.test.js`, `tournamentPeriod.test.js`.
+
+## 26. A página do torneio guia o jogador até a inscrição (2026-12-17)
+
+Pedido do Flavio: "há muitas informações na cara… precisa de um design que
+guie o usuário a se inscrever, a encontrar o que ele quer saber, mas que não
+encha de informações que talvez ele ainda nem queira saber" e "pense como um
+jogador que procura o torneio para se inscrever". O que o jogador procura,
+nesta ordem (pesquisa: Ticket Tailor e asp.events sobre páginas de evento,
+Baymard sobre venda de ingressos, as páginas de torneio do
+pickleballtournaments.com, USA Pickleball Nationals e RunSignup): **posso
+jogar e quanto custa** (modalidades, nível, idade, valor, vagas), **quando e
+onde**, **até quando me inscrevo** — e só depois regras e desempate. As boas
+páginas têm UM botão principal visível sem rolar, um botão fixo no celular e
+revelam o detalhe aos poucos.
+
+**O que mudou na `/torneios/:id` (Visão geral)** — `V2Tournament.jsx` e
+`V2OverviewBlock.jsx`; `/p/:id` (V1) ficou como estava:
+
+- **Capa** (opcional): a imagem que a organização sobe em Gerir → Geral →
+  "Capa e patrocinadores" (`TournamentPageImagesCard`) aparece no topo da
+  capa escura (`CompetitionHero` prop `cover`; 16:9 no celular, 3:1 no
+  computador). Lida só por `coverOf` (`tournament/domain/coverImage.js`,
+  que aceita só link do Storage do projeto e exige a descrição). Medidas
+  ditas antes do envio (`TOURNAMENT_COVER_SPEC`: 1800 × 600 ideal, mínimo
+  900 × 300, até 1 MB, máx. 5 MB; o celular mostra só o meio).
+- **Um botão principal** na capa, escolhido pela situação: "Minha
+  participação" (quem já está inscrito, com `tournament_personal_view`),
+  "Ver modalidades e se inscrever" (inscrições abertas e há modalidade),
+  "Jogos e resultados" (em andamento ou encerrado) ou "Ver modalidades".
+  Ele rola até a lista (`rolarAte`) ou leva à Visão geral com
+  `#torneio-modalidades`. Ao lado só "Compartilhar link"; código, calendário,
+  visão pública e telão foram para o menu **"Mais"**.
+- **Modalidades primeiro**: a Visão geral abre em "Escolha sua modalidade"
+  (`#torneio-modalidades`) com uma linha de resumo — quantas modalidades,
+  quantas inscrições confirmadas e, com inscrições abertas, o valor
+  (`entryPriceText(entryPriceRange(…))`: "Inscrição gratuita", "A partir de
+  R$ 60,00"…; com a sacola, a faixa da sacola). Depois vêm patrocinadores,
+  "Sobre o torneio" + Local lado a lado no computador, a premiação e, no fim,
+  **"Regras e classificação" recolhido** (regras do jogo, como a
+  classificação é definida e os formatos). O link `#torneio-criterio` ou
+  `#torneio-formatos` abre o cartão sozinho.
+- **Barra fixa no celular** (`TournamentRegisterBar`): com inscrições
+  abertas, na Visão geral, para quem ainda não está inscrito — "Inscrever-se",
+  o valor e o prazo, e "Ver modalidades". Some quando a lista já está na tela
+  ou acima dela (`IntersectionObserver`), para não cobrir o que a pessoa lê.
+
+Zero coleção, zero regra, zero índice. Campos novos opcionais em
+`tournaments`: `cover_image_url`, `cover_image_alt`, `cover_image_path`,
+`cover_image_width`, `cover_image_height` (docs/05). Duplicar leva a capa e a
+descrição dela. Testes: `coverImage.test.js`, `bagPriceView.test.js`.

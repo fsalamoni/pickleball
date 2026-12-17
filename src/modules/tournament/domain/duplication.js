@@ -50,6 +50,7 @@ export function duplicatedTournamentFields(source = {}, options = {}) {
     scoring: source.scoring || null,
     visibility: source.visibility || 'private',
     cover_image_url: source.cover_image_url || '',
+    cover_image_alt: source.cover_image_alt || '',
     starts_at: source.starts_at || null,
     ends_at: source.ends_at || null,
     registration_deadline: source.registration_deadline || null,

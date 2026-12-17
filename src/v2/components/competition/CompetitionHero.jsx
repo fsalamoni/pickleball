@@ -51,13 +51,22 @@ export function HeroFact({ icon: Icon, label, value }) {
  *   facts?: Array<{ icon: React.ComponentType<any>, label: string, value: React.ReactNode }>,
  *   note?: React.ReactNode,
  *   actions?: React.ReactNode,
+ *   cover?: { url: string, alt?: string } | null,
  * }} props
+ * `cover`: a imagem do topo (a capa do torneio). Sem ela, a capa é a de sempre.
  */
-export function CompetitionHero({ icon: Icon, title, description, moreTo, chips, facts = [], note, actions }) {
+export function CompetitionHero({ icon: Icon, title, description, moreTo, chips, facts = [], note, actions, cover }) {
   return (
-    <div className="relative overflow-hidden rounded-4xl bg-mesh p-6 shadow-organic sm:p-8">
-      <div className="absolute -right-10 -top-10 h-64 w-64 rounded-full bg-acid opacity-20 blur-[80px]" />
-      <div className="relative z-10">
+    <div className="relative overflow-hidden rounded-4xl bg-mesh shadow-organic">
+      {cover?.url && (
+        <div className="relative aspect-[16/9] w-full sm:aspect-[3/1]">
+          <img src={cover.url} alt={cover.alt || ''} className="h-full w-full object-cover" loading="eager" decoding="async" />
+          {/* A imagem desce para o escuro da capa: o nome fica legível sem texto por cima da foto. */}
+          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-ink to-transparent" aria-hidden="true" />
+        </div>
+      )}
+      {!cover?.url && <div className="absolute -right-10 -top-10 h-64 w-64 rounded-full bg-acid opacity-20 blur-[80px]" />}
+      <div className="relative z-10 p-6 sm:p-8">
         <div className="flex flex-wrap items-start gap-4">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-white backdrop-blur-sm"><Icon className="h-6 w-6" aria-hidden="true" /></div>
           <div className="min-w-0 flex-1">

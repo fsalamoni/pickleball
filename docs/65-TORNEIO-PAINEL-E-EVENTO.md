@@ -586,7 +586,9 @@ ferramentas de organização (§10). Nada migrado: vitrine e cota antigas seguem
 valendo com os padrões abaixo.
 
 **No cadastro do patrocinador** (`PartnerDialog`, seção "Na página", só para
-os tipos públicos): além da logo, a **descrição** ("Sobre o patrocinador",
+os tipos públicos; patrocinador NOVO já nasce com "Na página" marcado, e os
+blocos "Banner na página" e "Imagem no telão" ficam sempre abertos — antes
+ficavam recolhidos e o Flavio não achou onde subir o banner): além da logo, a **descrição** ("Sobre o patrocinador",
 até 400 caracteres, parágrafos mantidos), o **link na página** (`link_url`,
 só `https://`; sem ele vale o site do contato) com o **texto do link**
 (`link_label`, até 30), o **banner na página** (`banner_url` + `banner_alt`)

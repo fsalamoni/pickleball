@@ -502,7 +502,19 @@ impressão (zero banco). Ajuda `formatos-padrao` e guias
 
 - O local que aparece em toda tela sai de `resolvedPlace` (`core/domain/venuePlace.js`):
   a aba Local vale; sem ela, `venue`/`city`/`state`. Nunca monte "cidade / UF" à mão.
-- Cada informação fica num lugar só: local, datas e inscrições na capa; o cartão
-  escuro da Visão geral mostra só inscrições confirmadas e regras do jogo.
+- Cada informação fica num lugar só: local, datas e inscrições na capa;
+  inscrições confirmadas e valor na linha sob "Escolha sua modalidade".
 - A ordem dos inscritos é a **classificação** (a aba `?tab=ranking` se chama
   "Classificação"); "ranking" é só o da plataforma (docs/18).
+
+## A página guia até a inscrição (docs/26 §26)
+
+- A capa tem UM botão principal (minha participação / ver modalidades e se
+  inscrever / jogos e resultados) e o menu "Mais"; a Visão geral abre nas
+  modalidades (`#torneio-modalidades`) e termina em "Regras e classificação"
+  recolhido. No celular, `TournamentRegisterBar` fica fixa enquanto a lista
+  está abaixo da tela.
+- Capa opcional: `cover_image_*`, lida só por `coverOf` (`domain/coverImage.js`),
+  enviada em Gerir → Geral → "Capa e patrocinadores" (`TournamentPageImagesCard`).
+- O valor mostrado é `entryPriceText(entryPriceRange(sacola, modalidades))`
+  (`domain/bag.js`).
