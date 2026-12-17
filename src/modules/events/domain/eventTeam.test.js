@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_BOARD, filterTasks, isTaskOverdue, normalizeBoard, normalizeTask, sortTasks, teamRoleLabel } from './eventTeam.js';
+import { DEFAULT_BOARD, filterTasks, isTaskOverdue, normalizeBoard, normalizeTask, sortTasks, taskCostSummary, teamRoleLabel } from './eventTeam.js';
 
 const t = (id, x = {}) => ({ id, title: id, assignees: [], labels: [], checklist: [], col: 'todo', due: null, priority: 'normal', created_ms: 0, ...x });
 
@@ -26,6 +26,14 @@ describe('quadro de tarefas do evento (docs/65 §4)', () => {
     expect(f({ filter: 'unassigned' })).toEqual(['b', 'c']);
     expect(f({ person: 'x1' })).toEqual(['d']);
     expect(f({ filter: 'unassigned', label: 'compras' })).toEqual(['c']);
+  });
+
+  it('valor previsto e modalidade (docs/65 §8.2): filtro e soma, sem valor não conta', () => {
+    const lista = [t('a', { amount_cents: 1000, modality_id: 'm1' }), t('b', { amount_cents: 500, col: 'done' }), t('c', { amount_cents: null })];
+    expect(filterTasks(lista, { modality: 'm1', today: hoje, doneCol: 'done' }).map((x) => x.id)).toEqual(['a']);
+    expect(taskCostSummary(lista, 'done')).toEqual({ total: 1500, open: 1000, count: 2 });
+    expect(normalizeTask({ title: 'Bolas', amount_cents: 0 }).value.amount_cents).toBe(0);
+    expect(normalizeTask({ title: 'Bolas', amount_cents: 2.5 }).error).toBe('Valor inválido.');
   });
 
   it('ordem: prazo mais perto, depois prioridade; sem prazo no fim', () => {

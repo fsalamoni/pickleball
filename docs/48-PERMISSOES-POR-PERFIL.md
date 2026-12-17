@@ -369,7 +369,7 @@ quem foi chamado para a equipe do evento (status `active`); o convidado só vê 
 | Ação | Participante | Equipe | Adm/organiza | Dono | Plat | Onde |
 |---|---|---|---|---|---|---|
 | Entrar em "Gerir evento" (só abas Equipe e Tarefas), mesmo sem ser do clube ou com o evento em rascunho | ✖ | ✔ | ✔ (todas) | ✔ | ✔ | **Cloud Function** (`role`/`pe_get` → `staff`) + tela |
-| Chamar, editar e tirar pessoas da equipe; funções próprias; configurar o quadro; criar, editar e apagar tarefas; usar modelos | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`team_member_save`/`_remove`, `team_roles_save`, `team_board_save`, `team_task_save`/`_delete`, `team_template_apply`) |
+| Chamar, editar e tirar pessoas da equipe; funções próprias; configurar o quadro; criar, editar e apagar tarefas; usar modelos | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`team_member_save`/`_remove`, `team_roles_save`, `team_board_save`, `team_task_save`/`_delete`, `team_template_apply`, `team_template_save`; os modelos guardados são só de quem guardou — `team_templates_mine`/`team_template_delete` leem e apagam pelo uid de quem chama, docs/65 §8.3) |
 | Aceitar/recusar o convite; sair da equipe | ✖ | ✔ (só por si) | — | — | — | **Cloud Function** (`team_respond`, `team_member_remove`) |
 | Ver as próprias tarefas e convites de todos os eventos (Minha área) | ✖ | ✔ (só os seus) | ✔ (só os seus) | ✔ | ✔ | **Cloud Function** (`team_mine`, pelo uid de quem chama) |
 | Escolher os cartões do Painel do evento para toda a organização | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`panel_set`); esconder um cartão só para si é do navegador |

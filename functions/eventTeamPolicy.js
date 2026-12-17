@@ -16,6 +16,7 @@ const LIMITS = Object.freeze({
   members: 60, customRoles: 10, name: 60, contact: 80, roleName: 30,
   columns: 8, columnName: 24, tasks: 300, title: 120, desc: 1000,
   labels: 5, label: 20, checklist: 20, checkText: 100, assignees: 5, history: 20,
+  amount: 100000000, myTemplates: 10, templateTasks: 100, templateName: 40,
 });
 const DEFAULT_BOARD = Object.freeze({
   mode: 'board',
@@ -50,6 +51,7 @@ const ID_COL = /^[a-z0-9_]{1,20}$/;
 const ID_ROLE = /^c_[a-z0-9]{1,12}$/;
 const ID_ITEM = /^[a-z0-9]{1,12}$/;
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
+const ID_MOD = /^[A-Za-z0-9_-]{1,60}$/;
 
 /** Soma dias a uma data `AAAA-MM-DD` (conta em UTC: não depende do fuso de quem roda). */
 function addDays(iso, n) {
@@ -123,6 +125,9 @@ function normalizeTask(raw, { memberIds = [], colIds = [] } = {}) {
     const id = ID_ITEM.test(String(i && i.id || '')) ? String(i.id) : `i${checklist.length + 1}`;
     if (!checklist.some((c) => c.id === id)) checklist.push({ id, text, done: Boolean(i && i.done === true) });
   }
+  // O valor previsto (centavos) e a modalidade do torneio do evento (docs/65 §8.2): opcionais.
+  const amount = x.amount_cents == null || x.amount_cents === '' ? null : Number(x.amount_cents);
+  if (amount !== null && !(Number.isInteger(amount) && amount >= 0 && amount <= LIMITS.amount)) return { error: 'Valor inválido.' };
   return {
     value: {
       title,
@@ -133,6 +138,8 @@ function normalizeTask(raw, { memberIds = [], colIds = [] } = {}) {
       labels,
       checklist,
       col: colIds.includes(x.col) ? x.col : (colIds[0] || 'todo'),
+      amount_cents: amount,
+      modality_id: ID_MOD.test(String(x.modality_id || '')) ? String(x.modality_id) : '',
     },
   };
 }
@@ -144,7 +151,42 @@ function templateTasks(id, eventDay) {
   return itens.map(([d, title]) => ({ title, due: eventDay ? addDays(eventDay, d) : null }));
 }
 
+const diasEntre = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+
+/**
+ * "Guardar como modelo" (docs/65 §8.3): as tarefas do quadro viram um modelo
+ * da PESSOA — título, prioridade, etiquetas, itens (desmarcados) e valor; o
+ * prazo vira "N dias antes/depois do 1º dia do evento" (`d`). Nunca leva
+ * responsável, descrição, modalidade nem histórico.
+ */
+function templateFromTasks(tasks, eventDay, name) {
+  const nome = texto(name, LIMITS.templateName);
+  if (nome.length < 2) return { error: 'Dê um nome ao modelo.' };
+  const dia = DIA.test(String(eventDay || '')) ? eventDay : null;
+  const lista = (Array.isArray(tasks) ? tasks : []).slice(0, LIMITS.templateTasks).map((x) => ({
+    title: texto(x && x.title, LIMITS.title),
+    d: dia && DIA.test(String(x && x.due || '')) ? diasEntre(dia, x.due) : null,
+    priority: PRIORITIES.includes(x && x.priority) ? x.priority : 'normal',
+    labels: (Array.isArray(x && x.labels) ? x.labels : []).slice(0, LIMITS.labels).map((l) => texto(l, LIMITS.label)).filter(Boolean),
+    checklist: (Array.isArray(x && x.checklist) ? x.checklist : []).slice(0, LIMITS.checklist).map((c) => texto(c && c.text, LIMITS.checkText)).filter(Boolean),
+    amount_cents: Number.isInteger(x && x.amount_cents) && x.amount_cents >= 0 && x.amount_cents <= LIMITS.amount ? x.amount_cents : null,
+  })).filter((x) => x.title.length >= 2);
+  if (!lista.length) return { error: 'O quadro não tem tarefas para guardar.' };
+  return { value: { name: nome, tasks: lista } };
+}
+
+/** As tarefas de um modelo da pessoa, prontas para gravar (prazo contado do 1º dia do evento). */
+function myTemplateTasks(tpl, eventDay) {
+  return (tpl && Array.isArray(tpl.tasks) ? tpl.tasks : []).map((x) => ({
+    title: x.title, due: eventDay && Number.isInteger(x.d) ? addDays(eventDay, x.d) : null,
+    priority: PRIORITIES.includes(x.priority) ? x.priority : 'normal', labels: x.labels || [],
+    checklist: (x.checklist || []).map((text, k) => ({ id: `i${k + 1}`, text, done: false })),
+    amount_cents: Number.isInteger(x.amount_cents) ? x.amount_cents : null,
+  }));
+}
+
 module.exports = {
   ROLES, PRIORITIES, BOARD_MODES, MEMBER_STATUS, LIMITS, DEFAULT_BOARD, TEMPLATES,
   addDays, normalizeRoles, normalizeBoard, normalizeMember, normalizeTask, templateTasks,
+  templateFromTasks, myTemplateTasks,
 };

@@ -146,6 +146,8 @@ const DELETE_BY_ID = Object.freeze([
   // Vínculo com o DUPR (resumo e tokens do login no DUPR; id = uid).
   { col: 'dupr_links', label: 'Vínculo com o DUPR' },
   { col: 'dupr_link_tokens', label: 'Acesso ao DUPR (tokens)' },
+  // Os modelos de tarefas de evento que a pessoa guardou (docs/65 §8.3; id = uid).
+  { col: 'event_task_templates', label: 'Modelos de tarefas de evento' },
 ]);
 
 /**

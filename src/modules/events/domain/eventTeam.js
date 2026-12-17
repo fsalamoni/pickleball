@@ -14,6 +14,7 @@ export const TEAM_LIMITS = Object.freeze({
   members: 60, customRoles: 10, name: 60, contact: 80, roleName: 30,
   columns: 8, columnName: 24, tasks: 300, title: 120, desc: 1000,
   labels: 5, label: 20, checklist: 20, checkText: 100, assignees: 5, history: 20,
+  amount: 100000000, myTemplates: 10, templateTasks: 100, templateName: 40,
 });
 export const DEFAULT_BOARD = Object.freeze({
   mode: 'board',
@@ -49,6 +50,7 @@ const ID_COL = /^[a-z0-9_]{1,20}$/;
 const ID_ROLE = /^c_[a-z0-9]{1,12}$/;
 const ID_ITEM = /^[a-z0-9]{1,12}$/;
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
+const ID_MOD = /^[A-Za-z0-9_-]{1,60}$/;
 
 export function addDays(iso, n) {
   if (!DIA.test(String(iso || ''))) return null;
@@ -117,6 +119,9 @@ export function normalizeTask(raw, { memberIds = [], colIds = [] } = {}) {
     const id = ID_ITEM.test(String(i && i.id || '')) ? String(i.id) : `i${checklist.length + 1}`;
     if (!checklist.some((c) => c.id === id)) checklist.push({ id, text, done: Boolean(i && i.done === true) });
   }
+  // O valor previsto (centavos) e a modalidade do torneio do evento (docs/65 §8.2): opcionais.
+  const amount = x.amount_cents == null || x.amount_cents === '' ? null : Number(x.amount_cents);
+  if (amount !== null && !(Number.isInteger(amount) && amount >= 0 && amount <= TEAM_LIMITS.amount)) return { error: 'Valor inválido.' };
   return {
     value: {
       title,
@@ -127,6 +132,8 @@ export function normalizeTask(raw, { memberIds = [], colIds = [] } = {}) {
       labels,
       checklist,
       col: colIds.includes(x.col) ? x.col : (colIds[0] || 'todo'),
+      amount_cents: amount,
+      modality_id: ID_MOD.test(String(x.modality_id || '')) ? String(x.modality_id) : '',
     },
   };
 }
@@ -141,8 +148,9 @@ export function teamRoleLabel(id, customRoles = []) {
 export const isTaskOverdue = (task, today, doneCol) => Boolean(task.due && task.due < today && task.col !== doneCol);
 
 /** Os filtros do quadro: `mine`, `late`, `unassigned` e, opcionalmente, uma pessoa e uma etiqueta. */
-export function filterTasks(tasks, { filter = 'all', me = null, person = '', label = '', today, doneCol }) {
+export function filterTasks(tasks, { filter = 'all', me = null, person = '', label = '', modality = '', today, doneCol }) {
   return tasks.filter((x) => {
+    if (modality && x.modality_id !== modality) return false;
     if (filter === 'mine' && !(me && x.assignees.includes(me))) return false;
     if (filter === 'late' && !isTaskOverdue(x, today, doneCol)) return false;
     if (filter === 'unassigned' && x.assignees.length > 0) return false;
@@ -150,6 +158,24 @@ export function filterTasks(tasks, { filter = 'all', me = null, person = '', lab
     if (label && !x.labels.includes(label)) return false;
     return true;
   });
+}
+
+/**
+ * O custo previsto nas tarefas (docs/65 §8.2): soma de `amount_cents` — tudo
+ * e só o que ainda não está na coluna de feito. É estimativa de quem organiza:
+ * não entra nas contas do evento (o lançamento é feito lá).
+ */
+export function taskCostSummary(tasks = [], doneCol) {
+  let total = 0;
+  let open = 0;
+  let count = 0;
+  tasks.forEach((x) => {
+    if (!Number.isInteger(x.amount_cents)) return;
+    total += x.amount_cents;
+    count += 1;
+    if (x.col !== doneCol) open += x.amount_cents;
+  });
+  return { total, open, count };
 }
 
 const PESO = { high: 0, normal: 1, low: 2 };

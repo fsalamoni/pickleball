@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
+import { EVENT_REMINDER_KINDS } from './ops';
 import { OPTIONAL_TABS, tabsShown, tabChoices, PANEL_CARDS, panelCards, panelChoices, parseHidden, responseCounts, taskCounts, nextActivity, myEventWork, closingReport, eventEnded } from './eventPanel';
 
 describe('fechamento do evento (docs/65 §7.2)', () => {
@@ -47,6 +48,7 @@ describe('painel do evento', () => {
   it('os ids são os mesmos do servidor (gravados)', () => {
     expect(PANEL_CARDS).toEqual(require('../../../../functions/eventOps.js').PANEL_CARDS);
     expect(OPTIONAL_TABS).toEqual(require('../../../../functions/eventOps.js').OPTIONAL_TABS);
+    expect(EVENT_REMINDER_KINDS).toEqual(require('../../../../functions/eventOps.js').REMINDER_KINDS);
   });
 
   it('abas desligadas: some da gestão, menos as de keep e as que não são opcionais', () => {

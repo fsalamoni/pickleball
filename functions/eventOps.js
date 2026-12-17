@@ -90,6 +90,7 @@ async function lerOps(ctx, key) {
     tasks: Array.isArray(d.tasks) ? d.tasks : [],
     notices: Array.isArray(d.notices) ? d.notices : [],
     reminders_on: d.reminders_on === true,
+    reminders_off: normalizeRemindersOff(d.reminders_off),
     last_notice_ms: Number(d.last_notice_ms) || 0,
     panel: normalizePanel(d.panel),
     tabs_off: normalizeTabsOff(d.tabs_off),
@@ -113,6 +114,7 @@ function paraTela(ops) {
     tasks: ops.tasks.map((x) => ({ id: x.id, text: x.text, who: x.who || '', done: x.done === true })),
     notices: ops.notices.map((n) => ({ ms: n.ms, segment: n.segment, count: n.count })),
     reminders_on: ops.reminders_on,
+    reminders_off: ops.reminders_off,
     next_notice_ms: ops.last_notice_ms ? ops.last_notice_ms + LIMITS.NOTICE_GAP_MS : 0,
     panel: ops.panel,
     tabs_off: ops.tabs_off,
@@ -230,14 +232,23 @@ const taskToggle = (ctx, actor, data) => mudarTarefas(ctx, actor, data, (atuais)
 
 const taskRemove = (ctx, actor, data) => mudarTarefas(ctx, actor, data, (atuais) => atuais.filter((x) => x.id !== data.task_id));
 
+/** Os lembretes que dá para desligar um a um (docs/65 §8.1); ausente = todos ligados. */
+const REMINDER_KINDS = ['amanha', 'responder', 'pagar'];
+const normalizeRemindersOff = (v) => (Array.isArray(v) ? REMINDER_KINDS.filter((k) => v.includes(k)) : []);
+
 async function remindersSet(ctx, actor, data) {
   const alvo = await organiza(ctx, actor, data);
   const on = data.on === true;
+  // `off` é opcional: sem ele, a escolha de cada lembrete fica como estava.
+  const off = data.off === undefined ? undefined : normalizeRemindersOff(data.off);
+  if (data.off !== undefined && !Array.isArray(data.off)) falha('invalid-argument', 'Diga quais lembretes ficam desligados.');
   const w = ctx.db.batch();
-  w.set(ctx.db.collection(COL).doc(alvo.key), { ...base(alvo, ctx), reminders_on: on }, { merge: true });
-  auditoria(ctx, w, actor, 'event_reminders_set', alvo, { on });
+  w.set(ctx.db.collection(COL).doc(alvo.key), {
+    ...base(alvo, ctx), reminders_on: on, ...(off ? { reminders_off: off } : {}),
+  }, { merge: true });
+  auditoria(ctx, w, actor, 'event_reminders_set', alvo, { on, ...(off ? { off } : {}) });
   await w.commit();
-  return { ok: true, reminders_on: on };
+  return { ok: true, reminders_on: on, ...(off ? { reminders_off: off } : {}) };
 }
 
 /**
@@ -336,6 +347,7 @@ async function copyFrom(ctx, actor, data) {
   if (op.reminders_on || op.tasks.length || op.panel || op.tabs_off.length) {
     w.set(ctx.db.collection(COL).doc(novo.key), {
       ...base(novo, ctx), reminders_on: op.reminders_on,
+      ...(op.reminders_off.length ? { reminders_off: op.reminders_off } : {}),
       tasks: op.tasks.map((x) => ({ id: x.id, text: x.text, who: x.who || '', done: false })),
       ...(op.panel ? { panel: op.panel } : {}),
       ...(op.tabs_off.length ? { tabs_off: op.tabs_off } : {}),
@@ -386,11 +398,12 @@ function msDaData(v) {
  *   - "responda": o prazo de resposta vence nas próximas 48 h, para quem não respondeu;
  *   - "pague": o prazo de pagamento vence nas próximas 72 h, para quem deve.
  */
-function lembretesDoEvento({ alvo, now, dates, invites, settings, finance, dues }) {
+function lembretesDoEvento({ alvo, now, dates, invites, settings, finance, dues, off = [] }) {
   const fila = [];
+  const desligado = new Set(normalizeRemindersOff(off));
   const link = alvo.link;
   const vai = invites.filter((i) => i.status === 'going' && i.user_id);
-  dates.forEach((dt) => {
+  (desligado.has('amanha') ? [] : dates).forEach((dt) => {
     const ms = dt.ms || msDaData(dt.date_time);
     if (!ms || ms <= now + 20 * HORA || ms > now + 28 * HORA) return;
     const naoVai = new Set(dt.recusas || []);
@@ -401,14 +414,14 @@ function lembretesDoEvento({ alvo, now, dates, invites, settings, finance, dues 
     }));
   });
   const s = SP.normalizeSettings(settings || {});
-  if (s.respond_by_ms && s.respond_by_ms > now && s.respond_by_ms <= now + 48 * HORA) {
+  if (!desligado.has('responder') && s.respond_by_ms && s.respond_by_ms > now && s.respond_by_ms <= now + 48 * HORA) {
     invites.filter((i) => i.status === 'invited' && i.user_id).forEach((i) => fila.push({
       id: `evr_${alvo.id}_${i.user_id}_responder_${s.respond_by_ms}`, uid: i.user_id,
       title: tx('Responda ao convite: {evento}', { evento: alvo.title }),
       message: tx('O prazo para dizer se vai termina em breve.'), link,
     }));
   }
-  const prazo = finance && finance.enabled === true ? Number(finance.pay_by_ms) : 0;
+  const prazo = !desligado.has('pagar') && finance && finance.enabled === true ? Number(finance.pay_by_ms) : 0;
   if (prazo && prazo > now && prazo <= now + 72 * HORA) {
     dues.filter((d) => d.payer_uid && FP.dueBalance(d) > 0 && !d.declared_ms).forEach((d) => fila.push({
       id: `evr_${alvo.id}_${d.payer_uid}_pagar_${prazo}`, uid: d.payer_uid,
@@ -432,7 +445,7 @@ async function dadosDoLembrete(ctx, doc) {
     db.collection('event_finance').doc(doc.id).get(),
     db.collection('event_dues').where('target_key', '==', doc.id).get(),
   ]);
-  const comum = { finance: fin.exists ? fin.data() : null, dues: dues.docs.map((d) => d.data()) };
+  const comum = { finance: fin.exists ? fin.data() : null, dues: dues.docs.map((d) => d.data()), off: op.reminders_off };
   if (op.kind === 'person_event') {
     const ev = await db.collection('person_events').doc(eventId).get();
     if (!ev.exists || ev.data().status !== 'published' || ev.data().hidden === true) return null;
@@ -526,4 +539,4 @@ const ACOES = {
   copy_from: copyFrom,
 };
 
-module.exports = { ACOES, reminders, cleanupOps, lembretesDoEvento, msDaData, COL, LIMITS, SEGMENTS, PANEL_CARDS, normalizePanel, OPTIONAL_TABS, normalizeTabsOff };
+module.exports = { ACOES, reminders, cleanupOps, lembretesDoEvento, msDaData, COL, LIMITS, SEGMENTS, PANEL_CARDS, normalizePanel, OPTIONAL_TABS, normalizeTabsOff, REMINDER_KINDS };

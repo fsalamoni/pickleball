@@ -97,14 +97,16 @@ export async function collectPersonEventsExport() {
   try {
     const [mine, going] = await Promise.all([manageAction('pe_list', { scope: 'mine' }), manageAction('pe_list', { scope: 'going' })]);
     // As tarefas abertas e os convites de equipe (docs/65 §4): falhando, o resto sai e a falha é dita.
-    const [r] = await Promise.allSettled([manageAction('team_mine')]);
+    const [r, rm] = await Promise.allSettled([manageAction('team_mine'), manageAction('team_templates_mine')]);
     const equipe = r.status === 'fulfilled' ? r.value : null;
+    const modelos = rm.status === 'fulfilled' ? rm.value : null;
     return {
       personEvents: {
         organized: mine.events || [], answered: going.events || [],
         ...(equipe ? { staff_tasks: equipe.tasks || [], staff_invites: equipe.invites || [] } : {}),
+        ...(modelos ? { task_templates: modelos.templates || [] } : {}),
       },
-      incomplete: equipe ? [] : ['Tarefas de evento'],
+      incomplete: [...(equipe ? [] : ['Tarefas de evento']), ...(modelos ? [] : ['Modelos de tarefas'])],
     };
   } catch (_) {
     return { personEvents: undefined, incomplete: ['Eventos'] };

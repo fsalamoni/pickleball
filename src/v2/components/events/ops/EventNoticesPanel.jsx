@@ -8,7 +8,7 @@ import React, { useId, useState } from 'react';
 import { toast } from 'sonner';
 import { Send } from 'lucide-react';
 import { useEventNoticePreview, useEventOps, useEventOpsAction } from '@/modules/events/hooks/useEventManage';
-import { EVENT_NOTICE_SEGMENTS, EVENT_NOTICE_SEGMENT_LABELS, EVENT_OPS_LIMITS } from '@/modules/events/domain/ops';
+import { EVENT_NOTICE_SEGMENTS, EVENT_NOTICE_SEGMENT_LABELS, EVENT_OPS_LIMITS, EVENT_REMINDER_LABELS, reminderKindsFor } from '@/modules/events/domain/ops';
 import { V2Button, V2ErrorState, V2Field, V2Select, V2Skeleton, V2Surface, V2Textarea, V2Toggle } from '@/v2/ui/primitives';
 import { t, fmtData } from '@/core/i18n';
 
@@ -31,10 +31,20 @@ export default function EventNoticesPanel({ event, financeOn = false, kind = 'cl
   const conta = previa.data?.counts?.[segment];
   const esperar = d.next_notice_ms && d.next_notice_ms > Date.now();
 
+  const desligados = d.reminders_off || [];
   const lembretes = async (on) => {
     try {
       await acao.mutateAsync({ action: 'reminders_set', on });
       toast.success(on ? t('Lembretes ligados') : t('Lembretes desligados'));
+    } catch (err) {
+      toast.error(err.message || t('Não foi possível concluir. Tente de novo.'));
+    }
+  };
+  // Cada lembrete liga e desliga sozinho (docs/65 §8.1); o geral continua valendo.
+  const umLembrete = async (k, on) => {
+    const off = on ? desligados.filter((x) => x !== k) : [...desligados, k];
+    try {
+      await acao.mutateAsync({ action: 'reminders_set', on: true, off });
     } catch (err) {
       toast.error(err.message || t('Não foi possível concluir. Tente de novo.'));
     }
@@ -63,6 +73,21 @@ export default function EventNoticesPanel({ event, financeOn = false, kind = 'cl
             ? t('Na véspera do evento, quem vai recebe "é amanhã". Perto do prazo de pagamento, quem deve é lembrado.')
             : t('Na véspera de cada data, quem confirmou recebe "é amanhã". Perto do prazo, quem não respondeu é lembrado de responder e quem deve, de pagar.')}
         />
+        {d.reminders_on === true && (
+          <fieldset className="mt-4 space-y-3 border-t border-gray-100 pt-4">
+            <legend className="sr-only">{t('Quais lembretes')}</legend>
+            {reminderKindsFor(kind).map((k) => (
+              <V2Toggle
+                key={k}
+                id={`${id}-lembrete-${k}`}
+                checked={!desligados.includes(k)}
+                disabled={acao.isPending}
+                onChange={(on) => umLembrete(k, on)}
+                label={t(EVENT_REMINDER_LABELS[k])}
+              />
+            ))}
+          </fieldset>
+        )}
       </V2Surface>
 
       <V2Surface>
