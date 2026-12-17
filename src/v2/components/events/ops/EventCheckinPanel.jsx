@@ -1,8 +1,9 @@
 /**
- * PRESENÇA no dia do evento de clube (flag `event_operations`, docs/59 §9):
+ * PRESENÇA no dia do evento (docs/59 §9; no evento de pessoa, docs/65 §4.3):
  * quem organiza marca quem chegou, entre quem confirmou. A marca mora no
  * servidor (`event_ops`); o pagamento em dinheiro na hora é lançado no
- * Financeiro, a um toque daqui.
+ * Financeiro, a um toque daqui. O evento de clube lê as respostas em
+ * `event_invites`; o de pessoa, na lista do evento (`pe_people`).
  */
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -10,15 +11,35 @@ import { toast } from 'sonner';
 import { Check, Wallet } from 'lucide-react';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { useEventInvites } from '@/modules/clubs/hooks/useClubs';
+import { usePersonEventPeople } from '@/modules/events/hooks/usePersonEvents';
 import { useEventOps, useEventOpsAction } from '@/modules/events/hooks/useEventManage';
 import { checkinSummary } from '@/modules/events/domain/ops';
 import { V2Button, V2EmptyState, V2ErrorState, V2SearchInput, V2Skeleton } from '@/v2/ui/primitives';
 import { t, fmtData } from '@/core/i18n';
 
-export default function EventCheckinPanel({ event, financeOn = false }) {
-  const convites = useEventInvites(event.id);
-  const ops = useEventOps(event.id);
-  const acao = useEventOpsAction(event.id);
+export default function EventCheckinPanel({ event, financeOn = false, kind = 'club_event' }) {
+  return kind === 'person_event'
+    ? <PersonCheckin event={event} financeOn={financeOn} />
+    : <ClubCheckin event={event} financeOn={financeOn} />;
+}
+
+function ClubCheckin({ event, financeOn }) {
+  return <Checkin event={event} financeOn={financeOn} convites={useEventInvites(event.id)} kind="club_event" />;
+}
+
+/** A lista do evento de pessoa no formato das respostas do clube. */
+function PersonCheckin({ event, financeOn }) {
+  const q = usePersonEventPeople(event.id);
+  const data = useMemo(
+    () => (q.data ? q.data.map((p) => ({ user_id: p.uid, user_name: p.name, user_photo: p.photo, status: p.status })) : q.data),
+    [q.data],
+  );
+  return <Checkin event={event} financeOn={financeOn} convites={{ ...q, data }} kind="person_event" />;
+}
+
+function Checkin({ event, financeOn, convites, kind }) {
+  const ops = useEventOps(event.id, { kind });
+  const acao = useEventOpsAction(event.id, { kind });
   const [busca, setBusca] = useState('');
   const [mexendo, setMexendo] = useState(null);
 

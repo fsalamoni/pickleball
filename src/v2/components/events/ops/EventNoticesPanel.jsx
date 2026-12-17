@@ -1,5 +1,5 @@
 /**
- * AVISOS do evento de clube (flag `event_operations`, docs/59 §9): os
+ * AVISOS do evento (docs/59 §9; no evento de pessoa, docs/65 §4.3): os
  * lembretes automáticos (ligados por evento) e o aviso que a organização manda
  * para UM grupo — quem confirmou, quem não respondeu, quem não pagou. A tela
  * mostra quantas pessoas recebem ANTES de enviar e não envia para zero.
@@ -12,11 +12,12 @@ import { EVENT_NOTICE_SEGMENTS, EVENT_NOTICE_SEGMENT_LABELS, EVENT_OPS_LIMITS } 
 import { V2Button, V2ErrorState, V2Field, V2Select, V2Skeleton, V2Surface, V2Textarea, V2Toggle } from '@/v2/ui/primitives';
 import { t, fmtData } from '@/core/i18n';
 
-export default function EventNoticesPanel({ event, financeOn = false }) {
+export default function EventNoticesPanel({ event, financeOn = false, kind = 'club_event' }) {
   const id = useId();
-  const ops = useEventOps(event.id);
-  const previa = useEventNoticePreview(event.id);
-  const acao = useEventOpsAction(event.id);
+  const ops = useEventOps(event.id, { kind });
+  const previa = useEventNoticePreview(event.id, { kind });
+  const acao = useEventOpsAction(event.id, { kind });
+  const pessoa = kind === 'person_event';
   const [segment, setSegment] = useState('going');
   const [message, setMessage] = useState('');
 
@@ -25,7 +26,8 @@ export default function EventNoticesPanel({ event, financeOn = false }) {
     return <V2ErrorState inline title={t('Não foi possível carregar os avisos')} onRetry={() => ops.refetch()} />;
   }
   const d = ops.data || {};
-  const grupos = EVENT_NOTICE_SEGMENTS.filter((s) => s !== 'unpaid' || financeOn);
+  // O evento de pessoa não tem "talvez" nem lista de espera.
+  const grupos = EVENT_NOTICE_SEGMENTS.filter((s) => (s !== 'unpaid' || financeOn) && (!pessoa || !['maybe', 'waitlist'].includes(s)));
   const conta = previa.data?.counts?.[segment];
   const esperar = d.next_notice_ms && d.next_notice_ms > Date.now();
 
@@ -57,7 +59,9 @@ export default function EventNoticesPanel({ event, financeOn = false }) {
           disabled={acao.isPending}
           onChange={lembretes}
           label={t('Lembretes automáticos')}
-          hint={t('Na véspera de cada data, quem confirmou recebe "é amanhã". Perto do prazo, quem não respondeu é lembrado de responder e quem deve, de pagar.')}
+          hint={pessoa
+            ? t('Na véspera do evento, quem vai recebe "é amanhã". Perto do prazo de pagamento, quem deve é lembrado.')
+            : t('Na véspera de cada data, quem confirmou recebe "é amanhã". Perto do prazo, quem não respondeu é lembrado de responder e quem deve, de pagar.')}
         />
       </V2Surface>
 

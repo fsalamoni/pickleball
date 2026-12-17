@@ -1694,7 +1694,7 @@ const PSEUDO_SPECS = Object.freeze([
     },
   },
   // Administradores de evento (docs/59 §8): a pessoa sai da lista; o evento fica.
-  { label: 'Administração de eventos de clube', col: 'event_admins', wheres: [['uids', 'array-contains']], patch: (d, uid) => (Array.isArray(d.uids) && d.uids.includes(uid) ? { uids: d.uids.filter((u) => u !== uid) } : null) },
+  { label: 'Administração de eventos', col: 'event_admins', wheres: [['uids', 'array-contains']], patch: (d, uid) => (Array.isArray(d.uids) && d.uids.includes(uid) ? { uids: d.uids.filter((u) => u !== uid) } : null) },
   // Presença marcada no dia do evento (docs/59 §9): a marca da pessoa sai.
   {
     label: 'Presença em eventos de clube', col: 'event_ops', wheres: [['checkin_uids', 'array-contains']],

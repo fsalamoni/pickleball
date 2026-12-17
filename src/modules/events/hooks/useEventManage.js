@@ -68,31 +68,33 @@ export function useEventGuestEmailAction(eventId) {
   });
 }
 
-const chaveOps = (eventId) => ['eventManage', 'ops', eventId];
+const chaveOps = (eventId, kind = 'club_event') => ['eventManage', 'ops', kind, eventId];
+/** O evento de pessoa leva `kind` (docs/65 §4.3); o de clube vai como sempre foi. */
+const comKind = (kind, data) => (kind === 'person_event' ? { ...data, kind } : data);
 
 /** A operação do evento (presença, tarefas, avisos enviados, lembretes) — só quem organiza, com a flag. */
-export function useEventOps(eventId, { enabled = true } = {}) {
+export function useEventOps(eventId, { enabled = true, kind = 'club_event' } = {}) {
   return useQuery({
-    queryKey: chaveOps(eventId),
-    queryFn: () => manageAction('ops', { id: eventId }),
+    queryKey: chaveOps(eventId, kind),
+    queryFn: () => manageAction('ops', comKind(kind, { id: eventId })),
     enabled: enabled && Boolean(eventId),
   });
 }
 
 /** Quantas pessoas cada grupo de aviso alcança, antes de enviar. */
-export function useEventNoticePreview(eventId, { enabled = true } = {}) {
+export function useEventNoticePreview(eventId, { enabled = true, kind = 'club_event' } = {}) {
   return useQuery({
-    queryKey: ['eventManage', 'notice-preview', eventId],
-    queryFn: () => manageAction('notice_preview', { id: eventId }),
+    queryKey: ['eventManage', 'notice-preview', kind, eventId],
+    queryFn: () => manageAction('notice_preview', comKind(kind, { id: eventId })),
     enabled: enabled && Boolean(eventId),
   });
 }
 
 /** Uma ação da operação (`checkin`, `task_add`, `notify`, …); atualiza a operação ao terminar. */
-export function useEventOpsAction(eventId) {
+export function useEventOpsAction(eventId, { kind = 'club_event' } = {}) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ action, ...data }) => manageAction(action, { id: eventId, ...data }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: chaveOps(eventId) }),
+    mutationFn: ({ action, ...data }) => manageAction(action, comKind(kind, { id: eventId, ...data })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: chaveOps(eventId, kind) }),
   });
 }

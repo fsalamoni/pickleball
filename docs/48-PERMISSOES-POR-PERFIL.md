@@ -356,6 +356,12 @@ Operação do dia (flag `event_operations`, docs/59 §9), `event_ops` sem regra:
 | Marcar chegada, mandar aviso a um grupo, ligar lembretes, tarefas | ✖ | ✖ | ✔ | ✔ | ✔ | **Cloud Function** (`eventManage`: `checkin`, `notify`, `reminders_set`, `task_*`) |
 | Duplicar o evento (copiar os ajustes para o evento novo) | ✖ | ✖ | ✔ (de um evento que organiza; vira dono do novo) | ✔ | ✔ | **Cloud Function** (`copy_from`) |
 
+No evento de PESSOA (docs/65 §4.3, flag `events_for_all`) valem a mesma
+presença, avisos, lembretes e duplicar, com "Dono" = quem criou e "Adm" = até
+10 contas que ele escolhe (`pe_admins_set`, `event_admins/person_event_{id}`).
+O Adm organiza tudo (`alvoPessoa` → `canModerate`), mas só o Dono troca os
+administradores e exclui o evento (`pe_delete`).
+
 Equipe e tarefas (docs/65 §4; evento de clube com `event_operations`, evento de
 pessoa com `events_for_all`), `event_ops.team*` e `event_tasks` sem regra. "Equipe" =
 quem foi chamado para a equipe do evento (status `active`); o convidado só vê o convite:
