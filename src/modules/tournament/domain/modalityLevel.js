@@ -57,8 +57,63 @@ export function modalityLevelOptions(modality, current = null) {
 export function modalityLevelLabel(modality) {
   const nivel = modality?.skill_level;
   if (!nivel) return '';
+  // A categoria PRÓPRIA do torneio (aba Listas, docs/26 §22.4): o nome fotografado.
+  if (nivel === OTHER) return String(modality?.level_label || '').trim() || t('Outra');
   if (doEsporte(modality) && sportLevelRank(sportOf(modality), nivel) !== null) return sportLevelLabel(sportOf(modality), nivel);
   return SKILL_LEVEL_LABELS[nivel] || String(nivel);
+}
+
+/* -------------------- a lista de nível do torneio (aba Listas) -------------------- */
+
+const OTHER = 'other';
+const LABEL_MAX = 40;
+const rotuloDe = (v) => String(v || '').trim().slice(0, LABEL_MAX);
+
+/**
+ * As opções do seletor de categoria com a lista do torneio
+ * (`resolveTournamentLists(...).level[esporte]`; sem ela, as do esporte).
+ * Linha própria vira `other:<key>`; a categoria que a modalidade JÁ tem nunca
+ * some.
+ */
+export function modalityLevelChoices(modality, { list = null, current = null } = {}) {
+  const base = modalityLevelOptions(modality);
+  const opts = !list?.length ? base : list.flatMap((it) => {
+    if (typeof it !== 'string') return [{ value: `${OTHER}:${it.key}`, label: rotuloDe(it.label) }];
+    const o = base.find((b) => b.value === it);
+    return o ? [o] : [];
+  });
+  if (!opts.length) opts.push(...base);
+  const atual = levelChoiceValue(current, list);
+  if (atual && !opts.some((o) => o.value === atual)) {
+    opts.push({ value: atual, label: modalityLevelLabel({ ...modality, ...current }) });
+  }
+  return opts;
+}
+
+/** O valor do seletor para o que o formulário tem (a linha própria acha a sua pelo nome). */
+export function levelChoiceValue(form, list = null) {
+  const nivel = form?.skill_level;
+  if (nivel !== OTHER) return nivel || '';
+  const nome = rotuloDe(form.level_label).toLowerCase();
+  const row = (list || []).find((it) => typeof it !== 'string' && rotuloDe(it.label).toLowerCase() === nome);
+  return row ? `${OTHER}:${row.key}` : OTHER;
+}
+
+/** Os campos do formulário para a opção escolhida (`other:<key>` fotografa o nome da linha). */
+export function levelChoiceFields(value, list = null, current = null) {
+  if (value === OTHER) return { skill_level: OTHER, level_label: rotuloDe(current?.level_label) || null };
+  if (String(value).startsWith(`${OTHER}:`)) {
+    const key = String(value).slice(OTHER.length + 1);
+    const row = (list || []).find((it) => typeof it !== 'string' && it.key === key);
+    if (row) return { skill_level: OTHER, level_label: rotuloDe(row.label) };
+  }
+  return { skill_level: value, level_label: null };
+}
+
+/** O que a modalidade grava: `level_label` só com a categoria própria (`other`). */
+export function levelCategoryFields(data = {}) {
+  if (data.skill_level !== OTHER) return { level_label: null };
+  return { level_label: rotuloDe(data.level_label) || null };
 }
 
 /** Como a modalidade chama o nível: "Nível", "Categoria", "Classe" ou "Rating". */

@@ -30,6 +30,33 @@
 > `v2/components/competition/TiebreakNotes.jsx` mostra "Como os empates foram
 > decididos" na gestão, em `/p/:id` e na impressão. O confronto direto só vale
 > com todos os empatados já se enfrentando (`headToHeadComplete`, docs/26 §3.2).
+>
+> **Faixa etária e idade** (2026-12-16, flag `tournament_lists`): a faixa da
+> modalidade sai SÓ de `ageCategoryOf` (`domain/tournamentLists.js`): catálogo
+> de 21 faixas (Sub-10 a 90+) ou a linha própria `custom` (`age_label`,
+> `age_min`, `age_max`). A idade é contada pela escolha do torneio
+> (`tournaments.age_ref`: inscrição ou 31/12, aba Geral) via
+> `ageReferenceDate`; `evaluatePlayerEligibility(m, p, { tournament })`.
+> Faixa própria não vai ao ranking oficial da federação. docs/26 §22.
+>
+> **Aba Listas** (mesma flag): `tournaments.lists` (faixa etária, nível por
+> esporte, gênero, formato) e o padrão do admin em
+> `platform_settings/tournament_lists` (`services/tournamentListsService.js`).
+> Quem vale é `resolveTournamentLists` (hook `useTournamentLists`); o seletor
+> da modalidade monta as opções por `ageCategoryChoices`/`modalityLevelChoices`/
+> `genderChoices`/`formatChoices` e mantém sempre o valor já gravado. Nível
+> próprio = `skill_level: 'other'` + `level_label`. docs/26 §22.4.
+>
+> **Perguntas da inscrição** (mesma flag): `tournaments.registration_questions`
+> (`domain/registrationQuestions.js`), respostas em
+> `tournament_registrations/{rid}/private/answers` (`services/registrationAnswersService.js`,
+> gravadas por `createRegistration` contra as perguntas do banco), resumo e
+> colunas na planilha (`buildRegistrationsCsv({ questions, answers })`). docs/26 §22.5.
+>
+> **Gerar modalidades** (mesma flag): `domain/modalityGenerator.js` monta as
+> combinações das listas (formato × gênero × faixa × nível, sem simples misto,
+> nome repetido desmarcado) e `GenerateModalitiesDialog` cria pelo
+> `createModality` de sempre, uma por vez. docs/26 §22.6.
 
 
 > **Pilar principal da plataforma.** Torneios de ponta a ponta: criação,

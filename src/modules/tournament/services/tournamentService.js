@@ -25,6 +25,8 @@ import {
   serverTimestamp,
   writeBatch,
 } from 'firebase/firestore';
+import { normalizeAgeRef, normalizeTournamentLists } from '../domain/tournamentLists.js';
+import { normalizeQuestions } from '../domain/registrationQuestions.js';
 import { db } from '@/core/config/firebase';
 import { logger } from '@/core/lib/logger';
 import { publicDisplayName } from '@/core/lib/displayName';
@@ -105,6 +107,10 @@ export async function createTournament(creator, data) {
     // cópia de um torneio antigo com ordens por fase (`duplication.js`).
     ...(data.tiebreak_order === null ? {} : { tiebreak_order: normalizeTiebreakOrder(data.tiebreak_order) }),
     visibility: data.visibility || TOURNAMENT_VISIBILITY.PRIVATE,
+    // Como a idade é contada nas faixas etárias (docs/26 §22); ausente = na inscrição.
+    ...(data.age_ref ? { age_ref: normalizeAgeRef(data.age_ref) } : {}),
+    ...(data.lists ? { lists: normalizeTournamentLists(data.lists) } : {}),
+    ...(data.registration_questions?.length ? { registration_questions: normalizeQuestions(data.registration_questions) } : {}),
     invite_code: data.invite_code || inviteCode(),
     cover_image_url: data.cover_image_url || '',
     starts_at: data.starts_at || null,

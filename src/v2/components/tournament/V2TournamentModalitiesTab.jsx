@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2, BookOpen, CalendarClock, Layers, Settings2, Sparkles, Ticket } from 'lucide-react';
+import { Pencil, Plus, Trash2, BookOpen, CalendarClock, Layers, Settings2, Sparkles, Ticket, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
@@ -24,7 +24,6 @@ import {
   GENDER_CATEGORY,
   GENDER_CATEGORY_LABELS,
   AGE_CATEGORY,
-  AGE_CATEGORY_LABELS,
   TOURNAMENT_STAGE_TYPE,
   TOURNAMENT_STAGE_TYPE_LABELS,
   STAGE_TYPES_BY_FORMAT,
@@ -32,6 +31,8 @@ import {
   MAX_REGISTRATIONS_PER_MODALITY,
   TARGET_SCORE,
 } from '@/modules/tournament/domain/constants';
+import { ageCategoryChoices, ageChoiceFields, ageChoiceValue, formatChoices, FORMAT_TEAM, genderChoices } from '@/modules/tournament/domain/tournamentLists';
+import { useTournamentLists } from '@/modules/tournament/hooks/useTournamentLists';
 import { DEFAULT_MAX_ENTRIES, hasUnlimitedEntries } from '@/modules/tournament/domain/capacity';
 import {
   DEFAULT_COURT_COUNT,
@@ -52,7 +53,7 @@ import { V2Badge, V2Button, V2EmptyState, V2Surface, V2ErrorState } from '@/v2/u
 import { V2NumberInput } from '@/v2/ui/V2NumberInput';
 import { AdaptedClassField, AdaptedModalityBadge, useAdaptedOptions } from '@/v2/components/federations/adapted/AdaptedModality';
 import { t, tn, fmtLista } from '@/core/i18n';
-import { defaultModalityLevel, modalityLevelLabel, modalityLevelOptions, modalityLevelTerm } from '@/modules/tournament/domain/modalityLevel';
+import { defaultModalityLevel, levelChoiceFields, levelChoiceValue, modalityLevelChoices, modalityLevelLabel, modalityLevelOptions, modalityLevelTerm } from '@/modules/tournament/domain/modalityLevel';
 import { NumberInput } from '@/components/ui/input';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -65,6 +66,8 @@ import { CompetitionTextField, MODALITY_NOTES_MAX } from '@/v2/components/compet
 const TournamentPlannerDialog = lazy(() => import('@/v2/components/planner/TournamentPlannerDialog'));
 const FormatRuleField = lazy(() => import('@/v2/components/tournament/formatPatterns/FormatRuleField'));
 const MinimumPlanField = lazy(() => import('@/v2/components/tournament/formatPatterns/MinimumPlanField'));
+// "Gerar modalidades" a partir das listas do torneio (docs/26 §22.6).
+const GenerateModalitiesDialog = lazy(() => import('@/v2/components/tournament/lists/GenerateModalitiesDialog'));
 
 const PREVIEW_PLAYER_COUNT = 8;
 
@@ -76,8 +79,12 @@ const emptyForm = {
   name: '',  format: MODALITY_FORMAT.DOUBLES,
   sport: '', // '' = o esporte de uma coisa nova (useNewSportChoice)
   skill_level: SKILL_LEVEL.INTERMEDIATE,
+  level_label: null,
   gender_category: GENDER_CATEGORY.OPEN,
   age_category: AGE_CATEGORY.OPEN,
+  age_label: '',
+  age_min: null,
+  age_max: null,
   max_entries: DEFAULT_MAX_ENTRIES,
   has_unlimited_entries: false,
   entry_fee_brl: 0,
@@ -115,6 +122,11 @@ function buildFormState(modality) {
     skill_level: modality.skill_level || SKILL_LEVEL.INTERMEDIATE,
     gender_category: modality.gender_category || GENDER_CATEGORY.OPEN,
     age_category: modality.age_category || AGE_CATEGORY.OPEN,
+    // A fotografia da linha própria da faixa (docs/26 §22) segue junto: salvar não a perde.
+    age_label: modality.age_label || '',
+    level_label: modality.level_label || null,
+    age_min: modality.age_min ?? null,
+    age_max: modality.age_max ?? null,
     max_entries: hasUnlimitedEntries(modality.max_entries) ? DEFAULT_MAX_ENTRIES : modality.max_entries,
     has_unlimited_entries: hasUnlimitedEntries(modality.max_entries),
     entry_fee_brl: ((Number(modality.entry_fee_cents || 0)) / 100).toFixed(2),
@@ -162,6 +174,27 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   const [open, setOpen] = useState(false);
   const [editingModality, setEditingModality] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  // As listas do torneio (aba Listas, docs/26 §22.4): o que os seletores oferecem.
+  const { lists, on: listasOn } = useTournamentLists(tournament);
+  const [gerar, setGerar] = useState(false);
+  // Sem a lista de modalidades na mão não se gera nada: a prévia diria que nenhuma existe.
+  const podeGerar = listasOn && isAdmin && !isLoading && !falhouModalidades;
+  const formNovo = () => {
+    const f = { ...emptyForm };
+    const idade = lists.age[0];
+    if (idade && !lists.age.includes(f.age_category)) {
+      Object.assign(f, ageChoiceFields(typeof idade === 'string' ? idade : `custom:${idade.key}`, lists.age));
+    }
+    if (!lists.gender.includes(f.gender_category)) f.gender_category = lists.gender[0];
+    const formato = lists.format.find((x) => x !== FORMAT_TEAM);
+    if (formato && !lists.format.includes(f.format)) f.format = formato;
+    const niveis = lists.level.pickleball;
+    if (niveis?.length && !niveis.includes(f.skill_level)) {
+      const n = niveis[0];
+      Object.assign(f, levelChoiceFields(typeof n === 'string' ? n : `other:${n.key}`, niveis));
+    }
+    return f;
+  };
   const [deleteTarget, setDeleteTarget] = useState(null);
   // "Sugerir modalidades" no torneio avulso (docs/61 §12.6); o torneio de um
   // evento usa o planejador do evento, em Gerir evento → Jogos.
@@ -173,8 +206,9 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   useEffect(() => {
     if (!abrirNova || !isAdmin) return;
     setEditingModality(null);
-    setForm(emptyForm);
+    setForm(formNovo());
     setOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abrirNova, isAdmin]);
   // Auto-correção de grupo único: reaproveita a rotina idempotente que remove
   // marcadores `m.group` e docs de grupo órfãos de fases grupo único. Vinculada
@@ -195,7 +229,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   // A categoria é do ESPORTE da modalidade (docs/62 §5I): a que sobrou de
   // outro esporte vale a padrão do atual.
   const doEsporte = { sport: esporte };
-  const categoria = outroEsporte && !modalityLevelOptions(doEsporte).some((o) => o.value === form.skill_level)
+  const categoria = outroEsporte && form.skill_level !== 'other' && !modalityLevelOptions(doEsporte).some((o) => o.value === form.skill_level)
     ? defaultModalityLevel(doEsporte)
     : form.skill_level;
 
@@ -305,7 +339,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
 
   function openCreate() {
     setEditingModality(null);
-    setForm(emptyForm);
+    setForm(formNovo());
     setOpen(true);
   }
 
@@ -370,8 +404,12 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       sport: esporte,
       format: form.format,
       skill_level: categoria,
+      level_label: categoria === 'other' ? form.level_label : null,
       gender_category: form.gender_category,
       age_category: form.age_category,
+      age_label: form.age_label,
+      age_min: form.age_min,
+      age_max: form.age_max,
       max_entries: form.has_unlimited_entries ? null : (Number(form.max_entries) || DEFAULT_MAX_ENTRIES),
       entry_fee_cents: Math.round(Number(form.entry_fee_brl) * 100) || 0,
       stages,
@@ -488,8 +526,9 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
                 onChange={(e) => handleFormatSelect(e.target.value)}
                 className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30"
               >
-                {Object.entries(MODALITY_FORMAT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                {teamsEnabled && !outroEsporte && <option value="team">{t('Equipes')}</option>}
+                {formatChoices(lists.format, form.team_enabled && !outroEsporte ? FORMAT_TEAM : form.format)
+                  .filter((k) => k !== FORMAT_TEAM || (teamsEnabled && !outroEsporte))
+                  .map((k) => <option key={k} value={k}>{k === FORMAT_TEAM ? t('Equipes') : MODALITY_FORMAT_LABELS[k]}</option>)}
               </select>
             </div>
           </div>
@@ -505,20 +544,20 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-2">
               <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{outroEsporte ? modalityLevelTerm(doEsporte) : t('Faixa de nível')}</label>
-              <select value={categoria} onChange={(e) => set('skill_level', e.target.value)} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30">
-                {modalityLevelOptions(doEsporte, categoria).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              <select value={levelChoiceValue({ ...form, skill_level: categoria }, lists.level[esporte])} onChange={(e) => setForm((f) => ({ ...f, ...levelChoiceFields(e.target.value, lists.level[esporte], f) }))} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30">
+                {modalityLevelChoices(doEsporte, { list: lists.level[esporte], current: { ...form, skill_level: categoria } }).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
             <div className="space-y-2">
               <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Gênero')}</label>
               <select value={form.gender_category} onChange={(e) => set('gender_category', e.target.value)} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30">
-                {Object.entries(GENDER_CATEGORY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                {genderChoices(lists.gender, form.gender_category).map((k) => <option key={k} value={k}>{GENDER_CATEGORY_LABELS[k] || k}</option>)}
               </select>
             </div>
             <div className="space-y-2">
               <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Faixa Etária')}</label>
-              <select value={form.age_category} onChange={(e) => set('age_category', e.target.value)} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30">
-                {Object.entries(AGE_CATEGORY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              <select value={ageChoiceValue(form, lists.age)} onChange={(e) => setForm((f) => ({ ...f, ...ageChoiceFields(e.target.value, lists.age, f) }))} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30">
+                {ageCategoryChoices({ current: form, list: lists.age }).map((o) => <option key={o.value} value={o.value}>{o.label} · {o.hint}</option>)}
               </select>
             </div>
           </div>
@@ -693,10 +732,20 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
                 <Sparkles className="h-4 w-4" aria-hidden="true" /> {t('Sugerir modalidades')}
               </V2Button>
             )}
+            {podeGerar && (
+              <V2Button type="button" size="sm" variant="secondary" onClick={() => setGerar(true)} data-dica="torneio-gerar-modalidades">
+                <Wand2 className="h-4 w-4" aria-hidden="true" /> {t('Gerar modalidades')}
+              </V2Button>
+            )}
             <V2Button type="button" size="sm" onClick={openCreate}><Plus className="h-4 w-4" /> {t('Nova modalidade')}</V2Button>
           </div>
         )}
       </div>
+      {podeGerar && gerar && (
+        <Suspense fallback={null}>
+          <GenerateModalitiesDialog tournament={tournament} lists={lists} modalities={modalities} open={gerar} onOpenChange={setGerar} />
+        </Suspense>
+      )}
       {podeSugerir && planner && (
         <Suspense fallback={null}>
           <TournamentPlannerDialog tournament={tournament} open={planner} onOpenChange={setPlanner} />

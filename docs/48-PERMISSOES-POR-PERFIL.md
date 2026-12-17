@@ -210,6 +210,7 @@ organizador. Datas novas nascem como `game_days` (doc
 | Check-in / desistir da própria inscrição | ◐ só **quem criou** a inscrição | — | ✔ | ✔ | rules (`created_by`) — o botão só aparece para quem pode (`selfCheckInState`) |
 | Ler contato privado da inscrição | ◐ titular, dupla, quem criou | ✔ (organizador) | ✔ | ✔ | rules (`private/`) |
 | Modalidade abaixo do mínimo: juntar, cancelar, manter, desfazer, reabrir (flag `tournament_format_patterns`, `docs/26` §21) | ✖ | ✔ | ✔ | ✔ | **Cloud Function** `tournamentFormats` (mexe nas inscrições de outras pessoas; o navegador nunca grava `closed`/`merge_log`); o "fazer sozinho" do encerramento é do servidor |
+| Ler/gravar as respostas às perguntas da inscrição (`private/answers`, docs/26 §22.5) | ◐ titular, dupla, quem criou | ✔ (organizador) | ✔ | ✔ | rules (`private/`, a mesma do contato) |
 | Ligar jogador provisório a uma conta | ✖ | ✔ | ✔ | ✔ | **Cloud Function** `tournamentLinkRegistrationAccount` (admin do torneio ou `Plat`) |
 | Nomear / remover outro admin | ✖ | ✔ | ◐ a regra deixa **qualquer** admin criar, alterar e apagar documentos de `tournament_admins`, sem distinguir `owner` | ✔ | rules (`allow update, delete: isTournamentAdmin`) |
 | Espelhar confronto de equipes em `club_event_games` | ✖ | ✔ | ✔ | ✔ | rules (`source == 'team_confrontation'`) |
@@ -657,6 +658,7 @@ validada por formato/autoria/revisão; só o admin modera. Detalhe em
 | Ação | Plat | Dono | Onde |
 |---|---|---|---|
 | Ligar/desligar flags e configurar a plataforma | ✔ | ✔ | rules (`platform_settings`) |
+| Definir as listas padrão do torneio (`platform_settings/tournament_lists`, docs/26 §22.4) | ✔ | ✔ | rules (`platform_settings`) + auditoria `tournament_lists_default_changed`; leitura pública |
 | Painel `/admin/painel` | ✔ | ✔ | **só UI** (`AdminRoute`/`isPlatformAdmin`), e as regras de cada coleção |
 | Escrever ranking/rating pelo cliente | ✖ | ✖ | rules (`allow write: if false`) |
 | Cadastrar raquetes de marca do avatar (`platform_settings/avatar_catalog`) | ✔ | ✔ | rules (`platform_settings`) + auditoria `avatar_catalog_changed`; leitura pública |

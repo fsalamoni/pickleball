@@ -38,6 +38,7 @@ import {
   Wallet,
   EyeOff,
   ListOrdered,
+  Cake,
 } from 'lucide-react';
 import {
   useTournamentAdmins,
@@ -66,6 +67,9 @@ import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import DuplicateTournamentDialog from '@/modules/tournament/components/DuplicateTournamentDialog';
 import TournamentAnnouncementsCard from '@/modules/tournament/components/TournamentAnnouncementsCard';
 import { t, tk } from '@/core/i18n';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+import { AGE_REF, AGE_REF_HINTS, AGE_REF_LABELS, ageRefOf, isOpenAge, normalizeAgeRef } from '@/modules/tournament/domain/tournamentLists';
 import { CompetitionTextField } from '@/v2/components/competition/CompetitionText';
 
 function buildFormState(tournament) {
@@ -94,6 +98,8 @@ function buildFormState(tournament) {
     // aqui (torneio antigo): nada é gravado até o organizador mexer, para que
     // salvar o nome não troque, de tabela, a ordem que as fases já usavam.
     tiebreak_order: hasTournamentTiebreak(tournament) ? tournament.tiebreak_order : null,
+    // Como a idade é contada nas faixas etárias (docs/26 §22). Ausente = na inscrição.
+    age_ref: ageRefOf(tournament),
   };
 }
 
@@ -149,6 +155,8 @@ export default function TournamentAdminTab({ tournament }) {
   const cancelActionOn = true;
   const paymentOn = true;
   const announcementsOn = true;
+  const listsOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_LISTS);
+  const modalidadesComIdade = modalities.filter((m) => !isOpenAge(m)).length;
   const lockMutation = useSetResultsLocked(tournament.id);
   const isFinished = tournament.status === TOURNAMENT_STATUS.FINISHED;
   const isLocked = Boolean(tournament.results_locked);
@@ -257,6 +265,8 @@ export default function TournamentAdminTab({ tournament }) {
         // Gravada sempre explícita (nunca vazia): com ela, as ordens antigas
         // das fases deixam de valer (`tournamentTiebreak.js`).
         ...(form.tiebreak_order !== null ? { tiebreak_order: normalizeTiebreakOrder(form.tiebreak_order) } : {}),
+        // Só grava quando muda: salvar o nome não escreve a regra da idade.
+        ...(listsOn && normalizeAgeRef(form.age_ref) !== ageRefOf(tournament) ? { age_ref: normalizeAgeRef(form.age_ref) } : {}),
       });
       toast.success(t('Parâmetros do torneio atualizados.'));
     } catch (err) {
@@ -485,6 +495,41 @@ export default function TournamentAdminTab({ tournament }) {
                 )}
               </div>
             </PlatformFormSection>
+
+            {listsOn && (
+              <PlatformFormSection
+                icon={Cake}
+                title={t('Idade nas faixas etárias')}
+                description={t('Como a idade é contada em todas as modalidades que têm faixa etária (Sub-19, 50+…). Salve para valer.')}
+              >
+                <fieldset data-dica="torneio-idade" className="space-y-3">
+                  <legend className="sr-only">{t('Como a idade é contada')}</legend>
+                  {Object.values(AGE_REF).map((ref) => (
+                    <label key={ref} className="flex cursor-pointer items-start gap-3 rounded-[1rem] border border-gray-200 p-3 has-[:checked]:border-ink">
+                      <input
+                        type="radio"
+                        name="torneio-idade"
+                        value={ref}
+                        checked={form.age_ref === ref}
+                        onChange={() => set('age_ref', ref)}
+                        className="mt-1"
+                      />
+                      <span>
+                        <span className="block text-sm font-semibold text-ink">{t(AGE_REF_LABELS[ref])}</span>
+                        <span className="block text-xs leading-5 text-gray-500">{t(AGE_REF_HINTS[ref])}</span>
+                      </span>
+                    </label>
+                  ))}
+                  <p className="text-xs leading-5 text-gray-500">
+                    {modalitiesError
+                      ? t('Não deu para conferir as modalidades agora; a escolha vale para todas as que têm faixa etária.')
+                      : modalidadesComIdade
+                        ? t('Vale para {n} modalidade(s) com faixa etária neste torneio. Inscrições já feitas não são refeitas.', { n: modalidadesComIdade })
+                        : t('Nenhuma modalidade deste torneio tem faixa etária ainda; a escolha vale para as que você criar.')}
+                  </p>
+                </fieldset>
+              </PlatformFormSection>
+            )}
 
             <PlatformFormSection
               icon={CalendarDays}

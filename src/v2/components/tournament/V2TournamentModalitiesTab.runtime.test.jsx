@@ -49,6 +49,11 @@ vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }))
 vi.mock('@/core/lib/FirebaseAuthContext', () => ({ useAuth: () => ({ user: { uid: 'org' }, userProfile: {} }) }));
 vi.mock('@/v2/components/rating/DuprSubmitChoice', () => ({ default: () => null }));
 vi.mock('@/v2/components/federations/adapted/AdaptedModality', () => ({ useAdaptedOptions: () => [], AdaptedClassField: () => null, AdaptedModalityBadge: () => null }));
+// Listas do torneio desligadas: os seletores mostram as listas de sempre.
+vi.mock('@/modules/tournament/hooks/useTournamentLists', async () => {
+  const { resolveTournamentLists } = await import('@/modules/tournament/domain/tournamentLists');
+  return { useTournamentLists: () => ({ on: false, lists: resolveTournamentLists(null, null, { on: false }) }) };
+});
 
 const { toast } = await import('sonner');
 const { default: V2TournamentModalitiesTab } = await import('./V2TournamentModalitiesTab.jsx');

@@ -1068,3 +1068,183 @@ e botão para autorizar", "possível desfazer").
   `torneio-formatos` (`#torneio-formatos`).
 
 Com a parte 5 o plano está completo.
+
+## 22. As listas do torneio: faixa etária, idade, nível, gênero e formato (2026-12-16)
+
+Pedido do Flavio: a lista de faixas etárias da plataforma é o padrão, e cada
+torneio pode montar a sua (e as outras listas). O plano aprovado está em
+`/mnt/project-files/torneios/plano-listas-do-torneio.md` (fora do
+repositório) e sai em partes; esta seção diz o que JÁ existe.
+
+### 22.1 A fonte única da faixa etária
+
+`modules/tournament/domain/tournamentLists.js` responde o que a faixa de uma
+modalidade quer dizer:
+
+- **Catálogo** (`AGE_BRACKETS`, ids gravados, nunca renomeie): Open, Sub-10,
+  Sub-12, Sub-14, Sub-16, Sub-18, Sub-19, 19+, 30+, 35+, 40+, 45+, 50+, 55+,
+  60+, 65+, 70+, 75+, 80+, 85+ e 90+. "Sub-N" é até N−1 anos (o Sub-19 de
+  sempre é 18 anos ou menos, como nas confederações brasileiras); "N+" é N
+  anos ou mais (`AGE_RULE`).
+- **Lista padrão** (`DEFAULT_AGE_LIST`): a de sempre — Open, Sub-19, 35+,
+  50+, 60+, 70+. É o que o seletor da modalidade oferece hoje
+  (`ageCategoryChoices`, com a regra ao lado: "Sub-19 · até 18 anos"); a
+  faixa que a modalidade já tem entra sempre.
+- **Linha própria do torneio**: `age_category: 'custom'` com a fotografia
+  `age_label`/`age_min`/`age_max` na modalidade (`ageCategoryFields`, usado
+  por `createModality`/`updateModality`; voltar ao catálogo apaga a
+  fotografia). Linha sem nome, sem regra ou com mínimo > máximo não é aceita,
+  e uma gravada inválida nunca barra ninguém. A tela para criar a linha
+  própria é a próxima parte (aba Listas).
+- **Mostrar** é `ageCategoryText(modalidade)` / `ageCategoryLabel(id)`;
+  **conferir idade** é `ageCategoryOf`. Ler `AGE_CATEGORY_LABELS` fora da
+  fonte é reprovado pelo guarda `src/core/guards/listasDoTorneio.test.js`
+  (para a linha própria, o mapa daria vazio).
+
+### 22.2 Como a idade é contada (aba Geral)
+
+Com a flag `tournament_lists` (default OFF), a aba Geral do torneio ganha
+"Idade nas faixas etárias", com duas opções que valem para **todas** as
+modalidades com faixa etária (pedido do Flavio, 2026-12-16):
+
+| `tournaments.age_ref` | Quando a idade é contada |
+|---|---|
+| ausente ou `today` | **Idade na inscrição** — a de sempre |
+| `dec31` | **Idade no ano** — a idade que a pessoa completa até 31/12 do ano do torneio (ano de `starts_at`; sem data, o ano de agora) |
+
+`dec31` é a regra da USA Pickleball (idade em 31/12 do ano do torneio) e a
+convenção das confederações brasileiras. Torneio criado com a flag ligada já
+nasce `dec31`; salvar a aba Geral só grava `age_ref` quando ele muda. A conta
+é `ageReferenceDate`, usada por `evaluatePlayerEligibility(m, perfil,
+{ tournament })`; com `dec31` a mensagem diz a data ("exige idade mínima de
+50 anos em 31/12/2027"). Inscrição já feita não é refeita. Como antes, a
+conferência de idade é um aviso da tela de inscrição (a organização pode
+inscrever fora da faixa), não uma regra do banco.
+
+### 22.3 O que repercute fora do torneio
+
+- **Ranking oficial da federação**: a classe é `gênero_idade_formato`. Faixa
+  do catálogo vai como sempre. A **linha própria é exceção à regra** e não
+  vai: o botão "Enviar ao ranking oficial" vira o aviso "Exceção à regra ·
+  faixa etária própria", `sendFederationResult` recusa e o servidor
+  (`faixaPropria` em `functions/federationRanking.js`) não lança pontos.
+- **Carreira**: o seletor de idade da Carreira segue com a lista padrão (os
+  mesmos ids); os nomes saem de `ageCategoryLabel`.
+- **Duplicar torneio** copia `age_ref` e, na modalidade, a fotografia da
+  linha própria.
+
+Zero coleção, índice ou regra novos: `tournaments.age_ref` e
+`tournament_modalities.age_label`/`age_min`/`age_max`, opcionais. Nada antigo
+foi migrado.
+
+### 22.4 A aba Listas e o padrão da plataforma
+
+Com a flag `tournament_lists`, Gerenciar torneio ganha a aba **Listas**
+(`?secao=listas`, `V2TournamentListsTab`, carregada sob demanda; flag
+desligada, o endereço cai em Geral). Para cada lista que o seletor da
+modalidade usa — **faixa etária**, **nível** (uma por esporte do torneio),
+**gênero** e **formato** — a organização escolhe "Usar o padrão" ou "Lista
+própria do torneio":
+
+- **Faixa etária**: itens do catálogo (Sub-10 a Sub-19, Open, 35+ a 90+), os
+  pacotes prontos (`AGE_PRESETS`: padrão, juniores Sub-10 a Sub-18, seniores
+  de 5 em 5 anos) e linhas próprias com nome e idade mínima e/ou máxima. A
+  ordem da lista é a ordem do seletor (↑ ↓, até `LIST_MAX_ITEMS` = 30).
+- **Nível**: as categorias do esporte (`modalityLevelOptions`), em qualquer
+  ordem, e categorias próprias só com o nome. A modalidade grava
+  `skill_level: 'other'` + `level_label` (≤ 40), o mesmo `other` que já
+  existia; a plataforma não confere o nível de quem se inscreve nela.
+- **Gênero** e **formato**: quais aparecem (ao menos um fica marcado). O
+  formato "equipes" segue de fora quando o esporte não tem equipes.
+
+Gravado em `tournaments.lists = { v: 1, age: { items }, level: { <esporte>:
+{ items } }, gender: { items }, format: { items } }`, tudo opcional e
+normalizado por `normalizeTournamentLists` (lista ausente = o padrão; o
+conjunto inteiro de gênero/formato é gravado como padrão). Quem vale é
+`resolveTournamentLists(torneio, padrão, { on })`: flag desligada ⇒ as listas
+de sempre; senão a do torneio, depois a do admin, depois a de sempre.
+
+**O seletor da modalidade** (`V2TournamentModalitiesTab`) lê as listas por
+`useTournamentLists` e monta as opções por `ageCategoryChoices`,
+`modalityLevelChoices`, `genderChoices` e `formatChoices`. Uma regra não pode
+regredir: **o valor que a modalidade já tem aparece sempre**, mesmo fora da
+lista — tirar um item da lista nunca apaga nem troca o que foi gravado. A
+modalidade nova nasce com o primeiro item de cada lista. A linha própria
+vira na modalidade a fotografia `age_category: 'custom'` + `age_label`/
+`age_min`/`age_max` (§22.1); mudar a lista depois não muda a modalidade. A
+aba mostra quantas modalidades usam cada item (`listUsage`).
+
+**O padrão da plataforma**: Painel admin → Torneios → **Listas padrão**
+(`AdminTournamentListsTab`, não depende da flag) grava
+`platform_settings/tournament_lists = { v, age?, level?, updated_at,
+updated_by }` (só faixa etária e nível; regra de `platform_settings` que já
+existia: lê todo mundo, escreve o admin) e registra
+`tournament_lists_default_changed` na auditoria. Sem o documento vale o de
+sempre; com ele falhando a aba Listas avisa e usa o de sempre.
+
+**Duplicar torneio** copia `lists`; a modalidade copia `level_label`.
+
+Zero coleção, índice ou regra novos: `tournaments.lists`,
+`tournament_modalities.level_label` e o documento
+`platform_settings/tournament_lists`, todos opcionais. Nada migrado.
+
+### 22.5 Perguntas da inscrição e a planilha das respostas
+
+Na mesma aba Listas (mesma flag), o cartão **Perguntas da inscrição**
+(`QuestionsEditor`) monta até 10 perguntas: escolher uma opção (até 12
+opções, separadas por vírgula), sim ou não, ou resposta curta (até 200
+caracteres), cada uma obrigatória ou não. O cartão avisa que a LGPD trata
+saúde, religião e documentos como dados sensíveis e aponta a pergunta que
+parece pedir um deles (`sensitiveQuestions`; avisa, não bloqueia). Salvar
+grava `tournaments.registration_questions` (`normalizeQuestions`, ids `q1…`
+estáveis: o id é a chave das respostas já gravadas, então mudar o texto de
+uma pergunta não perde respostas).
+
+**Quem se inscreve** responde no formulário da modalidade
+(`ModalityRegistrationDialog` → `RegistrationQuestionFields`): as perguntas do
+jogador A e, na dupla, as do jogador B "se souber". As obrigatórias só valem
+para o jogador A e só para o atleta — quem organiza pode inscrever sem as
+respostas. O serviço (`createRegistration`) confere as respostas pelas
+perguntas LIDAS DO BANCO e grava `{ a, b }` em
+`tournament_registrations/{rid}/private/answers` (`registrationAnswersService`),
+a mesma subcoleção privada do contato: lê e grava quem organiza e quem é da
+inscrição; o documento público da inscrição não muda. Falhou a gravação das
+respostas, a inscrição fica (como o contato).
+
+**Quem organiza** vê na aba Inscrições o resumo "Respostas das perguntas"
+(`RegistrationAnswersSummary`: quantas pessoas pediram cada opção, contando os
+dois lados das inscrições confirmadas) e baixa as respostas na planilha de
+sempre ("Exportar inscrições"), com uma coluna por pergunta e jogador. Resposta
+que não deu para ler é dita no resumo e no aviso da planilha — nunca vira
+"ninguém respondeu".
+
+Não faz (ainda): a inscrição por **equipes** não tem as perguntas, e o atleta
+não edita as respostas depois de enviar (quem organiza vê o que foi enviado).
+Duplicar o torneio copia as perguntas, nunca as respostas. Zero regra, índice
+ou coleção novos.
+
+### 22.6 Gerar modalidades a partir das listas
+
+Com a flag ligada, a aba Modalidades ganha **Gerar modalidades** (só quem
+organiza, e só com a lista de modalidades carregada — sem ela a prévia diria
+que nenhuma existe). O diálogo (`GenerateModalitiesDialog`, carregado sob
+demanda) mostra as listas do torneio como caixas de marcar — formato (sem
+equipes, que seguem uma a uma em "Nova modalidade"), gênero, faixa etária e
+nível do esporte escolhido — com o primeiro item de cada uma já marcado, mais
+vagas e valor da inscrição comuns a todas (opcionais).
+
+A prévia é a conta pura `generateModalities` (`domain/modalityGenerator.js`):
+uma linha por combinação, com o nome montado das partes ("Duplas Masculino
+50+ 3.5"; a faixa "Open" não entra no nome) e editável, e uma caixa para
+desmarcar. Simples misto não existe e fica de fora (a prévia diz quantas);
+nome igual ao de uma modalidade que já existe, ou repetido no lote (sem
+diferença de maiúscula e espaço), aparece "já existe" e nasce desmarcado; acima
+de 60 combinações a prévia corta e avisa. Os campos de idade e de
+nível saem de `ageChoiceFields`/`levelChoiceFields` — os mesmos de "Nova
+modalidade", então a faixa própria e a categoria própria valem igual.
+
+**Criar** chama o mesmo `createModality` de "Nova modalidade", uma por vez,
+com a fase padrão do formato (`defaultPhase`) e o esporte escolhido; o botão
+diz "Criando X de N". Se uma falhar, para ali e diz quantas já foram criadas
+(as criadas ficam; nada é desfeito). Depois cada modalidade se edita como
+qualquer outra. Zero regra, índice ou campo novos.
