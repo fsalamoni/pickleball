@@ -115,7 +115,8 @@ export default function EventPartnersPanel({ alvo, title = '', financeOn = false
       )}
 
       {partners.length === 0 ? (
-        <V2Surface><p className="text-sm text-gray-500">{tt('Nenhum parceiro cadastrado ainda. Comece pelos patrocinadores ou pelo que o evento precisa contratar (quadra, bolas, arbitragem, fotografia).')}</p></V2Surface>
+        <V2Surface><p className="text-sm text-gray-500">{tt('Nenhum parceiro cadastrado ainda. Comece pelos patrocinadores ou pelo que o evento precisa contratar (quadra, bolas, arbitragem, fotografia).')}</p>
+          <p className="mt-1 text-sm text-gray-500">{t('Para mostrar um patrocinador com logo, banner e imagem do telão, toque em Novo parceiro.')}</p></V2Surface>
       ) : visiveis.length === 0 ? (
         <p className="text-sm text-gray-500">{t('Nenhum parceiro com estes filtros.')}</p>
       ) : (
@@ -142,6 +143,11 @@ export default function EventPartnersPanel({ alvo, title = '', financeOn = false
                     <p className="text-sm text-gray-600">{[p.contact.person, p.contact.phone, p.contact.email].filter(Boolean).join(' · ')}</p>
                   )}
                   {p.responsible_name && <p className="text-xs text-gray-500">{t('Responsável: {nome}', { nome: p.responsible_name })}</p>}
+                  {PARTNER_PUBLIC_TYPES.includes(p.type) && (
+                    <button type="button" className="text-sm font-semibold text-ink underline underline-offset-2" onClick={() => setAberto(p)}>
+                      {p.logo_url || p.banner_url || p.screen_url ? t('Logo, banner e imagem do telão') : t('Pôr logo, banner e imagem do telão')}
+                    </button>
+                  )}
                   {p.money === 'in_kind' && p.in_kind_cents > 0 && <p className="text-sm text-gray-600">{t('Permuta estimada em {valor}', { valor: formatBrlCents(p.in_kind_cents) })}</p>}
 
                   {p.installments?.length > 0 && (

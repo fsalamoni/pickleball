@@ -1616,4 +1616,10 @@ export default {
   "OUTRA CHAVE PIX ou O MESMO PIX JÁ ENVIADO — confira se pagou a organização certa e se escolheu o comprovante certo.": "ANOTHER PIX KEY or THE SAME PIX ALREADY SENT — check that you paid the right organizers and picked the right receipt.",
   "Você sempre pode trocar o arquivo ou tocar em \"Enviar assim mesmo\". O aviso nunca impede o envio.": "You can always replace the file or tap \"Send anyway\". The warning never blocks sending.",
   "O robô só ajuda: ele não aceita nem recusa e não prova que o comprovante é verdadeiro. Quem confirma o pagamento é a organização, que vê o selo \"Conferido pelo robô\" em cada comprovante.": "The robot only helps: it does not accept or reject and does not prove the receipt is genuine. The organizers confirm the payment and see the \"Checked by the robot\" seal on each receipt.",
+  "Na página: logo, banner e imagem do telão": "On the page: logo, banner and big-screen image",
+  "O que o público vê do patrocinador na página do evento, no telão e nos cartões dos campeões.": "What the public sees of the sponsor on the event page, the big screen and the champions cards.",
+  "O que o público vê do patrocinador na página do torneio, no telão e nos cartões dos campeões.": "What the public sees of the sponsor on the tournament page, the big screen and the champions cards.",
+  "Logo, banner e imagem do telão": "Logo, banner and big-screen image",
+  "Pôr logo, banner e imagem do telão": "Add logo, banner and big-screen image",
+  "Para mostrar um patrocinador com logo, banner e imagem do telão, toque em Novo parceiro.": "To show a sponsor with a logo, banner and big-screen image, tap New partner.",
 };

@@ -2867,4 +2867,5 @@ export default {
   "Ordem de desempate escolhida pela organização: {nome}.": "Orden de desempate elegido por la organización: {nome}.",
   "Ordem de desempate montada pela própria organização deste torneio.": "Orden de desempate armado por la propia organización de este torneo.",
   "Modalidades de equipes têm critérios próprios do formato, que a organização não muda: vitórias de confronto → saldo de etapas → saldo de pontos → confronto direto.": "Las modalidades por equipos tienen criterios propios del formato, que la organización no cambia: victorias de enfrentamiento → saldo de etapas → saldo de puntos → enfrentamiento directo.",
+  "Patrocinadores com logo, banner e imagem do telão, fornecedores e locações fazem parte das ferramentas de organização. Ligue abaixo e esta aba passa a cadastrá-los.": "Los patrocinadores con logo, banner e imagen de la pantalla gigante, los proveedores y los alquileres forman parte de las herramientas de organización. Actívalas abajo y esta pestaña empieza a registrarlos.",
 };

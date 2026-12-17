@@ -31,6 +31,7 @@ const EventTasksBoard = lazy(() => import('@/v2/components/events/team/EventTask
 const EventNoticesPanel = lazy(() => import('@/v2/components/events/ops/EventNoticesPanel'));
 const EventPartnersPanel = lazy(() => import('@/v2/components/events/partners/EventPartnersPanel'));
 const EventVenuePanel = lazy(() => import('@/v2/components/events/venue/EventVenuePanel'));
+const TournamentOrgToolsCard = lazy(() => import('@/v2/components/tournament/TournamentOrgToolsCard'));
 const TournamentAwardsPanel = lazy(() => import('@/v2/components/tournament/awards/TournamentAwardsPanel'));
 const EventToolSummary = lazy(() => import('@/v2/components/events/panel/EventPanel').then((m) => ({ default: m.EventToolSummary })));
 
@@ -124,7 +125,12 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   const padroesOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_FORMAT_PATTERNS);
   const daUrl = params.get('secao');
   const listasOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_LISTS);
-  const orgOn = orgToolsOn(useFeatureFlag(FEATURE_FLAG.TOURNAMENT_ORG_TOOLS), tournament) && !embedded;
+  const orgFlag = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_ORG_TOOLS);
+  const orgOn = orgToolsOn(orgFlag, tournament) && !embedded;
+  // 🐞 Com as ferramentas desligadas no torneio, não havia aba de patrocínio
+  // e quem procurava onde pôr o banner do patrocinador não achava (Flavio,
+  // 2026-12-17). A aba aparece sempre com a flag e, desligadas, ensina a ligar.
+  const parceirosAba = orgOn || (Boolean(orgFlag) && !embedded && tournament?.origin !== 'club_event');
   // O dinheiro do torneio é a sacola dele (valor por modalidade ou por número
   // de inscrições, docs/64) em qualquer lugar onde a gestão abre. Só o torneio
   // de um evento de CLUBE (aba Jogos, docs/59 §12) cobra pelo financeiro do
@@ -133,7 +139,7 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   // 🐞 `?secao=financeiro` com a sacola desligada abria uma aba em branco.
   const flagLigada = (aba) => (aba === 'resumo' ? !staffOnly : staffSees(areas, aba)) && (
     aba === 'listas' ? listasOn : aba === PATTERNS_TAB.value ? padroesOn : aba === TAB_FINANCEIRO.value ? bagOn
-      : ORG_IDS.includes(aba) ? orgOn : true);
+      : aba === 'parceiros' ? parceirosAba : ORG_IDS.includes(aba) ? orgOn : true);
   const pedida = embedded ? abaLocal : (TAB_IDS.includes(daUrl) ? daUrl : (staffOnly ? 'tarefas' : initialTab));
   // Link para uma aba com a flag desligada cai na primeira aba.
   const activeTab = flagLigada(pedida) ? pedida : (staffOnly ? 'tarefas' : 'geral');
@@ -238,7 +244,16 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
               {activeTab === 'avisos' && (
                 <EventNoticesPanel event={{ id: tournament.id }} kind="tournament" financeOn={bagOn} modalities={modalidades.map((m) => ({ id: m.id, name: m.name }))} />
               )}
-              {activeTab === 'parceiros' && <EventPartnersPanel alvo={alvo} title={tournament.name} financeOn={bagOn} onGo={setActiveTab} />}
+              {activeTab === 'parceiros' && (orgOn
+                ? <EventPartnersPanel alvo={alvo} title={tournament.name} financeOn={bagOn} onGo={setActiveTab} />
+                : (
+                  <div className="space-y-3">
+                    <p className="rounded-2xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+                      {t('Patrocinadores com logo, banner e imagem do telão, fornecedores e locações fazem parte das ferramentas de organização. Ligue abaixo e esta aba passa a cadastrá-los.')}
+                    </p>
+                    <TournamentOrgToolsCard tournament={tournament} />
+                  </div>
+                ))}
               {activeTab === 'local' && <EventVenuePanel alvo={alvo} partnersOn={orgOn} onGo={setActiveTab} />}
               {activeTab === 'premiacao' && (
                 <TournamentAwardsPanel tournament={tournament} modalities={modalidades} onGo={bagOn ? setActiveTab : undefined} />
