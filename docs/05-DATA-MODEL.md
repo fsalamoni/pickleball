@@ -397,6 +397,29 @@ ele). Um link vivo por evento: gerar outro apaga o anterior. Apagar o evento ou
 o dia de jogo apaga os links; a exclusão de conta apaga os que a pessoa gerou.
 Zero índice (a consulta é só `target ==`). Ver `docs/59-EVENTOS.md` §4.
 
+## Evento de pessoa (2026-12-17, flag `events_for_all`)
+
+Duas coleções **sem regra**: só a função `eventManage` (ações `pe_*`,
+`functions/personEvents.js`) lê e escreve. Zero índice. Ver
+`docs/65-TORNEIO-PAINEL-E-EVENTO.md` §2.
+
+### `person_events/{id}`
+`title` (3–100), `description` (≤ 5.000), `starts_ms`, `ends_ms` (ou nulo),
+`venue`, `city`, `state` (UF), `visibility` (`public`|`invite`), `capacity`
+(0 = sem limite), `page` (`{ color: '#rrggbb'|'', show_people }`),
+`organizer` (`{ type: athlete|club|arena|coach|federation, id, name }` — só
+atribuição), `owner_uid`, `owner_name`, `status` (`draft`|`published`|
+`cancelled`), `listed` (publicado, aberto e não oculto: a lista "na região"
+consulta só ele), `hidden`, `hidden_reason`, `hidden_by`, `hidden_ms`,
+`going_count`, `reports[]` (`{ uid, reason, note, ms }`, até 200; só o
+servidor lê), `cancel_reason`, `cancelled_ms`, `published_ms`, `created_ms`,
+`updated_ms`, `created_at`.
+
+### `person_event_people/{evento}_{uid}`
+`event_id`, `user_id`, `name`, `photo`, `status` (`invited`|`going`|
+`not_going`), `invited_by` (quem organiza, quando convidado), `created_ms`,
+`updated_ms`. Excluir o evento apaga as fichas.
+
 ## Clubes e comunidade
 
 ### `clubs/{id}`

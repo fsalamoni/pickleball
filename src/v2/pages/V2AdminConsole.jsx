@@ -57,6 +57,7 @@ import {
   FileText,
   Inbox,
   Smile,
+  PartyPopper,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -134,6 +135,7 @@ const AdminMarketPanel = lazy(() => import('@/v2/components/admin/market/AdminMa
 const AdminMessagingPanel = lazy(() => import('@/v2/components/admin/messaging/AdminMessagingPanel'));
 const AdminFederationsPanel = lazy(() => import('@/v2/components/admin/federations/AdminFederationsPanel'));
 const AdminFederationsConfig = lazy(() => import('@/v2/components/admin/federations/AdminFederationsConfig'));
+const AdminPersonEvents = lazy(() => import('@/v2/components/admin/AdminPersonEvents'));
 const AdminCareerModeration = lazy(() => import('@/v2/components/admin/career/AdminCareerModeration'));
 
 const SECTIONS = Object.freeze([
@@ -190,6 +192,10 @@ const SECTIONS = Object.freeze([
   // A voz da plataforma e dos parceiros falando com todos.
   { id: 'careerSection', label: tk('Carreira'), icon: Route, flag: 'athlete_career', dica: 'admin-secao-carreira', tabs: [
     { id: 'carreira-moderacao', label: tk('Denúncias de dupla'), icon: Flag, keywords: ['carreira', 'dupla', 'confirmação', 'visão', 'denúncia', 'moderação'] },
+  ] },
+  // Eventos de qualquer pessoa: moderação. Sem `flag`: o que já foi criado segue no ar com ela desligada.
+  { id: 'eventsSection', label: tk('Eventos'), icon: PartyPopper, dica: 'admin-secao-eventos', tabs: [
+    { id: 'eventos-moderacao', label: tk('Eventos de pessoas'), icon: Flag, keywords: ['evento', 'denúncia', 'moderação', 'ocultar'] },
   ] },
   // Avatares: o criador (chave do provedor, limites) e as raquetes de marca. Sem `flag` de propósito:
   // o admin configura a chave ANTES de ligar a funcionalidade `avatar_creator` para todo mundo.
@@ -320,6 +326,11 @@ export default function V2AdminConsole() {
         {tab === 'avatar-marcas' && (
           <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}>
             <AdminAvatarCatalogTab />
+          </Suspense>
+        )}
+        {tab === 'eventos-moderacao' && (
+          <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}>
+            <AdminPersonEvents />
           </Suspense>
         )}
         {tab === 'carreira-moderacao' && (

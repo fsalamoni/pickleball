@@ -301,6 +301,14 @@ export const FEATURE_FLAG = Object.freeze({
    * evento. Desligada, nada novo é criado e o que já existe segue no ar.
    */
   EVENT_GAMES: 'event_games',
+  /**
+   * Evento de qualquer pessoa (docs/65 §2): o menu "Eventos" e `/eventos`,
+   * onde qualquer conta cria o próprio evento (rascunho → publicar), com
+   * página, "Vou", vagas, convites e denúncia. `person_events` e
+   * `person_event_people` (sem regra), pela função `eventManage` (`pe_*`).
+   * Desligada, ninguém cria evento novo e o que existe segue no ar.
+   */
+  EVENTS_FOR_ALL: 'events_for_all',
 
   /**
    * ESPORTES (docs/62): a plataforma recebe outros esportes de raquete além
@@ -825,6 +833,10 @@ export const FEATURE_FLAG_META = Object.freeze({
   [FEATURE_FLAG.EVENT_GAMES]: {
     label: tk('Eventos — jogos e torneio'),
     description: tk('Na área "Gerir evento" de um evento de clube, a aba "Datas" vira "Jogos": quem organiza cria dias de jogo e modalidades de torneio com os participantes do evento, com inscrições, sorteio, chaves, resultados e ranking de cada modalidade. A página do evento mostra tudo para acompanhar, e o evento ganha um telão. Desligada, nada novo é criado e o que já existe continua no ar.'),
+  },
+  [FEATURE_FLAG.EVENTS_FOR_ALL]: {
+    label: tk('Eventos — qualquer pessoa cria'),
+    description: tk('Liga o menu "Eventos": qualquer pessoa cria o próprio evento (sem precisar de clube, arena ou professor), começa em rascunho e publica quando quiser. O evento tem página, "Vou" com vagas, convites, a lista de quem vai e denúncia; quem organiza diz em nome de quem organiza (você, um clube, uma arena…). Desligada, ninguém cria evento novo e o que já existe continua no ar.'),
   },
   [FEATURE_FLAG.DUPR_OFFICIAL_SYNC]: {
     label: tk('DUPR oficial (conexão da conta e rating)'),

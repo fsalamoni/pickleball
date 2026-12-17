@@ -301,6 +301,25 @@ As regras do `event_invites` ainda deixam o navegador gravar a resposta. Com
 limite de vagas, o gatilho `eventInviteSeats` refaz a conta depois de cada
 escrita: quem gravou "vou" direto num evento lotado vai para a lista de espera.
 
+### 4.5b2 Evento de pessoa (flag `events_for_all`) — detalhe em [`65`](./65-TORNEIO-PAINEL-E-EVENTO.md) §2
+
+`person_events` e `person_event_people` não têm regra: tudo pela callable
+`eventManage` (ações `pe_*`). "Org" = quem criou (o "Organizado por" é só
+atribuição e não dá poder). "Convidado" = quem tem ficha no evento.
+
+| Ação | Conta qualquer | Convidado | Org | Plat | Onde |
+|---|---|---|---|---|---|
+| Criar evento (nasce rascunho) | ✔ com a flag | — | — | ✔ (mesmo sem a flag) | **Cloud Function** (`pe_create`) |
+| Marcar "Organizado por" um clube, arena, professor ou federação | ✔ só o que administra / gere / é / tem permissão | — | ✔ | ✔ | **Cloud Function** (`organizadorDe`) |
+| Ver o evento publicado e aberto a todos | ✔ | ✔ | ✔ | ✔ | **Cloud Function** (`pe_get`) |
+| Ver o rascunho | ✖ | ✖ | ✔ | ✔ | **Cloud Function** |
+| Ver o evento só para convidados | ✖ | ✔ | ✔ | ✔ | **Cloud Function** |
+| Ver o evento oculto pela moderação | ✖ | ✖ | ✔ (com o motivo) | ✔ | **Cloud Function** |
+| "Vou" / "Não vou" | ✔ (aberto e com vaga) | ✔ | ✔ | ✔ | **Cloud Function** (`pe_attend`, transação) |
+| Editar, publicar, cancelar, excluir, convidar, tirar da lista | ✖ | ✖ | ✔ | ✔ | **Cloud Function** |
+| Denunciar | ✔ (uma vez) | ✔ | — | — | **Cloud Function** (`pe_report`) |
+| Ocultar / mostrar de novo (moderação) | ✖ | ✖ | ✖ | ✔ | **Cloud Function** (`pe_admin_hide`) |
+
 ### 4.5c Gerir evento e administradores do evento (flag `event_admins`) — detalhe em [`59`](./59-EVENTOS.md) §8
 
 `event_admins` não tem regra: toda leitura e escrita é a callable `eventManage`.

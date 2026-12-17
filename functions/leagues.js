@@ -888,4 +888,5 @@ async function runAutoConfirm(ctx) {
   return total;
 }
 
-module.exports = { leagues, runAutoConfirm, ACOES, COL, MAX_ENTRIES, MAX_DIVISIONS };
+// `respondePor` e `nomeDoOrganizador` servem também ao "Organizado por" do evento de pessoa (`personEvents.js`).
+module.exports = { leagues, runAutoConfirm, ACOES, COL, MAX_ENTRIES, MAX_DIVISIONS, respondePor, nomeDoOrganizador };
