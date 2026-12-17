@@ -5,7 +5,14 @@
 > "Precisa de você" (cada item com a `secao` da aba que resolve), "No dia",
 > números, dinheiro da sacola e atalhos. Conta pura em `domain/painel.js`
 > (`tournamentTimeline`, `tournamentDay`, `tournamentMoney`, `tournamentNeeds`)
-> sobre `domain/ops.js`; zero banco novo.
+> sobre `domain/ops.js`; zero banco novo. Desde 2026-12-17 o Painel tem
+> "Tudo do torneio" (`tournamentAreas`: um atalho com a situação de cada aba)
+> e diz onde ligar as ferramentas de organização (o quadro de tarefas).
+
+> **Transferir inscrição** (2026-12-17, docs/26 §23): aba Inscrições → ⇄. A
+> conta é `checkTransfer` (`domain/registrationTransfer.js`), refeita pelo
+> serviço `transferRegistration` com o banco relido; grava `modality_id`,
+> `seed: null` e, com o destino lotado, a lista de espera. Sem campo novo.
 
 > **Premiação e brindes** (2026-12-17, docs/65 §11, flag `tournament_org_tools`):
 > aba `?secao=premiacao` (`v2/components/tournament/awards/TournamentAwardsPanel`)

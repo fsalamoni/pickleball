@@ -1248,3 +1248,51 @@ com a fase padrão do formato (`defaultPhase`) e o esporte escolhido; o botão
 diz "Criando X de N". Se uma falhar, para ali e diz quantas já foram criadas
 (as criadas ficam; nada é desfeito). Depois cada modalidade se edita como
 qualquer outra. Zero regra, índice ou campo novos.
+
+## 23. Transferir uma inscrição para outra modalidade (2026-12-17)
+
+Pedido do Flavio: "o admin do torneio deve ter um meio de transferir a
+inscrição do atleta/dupla para outra modalidade, no painel de administração dos
+inscritos". **Sem flag, zero regra, índice ou campo novos.**
+
+**Onde**: gestão do torneio → aba **Inscrições** → ícone ⇄ ("Transferir para
+outra modalidade") na linha da inscrição. Só aparece para quem organiza, com o
+torneio tendo mais de uma modalidade e a inscrição não cancelada nem desistente.
+O diálogo (`TransferRegistrationDialog`, carregado sob demanda) lista as outras
+modalidades, cada uma com as vagas e com **o que impede** a troca (e por quê) ou
+**os avisos** — e só deixa confirmar uma que recebe a inscrição.
+
+**A conta é uma só**, `checkTransfer` (`domain/registrationTransfer.js`): a tela
+a usa para mostrar, e o serviço `transferRegistration`
+(`services/registrationService.js`) a refaz com o banco relido (inscrição, as
+duas modalidades, as inscrições do destino, os jogos do torneio e os grupos da
+origem) antes de gravar. Impede:
+
+- inscrição cancelada ou desistente (faz-se uma nova);
+- modalidade de destino cancelada ou juntada (`isModalityClosed`);
+- formato diferente (simples, duplas, equipes) ou outro esporte;
+- inscrição que já está em jogo sorteado ou em grupo gravado da origem — sair
+  dali deixaria a chave com um buraco; refaz-se o sorteio sem ela primeiro;
+- jogador que já tem inscrição ativa no destino;
+- gênero que não serve no destino (`genderRegistrationErrors`).
+
+Avisa (e deixa seguir): destino lotado (a inscrição entra na **lista de
+espera**), destino já sorteado (fica fora dos jogos até refazer o sorteio),
+valor da inscrição diferente (sem a sacola) ou "a sacola recalcula sozinha"
+(com ela: o gatilho `tournamentBagSync` olha `modality_id`), faixa etária
+diferente e nível pela tabela de padronização (docs/13 §9): acima é permitido,
+abaixo é exceção da organização.
+
+**O que muda no documento**: `modality_id`, `seed: null` e, com o destino
+lotado, `status: 'waitlist'`. Jogadores, contato privado, respostas e
+pagamento seguem os mesmos. Fica um `audit_logs` `registration_transferred`
+(origem, destino, status) e os jogadores com conta recebem o aviso "Inscrição
+transferida". A regra de `tournament_registrations` já deixa quem administra o
+torneio gravar a inscrição dele.
+
+Na mesma aba, cada linha diz quando o nível registrado do jogador não confere
+com a categoria (`registrationLevelGaps`): "acima — é permitido" em cinza e
+"Exceção à regra: … joga abaixo do nível registrado" em âmbar (só quem
+organiza inscreve abaixo, decisão do Flavio de 2026-12-17).
+
+Testes: `registrationTransfer.test.js`.
