@@ -338,6 +338,8 @@ atribuição e não dá poder). "Convidado" = quem tem ficha no evento.
 | Ver e mover tarefas, ver a equipe | ✖ | ✔ (a tarefa dela; criar/mover todas só com a função "tarefas") | ✔ | ✔ | **Cloud Function** (`eventManage`, `team_*`/`task_*`, alvo `tournament`) |
 | Avisos aos inscritos, lembretes, parceiros e contratos, local e pedido de quadras | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`eventManage`, alvo `tournament`, com a flag) |
 | Receber o aviso | ✔ (pelo grupo escolhido: inscritos, lista de espera, quem não pagou, de uma modalidade) | — | — | — | **Cloud Function** (`notice` em `eventOps.js`) |
+| Premiação e brindes: ver, criar, editar, excluir (custo, quem paga, anotações) | ✖ | ✖ | ✔ | ✔ | **Cloud Function** (`eventManage`, `awards_*`/`award_*`, com a flag) |
+| Ver a premiação marcada para a página (sem custo) | ✔ (quem lê o torneio) | ✔ | ✔ | ✔ | **Regra** de leitura de sempre de `tournaments` (`awards_public`, gravado pelo servidor e lido só por `awardsOf`, que confere o formato) |
 
 ### 4.5c Gerir evento e administradores do evento (flag `event_admins`) — detalhe em [`59`](./59-EVENTOS.md) §8
 

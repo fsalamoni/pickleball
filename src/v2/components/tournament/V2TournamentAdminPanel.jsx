@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ClipboardCheck, FolderCog, Handshake, LayoutDashboard, ListChecks, ListOrdered, ListTree, MapPin, Megaphone, Settings2, Swords, Users, UsersRound, Wallet } from 'lucide-react';
+import { ClipboardCheck, FolderCog, Handshake, LayoutDashboard, ListChecks, ListOrdered, ListTree, MapPin, Megaphone, Settings2, Swords, Trophy, Users, UsersRound, Wallet } from 'lucide-react';
 import { CompetitionAdminHub } from '@/v2/components/competition/CompetitionHero';
 import V2TournamentOpsTab from '@/v2/components/tournament/V2TournamentOpsTab';
 import V2TournamentModalitiesTab from '@/v2/components/tournament/V2TournamentModalitiesTab';
@@ -30,6 +30,7 @@ const EventTasksBoard = lazy(() => import('@/v2/components/events/team/EventTask
 const EventNoticesPanel = lazy(() => import('@/v2/components/events/ops/EventNoticesPanel'));
 const EventPartnersPanel = lazy(() => import('@/v2/components/events/partners/EventPartnersPanel'));
 const EventVenuePanel = lazy(() => import('@/v2/components/events/venue/EventVenuePanel'));
+const TournamentAwardsPanel = lazy(() => import('@/v2/components/tournament/awards/TournamentAwardsPanel'));
 const EventToolSummary = lazy(() => import('@/v2/components/events/panel/EventPanel').then((m) => ({ default: m.EventToolSummary })));
 
 // Padrões de formato (docs/26 §21): só baixa quando a aba abre.
@@ -83,6 +84,7 @@ const ORG_TABS = [
   { value: 'avisos', label: tk('Avisos aos inscritos'), icon: Megaphone, dica: 'torneio-aba-avisos' },
   { value: 'parceiros', label: tk('Patrocínio e fornecedores'), icon: Handshake, dica: 'torneio-aba-parceiros' },
   { value: 'local', label: tk('Local'), icon: MapPin, dica: 'torneio-aba-local' },
+  { value: 'premiacao', label: tk('Premiação e brindes'), icon: Trophy, dica: 'torneio-aba-premiacao' },
 ];
 const ORG_IDS = ORG_TABS.map((a) => a.value);
 // Quem é só da EQUIPE (não administra o torneio) vê as tarefas e a equipe.
@@ -202,6 +204,9 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
               )}
               {activeTab === 'parceiros' && <EventPartnersPanel alvo={alvo} title={tournament.name} financeOn={bagOn} onGo={setActiveTab} />}
               {activeTab === 'local' && <EventVenuePanel alvo={alvo} partnersOn={orgOn} onGo={setActiveTab} />}
+              {activeTab === 'premiacao' && (
+                <TournamentAwardsPanel tournament={tournament} modalities={modalidades} onGo={bagOn ? setActiveTab : undefined} />
+              )}
             </Suspense>
           </ToolKindContext.Provider>
         )}

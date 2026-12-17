@@ -7,6 +7,13 @@
 > (`tournamentTimeline`, `tournamentDay`, `tournamentMoney`, `tournamentNeeds`)
 > sobre `domain/ops.js`; zero banco novo.
 
+> **Premiação e brindes** (2026-12-17, docs/65 §11, flag `tournament_org_tools`):
+> aba `?secao=premiacao` (`v2/components/tournament/awards/TournamentAwardsPanel`)
+> e bloco "Premiação" na Visão geral e em `/p/:id` (`TournamentAwardsShowcase`).
+> Régua em `domain/awards.js` (`normalizeAward`, `suggestAwards`, `publicAwards`,
+> `awardsOf` para LER a vitrine), cópia no servidor com paridade
+> (`functions/tournamentAwardsPolicy.js`); hook `hooks/useTournamentAwards.js`.
+
 > ⭐ **Onda AT — formatos, grupos e chaves com qualquer número de inscritos.**
 > Existe um padrão bom (regulamento USA Pickleball + práticas dos circuitos) e
 > **o admin do torneio pode trocar tudo**. Domínios novos:

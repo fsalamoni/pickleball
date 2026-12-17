@@ -5851,4 +5851,5 @@ export default {
   "Para ver o resultado de cada modalidade no Painel: inscrições menos o que ela custou.": "Para ver el resultado de cada modalidad en el Panel: inscripciones menos lo que costó.",
   "O torneio todo": "Todo el torneo",
   "modalidade": "modalidad",
+  "Premiação prevista": "Premios previstos",
 };

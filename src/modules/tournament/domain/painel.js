@@ -140,7 +140,8 @@ export function modalityResults(finance, modalities = []) {
   }
   let unassigned = 0;
   for (const e of finance.ledger || []) {
-    if (e.status === 'void' || e.auto) continue;
+    // Automáticos ficam fora, menos a premiação prevista (docs/65 §11), que tem modalidade.
+    if (e.status === 'void' || (e.auto && e.auto !== 'award_planned')) continue;
     const v = Number(e.amount_cents) || 0;
     if (!e.modality_id) { if (e.kind === 'expense') unassigned += v; continue; }
     const r = da(e.modality_id);

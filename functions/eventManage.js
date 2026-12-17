@@ -215,6 +215,8 @@ const ACOES = {
   ...require('./eventPartners.js').ACOES,
   // O local e o pedido de quadras à arena (`eventVenue.js`, docs/65 §6).
   ...require('./eventVenue.js').ACOES,
+  // A premiação e os brindes do torneio (`tournamentAwards.js`, docs/65 §11).
+  ...require('./tournamentAwards.js').ACOES,
 };
 
 async function manage(ctx, actor, data = {}) {

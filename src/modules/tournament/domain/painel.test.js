@@ -112,6 +112,13 @@ describe('resultado por modalidade', () => {
     ]);
     expect(modalityResults(null, [])).toBeNull();
   });
+  it('a premiação prevista (docs/65 §11) entra na modalidade; os outros automáticos, não', () => {
+    const r = modalityResults({ dues: [], ledger: [
+      { kind: 'expense', amount_cents: 3000, modality_id: 'm1', planned: true, auto: 'award_planned' },
+      { kind: 'income', amount_cents: 9000, modality_id: 'm1', auto: 'partner' },
+    ] }, [{ id: 'm1', name: 'Mista' }]);
+    expect(r.rows).toEqual([expect.objectContaining({ id: 'm1', planned_expense: 3000, income: 0 })]);
+  });
   it('o orçamento: só previsões também abrem a linha, e a receita prevista entra só no resultado previsto', () => {
     const r = modalityResults({ dues: [], ledger: [
       { kind: 'income', amount_cents: 20000, modality_id: 'm1', status: 'posted', planned: true },

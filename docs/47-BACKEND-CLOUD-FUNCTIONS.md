@@ -883,7 +883,11 @@ Lógica em `functions/personEvents.js`, régua dos campos em
 `tournament`, `alvoTorneio`: quem organiza é o criador e `tournament_admins`, a chave é
 `tournament_{id}` e a flag `tournament_org_tools` libera equipe, tarefas, avisos, parceiros e
 local; os avisos vão às inscrições, com `modality_id` opcional, e presença e duplicar são
-recusados — testes em `functions/tournamentOrgTools.test.js`), que também serve as
+recusados — testes em `functions/tournamentOrgTools.test.js`; a premiação do torneio são as
+ações `awards_list`/`award_save`/`award_delete`/`awards_add` de `functions/tournamentAwards.js`,
+docs/65 §11, que gravam `event_ops/tournament_{id}.awards` e a vitrine `tournaments.awards_public` e
+juntam a previsão do que falta comprar às contas pela leitura do financeiro — testes em
+`functions/tournamentAwards.test.js`), que também serve as
 ferramentas `eventWall`, `eventFinance` e `eventInvite` nele (parte 2b; a
 operação do dia e os administradores seguem só no evento de clube). O
 `wall_on`/`finance_on` vai para a coleção do alvo por `colDoAlvo`, o link de
