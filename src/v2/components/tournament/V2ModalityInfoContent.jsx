@@ -16,6 +16,7 @@ import TiebreakCriteriaList from './TiebreakCriteriaList';
 import StageExplanation from '@/modules/tournament/components/StageExplanation';
 import { V2Badge } from '@/v2/ui/primitives';
 import { t } from '@/core/i18n';
+import { modalityPriceView } from '@/modules/tournament/domain/bag';
 import { CompetitionText } from '@/v2/components/competition/CompetitionText';
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 
@@ -28,7 +29,7 @@ function formatConfirmedCount(count) {
   return `${count} ${count === 1 ? t('inscrição confirmada') : t('inscrições confirmadas')}`;
 }
 
-export default function V2ModalityInfoContent({ modality, tournament, registrationsCount = 0 }) {
+export default function V2ModalityInfoContent({ modality, tournament, registrationsCount = 0, sacola = null }) {
   if (!modality) return null;
   const stages = Array.isArray(modality.stages) && modality.stages.length > 0 ? modality.stages : [];
   const isMultiPhase = stages.length > 1;
@@ -37,7 +38,8 @@ export default function V2ModalityInfoContent({ modality, tournament, registrati
   const seedCount = stages[0]?.seed_count || 0;
   const qualifiersPerGroup = Number(stages[0]?.qualifiers_per_group ?? 2);
   const legs = Number(stages[0]?.round_robin_legs) === 2 ? 2 : 1;
-  const fee = Number(modality.entry_fee_cents || 0);
+  const preco = modalityPriceView(sacola, modality);
+  const fee = preco.kind === 'fee' ? preco.cents : 0;
 
   return (
     <div className="space-y-5 text-sm text-gray-600">
@@ -72,7 +74,7 @@ export default function V2ModalityInfoContent({ modality, tournament, registrati
           <li><strong className="text-ink">{t('Faixa etária:')}</strong> {ageCategoryText(modality)} <span className="text-xs text-gray-500">{t('(a plataforma é aberta a todas as idades; esta categoria define apenas a faixa elegível para esta modalidade)')}</span></li>
           <li><strong className="text-ink">{t('Nível recomendado:')}</strong> {modalityLevelLabel(modality)}</li>
           {modality.adapted_class && <li><strong className="text-ink">{t('Pickleball adaptado:')}</strong> {modality.adapted_class_label || modality.adapted_class} <span className="text-xs text-gray-500">{t('(para atletas classificados nesta categoria pela federação; peça a classificação na aba "Minha filiação" da federação)')}</span></li>}
-          <li className="flex items-center gap-1"><Wallet className="h-3 w-3" /> <strong className="text-ink">{t('Taxa de inscrição:')}</strong> {fee > 0 ? formatBRL(fee) : t('Gratuita')}</li>
+          {preco.kind !== 'bag' && <li className="flex items-center gap-1"><Wallet className="h-3 w-3" /> <strong className="text-ink">{t('Taxa de inscrição:')}</strong> {fee > 0 ? formatBRL(fee) : t('Gratuita')}</li>}
         </ul>
       </section>
 

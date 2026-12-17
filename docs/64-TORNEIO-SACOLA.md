@@ -94,7 +94,7 @@ torneio (comentário `ponytail:` no código).
 |---|---|---|
 | Atleta | Visão geral do torneio → "Sacola de inscrições" (`#torneio-sacola`, `?sacola=1` rola até ela) | `TournamentBagCard` → `EventFinancePanel view="participant"` → `MyEventDue`: as linhas (`BagLines`, cada uma com o selo **Paga** / **A pagar** de `coveredRegs`), a faixa Total · Pago · Falta pagar e o bloco **Como pagar** (`PixPayBox`: QR com o valor que falta, o "Pix copia e cola" inteiro numa caixa que quebra em linhas e o botão "Copiar código Pix"; o link de pagamento; o prazo), depois "Já paguei" com comprovante, crédito ou devolução |
 | Atleta | Diálogo de inscrição | `BagRegistrationPreview`: "Esta será sua 2ª inscrição: R$ 75. Sua sacola passa de R$ 100 para R$ 175", ou o aviso do máximo |
-| Atleta | Cartão da modalidade | "Pela tabela: 1ª R$ 100 · …" e "Ver sacola" no lugar do Pix por inscrição |
+| Atleta | Cartão da modalidade | "Cobrada na sacola de inscrições do torneio" e "Ver sacola" no lugar do Pix por inscrição — nenhum valor na modalidade |
 | Atleta | Minha área → "Precisa de você" | `torneios:pagar` ("1 torneio esperando o seu pagamento") |
 | Organização | Console do torneio → aba **Financeiro** (`?secao=financeiro`, só com a flag; aparece em todo torneio, também no que abre dentro de um evento de pessoa — 🐞 até 2026-12-17 sumia ali, e com ela o valor por número de inscrições; só o torneio do evento de CLUBE, `origin: 'club_event'`, cobra pelo financeiro do evento) | o MESMO `EventFinancePanel view="staff"`: Configurar (`TournamentBagPricing` + Pix + link), Caixa (`EventDuesBoard`: sacola de cada atleta, "Registrar devolução", "Ajustar valor"), Contas, Prestação de contas |
 | Organização | Inscrições → cancelar | confirmação dizendo o que acontece com a sacola (último degrau, valor da modalidade ou prazo de devolução passado) |
@@ -136,7 +136,15 @@ essas telas diziam "participações" e "resto do evento" dentro do torneio.
 5. **O espelho `tournaments.bag` é só vitrine**: nenhuma conta o lê.
 6. Ids gravados (`modality`/`count`, `count`/`own`/`free`, `refund`/`credit`,
    `kind: 'refund'`, os campos `bag_*`) são contrato: nunca renomeie.
-7. Ajuda (`torneio-sacola`, `torneio-financeiro`) e guia (`torneio-sacola`)
+7. **Cobrando pela contagem, a modalidade não fala de valor** (pedido do
+   Flavio, 2026-12-17): toda tela que mostra o preço de uma modalidade
+   pergunta a `modalityPriceView(sacola, modalidade)` (`domain/bag.js`) —
+   `bag` ⇒ nada de preço (nunca "Gratuita"): cartão da gestão, editor (o
+   campo de valor vira o aviso de que o valor sai da sacola), visão geral,
+   informações, página da modalidade e explorador (fora do filtro de valor).
+   A sacola na tela é `useTournamentBag(torneio)` (flag + espelho). Fora da
+   contagem (`free`, `own`, equipe) segue o valor de sempre.
+8. Ajuda (`torneio-sacola`, `torneio-financeiro`) e guia (`torneio-sacola`)
    levam `flags: ['tournament_bag']`.
 
 ## 7. Extras na sacola e resultado por modalidade (docs/65 §5.4)

@@ -33,6 +33,9 @@ import {
 } from '@/modules/tournament/domain/constants';
 import { ageCategoryChoices, ageChoiceFields, ageChoiceValue, formatChoices, FORMAT_TEAM, genderChoices } from '@/modules/tournament/domain/tournamentLists';
 import { useTournamentLists } from '@/modules/tournament/hooks/useTournamentLists';
+import { useTournamentBag } from '@/modules/tournament/hooks/useTournamentBag';
+import { modalityPriceView } from '@/modules/tournament/domain/bag';
+import { formatBrlCents } from '@/modules/tournament/domain/payment.js';
 import { DEFAULT_MAX_ENTRIES, hasUnlimitedEntries } from '@/modules/tournament/domain/capacity';
 import {
   DEFAULT_COURT_COUNT,
@@ -236,6 +239,8 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   // Padrões de formato (docs/26 §21): a modalidade pode seguir um padrão do
   // torneio ou da plataforma; as fases saem da faixa do número de inscritos.
   const padroesOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_FORMAT_PATTERNS);
+  // Sacola cobrando pelo número de inscrições: a modalidade da contagem não tem valor próprio (docs/64 §5).
+  const sacola = useTournamentBag(tournament);
   const consultaInscricoes = useRegistrations(padroesOn ? editingModality?.id : null);
   // Modalidade nova não tem inscritos; a existente só tem número com a lista
   // carregada (falha não vira "0 inscrições" — o servidor ajusta depois).
@@ -581,10 +586,19 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
               </label>
               <V2NumberInput min={2} max={MAX_REGISTRATIONS_PER_MODALITY} value={form.max_entries} onChange={(e) => set('max_entries', e.target.value)} disabled={form.has_unlimited_entries} rotulo={t('Vagas')} />
             </div>
-            <div className="space-y-2">
-              <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Valor da inscrição (R$)')}</label>
-              <NumberInput type="number" min="0" step="0.01" value={form.entry_fee_brl} onChange={(e) => set('entry_fee_brl', e.target.value)} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30" />
-            </div>
+            {modalityPriceView(sacola, { id: editingModality?.id, team_config: form.team_enabled || null }).kind === 'bag' ? (
+              <div className="space-y-2">
+                <div className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Valor da inscrição')}</div>
+                <p className="rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-gray-600">
+                  {t('Este torneio cobra pelo número de inscrições: o valor sai da tabela da sacola, na aba Financeiro.')}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <label className="text-2xs font-bold uppercase tracking-widest text-gray-500">{t('Valor da inscrição (R$)')}</label>
+                <NumberInput type="number" min="0" step="0.01" value={form.entry_fee_brl} onChange={(e) => set('entry_fee_brl', e.target.value)} className="w-full rounded-2xl border border-gray-200 bg-paper px-4 py-3 text-sm text-ink outline-none focus-visible:ring-4 focus-visible:ring-acid/30" />
+              </div>
+            )}
           </div>
         </V2Surface>
 
@@ -793,8 +807,8 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
                     <div className="text-sm text-gray-600">
                       <span className="font-semibold text-ink">
                         {hasUnlimitedEntries(m.max_entries) ? t('Ilimitado') : t('{max_entries} vagas', { max_entries: m.max_entries })}
-                      </span>{' '}
-                      · {Number(m.entry_fee_cents) > 0 ? `R$ ${(m.entry_fee_cents / 100).toFixed(2).replace('.', ',')}` : t('Gratuito')}
+                      </span>
+                      <ModalityPriceText view={modalityPriceView(sacola, m)} />
                     </div>
                     <div className="text-sm text-gray-600">
                       {(m.stages?.length || 0) > 1
@@ -844,4 +858,9 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       />
     </div>
   );
+}
+/** O valor no cartão da modalidade: nada quando a sacola cobra pela contagem (docs/64 §5). */
+function ModalityPriceText({ view }) {
+  if (view.kind === 'bag') return null;
+  return <>{' · '}{view.kind === 'fee' ? formatBrlCents(view.cents) : t('Gratuita')}</>;
 }

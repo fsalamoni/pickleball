@@ -5,6 +5,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { act } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const estado = { modelos: { templates: [{ id: 'm1', name: 'Torneio de verão', count: 4 }] }, modelosErro: false, quem: {} };
@@ -43,7 +44,7 @@ beforeEach(() => {
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
-const montar = async () => { await act(async () => { root.render(<EventTasksBoard alvo={{ kind: 'person_event', id: 'e1' }} />); }); };
+const montar = async () => { await act(async () => { root.render(<MemoryRouter><EventTasksBoard alvo={{ kind: 'person_event', id: 'e1' }} /></MemoryRouter>); }); };
 const botao = (texto) => [...document.querySelectorAll('button')].find((b) => b.textContent.includes(texto));
 
 describe('quadro de tarefas', () => {
@@ -101,6 +102,30 @@ describe('quadro de tarefas', () => {
     estado.quem = { ...estado.quem, my_grants: ['finance'] };
     await abrirBolas();
     expect(botao('Lançar nas contas')).toBeTruthy();
+  });
+
+  it('🐞 editar e excluir aparecem no cartão; excluir pede confirmação antes', async () => {
+    await montar();
+    expect(container.querySelector('[aria-label="Editar a tarefa Bolas"]')).toBeTruthy();
+    await act(async () => { container.querySelector('[aria-label="Excluir a tarefa Bolas"]').click(); });
+    expect(mutate).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Excluir a tarefa?'));
+    const confirmar = [...document.querySelectorAll('[role="alertdialog"] button')].find((b) => b.textContent.trim() === 'Excluir');
+    await act(async () => { confirmar.click(); });
+    expect(mutate.mock.calls[0][0]).toEqual({ action: 'team_task_delete', task_id: 'a' });
+  });
+
+  it('distribuir: o responsável muda direto no cartão; sem equipe, leva a montá-la', async () => {
+    await montar();
+    expect(container.textContent).toContain('Monte a equipe');
+    estado.quem = { team: [{ id: 'u_bia', uid: 'bia', name: 'Bia', roles: [], status: 'active', modalities: [] }] };
+    await montar();
+    const sel = [...container.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.textContent === 'Sem responsável'));
+    await act(async () => { sel.value = 'u_bia'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+    const chamada = mutate.mock.calls.find((c) => c[0].action === 'team_task_save')[0];
+    expect(chamada.task_id).toBe('a');
+    expect(chamada.task.assignees).toEqual(['u_bia']);
+    expect(chamada.task.title).toBe('Bolas');
   });
 
   it('modelos que não carregaram: a falha é dita, nunca "nenhum modelo"', async () => {

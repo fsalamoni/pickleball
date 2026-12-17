@@ -2222,6 +2222,8 @@ export default {
   "A organização devolve a diferença.": "The organizers refund the difference.",
   "Pague {valor} no link da organização e depois toque em \"Já paguei\".": "Pay {valor} on the organizers' link and then tap \"I've paid\".",
   "Pela tabela: {tabela}": "By the table: {tabela}",
+  "Cobrada na sacola de inscrições do torneio": "Charged in the tournament's registration bag",
+  "Este torneio cobra pelo número de inscrições: o valor sai da tabela da sacola, na aba Financeiro.": "This tournament charges by the number of registrations: the price comes from the bag table, in the Finance tab.",
   "Ver sacola": "View bag",
   "Cancelar esta inscrição?": "Cancel this registration?",
   "O prazo de devolução já passou: a inscrição sai das chaves, mas continua na sacola e o valor não volta.": "The refund deadline has passed: the registration leaves the draw but stays in the bag and the amount is not returned.",

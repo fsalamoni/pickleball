@@ -5,6 +5,7 @@
  */
 import React, { Suspense, lazy, useId, useState } from 'react';
 import { toast } from 'sonner';
+import { Link } from 'react-router-dom';
 import { Plus, Receipt, Trash2, X } from 'lucide-react';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -23,7 +24,7 @@ const O_QUE = { created: 'criou', edited: 'editou', moved: 'moveu para {coluna}'
 
 const TaskToAccounts = lazy(() => import('./TaskToAccounts'));
 
-export default function TaskDialog({ d, acao, alvo, tarefa, onClose }) {
+export default function TaskDialog({ d, acao, alvo, tarefa, onClose, linkEquipe = null }) {
   const tt = useToolText();
   const id = useId();
   const poder = taskPowers(d);
@@ -31,6 +32,7 @@ export default function TaskDialog({ d, acao, alvo, tarefa, onClose }) {
   const financeOn = useFeatureFlag(FEATURE_FLAG.EVENT_FINANCE);
   const podeLancar = Boolean(financeOn && alvo && tarefa && Number.isInteger(tarefa.amount_cents) && (d.org || (d.my_grants || []).includes('finance')));
   const [lancando, setLancando] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
   const editavel = tarefa ? poder.edita(tarefa) : poder.cria;
   const responsavel = Boolean(tarefa && d.me && tarefa.assignees.includes(d.me));
   const [f, setF] = useState(() => ({
@@ -73,7 +75,7 @@ export default function TaskDialog({ d, acao, alvo, tarefa, onClose }) {
     });
   };
   const apagar = () => acao.mutate({ action: 'team_task_delete', task_id: tarefa.id }, {
-    onSuccess: () => { toast.success(t('Tarefa apagada.')); onClose(); },
+    onSuccess: () => { toast.success(t('Tarefa excluída.')); onClose(); },
     onError: erro,
   });
   const alternarResp = (m) => setF((x) => ({ ...x, assignees: x.assignees.includes(m) ? x.assignees.filter((a) => a !== m) : [...x.assignees, m] }));
@@ -109,7 +111,11 @@ export default function TaskDialog({ d, acao, alvo, tarefa, onClose }) {
               </div>
               <fieldset>
                 <legend className="mb-2 text-sm font-bold text-ink">{t('Responsáveis')}</legend>
-                {d.team.length === 0 ? <p className="text-sm text-gray-500">{t('Monte a equipe na aba Equipe para dar responsáveis às tarefas.')}</p> : (
+                {d.team.length === 0 ? (
+                  <p className="text-sm text-gray-500">
+                    {linkEquipe ? <><Link to={linkEquipe} onClick={onClose} className="font-semibold text-ink underline">{t('Monte a equipe')}</Link> {t('para distribuir as tarefas.')}</> : t('Monte a equipe na aba Equipe para dar responsáveis às tarefas.')}
+                  </p>
+                ) : (
                   <div className="flex flex-wrap gap-2">
                     {d.team.map((m) => (
                       <label key={m.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-gray-100 px-3 text-sm">
@@ -190,7 +196,11 @@ export default function TaskDialog({ d, acao, alvo, tarefa, onClose }) {
           )}
 
           <div className="flex flex-wrap justify-between gap-2">
-            {editavel && tarefa ? <V2Button type="button" variant="ghost" disabled={acao.isPending} onClick={apagar}><Trash2 className="h-4 w-4" aria-hidden="true" /> {t('Apagar')}</V2Button> : <span />}
+            {editavel && tarefa ? (
+              confirmando
+                ? <V2Button type="button" variant="danger" disabled={acao.isPending} onClick={apagar}><Trash2 className="h-4 w-4" aria-hidden="true" /> {t('Confirmar exclusão')}</V2Button>
+                : <V2Button type="button" variant="ghost" disabled={acao.isPending} onClick={() => setConfirmando(true)}><Trash2 className="h-4 w-4" aria-hidden="true" /> {t('Excluir')}</V2Button>
+            ) : <span />}
             <div className="flex flex-wrap gap-2">
               {podeLancar && <V2Button type="button" variant="secondary" data-dica="evento-tarefa-lancar" onClick={() => setLancando(true)}><Receipt className="h-4 w-4" aria-hidden="true" /> {t('Lançar nas contas')}</V2Button>}
               <V2Button type="button" variant="ghost" onClick={onClose}>{t('Fechar')}</V2Button>

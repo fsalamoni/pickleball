@@ -347,6 +347,21 @@ moram em `event_ops/{alvo}` (sem regra) e na coleção nova `event_tasks`
   por etiqueta.
 - Quem organiza cria, edita e apaga. O **responsável** move a própria tarefa
   (arrastar ou "Mover para") e marca os itens; o resto da equipe só vê.
+- **No próprio cartão** (2026-12-17), quem pode editar tem **Editar**,
+  **Excluir** (pede confirmação; no diálogo, "Excluir" vira "Confirmar
+  exclusão") e **Responsável**, que distribui a tarefa a uma pessoa da equipe
+  sem abrir nada (a mesma gravação `team_task_save`; com mais de um
+  responsável o campo diz "N pessoas" e escolher troca por uma). Sem equipe, o
+  cartão e o diálogo levam a "Monte a equipe" (`?secao=equipe` no torneio,
+  `?aba=equipe` no evento). 🐞 Antes o cartão inteiro era um botão sem nada
+  dizendo que abria a edição, e quem organiza não achava onde editar e excluir.
+- **Arrastar** é por ponteiro (`useCardDrag`), não pelo arrastar nativo do
+  navegador: com o mouse, o cartão sai depois de 6 px (um clique segue
+  abrindo); no celular, pela alça ⋮⋮ (`touch-action: none`); só o cartão
+  tocado segue o ponteiro, o quadro rola sozinho perto da borda e a coluna sob
+  o ponteiro (`data-coluna`) recebe. 🐞 Com o `draggable` nativo, o arrasto que
+  começava no botão do cartão não pegava (Firefox e celular): o gesto virava
+  seleção de texto das tarefas todas ou rolava o quadro inteiro para o lado.
 - **Modelos prontos** ("Checklist do diretor de torneio", "Checklist de
   evento"): as tarefas entram com prazo contado da primeira data do evento.
 - **Avisos**: responsável novo com conta é avisado; na véspera do prazo a
