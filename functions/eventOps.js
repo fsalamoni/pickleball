@@ -11,7 +11,7 @@
  * saem da varredura `eventReminders`, com id determinístico (nunca repetem).
  */
 const {
-  resolveTarget, colDoAlvo, TOOL_KINDS, toolKind, toolsOn, inscritosDoTorneio,
+  resolveTarget, colDoAlvo, TOOL_KINDS, toolKind, toolsOn, inscritosDoTorneio, podeArea,
 } = require('./eventTargets.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
 const { FederationError } = require('./federations.js');
@@ -74,7 +74,10 @@ async function organiza(ctx, actor, data, { grant = null } = {}) {
   const kind = kindDe(data);
   if (!(await flagLigada(ctx, kind))) falha('failed-precondition', 'A operação de eventos não está disponível.');
   const alvo = await resolveTarget(ctx, actor, { kind, id: data.id }, TOOL_KINDS);
-  if (!alvo.canModerate && !(grant && await require('./eventTeam.js').concede(ctx, alvo.key, actor.uid, grant))) {
+  // No torneio a equipe tem ÁREAS (docs/65 §10.2): avisos e lembretes são de "Avisos aos inscritos".
+  const daEquipe = alvo.kind === 'tournament' ? podeArea(alvo, 'notices')
+    : Boolean(grant && await require('./eventTeam.js').concede(ctx, alvo.key, actor.uid, grant));
+  if (!alvo.canModerate && !daEquipe) {
     falha('permission-denied', 'Só quem organiza o evento faz isso.');
   }
   return alvo;

@@ -8,12 +8,12 @@
  */
 import React, { useId, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Check, LogOut, Pencil, Plus, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { Check, LogOut, Pencil, Plus, ShieldCheck, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { t } from '@/core/i18n';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useEventTeam, useEventTeamAction } from '@/modules/events/hooks/useEventTeam';
 import {
-  TEAM_GRANTS, TEAM_GRANT_LABELS, TEAM_LIMITS, TEAM_ROLES, newBoardId, normalizeRoleGrants, normalizeTeamMember, teamRoleLabel,
+  TEAM_LIMITS, TEAM_ROLES, grantLabel, grantsOf, newBoardId, normalizeRoleGrants, normalizeTeamMember, teamRoleLabel,
 } from '@/modules/events/domain/eventTeam';
 import PersonPicker from '@/v2/components/people/PersonPicker';
 import { V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Field, V2Input, V2Skeleton, V2Surface } from '@/v2/ui/primitives';
@@ -59,18 +59,27 @@ export default function EventTeamPanel({ alvo }) {
   const meuId = user?.uid ? `u_${user.uid}` : null;
   const nomeDaModalidade = Object.fromEntries((d.modalities || []).map((m) => [m.id, m.name]));
   const meusExtras = grantsFor(kind).filter((g) => (d.my_grants || []).includes(g));
+  // No torneio, quem tem "Montar a equipe" também chama e tira gente — só com
+  // as atribuições que ele mesmo tem (o servidor confere, docs/65 §10.2).
+  const monta = d.org || (kind === 'tournament' && meusExtras.includes('team'));
+  const cabe = (m) => d.org || grantsOf({ ...m, status: 'active' }, d.grants).every((g) => meusExtras.includes(g));
+  // Quem administra o torneio aparece na equipe com o selo; sem função na
+  // equipe (só o selo), não há o que editar nem tirar aqui.
+  const soAdmin = (m) => m.admin && (m.roles || []).length === 0;
   return (
     <div className="space-y-6" data-dica="evento-equipe">
       <V2Surface className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-black text-ink">{t('Equipe ({n})', { n: d.team.length })}</h2>
-          {d.org && editando === null && d.team.length < TEAM_LIMITS.members && (
+          {monta && editando === null && d.team.length < TEAM_LIMITS.members && (
             <V2Button type="button" onClick={() => setEditando('novo')}><UserPlus className="h-4 w-4" aria-hidden="true" /> {t('Adicionar à equipe')}</V2Button>
           )}
         </div>
         {editando !== null && (
           <MemberForm
             d={d}
+            kind={kind}
+            podeDar={d.org ? grantsFor(kind) : meusExtras}
             membro={editando === 'novo' ? null : editando}
             pending={acao.isPending}
             onCancel={() => setEditando(null)}
@@ -92,7 +101,13 @@ export default function EventTeamPanel({ alvo }) {
                     {m.id === meuId && <span className="ml-2 text-xs font-normal text-gray-500">{t('(você)')}</span>}
                   </p>
                   <div className="mt-1 flex flex-wrap gap-1">
+                    {m.admin && (
+                      <V2Badge tone="green"><ShieldCheck className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />{m.owner ? t('Criou o torneio') : t('Administra o torneio')}</V2Badge>
+                    )}
                     {m.roles.map((r) => <V2Badge key={r}>{t(teamRoleLabel(r, d.roles))}</V2Badge>)}
+                    {(m.grants || []).length > 0 && (
+                      <V2Badge tone="blue">{t('Também: {lista}', { lista: m.grants.map((g) => tt(grantLabel(kind, g))).join(', ') })}</V2Badge>
+                    )}
                     {m.status === 'invited' && <V2Badge tone="amber">{t('Convite enviado')}</V2Badge>}
                     {!m.uid && <V2Badge tone="blue">{t('Sem conta')}</V2Badge>}
                     {(m.modalities || []).length > 0 && (
@@ -102,13 +117,13 @@ export default function EventTeamPanel({ alvo }) {
                   {m.contact && <p className="mt-1 text-xs text-gray-500">{m.contact}</p>}
                 </div>
                 <div className="flex gap-1">
-                  {d.org && (
+                  {monta && !soAdmin(m) && cabe(m) && (
                     <>
                       <V2Button type="button" variant="ghost" size="sm" aria-label={t('Editar {nome}', { nome: m.name })} onClick={() => setEditando(m)}><Pencil className="h-4 w-4" aria-hidden="true" /></V2Button>
                       <V2Button type="button" variant="ghost" size="sm" aria-label={t('Tirar {nome} da equipe', { nome: m.name })} disabled={acao.isPending} onClick={() => fazer({ action: 'team_member_remove', member_id: m.id }, t('Saiu da equipe. As tarefas dela ficaram sem responsável.'))}><Trash2 className="h-4 w-4" aria-hidden="true" /></V2Button>
                     </>
                   )}
-                  {!d.org && m.id === meuId && (
+                  {!d.org && m.id === meuId && !soAdmin(m) && !(monta && cabe(m)) && (
                     <V2Button type="button" variant="ghost" size="sm" disabled={acao.isPending} onClick={() => fazer({ action: 'team_member_remove', member_id: m.id }, t('Você saiu da equipe.'))}><LogOut className="h-4 w-4" aria-hidden="true" /> {t('Sair da equipe')}</V2Button>
                   )}
                 </div>
@@ -116,9 +131,13 @@ export default function EventTeamPanel({ alvo }) {
             ))}
           </ul>
         )}
-        {!d.org && <p className="text-xs text-gray-500">{tt('Quem organiza o evento monta a equipe. Você vê as tarefas e move as suas.')}</p>}
+        {!d.org && !monta && <p className="text-xs text-gray-500">{tt('Quem organiza o evento monta a equipe. Você vê as tarefas e move as suas.')}</p>}
+        {!d.org && monta && <p className="text-xs text-gray-500">{t('Você monta a equipe: pode dar a alguém só as atribuições que você tem.')}</p>}
         {!d.org && meusExtras.length > 0 && (
-          <p className="text-xs text-gray-500">{t('Sua função também libera: {lista}.', { lista: meusExtras.map((g) => tt(TEAM_GRANT_LABELS[g]).toLowerCase()).join('; ') })}</p>
+          <p className="text-xs text-gray-500">{t('Sua função também libera: {lista}.', { lista: meusExtras.map((g) => tt(grantLabel(kind, g)).toLowerCase()).join('; ') })}</p>
+        )}
+        {d.org && kind === 'tournament' && (
+          <p className="text-xs text-gray-500">{t('Quem administra o torneio entra na equipe sozinho, com tudo liberado. Para dar ou tirar a administração, use a aba Geral → Admins do torneio.')}</p>
         )}
       </V2Surface>
       {d.org && <RoleGrants d={d} acao={acao} />}
@@ -127,7 +146,8 @@ export default function EventTeamPanel({ alvo }) {
   );
 }
 
-function MemberForm({ d, membro, pending, onCancel, onSave }) {
+function MemberForm({ d, kind, podeDar, membro, pending, onCancel, onSave }) {
+  const tt = useToolText();
   const id = useId();
   const [deFora, setDeFora] = useState(Boolean(membro && !membro.uid));
   const [pessoa, setPessoa] = useState(null);
@@ -135,12 +155,15 @@ function MemberForm({ d, membro, pending, onCancel, onSave }) {
   const [contact, setContact] = useState(membro?.contact || '');
   const [roles, setRoles] = useState(membro?.roles || []);
   const [modalities, setModalities] = useState(membro?.modalities || []);
+  const [grants, setGrants] = useState(membro?.grants || []);
   const modalidades = d.modalities || [];
   const jaNaEquipe = useMemo(() => new Map(d.team.filter((m) => m.uid).map((m) => [m.uid, t('Já está na equipe')])), [d.team]);
   const todas = [...TEAM_ROLES.map((r) => ({ id: r, name: teamRoleLabel(r) })), ...d.roles];
   const alternar = (r) => setRoles((atual) => (atual.includes(r) ? atual.filter((x) => x !== r) : [...atual, r]));
   const nome = membro ? name : (deFora ? name : (pessoa ? (pessoa.platform_name || pessoa.full_name || pessoa.display_name || pessoa.name || t('Atleta')) : ''));
-  const valido = normalizeTeamMember({ name: nome, roles }, { customRoleIds: d.roles.map((r) => r.id) });
+  const valido = normalizeTeamMember({ name: nome, roles }, { customRoleIds: d.roles.map((r) => r.id), kind });
+  // Quem não administra só vê (e só dá) as funções cujas atribuições ele tem.
+  const funcaoCabe = (r) => d.org || (d.grants?.[r] || []).every((g) => podeDar.includes(g));
   const salvar = (e) => {
     e.preventDefault();
     if (valido.error) { toast.error(t(valido.error)); return; }
@@ -148,6 +171,7 @@ function MemberForm({ d, membro, pending, onCancel, onSave }) {
       ...(membro ? { id: membro.id } : {}),
       ...(!membro && !deFora ? { uid: pessoa?.user_id || pessoa?.uid || pessoa?.id } : {}),
       name: nome, roles, contact, modalities: modalities.filter((x) => modalidades.some((m) => m.id === x)),
+      grants: grants.filter((g) => podeDar.includes(g)),
     });
   };
 
@@ -175,7 +199,7 @@ function MemberForm({ d, membro, pending, onCancel, onSave }) {
       <fieldset>
         <legend className="mb-2 text-sm font-bold text-ink">{t('Funções')}</legend>
         <div className="flex flex-wrap gap-2">
-          {todas.map((r) => (
+          {todas.filter((r) => funcaoCabe(r.id) || roles.includes(r.id)).map((r) => (
             <label key={r.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-gray-100 px-3 text-sm">
               <input type="checkbox" className="h-4 w-4 accent-ink" checked={roles.includes(r.id)} onChange={() => alternar(r.id)} />
               {t(r.name)}
@@ -197,9 +221,25 @@ function MemberForm({ d, membro, pending, onCancel, onSave }) {
           </div>
         </fieldset>
       )}
-      <V2Field label={t('Contato (opcional)')} htmlFor={`${id}-c`} hint={t('Telefone ou e-mail. Só quem organiza vê.')}>
-        <V2Input id={`${id}-c`} value={contact} maxLength={TEAM_LIMITS.contact} onChange={(e) => setContact(e.target.value)} />
-      </V2Field>
+      {podeDar.length > 0 && (
+        <fieldset>
+          <legend className="mb-1 text-sm font-bold text-ink">{t('Atribuições só desta pessoa (opcional)')}</legend>
+          <p className="mb-2 text-xs text-gray-500">{t('Somam-se ao que a função libera. Sem limite: marque quantas quiser.')}</p>
+          <div className="flex flex-wrap gap-2">
+            {podeDar.map((g) => (
+              <label key={g} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-gray-100 px-3 text-sm">
+                <input type="checkbox" className="h-4 w-4 accent-ink" checked={grants.includes(g)} onChange={() => setGrants((a) => (a.includes(g) ? a.filter((x) => x !== g) : [...a, g]))} />
+                {tt(grantLabel(kind, g))}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {d.org && (
+        <V2Field label={t('Contato (opcional)')} htmlFor={`${id}-c`} hint={t('Telefone ou e-mail. Só quem organiza vê.')}>
+          <V2Input id={`${id}-c`} value={contact} maxLength={TEAM_LIMITS.contact} onChange={(e) => setContact(e.target.value)} />
+        </V2Field>
+      )}
       <div className="flex justify-end gap-2">
         <V2Button type="button" variant="ghost" onClick={onCancel}>{t('Cancelar')}</V2Button>
         <V2Button type="submit" disabled={pending || Boolean(valido.error) || (!membro && !deFora && !pessoa)}>
@@ -223,8 +263,8 @@ function RoleGrants({ d, acao }) {
     const lista = atual[r] || [];
     return { ...atual, [r]: lista.includes(x) ? lista.filter((y) => y !== x) : [...lista, x] };
   });
-  const limpo = normalizeRoleGrants(g, todas.map((r) => r.id));
-  const mudou = JSON.stringify(limpo) !== JSON.stringify(normalizeRoleGrants(d.grants || {}, todas.map((r) => r.id)));
+  const limpo = normalizeRoleGrants(g, todas.map((r) => r.id), kind);
+  const mudou = JSON.stringify(limpo) !== JSON.stringify(normalizeRoleGrants(d.grants || {}, todas.map((r) => r.id), kind));
   const salvar = () => acao.mutate({ action: 'team_roles_save', roles: d.roles, grants: limpo }, {
     onSuccess: () => toast.success(t('Permissões salvas.')),
     onError: erro,
@@ -235,23 +275,23 @@ function RoleGrants({ d, acao }) {
         <summary className="cursor-pointer text-lg font-black text-ink">{t('O que cada função libera')}</summary>
         <p className="mt-2 text-sm text-gray-600">{t('Toda pessoa da equipe vê a equipe e as tarefas e move as suas. Marque o que mais cada função pode fazer. Vale só para quem já aceitou o convite.')}</p>
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[32rem] text-left text-sm">
+          <table className={`w-full text-left text-sm ${grantsFor(kind).length > 3 ? 'min-w-[64rem]' : 'min-w-[32rem]'}`}>
             <thead>
               <tr className="text-xs text-gray-500">
                 <th scope="col" className="py-2 pr-3 font-semibold">{t('Função')}</th>
-                {grantsFor(kind).map((x) => <th key={x} scope="col" className="px-2 py-2 font-semibold">{tt(TEAM_GRANT_LABELS[x])}</th>)}
+                {grantsFor(kind).map((x) => <th key={x} scope="col" className="px-2 py-2 font-semibold">{tt(grantLabel(kind, x))}</th>)}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {todas.map((r) => (
                 <tr key={r.id}>
-                  <th scope="row" className="py-2 pr-3 font-semibold text-ink">{t(r.name)}</th>
+                  <th scope="row" className="sticky left-0 bg-white py-2 pr-3 font-semibold text-ink">{t(r.name)}</th>
                   {grantsFor(kind).map((x) => (
                     <td key={x} className="px-2 py-2">
                       <input
                         type="checkbox"
                         className="h-5 w-5 accent-ink"
-                        aria-label={t('{funcao}: {permissao}', { funcao: t(r.name), permissao: tt(TEAM_GRANT_LABELS[x]) })}
+                        aria-label={t('{funcao}: {permissao}', { funcao: t(r.name), permissao: tt(grantLabel(kind, x)) })}
                         checked={(g[r.id] || []).includes(x)}
                         onChange={() => alternar(r.id, x)}
                       />
@@ -262,7 +302,7 @@ function RoleGrants({ d, acao }) {
             </tbody>
           </table>
         </div>
-        {grantsFor(kind).includes('finance') && <p className="mt-2 text-xs text-gray-500">{tt('"Registrar pagamentos" vale como tesoureiro do financeiro do evento: vê quem pagou e confirma pagamentos.')}</p>}
+        {kind !== 'tournament' && grantsFor(kind).includes('finance') && <p className="mt-2 text-xs text-gray-500">{tt('"Registrar pagamentos" vale como tesoureiro do financeiro do evento: vê quem pagou e confirma pagamentos.')}</p>}
         <div className="mt-3 flex justify-end">
           <V2Button type="button" disabled={acao.isPending || !mudou} onClick={salvar}>{t('Salvar permissões')}</V2Button>
         </div>

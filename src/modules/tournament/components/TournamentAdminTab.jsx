@@ -138,7 +138,12 @@ const STATUS_ACTIONS = [
   },
 ];
 
-export default function TournamentAdminTab({ tournament }) {
+/**
+ * `fullAdmin`: quem ADMINISTRA o torneio. A equipe com a atribuição "Geral"
+ * (docs/65 §10.2) edita os dados e o status, mas não mexe nos admins, na
+ * chancela, nas ferramentas de organização, no arquivo nem duplica.
+ */
+export default function TournamentAdminTab({ tournament, fullAdmin = true }) {
   const { user, isPlatformAdmin } = useAuth();
   const { data: admins = [] } = useTournamentAdmins(tournament.id);
   const addMutation = useAddTournamentAdmin(tournament.id);
@@ -156,8 +161,8 @@ export default function TournamentAdminTab({ tournament }) {
   const [form, setForm] = useState(() => buildFormState(tournament));
   const { data: modalities = [], isError: modalitiesError } = useModalities(tournament.id);
   const desempate = useMemo(() => tournamentTiebreakSummary(tournament, modalities), [tournament, modalities]);
-  const duplicationOn = true;
-  const templatesOn = true;
+  const duplicationOn = fullAdmin;
+  const templatesOn = fullAdmin;
   const [duplicateOpen, setDuplicateOpen] = useState(false);
   const lifecycleOn = true;
   const cancelActionOn = true;
@@ -648,7 +653,7 @@ export default function TournamentAdminTab({ tournament }) {
                 </div>
               </PlatformFormSection>
             )}
-          <TournamentSanctionCard tournament={tournament} />
+          {fullAdmin && <TournamentSanctionCard tournament={tournament} />}
         </PlatformSurfaceCard>
 
         <div className="space-y-5">
@@ -748,6 +753,7 @@ export default function TournamentAdminTab({ tournament }) {
             </div>
           </PlatformSurfaceCard>
 
+          {fullAdmin && (
           <PlatformSurfaceCard>
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-acid/15 text-ink">
@@ -798,8 +804,9 @@ export default function TournamentAdminTab({ tournament }) {
               </div>
             </div>
           </PlatformSurfaceCard>
+          )}
 
-          {canArchive && (
+          {fullAdmin && canArchive && (
             <PlatformSurfaceCard>
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
@@ -859,7 +866,7 @@ export default function TournamentAdminTab({ tournament }) {
 
       {announcementsOn && <TournamentAnnouncementsCard tournament={tournament} />}
 
-      {orgToolsOn && (
+      {fullAdmin && orgToolsOn && (
         <React.Suspense fallback={null}><TournamentOrgToolsCard tournament={tournament} /></React.Suspense>
       )}
 

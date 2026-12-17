@@ -57,7 +57,9 @@ async function organiza(ctx, actor, base) {
   if (actor.server || actor.isPlatformAdmin) return true;
   if (!actor.uid) return false;
   if (base.t.creator_uid === actor.uid) return true;
-  return (await ctx.db.collection('tournament_admins').doc(`${base.id}_${actor.uid}`).get()).exists;
+  if ((await ctx.db.collection('tournament_admins').doc(`${base.id}_${actor.uid}`).get()).exists) return true;
+  // A equipe com a área "Modalidades" junta e cancela modalidades (docs/65 §10.2).
+  return require('./tournamentStaff.js').temArea(ctx, base.id, actor.uid, 'modalities');
 }
 
 const pessoas = (r) => [r.user_id, r.player_a_user_id, r.player_b_user_id].filter(Boolean);

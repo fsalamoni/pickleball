@@ -12,7 +12,7 @@
  *
  * Flag: `tournament_org_tools`. Régua: `tournamentAwardsPolicy.js` (paridade).
  */
-const { resolveTarget } = require('./eventTargets.js');
+const { resolveTarget, podeArea } = require('./eventTargets.js');
 const { FederationError } = require('./federations.js');
 const P = require('./tournamentAwardsPolicy.js');
 
@@ -28,7 +28,7 @@ async function acesso(ctx, actor, data) {
   const flags = (s.exists && s.data().feature_flags) || {};
   if (flags.tournament_org_tools !== true) falha('failed-precondition', 'A premiação do torneio não está disponível.');
   const alvo = await resolveTarget(ctx, actor, { kind: 'tournament', id: data && data.id }, ['tournament']);
-  if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o torneio cuida da premiação.');
+  if (!podeArea(alvo, 'awards')) falha('permission-denied', 'Só quem organiza o torneio cuida da premiação.');
   return alvo;
 }
 

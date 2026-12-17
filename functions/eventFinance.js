@@ -17,7 +17,7 @@
 const P = require('./eventFinancePolicy.js');
 const A = require('./federationAccountsPolicy.js');
 const ac = require('./federationAcervo.js');
-const { resolveTarget, organizerUids, colDoAlvo, FINANCE_KINDS } = require('./eventTargets.js');
+const { resolveTarget, organizerUids, colDoAlvo, FINANCE_KINDS, podeArea } = require('./eventTargets.js');
 const B = require('./tournamentBagPolicy.js');
 const bag = require('./tournamentBag.js');
 const { tx, textoDoAviso, i18nDoAviso } = require('./avisoI18n.js');
@@ -121,7 +121,7 @@ async function contexto(ctx, actor, data) {
   const cfg = await lerAjustes(ctx, alvo);
   // Tesoureiro: o nomeado no financeiro ou quem é da equipe com a função que libera "finance" (docs/65 §8.4).
   const staff = alvo.canModerate || cfg.treasurers.includes(actor.uid)
-    || (alvo.kind !== 'tournament' && await require('./eventTeam.js').concede(ctx, alvo.key, actor.uid, 'finance'));
+    || (alvo.kind === 'tournament' ? podeArea(alvo, 'finance') : await require('./eventTeam.js').concede(ctx, alvo.key, actor.uid, 'finance'));
   if (!alvo.canSee && !staff) falha('permission-denied', 'Você não tem acesso a este evento.');
   return { alvo, cfg, staff };
 }
@@ -316,7 +316,7 @@ function fechamentoPublico(c) {
 }
 
 async function save(ctx, actor, data, { alvo, cfg }) {
-  if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento configura o financeiro.');
+  if (!podeArea(alvo, 'finance')) falha('permission-denied', 'Só quem organiza o evento configura o financeiro.');
   const torneio = alvo.kind === 'tournament';
   const r = P.normalizeFinance(data.settings || {}, { noCategories: torneio });
   if (r.error) falha('invalid-argument', r.error);
@@ -1030,7 +1030,7 @@ async function splitClear(ctx, actor, data, { alvo, cfg, staff }) {
  * motivo. Com a transparência ligada, quem participa vê a prestação e é avisado.
  */
 async function close(ctx, actor, data, { alvo, cfg }) {
-  if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento fecha as contas.');
+  if (!podeArea(alvo, 'finance')) falha('permission-denied', 'Só quem organiza o evento fecha as contas.');
   exigeAberto(cfg);
   const { dues, ledger } = await lerTudo(ctx, alvo);
   const summary = P.accountsSummary(dues, ledger, cfg, ctx.now);
@@ -1059,7 +1059,7 @@ async function close(ctx, actor, data, { alvo, cfg }) {
 }
 
 async function reopenAccounts(ctx, actor, data, { alvo, cfg }) {
-  if (!alvo.canModerate) falha('permission-denied', 'Só quem organiza o evento reabre as contas.');
+  if (!podeArea(alvo, 'finance')) falha('permission-denied', 'Só quem organiza o evento reabre as contas.');
   if (!cfg.closing) falha('failed-precondition', 'As contas do evento já estão abertas.');
   const reason = motivoLongo(data.reason, 'para reabrir');
   const history = [...cfg.closing_history, { kind: 'reopened', at_ms: ctx.now, by_name: await nomeDe(ctx, actor.uid), reason }].slice(-HISTORY_MAX);

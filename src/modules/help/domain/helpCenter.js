@@ -2487,7 +2487,7 @@ const ATLETA = {
         list(
           tk('NA CRIAÇÃO — em Criar torneio, marque "Com ferramentas de organização".'),
           tk('DEPOIS — no torneio já criado, aba Geral → "Ferramentas de organização". Desligar só esconde as abas; nada é apagado.'),
-          tk('EQUIPE — quem você chama para a equipe abre a gestão e vê só Tarefas e Equipe. Quem administra o torneio vê tudo.'),
+          tk('EQUIPE — quem administra o torneio já aparece na equipe, com tudo liberado. Quem você chama vê Tarefas e Equipe e cada parte da gestão que você liberar (Geral, Inscrições, Sorteio, Resultados, Financeiro, Avisos, Local…), pela função ou só para a pessoa, quantas quiser. Quem tem "Montar a equipe" chama outras pessoas, dando só o que ele tem.'),
           tk('AVISOS — vão a todos os inscritos, a quem está na lista de espera, a quem ainda não pagou ou aos de uma modalidade.'),
           tk('PATROCÍNIO E LOCAL — patrocinadores, apoios, fornecedores e locações com parcelas, e o local (arena da plataforma ou não), com o pedido de quadras à arena.'),
           tk('PREMIAÇÃO E BRINDES — troféus, medalhas, prêmio em dinheiro, kits e brindes por modalidade e colocação, comprados ou de um parceiro. "Montar sugestão" cria o 1º, o 2º e o 3º de cada modalidade. O que falta comprar aparece como previsão nas contas do Financeiro; o que você marcar aparece na página do torneio, sem valores de custo.'),
