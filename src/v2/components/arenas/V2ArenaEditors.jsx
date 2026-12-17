@@ -8,6 +8,8 @@ import { V2Button, V2Surface, V2Input, V2Textarea } from '@/v2/ui/primitives';
 import { useArenaCourts } from '@/modules/arenas/hooks/useArenas';
 import { t } from '@/core/i18n';
 import { NumberInput } from '@/components/ui/input';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 
 /**
  * Componente nativo V2 de edição dos dados descritivos e de contato da Arena.
@@ -50,6 +52,10 @@ export function V2ProfileFields({ form, setField, errors = {} }) {
           <V2Input id="arena-state" value={form.state} onChange={setField('state')} maxLength={2} placeholder="SP" className="bg-paper px-4 py-3" />
         </div>
       </div>
+      {/* Prévia do mapa de "Como chegar" da página da arena (docs/66). */}
+      {String(form.address || '').trim() && (
+        <PlaceMap preview title={form.name} query={placeQuery({ ...placeOf(form.name, form.city, form.state), address: form.address, extra: [form.neighborhood] })} />
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">

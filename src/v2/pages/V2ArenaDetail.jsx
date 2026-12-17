@@ -50,6 +50,8 @@ import { OrgAffiliationBadges } from '@/v2/components/federations/FedTags';
 import { COURT } from '@/modules/arenas/domain/court';
 import { sportsOf } from '@/core/domain/sports';
 import { SportBadges } from '@/v2/components/sports/SportChips';
+import { placeOf, placeQuery } from '@/core/domain/maps';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
 
 
 // O banner de campanha (desenho, modelos, especificação) pesa ~25 kB: vem sob
@@ -153,6 +155,7 @@ function V2ArenaDetailContent({ arenaId, user, arena, managed, bookings, isLoadi
   const links = arenaContactLinks(arena);
   const canManage = arena.owner_id === user?.uid || managed.some((m) => m.id === arena.id);
   const address = formatArenaAddress(arena);
+  const mapaDaArena = placeQuery({ ...placeOf(arena.name, arena.city, arena.state), address: arena.address, extra: [arena.neighborhood] });
   const upcomingSlots = sortSlots(
     bookings.filter((b) => b.status === BOOKING_STATUS.CONFIRMED).flatMap((b) => bookingSlots(b)),
   ).slice(0, 8);
@@ -286,6 +289,17 @@ function V2ArenaDetailContent({ arenaId, user, arena, managed, bookings, isLoadi
 
       {/* Sprint 5: Regras estruturadas (público) — preferido sobre house_rules_md */}
       <div id="arena-regras" data-secao-arena={t('Regras')} className="scroll-mt-4"><ArenaRulesSection arena={arena} /></div>
+
+      {/* Como chegar: o mapa do Google a partir do endereço da arena (docs/66).
+          Sem endereço (só a cidade), a seção não aparece. */}
+      {mapaDaArena && (
+        <div id="arena-como-chegar" data-secao-arena={t('Como chegar')} className="mt-6 scroll-mt-4">
+          <V2Surface collapsible collapseId="arena-como-chegar" title={t('Como chegar')}>
+            {address && <p className="mb-3 text-sm text-gray-500">{address}</p>}
+            <PlaceMap title={arena.name} query={mapaDaArena} />
+          </V2Surface>
+        </div>
+      )}
 
       {/* Contact + hours */}
       <div id="arena-contato" data-secao-arena={t('Contato')} className="mt-6 grid scroll-mt-4 gap-6 sm:grid-cols-2">

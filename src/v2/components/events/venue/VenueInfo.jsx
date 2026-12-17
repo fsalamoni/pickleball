@@ -11,6 +11,8 @@ import { Link } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
 import { t } from '@/core/i18n';
 import { V2Surface } from '@/v2/ui/primitives';
+import { placeQuery } from '@/core/domain/maps';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
 
 const txt = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 
@@ -28,8 +30,20 @@ function venuePublicOf(doc) {
   return out.name || out.address || out.instructions || out.areas.length ? out : null;
 }
 
-export default function VenueInfo({ doc, className = '' }) {
-  const v = venuePublicOf(doc);
+/**
+ * Sem o local da aba Local, o lugar que o próprio documento já diz
+ * (`fallback`: o "Local (quadra/clube)" e a cidade do torneio, o lugar do
+ * evento…). Só a cidade não vira cartão: um mapa da cidade inteira não leva
+ * ninguém ao local.
+ */
+function fallbackOf(f) {
+  if (!f || typeof f !== 'object') return null;
+  const out = { arena_id: '', name: txt(f.name, 120), address: txt(f.address, 200), city: txt(f.city, 80), instructions: '', areas: [] };
+  return out.name || out.address ? out : null;
+}
+
+export default function VenueInfo({ doc, fallback = null, className = '' }) {
+  const v = venuePublicOf(doc) || fallbackOf(fallback);
   if (!v) return null;
   const onde = [v.address, v.city].filter(Boolean).join(' · ');
   return (
@@ -43,6 +57,8 @@ export default function VenueInfo({ doc, className = '' }) {
         </p>
       )}
       {onde && <p className="text-sm text-gray-500">{onde}</p>}
+      {/* O mapa do Google a partir do que já está escrito (docs/66). */}
+      <PlaceMap className="mt-3" title={v.name} query={placeQuery(v)} />
       {v.instructions && <p className="mt-2 whitespace-pre-line text-sm text-gray-700">{v.instructions}</p>}
       {v.areas.length > 0 && (
         <ul className="mt-3 space-y-1 text-sm">

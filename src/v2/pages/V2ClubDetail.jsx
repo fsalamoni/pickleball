@@ -5,7 +5,7 @@ import { SportBadges } from '@/v2/components/sports/SportChips';
 import { toast } from 'sonner';
 import {
   Building2, CalendarDays, Hash, Mail, MapPin, MessageSquare,
-  MessagesSquare, Phone, Users, Medal,
+  MessagesSquare, Navigation, Phone, Users, Medal,
   Gift, IdCard, LayoutDashboard, Library, Newspaper, Vote,
 } from 'lucide-react';
 import {
@@ -24,6 +24,7 @@ import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { V2Avatar, V2Button, V2EmptyState, V2Skeleton, V2Surface, V2BackLink, V2Page, HERO_TITLE } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
 import { t, tn } from '@/core/i18n';
+import { mapDirectionsUrl, placeOf, placeQuery } from '@/core/domain/maps';
 import { OrgAffiliationBadges } from '@/v2/components/federations/FedTags';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
@@ -163,6 +164,7 @@ export default function V2ClubDetail() {
   ];
   const safeTab = (['admin', 'atividade'].includes(activeTab)) || (activeTab === 'ranking' && !clubRankingOn) || (['associacao', 'vantagens', 'comunicados'].includes(activeTab) && !showAssocTab) || (activeTab === 'documentos' && !showDocsTab) || (activeTab === 'agenda' && !showAgendaTab) || (activeTab === 'eleicoes' && !showAgendaTab)
     ? 'members' : activeTab;
+  const mapaDoClube = placeQuery(placeOf(club.home_venue, club.city, club.state));
 
   return (
     <V2Page>
@@ -209,7 +211,10 @@ export default function V2ClubDetail() {
         {club.description && <p className="relative z-10 mt-5 max-w-2xl whitespace-pre-wrap text-sm leading-7 text-gray-300">{club.description}</p>}
 
         <div className="relative z-10 mt-5 flex flex-wrap gap-2 text-xs text-gray-300">
-          {club.home_venue && <InfoChip icon={Building2}>{club.home_venue}</InfoChip>}
+          {/* O local do clube abre a rota no Google Maps (docs/66). */}
+          {club.home_venue && (mapaDoClube
+            ? <a href={mapDirectionsUrl(mapaDoClube)} target="_blank" rel="noopener noreferrer" aria-label={t('Como chegar a {lugar}', { lugar: club.home_venue })} className="rounded-full hover:opacity-80"><InfoChip icon={Navigation}>{club.home_venue}</InfoChip></a>
+            : <InfoChip icon={Building2}>{club.home_venue}</InfoChip>)}
           {club.contact_email && <InfoChip icon={Mail}>{club.contact_email}</InfoChip>}
           {club.contact_phone && <InfoChip icon={Phone}>{club.contact_phone}</InfoChip>}
         </div>

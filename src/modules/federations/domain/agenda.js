@@ -17,6 +17,7 @@
  * `federationAgenda.parity.test.js`).
  */
 import { t, tk } from '@/core/i18n';
+import { mapSearchUrl } from '@/core/domain/maps';
 import { FED_PERMISSION } from './constants.js';
 
 export const EVENT_TITLE_MAX = 160;
@@ -315,7 +316,7 @@ export function googleCalendarUrl(ev, { url = '' } = {}) {
 }
 
 /** Endereço no mapa (busca pelo texto do local). */
-export const mapUrl = (place) => { const q = placeText(place); return q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : ''; };
+export const mapUrl = (place) => mapSearchUrl(placeText(place));
 
 /** Quem cuida do evento: `admin`/`docs` qualquer um; `competitions` só a agenda esportiva. */
 export function canManageKind(perms = [], kindOrGroup) {
