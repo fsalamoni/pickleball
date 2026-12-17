@@ -63,7 +63,7 @@ por mês além das 3 grátis ≈ US$ 2/mês para as 23).
 | `leagueAutoConfirmWorker` | 60 min | placares pendentes há 72 h | baixo | manter |
 | `eventReminders` | 60 min (min. 20) | eventos com lembrete ligado | baixo | manter |
 | `gamificationChallengeStandings` | 3 h | desafios ativos | baixo | manter |
-| diárias (8): `aggregateNpsDaily`, `autoCloseChecklists`, `recomputeSeasonRankingDaily`, `gamificationDailyUpkeep`, `federationMembershipSweep`, `marketSavedSearchAlerts`, `clubAssociationSweep`, `careerReminders` | 1×/dia | varreduras da coleção do assunto | baixo | manter |
+| diárias (9): `aggregateNpsDaily`, `autoCloseChecklists`, `recomputeSeasonRankingDaily`, `gamificationDailyUpkeep`, `federationMembershipSweep`, `marketSavedSearchAlerts`, `clubAssociationSweep`, `careerReminders`, `tournamentBagDaily` | 1×/dia | varreduras da coleção do assunto (`tournamentBagDaily`: só os torneios com o prazo de pagamento HOJE e só as participações que guardam arquivo de comprovante — docs/64 §8a) | baixo | manter |
 | semanais/mensais/anuais (5): `refreshLadderWeekly`, `gamificationWeeklyDuels`, `gamificationWeeklyDigest`, `recomputeAllClubsMonthly`, `federationRankingRolling` | raras | recálculo amplo | baixo | manter |
 
 ### 2.2 Gatilhos do banco (40)

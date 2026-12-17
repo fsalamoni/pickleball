@@ -2535,6 +2535,22 @@ exports.eventReminders = onSchedule(
   },
 );
 
+// SACOLA DO TORNEIO — a varredura diária (docs/64 §9, docs/60): às 8h avisa
+// "hoje é o último dia para pagar" (só os torneios com o prazo HOJE) e apaga o
+// arquivo do comprovante 90 dias depois do torneio (só as participações que
+// ainda guardam arquivo, `proof_files`). Flag `tournament_bag` desligada: nada lê.
+exports.tournamentBagDaily = onSchedule(
+  { schedule: '0 8 * * *', timeZone: 'America/Sao_Paulo', region: REGION, timeoutSeconds: 300 },
+  async () => {
+    try {
+      const r = await require('./tournamentBagDaily').daily(comBucket(fedCtx()));
+      logger.info('tournamentBagDaily', r);
+    } catch (err) {
+      logger.error('tournamentBagDaily: erro.', err);
+    }
+  },
+);
+
 // CONVITE POR LINK DO EVENTO (flag `event_invite_links`, docs/59 §4). A ação
 // `peek` atende também quem ainda não entrou (o link chega pelo WhatsApp);
 // as demais exigem conta.

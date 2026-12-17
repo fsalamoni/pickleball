@@ -221,10 +221,49 @@ provisório; o comprovante recusado ou retirado sem pagamento ⇒ volta a
 - O `declared_proof` antigo (um arquivo, sem valor) segue como está: "Ver meu
   comprovante" e o botão "Comprovante" do Caixa continuam abrindo. Nada migrado.
 
-Ainda não feito (entregas seguintes do mesmo plano): os avisos "falta
-confirmar o pagamento" e "último dia", o prazo que tira o "Já paguei" do atleta
-depois do vencimento, a limpeza dos arquivos 90 dias depois do torneio e o
-robô conferidor (flag `payment_proof_check`, depois da revisão do advogado).
+Ainda não feito (entrega 3 do mesmo plano): o robô conferidor. O dono escolheu
+em 2026-12-17 o robô INTERNO e gratuito (PDF lido pelo texto do arquivo,
+imagem por leitor de texto de código aberto no nosso servidor, nada sai da
+plataforma), rodando no envio, com aviso na hora ("Trocar o arquivo" /
+"Enviar assim mesmo") — por isso não espera a revisão do advogado.
+
+## 8a. Prazo e avisos de pagamento (entrega 2)
+
+- **A régua do prazo** é `payWindow(pay_by_ms, agora)` (`eventFinancePolicy.js`
+  ↔ `events/domain/finance.js`, paridade): `none` sem prazo, `open` antes
+  do dia, `last_day` no dia do prazo (Brasília) até a hora, `closed` depois.
+  O prazo é o do financeiro e, na falta dele, o `payment_deadline_ms` da aba
+  Geral. O `get` do torneio leva `settings.pay_window` calculado no servidor.
+- **Depois do prazo, só a organização registra**: no torneio, `declare` com
+  `pay_window: 'closed'` é recusado ("O prazo para pagar terminou…"). O
+  atleta vê o aviso vermelho na sacola e o formulário some; a organização
+  segue com "Registrar pagamento" e com a conferência dos comprovantes já
+  enviados. Nada é cancelado sozinho.
+- **"Falta confirmar o pagamento" sempre à vista**: a ação `pending` (Minha
+  área → "Precisa de você") mantém o torneio na lista até a organização
+  confirmar — com "Já paguei" ou comprovante a verificar ele continua, dizendo
+  "comprovante em conferência" (`checking_cents`, `declared`) — e o tira quando
+  o torneio termina, é cancelado ou arquivado. Cada item leva `pay_window`;
+  o do último dia vai à frente. O selo da sacola diz "Último dia: falta R$ X"
+  ou "Prazo encerrado: falta R$ X" (`bagBadge(my, janela)`).
+- **"Hoje é o último dia"**: a varredura diária `tournamentBagDaily` (8h,
+  `functions/tournamentBagDaily.js`) lê só os torneios com o prazo HOJE (duas
+  consultas de intervalo num campo só: `event_finance.pay_by_ms` e
+  `tournaments.payment_deadline_ms`) e avisa quem ainda deve sem comprovante
+  que cubra o que falta. Um aviso por pessoa e torneio
+  (`notifications/bag_lastday_tournament_{id}_{uid}`), `origin: 'server'`,
+  link `/torneios/{id}?sacola=1`. Rascunho, encerrado, cancelado, arquivado ou
+  financeiro desligado: ninguém é avisado. Flag desligada: nada é lido.
+- **Arquivo apagado 90 dias depois do torneio**: o comprovante enviado no
+  torneio marca a participação com `proof_files: true`; a mesma varredura lê
+  só essas participações e, passados 90 dias do dia do torneio (`ends_at`, ou
+  `starts_at`), apaga os arquivos e grava no comprovante `path: null` e
+  `purged_ms` (o registro — valor, data, situação — fica; `proof_hashes`
+  também, para o mesmo arquivo não voltar). Torneio sem data guarda o arquivo.
+  Abrir um comprovante apagado diz o porquê; a tela recebe `purged`.
+- Testes: `functions/tournamentBagDaily.test.js`, a paridade de `payWindow`
+  em `functions/eventFinance.test.js` e o "Precisa de você" em
+  `athletes/domain/userArea.test.js`.
 
 ## 9. Fora do escopo
 

@@ -160,6 +160,7 @@ function paraTela(d, cfg, now) {
     proofs: (Array.isArray(d.proofs) ? d.proofs : []).map((p) => ({
       id: p.id, name: p.name || '', amount_cents: p.amount_cents || 0, sent_ms: p.sent_ms || 0, status: p.status,
       reviewed_ms: p.reviewed_ms || null, reviewed_by_name: p.reviewed_by_name || '', reason: p.reason || '',
+      purged: Boolean(p.purged_ms),
     })),
     proof_pending_cents: P.pendingProofCents(d),
     waived: Boolean(d.waived), waived_reason: d.waived_reason || '',
@@ -263,7 +264,7 @@ async function get(ctx, actor, data, { alvo, cfg, staff }) {
     enabled: cfg.enabled, pix_key: cfg.pix_key, receiver_name: cfg.receiver_name || texto(alvo.title, 25), city: cfg.city,
     instructions: cfg.instructions, categories: cfg.categories, extras: cfg.extras, pay_by_ms: cfg.pay_by_ms, transparency: cfg.transparency,
     pay_link_url: cfg.pay_link_url || '', pay_link_label: cfg.pay_link_label || '', pix_qr_url: cfg.pix_qr_url || '', proof_mode: cfg.proof_mode || 'optional',
-    ...(alvo.kind === 'tournament' ? { pricing: cfg.pricing } : {}),
+    ...(alvo.kind === 'tournament' ? { pricing: cfg.pricing, pay_window: P.payWindow(cfg.pay_by_ms, ctx.now) } : {}),
   };
   if (!staff) {
     if (cfg.transparency !== 'participants') return { ...base, settings: publico };
@@ -455,10 +456,13 @@ async function declare(ctx, actor, data, { alvo, cfg }) {
   const { ref, due } = await lerDue(ctx, alvo, dueId(alvo, actor.uid));
   const st = P.dueStatus(due);
   if (![P.DUE_STATUS.OPEN, P.DUE_STATUS.PARTIAL, P.DUE_STATUS.DECLARED].includes(st)) falha('failed-precondition', 'Não há nada a pagar nesta participação.');
+  if (alvo.kind === 'tournament' && P.payWindow(cfg.pay_by_ms, ctx.now) === 'closed') {
+    falha('failed-precondition', 'O prazo para pagar terminou. Fale com a organização: agora só ela registra o pagamento.');
+  }
   const lista = Array.isArray(data.proofs) ? data.proofs.slice(0, P.PROOFS_MAX + 1) : [];
   const { novos, hashes } = await comprovantesNovos(ctx, actor, due, lista);
   const patch = { declared_ms: ctx.now, declared_note: texto(data.note, 300), updated_ms: ctx.now };
-  if (novos.length) Object.assign(patch, { proofs: [...(due.proofs || []), ...novos], proof_hashes: hashes });
+  if (novos.length) Object.assign(patch, { proofs: [...(due.proofs || []), ...novos], proof_hashes: hashes, ...(alvo.kind === 'tournament' ? { proof_files: true } : {}) });
   if (data.proof) {
     const path = String(data.proof.path || '');
     if (!PROOF_RE(actor.uid).test(path)) falha('invalid-argument', 'Comprovante inválido.');
@@ -502,6 +506,7 @@ async function proof(ctx, actor, data, { alvo, staff }) {
   const dono = due.payer_uid === actor.uid;
   if (!dono && !staff) falha('permission-denied', 'Só a organização do evento vê os comprovantes.');
   const item = data.proofId ? (due.proofs || []).find((x) => x.id === data.proofId) : due.declared_proof;
+  if (item && item.purged_ms) falha('not-found', 'O arquivo foi apagado 90 dias depois do torneio. O registro do comprovante continua aqui.');
   const path = String((item && item.path) || '');
   if (!path) falha('not-found', 'Esta participação não tem comprovante.');
   if (!due.payer_uid || !PROOF_RE(due.payer_uid).test(path)) falha('failed-precondition', 'Comprovante inválido.');
@@ -1097,6 +1102,9 @@ async function mine(ctx, actor) {
  * "Precisa de você" (Minha área): o que a pessoa ainda deve, só nos eventos com
  * o financeiro LIGADO e sem "Já paguei" informado. Uma consulta por `payer_uid`
  * + um documento de ajustes e um de evento por alvo (até 20 alvos).
+ * No TORNEIO (docs/64 §9) o aviso fica até a organização confirmar: com
+ * "Já paguei" ou comprovante a verificar ele segue, dizendo que está em
+ * conferência; some quando o torneio termina, é cancelado ou arquivado.
  */
 async function pending(ctx, actor) {
   if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
@@ -1109,9 +1117,12 @@ async function pending(ctx, actor) {
   for (const x of s.docs) {
     const d = x.data();
     const falta = P.dueBalance(d);
-    if (!falta || d.declared_ms || !d.target_key || !d.target_id || !ligado(d.target_kind)) continue;
-    const atual = porAlvo.get(d.target_key) || { key: d.target_key, kind: d.target_kind, id: d.target_id, balance_cents: 0 };
+    const torneio = d.target_kind === 'tournament';
+    if (!falta || (d.declared_ms && !torneio) || !d.target_key || !d.target_id || !ligado(d.target_kind)) continue;
+    const atual = porAlvo.get(d.target_key) || { key: d.target_key, kind: d.target_kind, id: d.target_id, balance_cents: 0, checking_cents: 0, declared: false };
     atual.balance_cents += falta;
+    atual.checking_cents += P.pendingProofCents(d);
+    atual.declared = atual.declared || Boolean(d.declared_ms);
     porAlvo.set(d.target_key, atual);
   }
   const alvos = [...porAlvo.values()].slice(0, 20);
@@ -1126,11 +1137,14 @@ async function pending(ctx, actor) {
     if (!cfg.exists || cfg.data().enabled !== true || !doc.exists) return null;
     const e = doc.data();
     if (evento && !e.club_id) return null;
+    if (torneio && (e.archived === true || ['finished', 'cancelled'].includes(e.status))) return null;
     const link = evento ? `/clubes/${e.club_id}/eventos/${a.id}?aba=financeiro`
       : torneio ? `/torneios/${a.id}?sacola=1` : pessoa ? `/eventos/${a.id}` : `/dia-de-jogo/${a.id}`;
+    const payBy = cfg.data().pay_by_ms || (torneio && Number(e.payment_deadline_ms) > 0 ? Number(e.payment_deadline_ms) : null);
     return {
       key: a.key, kind: a.kind, id: a.id, title: texto(e.title || e.name || '', 120), balance_cents: a.balance_cents,
-      pay_by_ms: cfg.data().pay_by_ms || (torneio && Number(e.payment_deadline_ms) > 0 ? Number(e.payment_deadline_ms) : null),
+      pay_by_ms: payBy,
+      ...(torneio ? { pay_window: P.payWindow(payBy, ctx.now), checking_cents: Math.min(a.checking_cents, a.balance_cents), declared: a.declared } : {}),
       link,
     };
   }));

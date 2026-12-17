@@ -97,6 +97,14 @@ describe('régua do financeiro', () => {
       expect(S.dueOverdue(d, cfg, NOW + 2 * 86400000)).toEqual(C.dueOverdue(d, cfg, NOW + 2 * 86400000));
     });
     expect(S.financeSummary(dues, cfg, NOW)).toEqual(C.financeSummary(dues, cfg, NOW));
+    // O prazo em Brasília: o dia do prazo (até a hora) é o último; depois, fechado.
+    const prazo = Date.parse('2026-12-20T23:59:00-03:00');
+    [[null, 'none'], [prazo, 'open', Date.parse('2026-12-19T12:00:00-03:00')], [prazo, 'last_day', Date.parse('2026-12-20T00:30:00-03:00')],
+      [prazo, 'last_day', Date.parse('2026-12-20T23:00:00-03:00')], [prazo, 'closed', Date.parse('2026-12-21T00:00:00-03:00')]]
+      .forEach(([p, esperado, agora = NOW]) => {
+        expect(S.payWindow(p, agora)).toBe(esperado);
+        expect(C.payWindow(p, agora)).toBe(esperado);
+      });
     expect(S.sortDues(dues.map((d, i) => ({ ...d, payer_name: `p${i}` })))).toEqual(C.sortDues(dues.map((d, i) => ({ ...d, payer_name: `p${i}` }))));
   });
 

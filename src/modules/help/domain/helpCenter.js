@@ -1986,6 +1986,7 @@ const ATLETA = {
         tip(tk('Para quem organiza: em Financeiro → Configurar escolha se o comprovante é obrigatório ou opcional. Os comprovantes chegam em Inscrições → "Comprovante a verificar" e no Caixa do Financeiro; aceite com o valor que caiu na conta ou recuse com o motivo.')),
         tip(tk('Pagou só uma parte? As inscrições mais antigas são confirmadas primeiro. O que falta aparece em Minha área → "Precisa de você".')),
         warn(tk('Cancelou uma inscrição já paga? A sacola baixa o último valor da contagem e a diferença é devolvida ou vira crédito no torneio, como a organização escolheu.')),
+        warn(tk('O PRAZO — no último dia para pagar você recebe um aviso, e a sacola e a Minha área mostram "Hoje é o último dia". Depois do prazo, "Já paguei" some: só a organização registra o pagamento, então fale com ela. Nada é cancelado sozinho.')),
       ],
     },
     {

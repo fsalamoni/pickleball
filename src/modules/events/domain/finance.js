@@ -255,6 +255,19 @@ export function dueCredit(due = {}) {
   return dueStatus(due) === DUE_STATUS.CREDIT ? paidCents(due) - dueAmount(due) : 0;
 }
 
+/**
+ * O prazo de pagamento em relação a hoje, no horário de Brasília (docs/64 §9):
+ * 'none' sem prazo; 'open' antes do dia; 'last_day' no dia do prazo, até a hora;
+ * 'closed' depois dele (só a organização registra pagamento).
+ */
+export function payWindow(payByMs, now) {
+  const prazo = Number(payByMs);
+  if (!Number.isFinite(prazo) || prazo <= 0) return 'none';
+  if (now > prazo) return 'closed';
+  const dia = (ms) => new Date(ms - 3 * 3600000).toISOString().slice(0, 10);
+  return dia(now) === dia(prazo) ? 'last_day' : 'open';
+}
+
 /** Passou do prazo de pagamento e ainda falta? */
 export function dueOverdue(due, settings, now) {
   return Boolean(settings && settings.pay_by_ms && now > settings.pay_by_ms && dueBalance(due) > 0);

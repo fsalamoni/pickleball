@@ -197,13 +197,27 @@ export function userAreaPending(fontes = {}) {
       label: tn(aPagar.length, '{n} evento esperando o seu pagamento', '{n} eventos esperando o seu pagamento'),
     });
   }
+  // Na sacola (docs/64 §9) o aviso fica até a organização CONFIRMAR, dizendo em que pé está:
+  // último dia, prazo encerrado (só a organização registra) ou comprovante em conferência.
   if (sacolas?.length) {
-    const primeiro = sacolas[0];
+    const semComprovante = (x) => (x?.balance_cents || 0) > (x?.checking_cents || 0);
+    const ultimoDia = sacolas.filter((x) => x?.pay_window === 'last_day' && semComprovante(x));
+    const primeiro = ultimoDia[0] || sacolas[0];
+    const estado = (x) => {
+      if (!semComprovante(x)) return t('comprovante em conferência');
+      if (x?.pay_window === 'last_day') return t('hoje é o último dia para pagar');
+      if (x?.pay_window === 'closed') return t('prazo encerrado: fale com a organização');
+      if (x?.declared) return t('pagamento informado, falta a organização confirmar');
+      return null;
+    };
+    const detalhe = sacolas.length === 1
+      ? [primeiro?.title, estado(primeiro)].filter(Boolean).join(' · ') || undefined
+      : ultimoDia.length ? tn(ultimoDia.length, 'Hoje é o último dia em {n} deles', 'Hoje é o último dia em {n} deles') : undefined;
     itens.push({
       id: 'torneios:pagar', count: sacolas.length,
       ...(primeiro?.link ? { to: primeiro.link } : { secao: S.TORNEIOS }),
-      detalhe: sacolas.length === 1 ? primeiro?.title || undefined : undefined,
-      label: tn(sacolas.length, '{n} torneio esperando o seu pagamento', '{n} torneios esperando o seu pagamento'),
+      detalhe,
+      label: tn(sacolas.length, '{n} torneio com pagamento a confirmar', '{n} torneios com pagamento a confirmar'),
     });
   }
 
