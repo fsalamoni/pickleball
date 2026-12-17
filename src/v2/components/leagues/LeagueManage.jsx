@@ -10,6 +10,8 @@ import { AlertTriangle, CalendarDays, Flag, Layers, ListChecks, Plus, Settings, 
 import { t, tk } from '@/core/i18n';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { BR_UFS } from '@/core/domain/ufs';
+import { placeOf, placeQuery } from '@/core/domain/maps';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
 import {
   V2Badge, V2Button, V2Field, V2Input, V2SectionHeader, V2Select, V2Skeleton, V2Surface, V2Textarea, V2Toggle, V2ErrorState,
 } from '@/v2/ui/primitives';
@@ -155,6 +157,8 @@ function Dados({ league }) {
         <V2Field label={t('UF')} htmlFor="g-uf"><V2Select id="g-uf" value={f.state} onChange={(e) => set({ state: e.target.value })} options={[{ value: '', label: '—' }, ...BR_UFS.map((u) => ({ value: u, label: u }))]} /></V2Field>
       </div>
       <V2Field label={t('Local dos jogos')} htmlFor="g-local"><V2Input id="g-local" value={f.location} maxLength={160} onChange={(e) => set({ location: e.target.value })} /></V2Field>
+      {/* Prévia do mapa da página da liga (docs/66). */}
+      {f.location.trim() && <PlaceMap preview title={f.location} query={placeQuery(placeOf(f.location, f.city, f.state))} />}
       <div className="space-y-4 rounded-2xl bg-paper p-4">
         <V2Toggle id="g-lista" checked={f.visibility === 'public'} onChange={(v) => set({ visibility: v ? 'public' : 'unlisted' })} label={t('Aparecer na lista de ligas')} hint={t('Desligado, só quem tem o link encontra a liga.')} />
         <V2Toggle id="g-auto" checked={f.self_registration} onChange={(v) => set({ self_registration: v })} label={t('Os atletas se inscrevem sozinhos')} hint={t('Desligado, só a organização inscreve.')} />

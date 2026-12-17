@@ -16,9 +16,17 @@
 | Dia de jogo (`V2GameDays`, cabeçalho do detalhe) | só os links "Como chegar" e "Ver no mapa" (`compact`) — o mapa grande empurraria o dia para baixo de quem conduz | `location` (ou `arena_name`) + `city`/`state` |
 | Página do clube (`V2ClubDetail`) | o selo do local da casa (`home_venue`) vira link "Como chegar" | `home_venue` + `city`/`state` |
 | Agenda da federação (`AgendaEventView`) | mapa no evento que não foi cancelado | `place.name`/`address`/`city`/`state` |
+| Datas do evento de clube (`V2EventDatesPanel`, data aberta) | links (`compact`), no corpo da data — o cabeçalho é um botão e não pode ter link dentro | `location` da data |
+| Liga (Visão geral, `LeagueOverview`) | links no cartão "Local dos jogos" (`compact onDark`, fundo escuro) | `location` + `city`/`state` da liga |
+| Convite por link (`/convite/evento/:token`, `V2EventInvite`) | links, também para quem não tem conta | `location` do convite |
+| Minhas aulas (`V2StudentLessons`) | links na aula que tem local | `location` da aula |
 
 **Prévia no formulário** (`PlaceMap preview`): criar torneio, aba Geral do torneio,
-aba Local de "Gerir evento", evento de pessoa, criar arena e editar arena. Ela
+aba Local de "Gerir evento", evento de pessoa, criar arena, editar arena, criar
+dia de jogo (`CreateGameDayDialog`), "Nome, data e local" das configurações do
+dia (`GameDaySettingsCard`), criar/editar evento de clube (`EventFormDialog`),
+nova data e editar data do evento de clube (na nova data, só quando o lugar é
+diferente do evento), criar liga e aba Geral da gestão da liga. Ela
 espera a pessoa parar de digitar (800 ms) e diz: *"Confira se o ponto no mapa é o
 local certo. Se não for, complete o endereço"* — é assim que um nome ambíguo é
 corrigido antes de ir para a página.
@@ -34,7 +42,8 @@ para o lugar errado. Com só cidade/UF, nada aparece (e a prévia pede o endere�
   endereço, palavra inteira e sem acento), `mapSearchUrl`, `mapDirectionsUrl`
   (rota a partir de onde a pessoa está, abre o app no celular) e `mapEmbedUrl`.
 - **Um componente só** desenha: `src/v2/components/maps/PlaceMap.jsx`
-  (`query`, `title`, `compact`, `preview`). O `<iframe>` leva
+  (`query`, `title`, `compact`, `preview`, `onDark` — links claros para fundo
+  escuro). O `<iframe>` leva
   `loading="lazy"` (só carrega perto da tela) e `referrerPolicy="no-referrer"`
   (o Google não sabe de qual página veio), no idioma da tela (`localeAtivo()`),
   e some na impressão.
@@ -69,6 +78,10 @@ para o lugar errado. Com só cidade/UF, nada aparece (e a prévia pede o endere�
 
 - Nenhuma geocodificação nem coordenada gravada: o Google acha o lugar pelo texto.
   "Minha região" segue por cidade (docs/34).
-- Sem prévia no diálogo de data do evento de clube nem no de criar/configurar dia
-  de jogo: o mapa aparece na página assim que o local é salvo.
 - Sem mapa grande no dia de jogo (só os links), pelo motivo da §1.
+- Na lista de eventos do clube (`V2ClubEvents`) o cartão inteiro é um link para o
+  evento: o mapa fica na página do evento, não no cartão (link dentro de link).
+- Disponibilidade do professor (`V2CoachAgenda`) e dispositivos da arena: o
+  "local" ali é uma anotação interna (quadra 2, recepção), não um endereço.
+- Conferido em 2026-12-17 num iPhone 13 emulado: o mapa carrega e o pino cai no
+  lugar certo.

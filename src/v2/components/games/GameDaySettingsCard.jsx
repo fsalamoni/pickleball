@@ -89,6 +89,8 @@ import { useSports } from '@/core/lib/useSports';
 import { useArenaCourts } from '@/modules/arenas/hooks/useArenas';
 import { arenaGameDaySports } from '@/modules/games/domain/arenaGameDay';
 import { t, tn } from '@/core/i18n';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 
 const CAMPOS_DE_IDENTIDADE = [
   'title', 'visibility', 'date', 'time', 'location', 'city', 'state', 'notes',
@@ -629,6 +631,11 @@ export default function GameDaySettingsCard({ gameDay }) {
                   />
                 </div>
               </div>
+
+              {/* Prévia do "Como chegar" do cabeçalho do dia (docs/66). */}
+              {String(identidade.location || '').trim() && (
+                <PlaceMap preview title={identidade.location} query={placeQuery(placeOf(identidade.location, identidade.city, identidade.state))} />
+              )}
 
               <div className="space-y-2">
                 <Label htmlFor={`gds-obs-${gdId}`}>{t('Observações (opcional)')}</Label>

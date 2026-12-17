@@ -36,6 +36,8 @@ import {
 import { isModularEventDate, canUpgradeLegacyDate } from '@/modules/games/domain/clubGameDay';
 import { EVENT_GAME_KIND } from '@/modules/events/domain/eventGames';
 import { t, tn, fmtData } from '@/core/i18n';
+import PlaceMap from '@/v2/components/maps/PlaceMap';
+import { placeOf, placeQuery } from '@/core/domain/maps';
 
 // A organização de jogos carrega o módulo inteiro (as três visões por formato,
 // o organizador legado, tutorial e telão) — dezenas de kB que só fazem sentido
@@ -176,6 +178,10 @@ export default function EventDatesPanel({ event, clubId, showGames = false, geri
                 <Label htmlFor="new_date_location">{t('Local')}</Label>
                 <Input id="new_date_location" value={form.location} onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))} maxLength={160} />
               </div>
+              {/* Prévia só quando a data muda de lugar: o local do evento já tem o mapa na página. */}
+              {String(form.location || '').trim() && form.location.trim() !== String(event.location || '').trim() && (
+                <PlaceMap preview className="sm:col-span-2" title={form.location} query={placeQuery(placeOf(form.location))} />
+              )}
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="new_date_note">{t('Observação')}</Label>
                 <Input id="new_date_note" value={form.note} onChange={(e) => setForm((p) => ({ ...p, note: e.target.value }))} maxLength={200} placeholder={t('Ex.: levar bola, quadra 2…')} />
@@ -376,6 +382,8 @@ function DateCard({ event, clubId, date, rsvps, showGames, term, gerir, podeVira
 
       {open && (
         <div className="border-t border-gray-100 p-4">
+          {/* "Como chegar" ao local desta data (docs/66) — fora do botão do cabeçalho. */}
+          {date.location && <PlaceMap compact className="mb-3 text-sm" query={placeQuery(placeOf(date.location))} />}
           {showGames ? (
             <Tabs value={tab} onValueChange={setTab} className="w-full">
               <TabsList className="mb-4 grid w-full grid-cols-2">
@@ -489,6 +497,9 @@ function PresenceSection({ gerir, date, editing, setEditing, form, setForm, onSa
             <Label>{t('Local')}</Label>
             <Input value={form.location} onChange={(e) => setForm((p) => ({ ...p, location: e.target.value }))} maxLength={160} />
           </div>
+          {String(form.location || '').trim() && (
+            <PlaceMap preview className="sm:col-span-2" title={form.location} query={placeQuery(placeOf(form.location))} />
+          )}
           <div className="space-y-1.5 sm:col-span-2">
             <Label>{t('Observação')}</Label>
             <Input value={form.note} onChange={(e) => setForm((p) => ({ ...p, note: e.target.value }))} maxLength={200} />
