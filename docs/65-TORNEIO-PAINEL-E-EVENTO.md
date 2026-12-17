@@ -962,3 +962,10 @@ itens. Régua em `functions/tournamentAwardsPolicy.js`, paridade com
 `functions/tournamentAwards.test.js`. Ids de tipo, colocação, origem e
 situação são gravados: nunca renomeie.
 
+
+**Ajuda**: o artigo `torneio-com-ferramentas-de-evento` (Central de Ajuda,
+atrás da flag) cita a premiação e leva aos guias `torneio-ferramentas`
+(aba Geral → "Ferramentas de organização", âncora
+`torneio-ferramentas-organizacao`) e `torneio-premiacao` (aba
+`torneio-aba-premiacao` → botões `premiacao-acoes`), os dois com
+`flags: ['tournament_org_tools']`.

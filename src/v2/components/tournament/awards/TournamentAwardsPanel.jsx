@@ -55,7 +55,7 @@ export default function TournamentAwardsPanel({ tournament, modalities = [], onG
               {t('Troféus, medalhas, prêmio em dinheiro, kits e brindes: de cada modalidade e colocação, quem paga e se já está pronto.')}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2" data-dica="premiacao-acoes">
             {modalities.length > 0 && (
               <V2Button type="button" variant="secondary" size="sm" onClick={() => setSugerir(true)}>
                 <Sparkles className="h-4 w-4" aria-hidden="true" /> {t('Montar sugestão')}
