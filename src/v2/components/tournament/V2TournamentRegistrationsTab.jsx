@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { toast } from 'sonner';
-import { V2Surface, V2Button, V2Badge, V2Select } from '@/v2/ui/primitives';
+import { V2Surface, V2Button, V2Badge, V2Select, V2ErrorState } from '@/v2/ui/primitives';
+import { REG_FOCUS, regFocusOf, focusRegistrations, focusCounts } from '@/modules/tournament/domain/registrationFocus';
 import V2Collapsible from '@/v2/components/tournament/V2Collapsible';
 
 
@@ -72,10 +73,20 @@ import { isTournamentRankingEligible } from '@/modules/tournament/domain/ranking
 import { isPaymentOpen, modalityBlockReason } from '@/modules/tournament/domain/registrationWindow';
 import { t, fmtLista } from '@/core/i18n';
 
-export default function TournamentRegistrationsTab({ tournament, isAdmin }) {
+/**
+ * `foco` (só a organização): a lista abre filtrada no que pede ação — é para
+ * onde o "Resolver" do Painel leva. `onFoco(f)` troca o filtro (grava no
+ * endereço); `onFinanceiro` leva à aba Financeiro quando a sacola está ligada.
+ */
+export default function TournamentRegistrationsTab({ tournament, isAdmin, foco: focoPedido = null, onFoco, onFinanceiro }) {
   const { user } = useAuth();
   const { data: modalities = [] } = useModalities(tournament.id);
-  const { data: registrations = [] } = useRegistrationsByTournament(tournament.id);
+  const regQ = useRegistrationsByTournament(tournament.id);
+  const registrations = regQ.data || [];
+  const foco = isAdmin ? regFocusOf(focoPedido) : null;
+  const contagens = focusCounts(registrations);
+  const sacolaLigada = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && Boolean(bagOf(tournament));
+  const visiveis = foco ? modalities.filter((m) => focusRegistrations(registrations, foco).some((r) => r.modality_id === m.id)) : modalities;
   // P0-02: o e-mail não está mais no documento público da inscrição. Quem
   // organiza continua vendo — a subcoleção privada é lida só aqui, e só por
   // quem tem direito. Espectador não busca nada.
@@ -130,6 +141,32 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin }) {
       {isAdmin && perguntas.length > 0 && registrations.length > 0 && (
         <RegistrationAnswersSummary questions={perguntas} registrations={registrations} query={respostasQ} />
       )}
+      {isAdmin && onFoco && (foco || contagens.pagamento > 0 || contagens.espera > 0) && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Mostrar inscrições')}>
+          <V2Button size="sm" variant={foco ? 'ghost' : 'secondary'} aria-pressed={!foco} onClick={() => onFoco(null)}>
+            {t('Todas')} ({registrations.length})
+          </V2Button>
+          {Object.entries(REG_FOCUS).map(([id, f]) => (
+            <V2Button key={id} size="sm" variant={foco === id ? 'secondary' : 'ghost'} aria-pressed={foco === id} onClick={() => onFoco(id)}>
+              {t(f.label)} ({contagens[id]})
+            </V2Button>
+          ))}
+        </div>
+      )}
+      {foco === 'pagamento' && sacolaLigada && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <span>{t('Com a sacola ligada, a inscrição se confirma sozinha quando o pagamento da sacola é registrado na aba Financeiro.')}</span>
+          {onFinanceiro && <V2Button size="sm" variant="secondary" onClick={onFinanceiro}>{t('Abrir o Financeiro')}</V2Button>}
+        </div>
+      )}
+      {foco && regQ.isError && (
+        <V2ErrorState inline title={t('Não foi possível carregar as inscrições.')} onRetry={regQ.refetch} />
+      )}
+      {foco && regQ.isSuccess && visiveis.length === 0 && (
+        <V2Surface>
+          <div className="p-6 text-center text-sm text-gray-500">{t(REG_FOCUS[foco].empty)}</div>
+        </V2Surface>
+      )}
       {modalities.length === 0 ? (
         <V2Surface>
           <div className="p-6 text-sm text-gray-500 text-center">
@@ -137,14 +174,16 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin }) {
           </div>
         </V2Surface>
       ) : (
-        modalities.map((modality) => (
+        visiveis.map((modality) => (
           <ModalityRegistrationsBlock
             contacts={contacts}
-            key={modality.id}
+            key={`${modality.id}:${foco || ''}`}
+            forceOpen={Boolean(foco)}
             modality={modality}
             registrations={registrations.filter((r) => r.modality_id === modality.id)}
             allModalities={modalities}
             allRegistrations={registrations}
+            foco={foco}
             tournament={tournament}
             isAdmin={isAdmin}
             currentUserId={user?.uid}
@@ -164,8 +203,11 @@ export default function TournamentRegistrationsTab({ tournament, isAdmin }) {
   );
 }
 
-function ModalityRegistrationsBlock({ tournament, modality, registrations, allModalities = [], allRegistrations = [], isAdmin, currentUserId, onJoin, contacts }) {
+function ModalityRegistrationsBlock({ tournament, modality, registrations, allModalities = [], allRegistrations = [], isAdmin, currentUserId, onJoin, contacts, foco = null, forceOpen = false }) {
   const [transferTarget, setTransferTarget] = useState(null);
+  // As contas (vagas, confirmados) usam todas; a tabela mostra só as do foco.
+  const listadas = focusRegistrations(registrations, foco);
+  const pendentes = isAdmin ? focusCounts(registrations).pagamento : 0;
   const { data: allAthletes = [], isSuccess: atletasCarregados, isError: atletasFalharam } = useAthletes();
   const duprByUid = React.useMemo(() => {
     const m = new Map();
@@ -223,6 +265,8 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, allMo
   return (
     <V2Collapsible
       defaultOpen={false}
+      forceOpen={forceOpen}
+      badges={pendentes > 0 ? <V2Badge tone="amber">{t('{n} aguardando pagamento', { n: pendentes })}</V2Badge> : null}
       persistId={`insc:${modality.id}`}
       title={modality.name}
       subtitle={`${MODALITY_FORMAT_LABELS[modality.format]} · ${hasUnlimitedEntries(modality.max_entries)
@@ -261,7 +305,7 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, allMo
             </p>
           </div>
         )}
-        {registrations.length > 0 && (
+        {listadas.length > 0 && (
           <div className="mt-3 overflow-x-auto rounded-3xl border border-gray-100">
             <table className="w-full text-sm">
               <thead className="bg-paper">
@@ -272,7 +316,7 @@ function ModalityRegistrationsBlock({ tournament, modality, registrations, allMo
                 </tr>
               </thead>
               <tbody>
-                {registrations.map((r) => (
+                {listadas.map((r) => (
                   <tr key={r.id} className="border-t">
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-2">

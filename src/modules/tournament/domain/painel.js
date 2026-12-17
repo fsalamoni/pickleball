@@ -186,7 +186,12 @@ export function tournamentNeeds({ tournament = {}, ops = null, day = null, money
   if (money?.overdue > 0) {
     out.push({ id: 'overdue', severity: 'amber', text: tk('{n} pagamento(s) com o prazo vencido'), vars: { n: money.overdue }, secao: 'financeiro' });
   }
-  return [...out, ...(ops?.alerts || [])];
+  // Com a sacola ligada (docs/64), a inscrição se confirma quando a sacola é
+  // paga: quem resolve o pagamento pendente é a aba Financeiro, não a lista.
+  const alerts = (ops?.alerts || []).map((a) => (a.id === 'pending_payment' && money?.enabled
+    ? { ...a, secao: 'financeiro', foco: null }
+    : a));
+  return [...out, ...alerts];
 }
 
 /**

@@ -39,8 +39,11 @@ function writeStoredOpen(persistId, open) {
  * @param {string} [props.persistId] Quando informado, o último movimento do
  *   usuário (abrir/fechar) é lembrado neste navegador para este card.
  */
-export default function V2Collapsible({ title, subtitle, badges, defaultOpen = true, persistId, children, tone = 'surface' }) {
+export default function V2Collapsible({ title, subtitle, badges, defaultOpen = true, forceOpen = false, persistId, children, tone = 'surface' }) {
+  // `forceOpen`: nasce aberta por cima da preferência (ex.: a lista filtrada
+  // pelo "Resolver" do Painel). Fechar depois continua valendo.
   const [open, setOpen] = useState(() => {
+    if (forceOpen) return true;
     const stored = readStoredOpen(persistId);
     return stored === null ? defaultOpen : stored;
   });
@@ -61,6 +64,7 @@ export default function V2Collapsible({ title, subtitle, badges, defaultOpen = t
       <button
         type="button"
         onClick={toggle}
+        aria-expanded={open}
         className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
       >
         <div className="min-w-0">

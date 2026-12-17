@@ -2689,6 +2689,7 @@ export default {
   "Um item para o 1º, o 2º e o 3º de cada modalidade, com a quantidade contada pelos atletas de cada inscrição (dois 3º lugares na chave sem disputa de 3º). Nada é apagado: os itens entram junto com os que já existem.": "One item for 1st, 2nd and 3rd of each category, with the quantity counted from the players in each entry (two 3rd places in a bracket without a 3rd-place match). Nothing is deleted: the items are added to the existing ones.",
   "O que entregar": "What to give",
   "{n} itens, {total} unidades ao todo.": "{n} items, {total} units in all.",
+<<<<<<< HEAD
   "Intermediário básico (A)": "Intermediate basic (A)",
   "Intermediário plus (B)": "Intermediate plus (B)",
   "nível 2–8 da plataforma {n}": "platform 2–8 level {n}",
@@ -2697,4 +2698,14 @@ export default {
   "de {de} a {ate}": "from {de} to {ate}",
   "A categoria {v1} está acima do seu nível registrado ({v2}). Você pode se inscrever: jogar numa categoria mais alta é sempre permitido.": "The {v1} category is above your registered level ({v2}). You can sign up: playing in a higher category is always allowed.",
   "A categoria {v1} está abaixo do seu nível registrado ({v2}). Pela regra, só se joga para cima. Se o seu nível mudou, atualize o perfil; se for um caso especial, fale com a organização.": "The {v1} category is below your registered level ({v2}). By the rules, you can only play up. If your level changed, update your profile; for a special case, talk to the organizers.",
+=======
+  "Nenhuma inscrição aguardando pagamento agora.": "No registrations awaiting payment right now.",
+  "Ninguém na lista de espera agora.": "Nobody on the waitlist right now.",
+  "Mostrar inscrições": "Show registrations",
+  "Com a sacola ligada, a inscrição se confirma sozinha quando o pagamento da sacola é registrado na aba Financeiro.": "With the bag on, a registration confirms itself when the bag payment is recorded in the Finance tab.",
+  "Não foi possível carregar as inscrições.": "Could not load the registrations.",
+  "{n} aguardando pagamento": "{n} awaiting payment",
+  "Aguardando pagamento": "Awaiting payment",
+  "Todas": "All",
+>>>>>>> origin/main
 };
