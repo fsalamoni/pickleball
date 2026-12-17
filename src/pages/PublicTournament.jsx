@@ -29,6 +29,7 @@ import { V2ErrorState } from '@/v2/ui/primitives';
 import BrandMark from '@/v2/ui/BrandMark';
 import V2BracketTree from '@/v2/components/tournament/V2BracketTree';
 import ModalitiesBrowse from '@/v2/components/tournament/ModalitiesBrowse';
+import TournamentFormatRules from '@/v2/components/tournament/formatPatterns/TournamentFormatRules';
 import TiebreakCaption from '@/v2/components/tournament/TiebreakCaption';
 import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
 import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
@@ -248,6 +249,8 @@ export default function PublicTournament() {
           modalities={modalities}
           renderModality={(m) => <PublicModalityBlock tournament={tournament} modality={m} />}
         />
+
+        {!falhouModalidades && <TournamentFormatRules tournament={tournament} modalities={modalities} />}
 
         <TournamentGallery tournamentId={tournament.id} canManage={false} />
       </main>

@@ -1546,6 +1546,8 @@ exports.tournamentScheduleNotify = onDocumentUpdated(
       // O resto só interessa à virada de status (quase toda escrita sai daqui sem ler nada).
       if (a.status === d.status) return;
       await tournamentSchedule.onTournamentUpdated(fedCtx(), a, d, event.params.tournamentId);
+      // Inscrições encerradas: o mínimo das modalidades com "fazer sozinho" (docs/26 §21).
+      if (d.status === 'registrations_closed') await tournamentMinimumLib.aoEncerrar(fedCtx(), event.params.tournamentId);
     } catch (err) {
       logger.error('tournamentScheduleNotify falhou', err);
     }
@@ -2378,6 +2380,39 @@ exports.tournamentBagSync = onDocumentWritten(
       await tournamentBagLib.onRegistrationWritten(fedCtx(), antes(event), depois(event), event.params.registrationId);
     } catch (err) {
       logger.error('tournamentBagSync falhou', { registrationId: event.params.registrationId, err });
+    }
+  },
+);
+// PADRÕES DE FORMATO (docs/26 §21): a modalidade que segue um padrão troca de
+// fases quando o número de inscrições ativas muda de faixa, até o sorteio.
+// Sem `format_rule` na modalidade, sai com uma leitura.
+const tournamentFormatsLib = require('./tournamentFormats');
+exports.tournamentFormatFollow = onDocumentWritten(
+  { document: 'tournament_registrations/{registrationId}', database: DATABASE_ID, region: REGION },
+  async (event) => {
+    try {
+      await tournamentFormatsLib.onRegistrationWritten(fedCtx(), antes(event), depois(event));
+    } catch (err) {
+      logger.error('tournamentFormatFollow falhou', { registrationId: event.params.registrationId, err });
+    }
+  },
+);
+// O mínimo da modalidade (docs/26 §21, parte 4): juntar, cancelar, manter e
+// desfazer, só por quem organiza o torneio. Ver functions/tournamentMinimum.js.
+const tournamentMinimumLib = require('./tournamentMinimum');
+const MINIMO_ERROS = ['invalid-argument', 'not-found', 'failed-precondition', 'permission-denied'];
+exports.tournamentFormats = onCall(
+  { region: REGION, timeoutSeconds: 300 },
+  async (req) => {
+    if (!req.auth) throw new HttpsError('unauthenticated', 'Entre na sua conta.');
+    const ctx = fedCtx();
+    const actor = { uid: req.auth.uid, isPlatformAdmin: await isPlatformAdminUser(req, ctx.db) };
+    try {
+      return await tournamentMinimumLib.acao(ctx, actor, req.data || {});
+    } catch (err) {
+      if (MINIMO_ERROS.includes(err.code)) throw new HttpsError(err.code, err.message);
+      logger.error('tournamentFormats falhou', err);
+      throw new HttpsError('internal', 'Falha inesperada. Tentar de novo é seguro.');
     }
   },
 );

@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ClipboardCheck, FolderCog, LayoutDashboard, ListOrdered, Settings2, Swords, Users, Wallet } from 'lucide-react';
+import { ClipboardCheck, FolderCog, LayoutDashboard, ListOrdered, ListTree, Settings2, Swords, Users, Wallet } from 'lucide-react';
 import { CompetitionAdminHub } from '@/v2/components/competition/CompetitionHero';
 import V2TournamentOpsTab from '@/v2/components/tournament/V2TournamentOpsTab';
 import V2TournamentModalitiesTab from '@/v2/components/tournament/V2TournamentModalitiesTab';
@@ -21,6 +21,9 @@ import { V2Skeleton } from '@/v2/ui/primitives';
 const EventFinancePanel = lazy(() => import('@/v2/components/events/finance/EventFinancePanel'));
 // A aba Listas (flag `tournament_lists`, docs/26 §22.4) só baixa quando abre.
 const V2TournamentListsTab = lazy(() => import('@/v2/components/tournament/V2TournamentListsTab'));
+
+// Padrões de formato (docs/26 §21): só baixa quando a aba abre.
+const TournamentFormatPatternsTab = lazy(() => import('@/v2/components/tournament/formatPatterns/TournamentFormatPatternsTab'));
 
 /**
  * Encerra o torneio automaticamente quando o último resultado é lançado
@@ -55,12 +58,15 @@ const ADMIN_TABS = [
   { value: 'geral', label: tk('Geral'), icon: Settings2, dica: 'torneio-aba-geral' },
   { value: 'listas', label: tk('Listas'), icon: ListOrdered, dica: 'torneio-aba-listas', flag: FEATURE_FLAG.TOURNAMENT_LISTS },
   { value: 'modalidades', label: tk('Modalidades'), icon: FolderCog, dica: 'torneio-aba-modalidades' },
+  // Padrões de formato (docs/26 §21): logo depois de Modalidades, é a base delas.
+  { value: 'padroes', label: tk('Padrões'), icon: ListTree, dica: 'torneio-aba-padroes', flag: FEATURE_FLAG.TOURNAMENT_FORMAT_PATTERNS },
   { value: 'inscricoes', label: tk('Inscrições'), icon: Users, dica: 'torneio-aba-inscricoes' },
   { value: 'sorteio', label: tk('Sorteio'), icon: ClipboardCheck, dica: 'torneio-aba-sorteio' },
   { value: 'resultados', label: tk('Resultados'), icon: Swords, dica: 'torneio-aba-resultados' },
 ];
 // A aba Financeiro (sacola, docs/64) entra com a flag `tournament_bag`.
 const TAB_FINANCEIRO = { value: 'financeiro', label: tk('Financeiro'), icon: Wallet, dica: 'torneio-aba-financeiro' };
+const PATTERNS_TAB = ADMIN_TABS.find((a) => a.value === 'padroes');
 const TAB_IDS = ['resumo', ...ADMIN_TABS.map((a) => a.value), TAB_FINANCEIRO.value];
 
 /**
@@ -74,11 +80,13 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   // evento o `?aba=` já é da página do evento, então ela fica só na memória.
   const [params, setParams] = useSearchParams();
   const [abaLocal, setAbaLocal] = useState(initialTab);
+  const padroesOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_FORMAT_PATTERNS);
   const daUrl = params.get('secao');
   const listasOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_LISTS);
+  const flagLigada = (aba) => (aba === 'listas' ? listasOn : aba === PATTERNS_TAB.value ? padroesOn : true);
   const pedida = embedded ? abaLocal : (TAB_IDS.includes(daUrl) ? daUrl : initialTab);
-  // Link para a aba Listas com a flag desligada cai na primeira aba.
-  const activeTab = pedida === 'listas' && !listasOn ? 'geral' : pedida;
+  // Link para uma aba com a flag desligada cai na primeira aba.
+  const activeTab = flagLigada(pedida) ? pedida : 'geral';
   const setActiveTab = (id) => {
     if (embedded) setAbaLocal(id);
     else setParams((p) => { p.set('secao', id); return p; }, { replace: true });
@@ -92,7 +100,7 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   // No torneio de um evento de clube o dinheiro é o do evento (docs/59 §6).
   const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && !embedded;
 
-  const abas = [...ADMIN_TABS.filter((a) => !a.flag || listasOn), ...(bagOn ? [TAB_FINANCEIRO] : [])].map((a) => ({ ...a, label: t(a.label) }));
+  const abas = [...ADMIN_TABS.filter((a) => !a.flag || flagLigada(a.value)), ...(bagOn ? [TAB_FINANCEIRO] : [])].map((a) => ({ ...a, label: t(a.label) }));
   const tabs = opsOn
     ? [{ value: 'resumo', label: t('Painel'), icon: LayoutDashboard, dica: 'torneio-aba-painel' }, ...abas]
     : abas;
@@ -128,6 +136,9 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
           <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}><V2TournamentListsTab tournament={tournament} /></Suspense>
         )}
         {activeTab === 'modalidades' && <V2TournamentModalitiesTab tournament={tournament} isAdmin abrirNova={novaModalidade} />}
+        {activeTab === 'padroes' && padroesOn && (
+          <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}><TournamentFormatPatternsTab tournament={tournament} /></Suspense>
+        )}
         {activeTab === 'inscricoes' && <V2TournamentRegistrationsTab tournament={tournament} isAdmin />}
         {activeTab === 'sorteio' && <V2TournamentDrawTab tournament={tournament} isAdmin />}
         {activeTab === 'resultados' && <V2TournamentMatches tournament={tournament} isAdmin />}

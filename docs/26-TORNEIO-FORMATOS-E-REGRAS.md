@@ -872,7 +872,7 @@ lista: as quebras de linha que o organizador digitou sumiam.
 com as quebras de linha que já tinha (`preserveLineBreaks`). Avisos e
 comunicados seguem texto simples (vão para notificação e WhatsApp).
 
-## 21. Padrões de formato por número de inscritos (2026-12-16, em construção)
+## 21. Padrões de formato por número de inscritos (2026-12-16/17)
 
 Pedido do dono: o torneio (e a plataforma, no Painel admin) guarda PADRÕES
 que dizem como a modalidade é jogada conforme o número de inscritos — "até
@@ -915,9 +915,159 @@ mata-mata…" — e a modalidade escolhe um deles, um da plataforma ou configura
   9+ grupos de até 4). Mínimo: 4 (3 nas equipes), a organização decide.
   Placar: o padrão da fase (11 pontos, vantagem de 2, 1 set).
 
-As partes seguintes (editores, escolha na modalidade, regra do mínimo,
-página pública) entram atrás da flag `tournament_format_patterns` e serão
-descritas aqui quando existirem.
+**Parte 2: onde se montam os padrões (flag `tournament_format_patterns`,
+desligada).**
+
+- **No torneio**: aba **Padrões** da gestão (`?secao=padroes`, logo depois
+  de Modalidades; só aparece com a flag — sem ela, o endereço cai na aba
+  inicial). Grava a lista em `tournaments.format_patterns` pelo
+  `updateTournament` de sempre (a regra do torneio já deixa a organização
+  mudar o documento — nenhuma regra nova). Dá para copiar um padrão da
+  plataforma para editar. Duplicar o torneio leva os padrões junto
+  (`duplicatedTournamentFields`).
+- **Na plataforma**: Painel admin → Torneios → **Formatos padrão**
+  (`?tab=format-patterns`), lista em `platform_settings/tournament_formats`
+  (`patterns`; leitura pública, escrita só do admin, como todo
+  `platform_settings`). Sem lista gravada valem os de fábrica; "Voltar aos
+  de fábrica" apaga a lista. Não depende da flag: o admin prepara antes de
+  ligar. Toda gravação vai à Auditoria (`tournament_format_patterns_changed`).
+  Leitura que falha mostra o erro e não oferece salvar (gravaria por cima).
+- **A tela é UMA** (`v2/components/tournament/formatPatterns/`):
+  `FormatPatternsManager` (lista, novo, editar, duplicar, remover, copiar) e
+  `FormatPatternEditor` (nome, descrição, a que serve, esporte só com mais
+  de um esporte liberado, mínimo e "fazer sozinho", faixas com o MESMO
+  `PhasesEditor` da modalidade, o que vem pronto, público, e o simulador
+  "com N inscritos fica assim", `outcomeLine`). Erros da `validatePattern`
+  impedem usar o padrão; avisos só informam. Editar um padrão sobe a
+  `version` (`withNextVersion`) só quando algo mudou.
+
+**Parte 3: a modalidade escolhe o padrão e o segue até o sorteio** (mesma
+flag).
+
+- **No formulário da modalidade**, acima das fases, "De onde vem o formato"
+  (`FormatRuleField`, carregado sob demanda): configurar à mão (como sempre),
+  um padrão do torneio ou um da plataforma — só os que servem para o tipo e o
+  esporte da modalidade (`patternsFor`). Escolhido, a modalidade grava a
+  FOTOGRAFIA em `tournament_modalities.format_rule` (`buildFormatRule`) e as
+  fases/duração da faixa do número de inscrições confirmadas agora
+  (`followedBand`; abaixo do mínimo, a 1ª faixa). Numa modalidade nova, os
+  `defaults` do padrão preenchem vagas, valor, quadras, DUPR e observações —
+  e a pessoa pode mudar tudo. Se o padrão mudou depois da escolha, aparece
+  "Usar a versão nova"; a modalidade segue a cópia que guardou até alguém
+  tocar.
+- **Seguindo o padrão, o editor de fases some**: o formato é o da faixa.
+  "Editar as fases à mão a partir daqui" larga o padrão (`format_rule`
+  vira `null`) e abre o editor com as fases que estavam valendo. Com a flag
+  desligada, salvar uma modalidade que tinha padrão o mantém, a menos que
+  as fases tenham sido mudadas à mão (aí o vínculo cai — senão o servidor
+  desfaria a mudança).
+- **O servidor acompanha os inscritos** (`tournamentFormatFollow`, gatilho
+  em `tournament_registrations`, `functions/tournamentFormats.js`): quando
+  uma inscrição entra, sai ou muda de modalidade, a modalidade com
+  `format_rule` e **sem nenhum jogo** recebe as fases e a duração da faixa
+  do número de inscrições ativas (confirmada ou com check-in) e
+  `format_rule.applied_count`. Não grava se nada mudou. Com jogo criado,
+  nunca mais mexe: depois do sorteio vale o que foi sorteado. A conta é
+  `ajusteDoPadrao` (`functions/tournamentFormatsPolicy.js`), cópia de
+  `followPatch` com teste de paridade número a número. Fora de qualquer
+  faixa (buraco) ou sem padrão, nada é gravado.
+- **Na aba Sorteio**, se o gatilho ainda não tiver alcançado (ou a lista de
+  inscrições mudou agora), um aviso diz o formato que o padrão pede para o
+  número atual e oferece **Aplicar antes de sortear** (`FormatRuleDrawNotice`,
+  nos DOIS ramos — uma e várias fases —, acima do bloco). Só aparece com as
+  inscrições e os jogos carregados e sem jogo nenhum.
+
+**Parte 4: o mínimo de inscritos — juntar, cancelar, manter e desfazer**
+(mesma flag; decisões do dono D3–D5 e o pedido de 2026-12-16 20:47: "local
+apropriado para indicar com qual ou quais seriam juntados", "aviso no painel
+e botão para autorizar", "possível desfazer").
+
+- **O plano da modalidade** (`tournament_modalities.minimum_plan`, opcional,
+  `normalizeMinimumPlan`): `count`, `action` (`ask` = avisar e a organização
+  decide, `merge`, `cancel`, `keep`), `targets` (até 5 modalidades de
+  destino, em ordem de preferência), `only_if_target_below` (só junta se a
+  outra também ficou abaixo), `respect_capacity` (não passa das vagas do
+  destino, padrão sim), `fallback` (sem destino que sirva: perguntar ou
+  cancelar) e `auto` ("fazer sozinho" no encerramento, só para juntar e
+  cancelar). Sem plano, vale o mínimo do padrão seguido (`effectiveMinimum`).
+  No formulário é o `MinimumPlanField` (carregado sob demanda, logo depois de
+  "De onde vem o formato"); os destinos oferecidos são só os COMPATÍVEIS
+  (`mergeBlockers`: mesmo esporte e tipo, gênero e idade que aceitem quem
+  vem — a feminina vai para a aberta, nunca para a masculina; 35+ vai para a
+  livre, nunca o contrário), e o campo diz quantas ficaram de fora e por quê.
+- **Quem conta**: inscrição confirmada, com check-in OU aguardando pagamento
+  (`countsForMinimum`). Confere-se no **encerramento das inscrições** (D3).
+- **A conta é UMA**: `planMinimum` (`tournament/domain/modalityMinimum.js`,
+  cópia no servidor em `functions/tournamentMinimumPolicy.js` com paridade em
+  400 cenários). Ela anda modalidade a modalidade levando em conta as
+  junções que ela mesma já planejou (duas fracas que se juntam param de
+  contar como "abaixo"). Destino que a organização não marcou é **sugestão da
+  plataforma** (a mais abrangente: aberta antes de específica, depois a mais
+  cheia) e nunca é feito sozinho (D2).
+- **No Painel do torneio** (`?secao=resumo`), acima de "Precisa de você", o
+  `MinimumBoard` (só com modalidades, inscrições e jogos carregados):
+  "Modalidades abaixo do mínimo" com, para cada uma, o que o plano manda,
+  **Juntar agora** (com escolha do destino entre os compatíveis e uma
+  confirmação que diz quantas inscrições vão e o que acontece com quem já
+  pagou), **Cancelar a modalidade** (motivo opcional, vai no aviso) e
+  **Manter assim**; "Aplicar as N sugestões" quando há duas ou mais. Embaixo,
+  "Junções e cancelamentos feitos", com **Desfazer** (até o destino ter
+  jogo), **Reabrir** (até o torneio começar) e **Voltar a perguntar**. O
+  "Precisa de você" ganha a linha "N modalidade(s) abaixo do mínimo".
+- **Tudo pelo servidor**: callable `tournamentFormats`
+  (`functions/tournamentMinimum.js`; ações `merge`, `unmerge`, `cancel`,
+  `reopen`, `keep`, `apply_all`), só para quem organiza (criador,
+  `tournament_admins`, admin da plataforma) e com a flag ligada. **Zero regra
+  nova**: mexe nas inscrições de outras pessoas, então nunca pelo navegador.
+- **Juntar (D5)**: as inscrições vivas mudam de `modality_id` e guardam
+  `merged_from`, `merged_log_id` e, se a origem cobrava, `merged_fee_cents`
+  (o valor da origem — com a sacola, nunca se cobra a diferença do destino
+  mais caro). A origem fica `closed: { kind: 'merged', into, … }` e o destino
+  guarda `merge_log[]` (ids das inscrições, quem, quando). Cada pessoa é
+  avisada e pode pedir para sair. A tela mostra "Exceção à regra ·
+  categorias juntadas" no destino (`ModalityClosedNote`).
+- **Cancelar (D4)**: as inscrições viram `cancelled` com
+  `cancel_origin: 'modality'` e `cancelled_prev_status`; com a sacola, quem
+  pagou é sempre devolvido (a regra de "ficar com o valor depois do prazo"
+  não vale quando quem cancelou foi a organização). A modalidade fica
+  `closed: { kind: 'cancelled', reason, … }`.
+- **Desfazer**: a junção volta as inscrições (as do `merge_log`) para a
+  origem e marca a entrada `undone_at_ms` (nada é apagado); reabrir devolve
+  cada inscrição à situação anterior. Os dois avisam as pessoas.
+- **Modalidade fechada** (cancelada ou juntada) não recebe inscrição em
+  nenhuma tela nem serviço (`modalityBlockReason`, `createRegistration`,
+  inscrição de equipe) e, no Sorteio, aparece só com o aviso — nada de
+  sorteio numa modalidade que não existe mais.
+- **No encerramento** (`tournamentScheduleNotify`, quando o status vira
+  `registrations_closed`): `aoEncerrar` faz o que o plano marcou "fazer
+  sozinho" e manda UM aviso a quem organiza com o que foi feito e o que
+  espera decisão, levando ao Painel.
+
+**Parte 5: o padrão público, a ajuda e as dicas** (mesma flag, D8).
+
+- **"Formato pelo número de inscritos"** (`TournamentFormatRules`,
+  `v2/components/tournament/formatPatterns/`): os padrões do torneio marcados
+  como públicos e os que alguma modalidade segue com a cópia pública, cada
+  um com "Vale para: …" (as modalidades), o mínimo, a ação abaixo dele e as
+  faixas. A lista sai de `publicPatternsOf(torneio, modalidades)`
+  (`formatPatterns.js`) — zero banco: o documento do torneio e as
+  modalidades que a página já leu. Aparece na Visão geral (depois do
+  critério de classificação), na página pública `/p/:id` e na impressão;
+  com as modalidades falhando, não aparece (não dá para dizer quais seguem o
+  padrão). Sem nada público, não desenha nada: "não público" só quer dizer
+  que não aparece. Como nas ligas, a flag gateia CRIAR, não ver — padrão
+  público já gravado segue aparecendo com a flag desligada.
+- `PatternSummary` saiu para um arquivo próprio, leve (sem o editor), que o
+  editor, o campo da modalidade e as páginas públicas importam.
+- **Ajuda**: artigo "Formatos padrão pelo número de inscritos"
+  (`formatos-padrao`, `flags: ['tournament_format_patterns']`), na pista
+  de `/torneios/*/gerenciar`. **Dicas**: guias `torneio-formatos-padrao`
+  (aba Padrões → "Novo padrão", âncora `padroes-novo`) e
+  `modalidade-padrao-formato` (`modalidade-padrao-formato`,
+  `modalidade-minimo`, `painel-minimo`). A seção pública tem a âncora
+  `torneio-formatos` (`#torneio-formatos`).
+
+Com a parte 5 o plano está completo.
 
 ## 22. As listas do torneio: faixa etária, idade, nível, gênero e formato (2026-12-16)
 

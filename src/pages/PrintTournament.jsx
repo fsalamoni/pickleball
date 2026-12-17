@@ -15,6 +15,7 @@ import { standingsWords } from '@/modules/tournament/domain/scoring';
 import V2BracketTree from '@/v2/components/tournament/V2BracketTree';
 import TiebreakCaption from '@/v2/components/tournament/TiebreakCaption';
 import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
+import TournamentFormatRules from '@/v2/components/tournament/formatPatterns/TournamentFormatRules';
 import { t, fmtData } from '@/core/i18n';
 import ExceptionBadge, { PhaseExceptionNotes } from '@/modules/tournament/components/ExceptionBadge';
 
@@ -121,6 +122,8 @@ export default function PrintTournament() {
       {modalities.map((m) => (
         <PrintModality key={m.id} tournament={tournament} modality={m} />
       ))}
+
+      {!falhouModalidades && <TournamentFormatRules tournament={tournament} modalities={modalities} print className="mt-6" />}
 
       <footer className="text-[10px] text-gray-400 mt-6">
         <Link to={`/p/${tournamentId}`} className="hover:underline">

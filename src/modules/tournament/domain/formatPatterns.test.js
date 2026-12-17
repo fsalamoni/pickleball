@@ -3,7 +3,8 @@ import {
   FACTORY_PATTERNS, MINIMUM_ACTION, PATTERN_KIND,
   normalizePattern, normalizePatterns, validatePattern, bandFor, patternOutcome,
   simulatePattern, patternApplies, patternsFor, platformPatterns, buildFormatRule,
-  formatRuleOutcome, modalityKind,
+  formatRuleOutcome, modalityKind, bandLabel, describeStages, withNextVersion,
+  followPatch, followedBand, publicPatternsOf,
 } from './formatPatterns.js';
 import { TOURNAMENT_STAGE_TYPE as T, PHASE_DIVISION_MODE } from './constants.js';
 
@@ -135,5 +136,74 @@ describe('plataforma e fotografia', () => {
     expect(rule).toMatchObject({ origin: 'tournament', pattern_id: 'x', version: 1, name: 'Meu padrão' });
     expect(formatRuleOutcome(rule, 4).stages[0].type).toBe(T.ROUND_ROBIN);
     expect(formatRuleOutcome(null, 4).kind).toBe('open');
+  });
+});
+
+describe('textos e versão', () => {
+  it('nome da faixa e fases numa linha', () => {
+    expect(bandLabel({ from: 6, to: 7 })).toBe('Faixa 6 a 7');
+    expect(bandLabel({ from: 8, to: 8 })).toBe('Faixa 8');
+    expect(bandLabel({ from: 25, to: null })).toBe('Faixa 25 ou mais');
+    const linha = describeStages(base().bands[1].stages, 7);
+    expect(linha).toContain('2 grupos');
+    expect(linha).toContain('passam 2 por grupo');
+    expect(linha).toContain('→');
+  });
+
+  it('a versão sobe só quando algo muda', () => {
+    const p = base();
+    expect(withNextVersion(p, { ...p }).version).toBe(1);
+    expect(withNextVersion(p, { ...p, name: 'Outro' }).version).toBe(2);
+  });
+});
+
+describe('a modalidade que segue o padrão', () => {
+  const p = base();
+  const regra = buildFormatRule({ origin: 'tournament', pattern: p });
+
+  it('troca as fases quando o número de inscritos muda de faixa', () => {
+    const m = { format_rule: regra, stages: p.bands[0].stages };
+    expect(followPatch(m, 5)).toBeNull();
+    expect(followPatch(m, 7).stages).toEqual(p.bands[1].stages);
+  });
+
+  it('abaixo do mínimo, fora das faixas ou sem padrão: não mexe', () => {
+    const m = { format_rule: regra, stages: [] };
+    expect(followPatch(m, 2)).toBeNull();
+    expect(followPatch(m, 30)).toBeNull();
+    expect(followPatch({ stages: [] }, 5)).toBeNull();
+  });
+
+  it('a ordem das chaves gravadas não conta como mudança', () => {
+    const invertida = p.bands[0].stages.map((s) => Object.fromEntries(Object.entries(s).reverse()));
+    expect(followPatch({ format_rule: regra, stages: invertida }, 4)).toBeNull();
+  });
+
+  it('a faixa de partida: a do número atual, a primeira abaixo do mínimo, nenhuma fora', () => {
+    expect(followedBand(p, 6).from).toBe(6);
+    expect(followedBand(p, 0).from).toBe(4);
+    expect(followedBand(p, 40)).toBeNull();
+  });
+});
+
+describe('publicPatternsOf (Regras do torneio)', () => {
+  it('mostra os públicos do torneio e os que uma modalidade segue com a cópia pública', () => {
+    const pub = { id: 'a', name: 'Clube', public: true, bands: [] };
+    const priv = { id: 'b', name: 'Interno', public: false, bands: [] };
+    const plat = { id: 'p', name: 'Padrão PickleRush', public: true, bands: [] };
+    const out = publicPatternsOf({ format_patterns: [pub, priv] }, [
+      { name: 'Duplas 4.0', format_rule: { origin: 'tournament', pattern_id: 'a', snapshot: pub } },
+      { name: 'Duplas 3.0', format_rule: { origin: 'tournament', pattern_id: 'b', snapshot: priv } },
+      { name: 'Mista', format_rule: { origin: 'platform', pattern_id: 'p', snapshot: plat } },
+      { name: 'À mão' },
+    ]);
+    expect(out.map((o) => [o.key, o.modalities])).toEqual([
+      ['tournament:a', ['Duplas 4.0']],
+      ['platform:p', ['Mista']],
+    ]);
+  });
+
+  it('sem nada público, nada a mostrar', () => {
+    expect(publicPatternsOf({}, [])).toEqual([]);
   });
 });
