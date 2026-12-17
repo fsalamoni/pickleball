@@ -142,7 +142,7 @@ const STATUS_ACTIONS = [
  * (docs/65 §10.2) edita os dados e o status, mas não mexe nos admins, na
  * chancela, nas ferramentas de organização, no arquivo nem duplica.
  */
-export default function TournamentAdminTab({ tournament, fullAdmin = true, onGo }) {
+export default function TournamentAdminTab({ tournament, fullAdmin = true, onGo, onGoParceiros }) {
   const { user, isPlatformAdmin } = useAuth();
   const { data: admins = [] } = useTournamentAdmins(tournament.id);
   const addMutation = useAddTournamentAdmin(tournament.id);
@@ -859,7 +859,7 @@ export default function TournamentAdminTab({ tournament, fullAdmin = true, onGo 
       {announcementsOn && <TournamentAnnouncementsCard tournament={tournament} />}
 
       {fullAdmin && (
-        <React.Suspense fallback={null}><TournamentPageImagesCard tournament={tournament} onGo={onGo} /></React.Suspense>
+        <React.Suspense fallback={null}><TournamentPageImagesCard tournament={tournament} onGo={onGoParceiros || onGo} /></React.Suspense>
       )}
 
       {fullAdmin && orgToolsOn && (

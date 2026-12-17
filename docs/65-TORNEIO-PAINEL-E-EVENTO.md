@@ -677,6 +677,31 @@ ou na aba Geral, `TournamentOrgToolsCard`). Aí a gestão do torneio ganha
 "Patrocínio e fornecedores" (`?secao=parceiros`). No evento de clube ou de
 pessoa basta `event_partners` (aba Parceiros de "Gerir evento").
 
+**Onde fica o lugar do banner** (🐞 2026-12-17: o Flavio, com as flags
+ligadas, não achava onde subir o banner). Três mudanças, sem banco novo:
+
+- Com a flag `tournament_org_tools` ligada, a aba **Patrocínio e
+  fornecedores** aparece em todo torneio (menos no de evento de clube e no
+  embutido no evento). Com as ferramentas desligadas no torneio, ela mostra
+  o `TournamentOrgToolsCard` com uma linha dizendo que patrocinador com logo,
+  banner e imagem do telão faz parte das ferramentas; ligar ali abre a aba
+  de verdade. As outras abas das ferramentas seguem só com `org_tools`.
+- No `PartnerDialog`, a seção **"Na página: logo, banner e imagem do
+  telão"** vem logo depois do nome e da situação (antes de Dinheiro e
+  Contrapartidas), com logo, destaque, descrição, link, banner e imagem do
+  telão **sempre à vista** para os tipos públicos — antes eles só apareciam
+  depois de marcar "Mostrar na página", e o banner e o telão ficavam em
+  blocos recolhidos. Banner e telão são `<section aria-label>` com título.
+  O patrocinador novo já nasce com "Mostrar na página" marcado; desmarcar
+  segue tirando da página (o servidor só publica com acordo fechado).
+- Na lista, cada patrocinador, apoiador, institucional ou mídia ganha o
+  atalho "Pôr logo, banner e imagem do telão" (ou "Logo, banner e imagem do
+  telão", se já tem), que abre o mesmo diálogo; a lista vazia diz que é em
+  "Novo parceiro".
+
+O e2e "⭐ patrocínio" parte de um torneio SEM as ferramentas: liga na própria
+aba e sobe as três imagens.
+
 ## 6. Local e reservas (parte 6, flag `event_venue`, default OFF)
 
 Em "Gerir evento" (de clube e, com `events_for_all`, de pessoa) a aba

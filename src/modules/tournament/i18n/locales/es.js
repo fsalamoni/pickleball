@@ -2897,4 +2897,5 @@ export default {
   "Jogos e resultados": "Partidos y resultados",
   "Mais opções do torneio": "Más opciones del torneo",
   "Copiar o código": "Copiar el código",
+  "Patrocinadores com logo, banner e imagem do telão, fornecedores e locações fazem parte das ferramentas de organização. Ligue abaixo e esta aba passa a cadastrá-los.": "Los patrocinadores con logo, banner e imagen de la pantalla gigante, los proveedores y los alquileres forman parte de las herramientas de organización. Actívalas abajo y esta pestaña empieza a registrarlos.",
 };

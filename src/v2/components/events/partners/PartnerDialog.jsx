@@ -49,6 +49,7 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
     notes: parceiro?.notes || '',
     installments: (parceiro?.installments || []).map((x) => ({ ...x, valor: reais(x.amount_cents) })),
     counterparts: parceiro?.counterparts || [],
+    // Novo patrocinador já nasce para a página: é o que quase sempre se quer (o interruptor tira).
     show_public: parceiro ? parceiro.show_public === true : true,
     logo_url: parceiro?.logo_url || '',
     presents: parceiro?.presents || '',
@@ -168,6 +169,89 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
             )}
           </div>
 
+          {vitrine && (
+            <fieldset className="space-y-3">
+              <legend className="text-sm font-bold text-ink">{t('Na página: logo, banner e imagem do telão')}</legend>
+              <p className="text-sm text-gray-600">{tt('O que o público vê do patrocinador na página do evento, no telão e nos cartões dos campeões.')}</p>
+              <label className="flex items-start gap-2 text-sm text-gray-700">
+                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ink" checked={f.show_public} onChange={(e) => setF((x) => ({ ...x, show_public: e.target.checked }))} />
+                <span>{tt('Mostrar na página do evento e do torneio, no telão e no cartão dos campeões')}</span>
+              </label>
+              {f.show_public && !PARTNER_PUBLIC_STATUS.includes(f.status) && (
+                <p className="text-xs text-amber-700">{t('Aparece quando o acordo estiver fechado. Conversa e proposta não vão a público.')}</p>
+              )}
+              <ImageUpload
+                value={f.logo_url}
+                onChange={(url) => setF((x) => ({ ...x, logo_url: url || '' }))}
+                folder="patrocinio"
+                label={t('Enviar logo')}
+                hint={t('Fundo transparente ou branco fica melhor. Sem logo, aparece o nome.')}
+              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <V2Field label={t('Destaque')} htmlFor={`${id}-pr`}>
+                  <V2Select id={`${id}-pr`} value={f.presents} onChange={muda('presents')}>
+                    {presentes.map((x) => <option key={x || 'nada'} value={x}>{tt(PARTNER_PRESENTS_LABELS[x])}</option>)}
+                  </V2Select>
+                </V2Field>
+                {f.presents === 'modality' && (
+                  <V2Field label={t('Modalidade')} htmlFor={`${id}-pm`}>
+                    <V2Select id={`${id}-pm`} value={f.modality_id} onChange={muda('modality_id')}>
+                      <option value="">{modalidades.isLoading ? t('Carregando…') : t('Escolha')}</option>
+                      {(modalidades.data || []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                      {f.modality_id && !(modalidades.data || []).some((m) => m.id === f.modality_id) && <option value={f.modality_id}>{t('Modalidade que não carregou')}</option>}
+                    </V2Select>
+                  </V2Field>
+                )}
+                {f.presents === 'court' && (
+                  <V2Field label={t('Quadra')} htmlFor={`${id}-pq`}>
+                    <V2Input id={`${id}-pq`} value={f.court} maxLength={30} onChange={muda('court')} placeholder={t('Ex.: Quadra 1')} />
+                  </V2Field>
+                )}
+              </div>
+              <V2Field label={t('Sobre o patrocinador')} htmlFor={`${id}-pd`} hint={t('Aparece quando alguém toca na marca. Até {n} caracteres.', { n: PARTNER_LIMITS.description })}>
+                <V2Textarea id={`${id}-pd`} rows={3} value={f.description} maxLength={PARTNER_LIMITS.description} onChange={muda('description')}
+                  placeholder={t('Ex.: Loja de esportes de raquete com 20 anos em Porto Alegre.')} />
+              </V2Field>
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <V2Field label={t('Link na página')} htmlFor={`${id}-pl`} hint={t('Sem link, vale o site do contato.')}>
+                  <V2Input id={`${id}-pl`} type="url" value={f.link_url} maxLength={PARTNER_LIMITS.link} onChange={muda('link_url')} placeholder="https://" />
+                </V2Field>
+                <V2Field label={t('Texto do link')} htmlFor={`${id}-plt`}>
+                  <V2Input id={`${id}-plt`} value={f.link_label} maxLength={PARTNER_LIMITS.link_label} onChange={muda('link_label')} placeholder={t('Ex.: Ver ofertas')} />
+                </V2Field>
+              </div>
+              <section aria-label={t('Banner na página')} className="rounded-2xl border border-gray-100 p-3">
+                <h4 className="text-sm font-bold text-ink">{t('Banner na página')}{f.banner.image_url ? ` · ${t('enviado')}` : ''}</h4>
+                <div className="mt-3 space-y-3">
+                  <BannerUploader value={f.banner} onChange={(p) => setF((x) => ({ ...x, banner: { ...x.banner, ...p } }))}
+                    spec={SPONSOR_BANNER_SPEC} guide={sponsorImageGuide(SPONSOR_BANNER_SPEC)} folder="patrocinio" diagram={false}
+                    altId={`${id}-ba`} fileLabel={t('Escolher o banner do patrocinador')} altPlaceholder={t('Ex.: Loja Alfa — raquetes com 15% de desconto para quem joga o torneio.')}
+                    preview={(v) => <img src={v.image_url} alt="" className="aspect-[4/1] w-full rounded-xl object-cover" />} />
+                  {f.banner.image_url && (
+                    <V2Button type="button" size="sm" variant="ghost" onClick={() => setF((x) => ({ ...x, banner: { image_url: '', alt: '' } }))}>
+                      <Trash2 className="h-4 w-4" aria-hidden="true" /> {t('Tirar o banner')}
+                    </V2Button>
+                  )}
+                </div>
+              </section>
+              <section aria-label={t('Imagem no telão')} className="rounded-2xl border border-gray-100 p-3">
+                <h4 className="text-sm font-bold text-ink">{t('Imagem no telão')}{f.screen.image_url ? ` · ${t('enviada')}` : ''}</h4>
+                <div className="mt-3 space-y-3">
+                  <BannerUploader value={f.screen} onChange={(p) => setF((x) => ({ ...x, screen: { ...x.screen, ...p } }))}
+                    spec={SPONSOR_SCREEN_SPEC} guide={sponsorImageGuide(SPONSOR_SCREEN_SPEC)} folder="patrocinio" diagram={false}
+                    altId={`${id}-sa`} fileLabel={t('Escolher a imagem do telão')} altPlaceholder={t('Ex.: Loja Alfa, patrocinadora oficial do torneio.')}
+                    preview={(v) => <img src={v.image_url} alt="" className="aspect-video w-full max-w-md rounded-xl bg-ink object-contain" />} />
+                  {f.screen.image_url && (
+                    <V2Button type="button" size="sm" variant="ghost" onClick={() => setF((x) => ({ ...x, screen: { image_url: '', alt: '' } }))}>
+                      <Trash2 className="h-4 w-4" aria-hidden="true" /> {t('Tirar a imagem do telão')}
+                    </V2Button>
+                  )}
+                </div>
+              </section>
+              <p className="text-xs text-gray-500">{t('Vão a público só o nome, a cota, a logo, o banner, a imagem do telão, a descrição e o link. Contato, valores e anotações continuam só da organização.')}</p>
+            </fieldset>
+          )}
+
           <fieldset className="space-y-3">
             <legend className="text-sm font-bold text-ink">{t('Dinheiro')}</legend>
             {travaDinheiro && <p className="text-sm text-amber-800">{tt('As contas do evento estão fechadas: valores, parcelas e a situação não mudam até reabrir.')}</p>}
@@ -258,91 +342,6 @@ export default function PartnerDialog({ parceiro, responsaveis, acao, fechadas, 
             )}
           </fieldset>
 
-          {vitrine && (
-            <fieldset className="space-y-3">
-              <legend className="text-sm font-bold text-ink">{t('Na página')}</legend>
-              <label className="flex items-start gap-2 text-sm text-gray-700">
-                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-ink" checked={f.show_public} onChange={(e) => setF((x) => ({ ...x, show_public: e.target.checked }))} />
-                <span>{tt('Mostrar na página do evento e do torneio, no telão e no cartão dos campeões')}</span>
-              </label>
-              {f.show_public && !PARTNER_PUBLIC_STATUS.includes(f.status) && (
-                <p className="text-xs text-amber-700">{t('Aparece quando o acordo estiver fechado. Conversa e proposta não vão a público.')}</p>
-              )}
-              {f.show_public && (
-                <>
-                  <ImageUpload
-                    value={f.logo_url}
-                    onChange={(url) => setF((x) => ({ ...x, logo_url: url || '' }))}
-                    folder="patrocinio"
-                    label={t('Enviar logo')}
-                    hint={t('Fundo transparente ou branco fica melhor. Sem logo, aparece o nome.')}
-                  />
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <V2Field label={t('Destaque')} htmlFor={`${id}-pr`}>
-                      <V2Select id={`${id}-pr`} value={f.presents} onChange={muda('presents')}>
-                        {presentes.map((x) => <option key={x || 'nada'} value={x}>{tt(PARTNER_PRESENTS_LABELS[x])}</option>)}
-                      </V2Select>
-                    </V2Field>
-                    {f.presents === 'modality' && (
-                      <V2Field label={t('Modalidade')} htmlFor={`${id}-pm`}>
-                        <V2Select id={`${id}-pm`} value={f.modality_id} onChange={muda('modality_id')}>
-                          <option value="">{modalidades.isLoading ? t('Carregando…') : t('Escolha')}</option>
-                          {(modalidades.data || []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                          {f.modality_id && !(modalidades.data || []).some((m) => m.id === f.modality_id) && <option value={f.modality_id}>{t('Modalidade que não carregou')}</option>}
-                        </V2Select>
-                      </V2Field>
-                    )}
-                    {f.presents === 'court' && (
-                      <V2Field label={t('Quadra')} htmlFor={`${id}-pq`}>
-                        <V2Input id={`${id}-pq`} value={f.court} maxLength={30} onChange={muda('court')} placeholder={t('Ex.: Quadra 1')} />
-                      </V2Field>
-                    )}
-                  </div>
-                  <V2Field label={t('Sobre o patrocinador')} htmlFor={`${id}-pd`} hint={t('Aparece quando alguém toca na marca. Até {n} caracteres.', { n: PARTNER_LIMITS.description })}>
-                    <V2Textarea id={`${id}-pd`} rows={3} value={f.description} maxLength={PARTNER_LIMITS.description} onChange={muda('description')}
-                      placeholder={t('Ex.: Loja de esportes de raquete com 20 anos em Porto Alegre.')} />
-                  </V2Field>
-                  <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                    <V2Field label={t('Link na página')} htmlFor={`${id}-pl`} hint={t('Sem link, vale o site do contato.')}>
-                      <V2Input id={`${id}-pl`} type="url" value={f.link_url} maxLength={PARTNER_LIMITS.link} onChange={muda('link_url')} placeholder="https://" />
-                    </V2Field>
-                    <V2Field label={t('Texto do link')} htmlFor={`${id}-plt`}>
-                      <V2Input id={`${id}-plt`} value={f.link_label} maxLength={PARTNER_LIMITS.link_label} onChange={muda('link_label')} placeholder={t('Ex.: Ver ofertas')} />
-                    </V2Field>
-                  </div>
-                  <section className="rounded-2xl border border-gray-100 p-3" aria-label={t('Banner na página')}>
-                    <h3 className="text-sm font-bold text-ink">{t('Banner na página')}{f.banner.image_url ? ` · ${t('enviado')}` : ''}</h3>
-                    <div className="mt-3 space-y-3">
-                      <BannerUploader value={f.banner} onChange={(p) => setF((x) => ({ ...x, banner: { ...x.banner, ...p } }))}
-                        spec={SPONSOR_BANNER_SPEC} guide={sponsorImageGuide(SPONSOR_BANNER_SPEC)} folder="patrocinio" diagram={false}
-                        altId={`${id}-ba`} fileLabel={t('Escolher o banner do patrocinador')} altPlaceholder={t('Ex.: Loja Alfa — raquetes com 15% de desconto para quem joga o torneio.')}
-                        preview={(v) => <img src={v.image_url} alt="" className="aspect-[4/1] w-full rounded-xl object-cover" />} />
-                      {f.banner.image_url && (
-                        <V2Button type="button" size="sm" variant="ghost" onClick={() => setF((x) => ({ ...x, banner: { image_url: '', alt: '' } }))}>
-                          <Trash2 className="h-4 w-4" aria-hidden="true" /> {t('Tirar o banner')}
-                        </V2Button>
-                      )}
-                    </div>
-                  </section>
-                  <section className="rounded-2xl border border-gray-100 p-3" aria-label={t('Imagem no telão')}>
-                    <h3 className="text-sm font-bold text-ink">{t('Imagem no telão')}{f.screen.image_url ? ` · ${t('enviada')}` : ''}</h3>
-                    <div className="mt-3 space-y-3">
-                      <BannerUploader value={f.screen} onChange={(p) => setF((x) => ({ ...x, screen: { ...x.screen, ...p } }))}
-                        spec={SPONSOR_SCREEN_SPEC} guide={sponsorImageGuide(SPONSOR_SCREEN_SPEC)} folder="patrocinio" diagram={false}
-                        altId={`${id}-sa`} fileLabel={t('Escolher a imagem do telão')} altPlaceholder={t('Ex.: Loja Alfa, patrocinadora oficial do torneio.')}
-                        preview={(v) => <img src={v.image_url} alt="" className="aspect-video w-full max-w-md rounded-xl bg-ink object-contain" />} />
-                      {f.screen.image_url && (
-                        <V2Button type="button" size="sm" variant="ghost" onClick={() => setF((x) => ({ ...x, screen: { image_url: '', alt: '' } }))}>
-                          <Trash2 className="h-4 w-4" aria-hidden="true" /> {t('Tirar a imagem do telão')}
-                        </V2Button>
-                      )}
-                    </div>
-                  </section>
-                  <p className="text-xs text-gray-500">{t('Vão a público só o nome, a cota, a logo, o banner, a imagem do telão, a descrição e o link. Contato, valores e anotações continuam só da organização.')}</p>
-                </>
-              )}
-            </fieldset>
-          )}
 
           <fieldset className="space-y-3">
             <legend className="text-sm font-bold text-ink">{t('Contato e responsável')}</legend>

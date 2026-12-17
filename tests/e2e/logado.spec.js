@@ -416,7 +416,7 @@ test.describe('@emuladores com conta', () => {
     const conta = await criarAtleta();
     const tid = `e2e-pat-${Date.now()}`;
     await semear(`tournaments/${tid}`, {
-      id: tid, name: 'Aberto do Patrocínio', status: 'published', creator_uid: conta.uid, org_tools: true,
+      id: tid, name: 'Aberto do Patrocínio', status: 'published', creator_uid: conta.uid,
       city: 'Porto Alegre', state: 'RS', starts_at: '2027-03-10',
     });
     await semear(`tournament_admins/${tid}_${conta.uid}`, { tournament_id: tid, user_id: conta.uid, role: 'owner' });
@@ -426,12 +426,15 @@ test.describe('@emuladores com conta', () => {
     await entrar(page, conta);
     await aceitar(page, page.getByRole('dialog', { name: 'Antes de continuar' }), 'Aceitar e continuar');
 
+    // O torneio nasce sem as ferramentas: a aba de patrocínio aparece mesmo
+    // assim e ensina a ligar (🐞 antes ela sumia e ninguém achava o banner).
     await page.goto(`/torneios/${tid}/gerenciar?secao=parceiros`);
+    await tocar(page.getByRole('switch', { name: 'Usar as ferramentas de organização neste torneio' }));
     await tocar(page.getByRole('button', { name: 'Novo parceiro' }));
     const dialogo = page.getByRole('dialog', { name: 'Novo parceiro' });
     await dialogo.getByLabel('Nome', { exact: true }).fill('Loja Alfa');
     await dialogo.getByLabel('Situação').selectOption('closed');
-    await dialogo.getByRole('checkbox', { name: /^Mostrar na página/ }).check();
+    await expect(dialogo.getByRole('checkbox', { name: /^Mostrar na página/ })).toBeChecked(); // novo patrocinador já nasce para a página
 
     // Escolher o arquivo como a pessoa: o botão abre o seletor do aparelho.
     const subir = async (botao, arquivo, enviado) => {
@@ -445,7 +448,9 @@ test.describe('@emuladores com conta', () => {
     await dialogo.getByLabel('Link na página').fill('https://loja-alfa.example.com');
     await dialogo.getByLabel('Texto do link').fill('Ver ofertas');
 
+    // O banner e a imagem do telão ficam à vista (não escondidos): é o que o Flavio não achava.
     const banner = dialogo.getByRole('region', { name: 'Banner na página' });
+    await expect(banner).toBeVisible();
     await subir(banner.getByRole('button', { name: 'Escolher a imagem' }), png('banner.png', 1600, 400, [220, 60, 40]),
       banner.getByText('Imagem atual: 1600 × 400 px'));
     await banner.getByLabel('Descrição da imagem').fill('Loja Alfa: raquetes com 15% de desconto');
