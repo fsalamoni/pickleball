@@ -1428,7 +1428,6 @@ export default {
   "Tarefa excluída.": "Tarea eliminada.",
   "Monte a equipe": "Arma el equipo",
   "para distribuir as tarefas.": "para repartir las tareas.",
-  "{n} pessoas": "{n} personas",
   "Editar": "Editar",
   "Editar a tarefa {tarefa}": "Editar la tarea {tarefa}",
   "Excluir a tarefa {tarefa}": "Eliminar la tarea {tarefa}",

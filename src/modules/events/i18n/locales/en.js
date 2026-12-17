@@ -1428,7 +1428,6 @@ export default {
   "Tarefa excluída.": "Task deleted.",
   "Monte a equipe": "Build the team",
   "para distribuir as tarefas.": "to hand out the tasks.",
-  "{n} pessoas": "{n} people",
   "Editar": "Edit",
   "Editar a tarefa {tarefa}": "Edit the task {tarefa}",
   "Excluir a tarefa {tarefa}": "Delete the task {tarefa}",
