@@ -2766,4 +2766,10 @@ export default {
   "Acompanhe as modalidades, os jogos e o ranking do torneio.": "Siga las modalidades, los partidos y el ranking del torneo.",
   "{inicio} a {fim}": "{inicio} a {fim}",
   "Inscrever-se no torneio": "Inscribirse en el torneo",
+  "Inscritos: {n} {unidade} · sem limite de vagas": "Inscritos: {n} {unidade} · sin límite de plazas",
+  "{ocupadas} de {max} vagas ocupadas · {n} livres": ["{ocupadas} de {max} plazas ocupadas · {n} libre", "{ocupadas} de {max} plazas ocupadas · {n} libres"],
+  "Mais {n} inscrições aguardando pagamento ou na lista de espera.": ["{n} inscripción más esperando pago o en la lista de espera.", "{n} inscripciones más esperando pago o en la lista de espera."],
+  "A organização mostra só os números: {n} inscrições sem os nomes.": ["La organización muestra solo los números: {n} inscripción sin nombres.", "La organización muestra solo los números: {n} inscripciones sin nombres."],
+  "{n} inscritas, sem limite": ["{n} inscrita, sin límite", "{n} inscritas, sin límite"],
+  "{occupiedCount}/{max_entries} ocupadas · {n} livres": ["{occupiedCount}/{max_entries} ocupadas · {n} libre", "{occupiedCount}/{max_entries} ocupadas · {n} libres"],
 };

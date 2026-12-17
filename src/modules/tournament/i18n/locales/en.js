@@ -2766,4 +2766,10 @@ export default {
   "Acompanhe as modalidades, os jogos e o ranking do torneio.": "Follow the tournament's divisions, matches and ranking.",
   "{inicio} a {fim}": "{inicio} to {fim}",
   "Inscrever-se no torneio": "Sign up for the tournament",
+  "Inscritos: {n} {unidade} · sem limite de vagas": "Signed up: {n} {unidade} · no spot limit",
+  "{ocupadas} de {max} vagas ocupadas · {n} livres": ["{ocupadas} of {max} spots taken · {n} free", "{ocupadas} of {max} spots taken · {n} free"],
+  "Mais {n} inscrições aguardando pagamento ou na lista de espera.": ["{n} more entry awaiting payment or on the waiting list.", "{n} more entries awaiting payment or on the waiting list."],
+  "A organização mostra só os números: {n} inscrições sem os nomes.": ["The organizers show only the numbers: {n} entry without names.", "The organizers show only the numbers: {n} entries without names."],
+  "{n} inscritas, sem limite": ["{n} signed up, no limit", "{n} signed up, no limit"],
+  "{occupiedCount}/{max_entries} ocupadas · {n} livres": ["{occupiedCount}/{max_entries} taken · {n} free", "{occupiedCount}/{max_entries} taken · {n} free"],
 };
