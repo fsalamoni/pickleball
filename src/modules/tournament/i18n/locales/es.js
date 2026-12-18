@@ -3309,4 +3309,13 @@ export default {
   "A próxima fase depende de sorteio: quando esta terminar, use “Sortear a próxima fase”.": "La fase siguiente depende de un sorteo: cuando esta termine, usa “Sortear la fase siguiente”.",
   "Esta fase é sorteada quando a anterior terminar, pelo botão “Sortear a próxima fase” da fase anterior.": "Esta fase se sortea cuando termina la anterior, con el botón “Sortear la fase siguiente” de la fase anterior.",
   "Isso acontece sozinho a cada resultado. O botão serve para o que ficou para trás (quem entra a dedo, torneio bloqueado).": "Esto ocurre solo con cada resultado. El botón sirve para lo que quedó pendiente (quien entra a dedo, torneo bloqueado).",
+  "A fase {n} terminou. Os classificados saem quando a organização sortear a próxima fase.": "La fase {n} terminó. Los clasificados salen cuando la organización sortee la próxima fase.",
+  "A fase {n} terminou. A próxima fase sai sozinha, com os classificados.": "La fase {n} terminó. La próxima fase sale sola, con los clasificados.",
+  "Não seguiu para o mata-mata.": "No pasó a la eliminatoria.",
+  "Quem se classificar entra no mata-mata sozinho, assim que a fase terminar.": "Quien se clasifique entra solo a la eliminatoria, en cuanto termine la fase.",
+  "Próximo: {rodada}.": "Próximo: {rodada}.",
+  "Quando uma fase termina, a próxima é gerada sozinha pela plataforma com os classificados, na ordem da classificação — sem novo sorteio.": "Cuando una fase termina, la plataforma genera sola la siguiente con los clasificados, en el orden de la clasificación — sin nuevo sorteo.",
+  "Exceção: em {modalidades}, a organização sorteia a fase seguinte, porque o formato dela forma grupos ou duplas novos.": "Excepción: en {modalidades}, la organización sortea la fase siguiente, porque su formato forma grupos o parejas nuevos.",
+  "No mata-mata montado jogo a jogo, cada jogo nasce sozinho quando os dois lados estão definidos.": "En la eliminatoria armada partido a partido, cada partido nace solo cuando los dos lados están definidos.",
+  "Cada jogo do mata-mata nasce sozinho quando os dois lados estão definidos.": "Cada partido de la eliminatoria nace solo cuando los dos lados están definidos.",
 };

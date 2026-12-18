@@ -17,6 +17,7 @@ import {
   resolveRound,
   resolveSource,
   stageBuiltComplete,
+  stageDiagramFromMatches,
   stagePlacements,
   validateStageLinks,
 } from './stageBuilder.js';
@@ -260,6 +261,20 @@ describe('colocação e desenho (9 inscritos)', () => {
     expect(d.thirdPlace.refs).toEqual([{ tipo: 'perdedor', jogo: 3 }, { tipo: 'perdedor', jogo: 4 }]);
     expect(d.champion).toEqual({ ids: null, ref: { tipo: 'vencedor', jogo: 5 } });
     expect(buildStageDiagram([grupos(2)])).toBeNull();
+  });
+
+  it('o desenho a partir dos jogos gravados: agrupa por etapa e conta os grupos', () => {
+    const jogos = [
+      { id: 'g1', stage_index: 0, group: 'A' }, { id: 'g2', stage_index: 0, group: 'B' },
+      { id: 'g3', stage_index: 0, group: 'C' }, ...mbs[1].map((m) => ({ ...m, stage_index: 1 })),
+    ];
+    const d = stageDiagramFromMatches(st, jogos);
+    expect(d).toEqual(buildStageDiagram(st, {
+      matchesByStage: { 0: jogos.slice(0, 3), 1: jogos.slice(3) },
+      groupCounts: { 0: 3 },
+    }));
+    expect(d.sections[0].columns[0].cells[0].status).toBe('finished');
+    expect(stageDiagramFromMatches([grupos(2)], jogos)).toBeNull();
   });
 
   it('as células seguem as linhas (sem cruzar)', () => {

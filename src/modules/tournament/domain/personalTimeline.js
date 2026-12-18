@@ -19,6 +19,9 @@
 import { MATCH_STATUS, REGISTRATION_STATUS, TOURNAMENT_STAGE_TYPE_LABELS } from './constants.js';
 import { normalizePhases } from './phases.js';
 import { buildBracketColumns, buildKnockoutDiagram, isKnockoutStage, refLabel } from './bracketLayout.js';
+import { isStageBuilt } from './stageBuilderConfig.js';
+import { stageDiagramFromMatches } from './stageBuilder.js';
+import { nextPhaseNeedsDraw } from './phaseProgression.js';
 import { modalityPlacement } from './podium.js';
 import { isModalityComplete } from './tournamentCompletion.js';
 import { instanteEmMs } from '@/core/domain/instant.js';
@@ -288,6 +291,13 @@ export function buildPersonalTimeline({
     if (e.complete || !e.modality) return;
     const regId = String(e.registration.id);
     const fases = normalizePhases(e.modality.stages);
+    // Montada por etapas (docs/26 §32): a chave ligada diz de onde vem cada
+    // vaga, então a projeção segue a vaga, não a posição na coluna.
+    if (isStageBuilt(e.modality.stages)) {
+      const p = projecaoMontada(fases, validos.filter((m) => m.modality_id === e.modality.id), regId, nomeDoLado);
+      if (p) projections.push({ key: `${e.key}|montado`, personId: e.personId, modalityId: e.modality.id, modalityName: e.modalityName, label: e.label, ...p });
+      return;
+    }
     const comJogo = fases.map((_, si) => (porFase.get(`${e.modality.id}|${si}`) || []).some((m) => ladoIds(m, 'a').includes(regId) || ladoIds(m, 'b').includes(regId)));
     const ultimaFase = comJogo.lastIndexOf(true);
     if (ultimaFase < 0) return;
@@ -307,8 +317,11 @@ export function buildPersonalTimeline({
         ...base,
         kind: 'next_phase',
         roundLabel: t('Fase {n} · {tipo}', { n: ultimaFase + 2, tipo: TOURNAMENT_STAGE_TYPE_LABELS[proxima.type] || '' }),
+        // Só a fase que precisa de sorteio espera a organização (docs/26 §32).
         text: faseTerminou
-          ? t('A fase {n} terminou. Os classificados saem quando a organização avançar a fase.', { n: ultimaFase + 1 })
+          ? (nextPhaseNeedsDraw(proxima)
+            ? t('A fase {n} terminou. Os classificados saem quando a organização sortear a próxima fase.', { n: ultimaFase + 1 })
+            : t('A fase {n} terminou. A próxima fase sai sozinha, com os classificados.', { n: ultimaFase + 1 }))
           : t('Os classificados saem da fase {n}, quando ela terminar.', { n: ultimaFase + 1 }),
       });
     }
@@ -324,6 +337,75 @@ export function buildPersonalTimeline({
   };
 
   return { entries, items, days, projections, next, stats };
+}
+
+/**
+ * Na chave MONTADA por etapas: o próximo confronto possível, seguindo a vaga
+ * ("Vencedor do jogo 3", "Perdedor do jogo 5", "1º do Grupo A") — a posição na
+ * coluna não diz nada aqui, porque cada vaga escolhe a sua origem.
+ */
+export function projecaoMontada(fases, jogos, regId, nomeDoLado = (ids) => ids.join(' / ')) {
+  const diagrama = stageDiagramFromMatches(fases, jogos);
+  if (!diagrama) return null;
+  const cols = diagrama.sections[0].columns;
+  const celulas = cols.flatMap((c) => c.cells.map((cell) => ({ cell, label: c.label })));
+  if (diagrama.thirdPlace) celulas.push({ cell: diagrama.thirdPlace, label: t('Disputa de 3º lugar') });
+  const joga = (m) => ladoIds(m, 'a').includes(regId) || ladoIds(m, 'b').includes(regId);
+  const minhas = celulas.filter(({ cell }) => !cell.placeholder && joga(cell));
+  const decidido = (m) => m.winner_side === 'a' || m.winner_side === 'b';
+  if (minhas.length === 0) {
+    // Ainda nas fases de antes do mata-mata.
+    const antes = (jogos || []).filter((m) => fases[m.stage_index ?? 0]?.type !== 'knockout_round');
+    if (!antes.some(joga)) return null;
+    const stageIndex = cols[0]?.round ?? 0;
+    const tudoJogado = antes.every((m) => decidido(m) || m.status === MATCH_STATUS.FINISHED || m.status === MATCH_STATUS.WALKOVER);
+    if (tudoJogado && celulas.some(({ cell }) => !cell.placeholder)) {
+      return { kind: 'eliminated', stageIndex, roundLabel: t('Mata-mata'), text: t('Não seguiu para o mata-mata.') };
+    }
+    if (tudoJogado) return null;
+    return { kind: 'next_phase', stageIndex, roundLabel: t('Mata-mata'), text: t('Quem se classificar entra no mata-mata sozinho, assim que a fase terminar.') };
+  }
+  const { cell, label } = minhas[minhas.length - 1];
+  const base = { stageIndex: cell.stageIndex };
+  const venceu = decidido(cell) && ladoIds(cell, cell.winner_side).includes(regId);
+  if (cell.third_place) return null;
+  if (cell.final) {
+    if (venceu) return { ...base, kind: 'champion', roundLabel: t('Campeão'), text: t('Venceu a final.') };
+    if (!decidido(cell)) return { ...base, kind: 'champion_if_win', roundLabel: label, text: t('Se vencer, é campeão.') };
+    return null;
+  }
+  const alvoDe = (tipo) => celulas.find(({ cell: c }) => (c.refs || []).some((r) => r?.tipo === tipo && r.jogo === cell.number));
+  if (decidido(cell) && !venceu) {
+    const alvo = alvoDe('perdedor');
+    if (alvo) {
+      if (!alvo.cell.placeholder) return null; // já existe: está na lista
+      return { ...base, kind: alvo.cell.third_place ? 'third_place' : 'waiting', roundLabel: alvo.label, text: t('Próximo: {rodada}.', { rodada: alvo.label }) };
+    }
+    return { ...base, kind: 'eliminated', roundLabel: label, text: t('Parou em: {rodada}.', { rodada: label }) };
+  }
+  const alvo = alvoDe('vencedor');
+  if (!alvo || !alvo.cell.placeholder) return null;
+  const outra = (alvo.cell.refs || []).find((r) => !(r?.tipo === 'vencedor' && r.jogo === cell.number));
+  let adversario = null;
+  const origem = outra && outra.tipo !== 'origem' ? celulas.find(({ cell: c }) => c.number === outra.jogo)?.cell : null;
+  if (origem && !origem.placeholder) {
+    const a = ladoIds(origem, 'a');
+    const b = ladoIds(origem, 'b');
+    if (decidido(origem)) {
+      const lado = outra.tipo === 'perdedor' ? (origem.winner_side === 'a' ? 'b' : 'a') : origem.winner_side;
+      adversario = nomeDoLado(ladoIds(origem, lado));
+    } else if (a.length && b.length) adversario = t('{a} ou {b}', { a: nomeDoLado(a), b: nomeDoLado(b) });
+  }
+  const contra = adversario || refLabel(outra);
+  return {
+    ...base,
+    kind: decidido(cell) ? 'waiting' : 'if_win',
+    roundLabel: alvo.label,
+    opponent: contra,
+    text: decidido(cell)
+      ? t('Próximo: {rodada} contra {quem}.', { rodada: alvo.label, quem: contra })
+      : t('Se vencer: {rodada} contra {quem}.', { rodada: alvo.label, quem: contra }),
+  };
 }
 
 /**

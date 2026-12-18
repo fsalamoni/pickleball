@@ -41,8 +41,7 @@ import { passAction, passMoment } from '@/modules/tournament/domain/tournamentPa
 import { finderStatsFrom } from '@/modules/tournament/domain/modalityFinder';
 import { bagOf, entryPriceRange } from '@/modules/tournament/domain/bag';
 import { coverOf } from '@/modules/tournament/domain/coverImage';
-import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
-import { normalizePhases } from '@/modules/tournament/domain/phases';
+import { bracketStageSet, modalityBrackets } from '@/modules/tournament/domain/modalityBrackets';
 import { standingsWords } from '@/modules/tournament/domain/scoring';
 import { t, fmtData } from '@/core/i18n';
 import { cn } from '@/core/lib/utils';
@@ -488,19 +487,9 @@ function PublicModalityBlock({ tournament, modality }) {
   const multiPhase = matches.some((m) => (m.stage_index ?? 0) > 0);
   // Mata-mata é CHAVE desenhada, nunca tabela: cada fase de mata-mata vira o
   // seu diagrama e sai do ranking e da lista de jogos.
-  const fasesConfig = useMemo(() => normalizePhases(modality.stages), [modality.stages]);
-  const chavesPorFase = useMemo(() => {
-    const porFase = new Map();
-    matches.forEach((m) => {
-      const k = m.stage_index ?? 0;
-      if (!porFase.has(k)) porFase.set(k, []);
-      porFase.get(k).push(m);
-    });
-    return [...porFase.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .filter(([k, lista]) => isKnockoutStage(fasesConfig[k] || { type: lista[0]?.stage_type }, lista));
-  }, [matches, fasesConfig]);
-  const fasesChave = useMemo(() => new Set(chavesPorFase.map(([k]) => Number(k))), [chavesPorFase]);
+  // As chaves pela mesma conta de toda tela (a montada por etapas vira UMA).
+  const chavesPorFase = useMemo(() => modalityBrackets(modality.stages, matches), [modality.stages, matches]);
+  const fasesChave = useMemo(() => bracketStageSet(chavesPorFase), [chavesPorFase]);
   const jogosEmLista = useMemo(
     () => matches.filter((m) => !fasesChave.has(Number(m.stage_index ?? 0))),
     [matches, fasesChave],
@@ -675,14 +664,16 @@ function PublicModalityBlock({ tournament, modality }) {
         {chavesPorFase.length > 0 && mostra('chave') && (
           <div className="space-y-4">
             <h4 className={titulo}>{t('Chave')}</h4>
-            {chavesPorFase.map(([stageIndex, stageMatches]) => (
+            {chavesPorFase.map((c) => (
               <V2BracketTree
-                key={stageIndex}
-                matches={stageMatches}
+                key={c.key}
+                matches={c.matches}
                 labelById={labelById}
-                thirdPlace={Boolean(fasesConfig[stageIndex]?.third_place)}
-                double={fasesConfig[stageIndex]?.type === 'double_knockout'}
-                title={multiPhase ? t('Fase {v1}', { v1: Number(stageIndex) + 1 }) : undefined}
+                diagram={c.diagram}
+                nota={c.diagram ? t('Cada jogo do mata-mata nasce sozinho quando os dois lados estão definidos.') : undefined}
+                thirdPlace={Boolean(c.phase?.third_place)}
+                double={c.phase?.type === 'double_knockout'}
+                title={multiPhase && !c.diagram ? t('Fase {v1}', { v1: c.stageIndexes[0] + 1 }) : undefined}
               />
             ))}
           </div>

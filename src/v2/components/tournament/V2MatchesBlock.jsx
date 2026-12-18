@@ -40,6 +40,7 @@ import WoReasonSelect from '@/v2/components/rating/WoReasonSelect';
 import { cn } from '@/core/lib/utils';
 import V2BracketTree from '@/v2/components/tournament/V2BracketTree';
 import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
+import { modalityBrackets } from '@/modules/tournament/domain/modalityBrackets';
 import { confrontationSnapshot, buildEtapaDrafts, computeEtapaResult } from '@/modules/tournament/domain/teamFormat';
 import { useTeamRegistrations } from '@/modules/tournament/hooks/useTeams';
 import { TeamLineupDialog, TeamResultDialog } from './TeamConfrontationDialogs';
@@ -172,7 +173,11 @@ export function TeamConfrontationScore({ match, config }) {
 
 function MatchesTable({
   matches, labelById, peopleById, canEdit = false, modalityId, scoringConfig, team = null, phase = null,
+  // Modalidade montada por etapas: a chave inteira já desenhada (`modalityBrackets`).
+  diagram = null,
 }) {
+  // Na chave montada as rodadas podem ter placar diferente: o do jogo tocado.
+  const placarDe = (m) => (typeof scoringConfig === 'function' ? scoringConfig(m) : scoringConfig);
   const hasGroups = matches.some((m) => m.group);
   const hasSchedule = matches.some((m) => m.court || m.scheduled_at);
   // Config da modalidade de equipes (quando for o caso): habilita o placar
@@ -186,7 +191,7 @@ function MatchesTable({
   const [resultMatch, setResultMatch] = useState(null);
   // Na chave desenhada, tocar no jogo abre as MESMAS ações da lista.
   const [acoesMatch, setAcoesMatch] = useState(null);
-  const chave = isKnockoutStage(phase, matches);
+  const chave = Boolean(diagram) || isKnockoutStage(phase, matches);
   const markInProgress = useMarkMatchInProgress(modalityId);
   const revertInProgress = useRevertMatchToScheduled(modalityId);
   const courtsideOn = true;
@@ -221,6 +226,8 @@ function MatchesTable({
         <V2BracketTree
           matches={matches}
           labelById={labelById}
+          diagram={diagram}
+          nota={diagram ? t('Cada jogo do mata-mata nasce sozinho quando os dois lados estão definidos.') : undefined}
           thirdPlace={Boolean(phase?.third_place)}
           double={phase?.type === 'double_knockout'}
           onMatchClick={canEdit ? setAcoesMatch : undefined}
@@ -426,7 +433,7 @@ function MatchesTable({
         <V2ScoreEntryDialog
           match={editMatch}
           modalityId={modalityId}
-          scoringConfig={scoringConfig}
+          scoringConfig={placarDe(editMatch)}
           labelById={labelById}
           onClose={() => setEditMatch(null)}
         />
@@ -435,7 +442,7 @@ function MatchesTable({
         <CourtsideScoreDialog
           match={courtsideMatch}
           modalityId={modalityId}
-          scoringConfig={scoringConfig}
+          scoringConfig={placarDe(courtsideMatch)}
           labelById={labelById}
           onClose={() => setCourtsideMatch(null)}
         />
@@ -888,6 +895,18 @@ export function V2ModalityMatches({ tournament, modality, isAdmin = false, picke
     });
     return [...map.entries()].sort((a, b) => a[0] - b[0]);
   }, [matches]);
+  // Montada por etapas (docs/26 §32): as rodadas de mata-mata viram UMA chave
+  // ligada, desenhada de ponta a ponta — o resto segue fase a fase.
+  const secoes = useMemo(() => {
+    const montada = modalityBrackets(modality.stages, matches).find((b) => b.diagram);
+    if (!montada) return byStage.map(([stageIndex, jogos]) => ({ key: String(stageIndex), stageIndex, jogos }));
+    const ko = new Set(montada.stageIndexes);
+    const lista = byStage
+      .filter(([stageIndex]) => !ko.has(stageIndex))
+      .map(([stageIndex, jogos]) => ({ key: String(stageIndex), stageIndex, jogos }));
+    lista.push({ key: 'montado', stageIndex: montada.stageIndexes[0] ?? 0, jogos: montada.matches, diagram: montada.diagram });
+    return lista;
+  }, [byStage, modality.stages, matches]);
   const showPhaseHeaders = phases.length > 1;
 
   const doneCount = matches.filter((m) => m.status === MATCH_STATUS.FINISHED || m.status === MATCH_STATUS.WALKOVER).length;
@@ -911,34 +930,41 @@ export function V2ModalityMatches({ tournament, modality, isAdmin = false, picke
         ) : <p className="text-sm text-gray-500">{t('Nenhum jogo gerado ainda.')}</p>
       ) : (
         <div className="space-y-3">
-          {byStage.map(([stageIndex, stageMatches]) => {
+          {secoes.map(({ key, stageIndex, jogos: stageMatches, diagram }) => {
             const phaseScoring = resolveStageScoringConfig(modality, tournament, stageIndex);
+            // Na chave montada cada rodada pode ter o seu placar: vale o da fase do jogo.
+            const placar = diagram
+              ? (m) => resolveStageScoringConfig(modality, tournament, m?.stage_index ?? stageIndex)
+              : phaseScoring;
             const done = stageMatches.filter((m) => m.status === MATCH_STATUS.FINISHED || m.status === MATCH_STATUS.WALKOVER).length;
             if (!showPhaseHeaders) {
               return (
                 <MatchesTable
-                  key={stageIndex}
+                  key={key}
                   matches={stageMatches}
                   labelById={labelById}
                   peopleById={peopleById}
                   canEdit={canEdit}
                   modalityId={modality.id}
-                  scoringConfig={phaseScoring}
+                  scoringConfig={placar}
                   team={team}
                   phase={phases[stageIndex]}
+                  diagram={diagram}
                 />
               );
             }
             return (
               <V2Collapsible
-                key={stageIndex}
+                key={key}
                 tone="nested"
                 defaultOpen={false}
-                persistId={`result:${modality.id}:fase:${stageIndex}`}
-                title={t('Fase {v1} · {v2}', { v1: stageIndex + 1, v2: TOURNAMENT_STAGE_TYPE_LABELS[phases[stageIndex]?.type] || '' })}
+                persistId={`result:${modality.id}:fase:${diagram ? 'chave' : stageIndex}`}
+                title={diagram
+                  ? t('Mata-mata')
+                  : t('Fase {v1} · {v2}', { v1: stageIndex + 1, v2: TOURNAMENT_STAGE_TYPE_LABELS[phases[stageIndex]?.type] || '' })}
                 badges={(
                   <>
-                    <V2Badge tone="neutral">{formatScoringSummary(phaseScoring)}</V2Badge>
+                    {!diagram && <V2Badge tone="neutral">{formatScoringSummary(phaseScoring)}</V2Badge>}
                     <V2Badge tone="neutral">{done}/{stageMatches.length}</V2Badge>
                   </>
                 )}
@@ -949,9 +975,10 @@ export function V2ModalityMatches({ tournament, modality, isAdmin = false, picke
                   peopleById={peopleById}
                   canEdit={canEdit}
                   modalityId={modality.id}
-                  scoringConfig={phaseScoring}
+                  scoringConfig={placar}
                   team={team}
                   phase={phases[stageIndex]}
+                  diagram={diagram}
                 />
               </V2Collapsible>
             );

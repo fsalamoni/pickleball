@@ -596,7 +596,7 @@ impressão (zero banco). Ajuda `formatos-padrao` e guias
 - Gestão = tinta + azul (`CompetitionAdminHeader`, `CompetitionAdminHub`,
   faixa do organizador); o ácido fica para a página do atleta.
 
-## Fases e etapas montadas ponto a ponto (docs/26 §32, em construção)
+## Fases e etapas montadas ponto a ponto (docs/26 §32)
 
 Regra em `domain/stageBuilder.js` (+ `stageBuilderConfig.js`, leve, usado por
 `phases.js`): etapa `knockout_round` com `slots` e origens por jogo (`group`,
@@ -626,3 +626,12 @@ Hooks em `hooks/useStageBuilt.js`; telas em
 `v2/components/tournament/StageBuiltPanels.jsx`, montadas no
 `MultiPhaseDrawBlock` (toda modalidade montada usa esse ramo). Pódio e fim por
 `stagePlacements`/`stageBuiltComplete`.
+
+O desenho (parte 4): `domain/modalityBrackets.js` (`modalityBrackets`,
+`bracketStageSet`) é a resposta ÚNICA de "quais chaves esta modalidade tem" —
+resultados (`V2MatchesBlock`), classificação (`V2RankingBlock`), equipes
+(`TeamModalityView`), `/p/:id`, impressão, telão (`telaoSlides.js`) e Minha
+participação (`TournamentTimeline`). Na montada é UMA chave com o desenho de
+`stageDiagramFromMatches`; nunca decida chave por `isKnockoutStage` numa tela
+nova. A projeção "o que vem pela frente" da montada é `projecaoMontada`
+(`personalTimeline.js`), que segue a origem da vaga.
