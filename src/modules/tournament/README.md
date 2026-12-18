@@ -536,5 +536,13 @@ impressão (zero banco). Ajuda `formatos-padrao` e guias
   etária…). Puro, com teste; zero banco. `regulationText` vira texto corrido.
 - Os ids de `REGULATION_SECTIONS` e as chaves de `DAY_RULES_DEFAULTS` serão
   gravados: nunca renomeie.
-- Tela: aba Regulamento da gestão (`TournamentRegulationTab`) e o desenho
-  `RegulationDocument` (`src/v2/components/tournament/regulation/`).
+- `domain/regulationDraft.js`: o rascunho por cima do gerado (`applyDraft`:
+  texto editado por seção mantendo a impressão, seções próprias),
+  `draftContent` (o que vai ser congelado e aprovado), `draftPayload` e
+  `DRAFT_LIMITS` (paridade com o servidor).
+- `hooks/useTournamentRegulation.js`: `reg_*` da `eventManage` e o envio do
+  PDF para `torneio-regulamento/{uid}/`. Aprovação, versões e erratas são do
+  servidor (`functions/tournamentRegulation.js`, docs/26 §28.1).
+- Tela: aba Regulamento da gestão (`TournamentRegulationTab` + `RegulationEditor`
+  + `RegulationHistory`) e o desenho `RegulationDocument`
+  (`src/v2/components/tournament/regulation/`).

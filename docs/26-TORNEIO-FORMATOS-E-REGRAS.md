@@ -1509,8 +1509,8 @@ Pedido do Flavio: o torneio precisa de uma página de regulamento, e a gestão
 de um espaço para construir, importar e aprovar o regulamento — com um modelo
 padrão que leve em conta toda a configuração do torneio. O plano aprovado
 (`/mnt/project-files/torneios/plano-regulamento-do-torneio.md`, fora do
-repositório) tem quatro partes; **esta seção descreve o que existe hoje: a
-parte 1.**
+repositório) tem quatro partes; **esta seção descreve o que existe hoje: as
+partes 1 (modelo gerado) e 2 (rascunho, aprovação, versões e erratas).**
 
 **O modelo gerado** é a régua pura `buildRegulation({ tournament,
 modalities, dayRules })` (`tournament/domain/regulation.js`, com teste). Ela
@@ -1545,7 +1545,9 @@ conta no ranking.
 
 As **regras do dia** (W.O. 15 min, aquecimento 2 min, 1 tempo técnico,
 autoarbitragem, remarcação só por acordo, protesto em 30 min) são
-`DAY_RULES_DEFAULTS`; nesta parte valem sempre os padrões (`dayRulesOf`).
+`DAY_RULES_DEFAULTS`; o rascunho guarda só o que quem organiza mudou
+(`dayRulesOf` completa com o padrão) e cada uma pode ser "não dizer nada"
+(número `null`, texto vazio) — a seção some ou perde a frase.
 
 Cada seção leva uma **impressão** (`fingerprint`, FNV-1a dos DADOS que a
 geraram, não do texto): é o que as próximas partes vão comparar para avisar
@@ -1560,11 +1562,71 @@ carregaram ⇒ `V2ErrorState`, nunca um regulamento sem elas. A equipe vê a aba
 com a atribuição nova **Regulamento** (`regulation`, nos dois lados:
 `eventTeam.js` ↔ `functions/eventTeamPolicy.js`).
 
-**Zero banco** nesta parte: nada é gravado; nenhuma regra, coleção ou índice.
-Ainda não existem (partes 2 a 4 do plano): rascunho editável e regras do dia
-próprias, regulamento externo (texto ou PDF), aprovação e versões, página
-pública, aceite na inscrição, aviso de nova versão, alerta de divergência no
-Painel e a aprovação da federação no torneio chancelado.
+### 28.1 Rascunho, aprovação, versões e erratas (parte 2)
+
+**Tudo pelo servidor**, sem regra nova no Firestore: ações `reg_get`,
+`reg_save`, `reg_submit`, `reg_approve`, `reg_return` e `reg_errata` da
+callable `eventManage` (`functions/tournamentRegulation.js`, régua em
+`functions/tournamentRegulationPolicy.js`; limites com paridade contra
+`tournament/domain/regulationDraft.js` em `tournamentRegulation.parity.test.js`).
+Quem entra é `resolveTarget` com o alvo `tournament` e a área `regulation`;
+**aprovar, devolver e publicar errata só quem organiza** (criador,
+`tournament_admins`, admin da plataforma) — a equipe com a área prepara e
+envia, mas não aprova. Com a flag desligada, tudo é recusado.
+
+**O rascunho** (`tournament_regulations/{tid}`, sem regra) tem a origem —
+`generated` (o modelo), `external_text` (texto próprio com formatação,
+Markdown, até 60 mil caracteres) ou `external_pdf` (PDF até 10 MB) —, as
+regras do dia mudadas, o texto editado por seção (`edits`, só ids de
+`REGULATION_SECTIONS`), até 10 seções próprias (`custom`, depois de uma
+seção ou no fim), o PDF enviado e `require_second`. A tela monta as seções
+por `applyDraft`: a seção editada fica `edited: true` e **mantém a impressão
+da configuração** (é a configuração, não o texto, que vai dizer se ficou
+para trás). "Voltar ao gerado" apaga a edição. O PDF sobe para
+`torneio-regulamento/{uid}/` (regra de Storage nova: só o dono, só PDF, até
+10 MB) e o servidor só aceita arquivo NOVO da pasta de quem salva.
+
+**Aprovar.** "Enviar para aprovação" congela o conteúdo que a tela montou
+(`pending.content_json` + SHA-256) e avisa quem organiza. Quem aprova manda
+o SHA-256 que viu: se o rascunho mudou no meio, é recusado. Por padrão
+quem criou o torneio aprova sozinho ("Aprovar e publicar", num passo que
+salva e congela); com `require_second` são **duas pessoas diferentes** e o
+dono é uma delas (`approvalsComplete`). Regulamento próprio (texto ou PDF)
+só é aprovado com a conferência marcada ("bate com a configuração"), e a
+aba mostra o modelo gerado ao lado para comparar. "Devolver com um pedido"
+exige a nota e avisa quem enviou. Salvar de novo desfaz o pedido.
+
+**Publicar** cria a versão `tournament_regulation_versions/{tid}_v{n}` (sem
+regra): conteúdo, SHA-256, a cópia oficial em JSON em
+`torneio-regulamento-oficial/{tid}/v{n}.json` (link público com token) e,
+no PDF, a cópia oficial `v{n}.pdf` com o SHA-256 do arquivo (conferido pelo
+tipo e tamanho que o Storage diz). Da 2ª versão em diante exige o **motivo**,
+guarda o que mudou seção a seção (`changesBetween`: mudou, entrou, saiu) e
+avisa os inscritos (`origin: 'server'`, texto por `tx`). O espelho público é
+`tournaments.regulation_public = { version, published_ms, url, sha256,
+origin, file_url?, file_sha256?, errata[] }` — a página pública (parte 3)
+lerá só ele. **Publicado não se edita**: corrige-se com **errata** (texto,
+motivo e a seção, até 30 por versão; avisa os inscritos) ou com nova versão.
+
+**Ninguém guarda nome**: só uids (quem enviou, aprovou, devolveu, publicou
+a errata). `reg_get` resolve os nomes na leitura e conta excluída aparece
+como "Conta removida". Na exclusão de conta a pasta de envio sai junto e a
+versão publicada fica (é do torneio); apagar o torneio apaga rascunho,
+versões e a pasta oficial (`cleanupRegulation`, no gatilho de limpeza do
+torneio). Auditoria: `tournament_regulation_saved|submitted|approved|
+published|returned|errata`.
+
+**Na aba**: situação (em vigor, esperando, devolvido, mudanças não salvas),
+os botões de cada papel, o editor (`RegulationEditor`: origem, segunda
+aprovação, regras do dia recolhidas, seções com "Editar o texto"/"Voltar ao
+gerado", seções próprias, texto ou PDF), a prévia do que vai ser aprovado
+(ou do que espera aprovação), copiar/imprimir e o histórico
+(`RegulationHistory`: versões com motivo, o que mudou, quem aprovou,
+SHA-256, cópia oficial, erratas e o formulário de errata).
+
+Ainda não existem (partes 3 e 4 do plano): página pública, aceite na
+inscrição, alerta de divergência no Painel, a aprovação da federação no
+torneio chancelado, o modelo do admin e a ajuda.
 
 Fontes que orientaram o conteúdo: USA Pickleball Official Rulebook 2026
 (W.O., tempos técnicos, conduta, protestos), regulamentos publicados de

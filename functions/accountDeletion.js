@@ -311,6 +311,8 @@ const RETAINED_AS_IS = Object.freeze([
   // PR 4: a notícia é da federação (quem escreveu é só o uid de equipe).
   { col: 'federation_news', field: 'created_by', label: 'Notícias de federação que escreveu (como equipe)' },
   { col: 'federation_docs', field: 'created_by', label: 'Documentos do acervo oficial de federação que preparou (como equipe; o ato publicado é registro da federação)' },
+  // O regulamento publicado é do torneio (guarda só o uid; o nome sai na leitura).
+  { col: 'tournament_regulation_versions', field: 'published_by', label: 'Regulamentos de torneio que publicou (como organização; o regulamento é do torneio)' },
   { col: 'federation_events', field: 'created_by', label: 'Eventos do calendário oficial de federação que marcou (como equipe; o evento é da agenda da federação)' },
   { col: 'federation_budgets', field: 'created_by', label: 'Orçamentos de federação que criou (como equipe; o orçamento é da federação)' },
   { col: 'federation_ledger', field: 'created_by', label: 'Lançamentos de receita e despesa de federação que fez (como equipe; a conta é da federação)' },
@@ -1857,7 +1859,7 @@ async function contaDeLoginExiste(auth, uid) {
  * tipo e tamanho), as fotos do Mercado e os documentos enviados a federações
  * (`federacao/`), e as fotos dos torneios de fora da Carreira (`carreira/`).
  */
-const STORAGE_PREFIXES = Object.freeze([(uid) => `uploads/${uid}/`, (uid) => `treino/${uid}/`, (uid) => `carreira/${uid}/`, (uid) => `carreira-publica/${uid}/`, (uid) => `mercado/${uid}/`, (uid) => `federacao/${uid}/`, (uid) => `federacao-acervo/${uid}/`, (uid) => `federacao-laudos/${uid}/`, (uid) => `clube-protecao/${uid}/`, (uid) => `avatar-ia/${uid}/`]);
+const STORAGE_PREFIXES = Object.freeze([(uid) => `uploads/${uid}/`, (uid) => `treino/${uid}/`, (uid) => `carreira/${uid}/`, (uid) => `carreira-publica/${uid}/`, (uid) => `mercado/${uid}/`, (uid) => `federacao/${uid}/`, (uid) => `federacao-acervo/${uid}/`, (uid) => `torneio-regulamento/${uid}/`, (uid) => `federacao-laudos/${uid}/`, (uid) => `clube-protecao/${uid}/`, (uid) => `avatar-ia/${uid}/`]);
 
 /** Os links de arquivo dentro de um campo (a arte do cupom, o banner). */
 function linksEm(valor, acc = []) {
