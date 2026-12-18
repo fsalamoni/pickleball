@@ -181,7 +181,7 @@ export function modalityResults(finance, modalities = []) {
  * que já trazem a `secao`). Fonte que não chegou (`ops`/`day`/`money` nulos)
  * não vira item.
  */
-export function tournamentNeeds({ tournament = {}, ops = null, day = null, money = null, belowMinimum = 0 } = {}) {
+export function tournamentNeeds({ tournament = {}, ops = null, day = null, money = null, belowMinimum = 0, regulationChanged = 0, regulationMissing = false } = {}) {
   const out = [];
   if (belowMinimum > 0) {
     // O quadro da decisão fica logo acima do "Precisa de você" (docs/26 §21): sem botão de aba.
@@ -192,6 +192,15 @@ export function tournamentNeeds({ tournament = {}, ops = null, day = null, money
   }
   if (tournament.federation_sanction?.status === 'pending') {
     out.push({ id: 'sanction', severity: 'blue', text: tk('A chancela da federação está aguardando a resposta.'), secao: 'geral' });
+  }
+  // A configuração mudou depois do regulamento publicado (docs/26 §28.2):
+  // o regulamento em vigor já não diz o que o torneio faz.
+  // Sem regulamento publicado só avisa (decisão D3, docs/26 §28.2): não trava nada.
+  if (regulationMissing) {
+    out.push({ id: 'regulation_missing', severity: 'blue', text: tk('Ainda não há regulamento publicado: monte e publique na aba Regulamento.'), secao: 'regulamento' });
+  }
+  if (regulationChanged > 0) {
+    out.push({ id: 'regulation', severity: 'amber', text: tk('A configuração mudou em {n} seções desde o regulamento publicado: confira e publique uma nova versão'), one: tk('A configuração mudou em {n} seção desde o regulamento publicado: confira e publique uma nova versão'), vars: { n: regulationChanged }, secao: 'regulamento' });
   }
   if (day?.late > 0) {
     out.push({ id: 'late', severity: 'red', text: tk('{n} jogos atrasados sem começar'), one: tk('{n} jogo atrasado sem começar'), vars: { n: day.late }, secao: 'resultados' });

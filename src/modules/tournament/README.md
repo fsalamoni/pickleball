@@ -546,6 +546,12 @@ impressão (zero banco). Ajuda `formatos-padrao` e guias
 - Tela: aba Regulamento da gestão (`TournamentRegulationTab` + `RegulationEditor`
   + `RegulationHistory`) e o desenho `RegulationDocument`
   (`src/v2/components/tournament/regulation/`).
+- Página pública (docs/26 §28.2): `TournamentRegulationPublic` na aba
+  `/torneios/:id/regulamento` e na seção da `/p/:id`, lendo por
+  `useTournamentRegulationPublic` (callable sem login
+  `tournamentRegulationPublic`). Aceite na inscrição: `regulationAck`
+  (`regulationDraft.js`) em `createRegistration`. Aviso do Painel:
+  `regulationDrift` (`regulation.js`) → `tournamentNeeds({ regulationChanged })`.
 
 ## A página do torneio com cor e quadra (docs/26 §29)
 

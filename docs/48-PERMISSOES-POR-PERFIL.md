@@ -346,7 +346,8 @@ atribuição e não dá poder). "Convidado" = quem tem ficha no evento.
 | Premiação e brindes: ver, criar, editar, excluir (custo, quem paga, anotações) | ✖ | com "Premiação e brindes" | ✔ | ✔ | **Cloud Function** (`eventManage`, `awards_*`/`award_*`, com a flag) |
 | Regulamento: editar o rascunho, enviar o PDF, enviar para aprovação | ✖ | com "Regulamento" | ✔ | ✔ | **Cloud Function** (`eventManage`, `reg_save`/`reg_submit`, com a flag) + **Storage** `torneio-regulamento/{uid}/` (só o dono, só PDF, até 10 MB) |
 | Regulamento: aprovar, devolver, publicar errata | ✖ | ✖ | ✔ (com "exigir outra aprovação", são duas pessoas diferentes e uma é quem criou) | ✔ | **Cloud Function** (`reg_approve`/`reg_return`/`reg_errata`, `alvo.canModerate`) — docs/26 §28.1 |
-| Ler o regulamento publicado | ✔ (quem lê o torneio) | ✔ | ✔ | ✔ | **Regra** de leitura de `tournaments` (`regulation_public`, gravado só pelo servidor) + link com token da cópia oficial |
+| Ler o regulamento publicado | ✔ (quem lê o torneio, até sem conta) | ✔ | ✔ | ✔ | **Cloud Function** sem login `tournamentRegulationPublic` (só torneio publicado e não arquivado, sem uid) + **Regra** de leitura de `tournaments` (`regulation_public`, gravado só pelo servidor) + link com token da cópia oficial — docs/26 §28.2 |
+| Aceitar o regulamento na inscrição (`regulation_ack`) | ✔ só a própria inscrição, só a versão em vigor | ✖ (não aceita pelo atleta) | ✖ | ✖ | **Serviço** (`createRegistration` + `regulationAck`); a regra de criação aceita o campo de quem cria — é declaração, não trava |
 | Ver a premiação marcada para a página (sem custo) | ✔ (quem lê o torneio) | ✔ | ✔ | ✔ | **Regra** de leitura de sempre de `tournaments` (`awards_public`, gravado pelo servidor e lido só por `awardsOf`, que confere o formato) |
 
 ### 4.5c Gerir evento e administradores do evento (flag `event_admins`) — detalhe em [`59`](./59-EVENTOS.md) §8

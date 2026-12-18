@@ -96,6 +96,12 @@ describe('precisa de você', () => {
     expect(com.find((i) => i.id === 'pending_payment')).toMatchObject({ secao: 'financeiro', foco: null });
   });
 
+  it('configuração mudada depois do regulamento publicado leva à aba Regulamento', () => {
+    const itens = tournamentNeeds({ tournament: { status: 'published' }, regulationChanged: 1 });
+    expect(itens).toEqual([expect.objectContaining({ id: 'regulation', severity: 'amber', secao: 'regulamento', vars: { n: 1 } })]);
+    expect(tournamentNeeds({ tournament: { status: 'published' } })).toEqual([]);
+  });
+
   it('modalidade abaixo do mínimo vem primeiro, sem botão de aba', () => {
     const [item] = tournamentNeeds({ tournament: { status: 'published' }, belowMinimum: 2 });
     expect(item).toMatchObject({ id: 'minimum', vars: { n: 2 }, secao: null });
@@ -178,5 +184,13 @@ describe('tudo do torneio (acesso rápido a cada aba)', () => {
 
   it('a sacola diz como cobra', () => {
     expect(tournamentAreas({ bag: { mode: 'count' } }).financeiro.text).toMatch(/número de inscrições/);
+  });
+});
+
+describe('regulamento ainda não publicado', () => {
+  it('só avisa, em azul, levando à aba Regulamento', () => {
+    const n = tournamentNeeds({ tournament: { status: 'published' }, regulationMissing: true }).find((x) => x.id === 'regulation_missing');
+    expect(n).toMatchObject({ severity: 'blue', secao: 'regulamento' });
+    expect(tournamentNeeds({ tournament: { status: 'published' } }).some((x) => x.id === 'regulation_missing')).toBe(false);
   });
 });

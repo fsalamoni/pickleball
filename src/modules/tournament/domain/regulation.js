@@ -546,3 +546,18 @@ export function regulationText({ title, sections }) {
   });
   return linhas.join('\n').trim();
 }
+
+/**
+ * O que mudou na configuração desde o regulamento PUBLICADO (docs/26 §28.2):
+ * as seções geradas cuja impressão de agora difere da gravada no espelho
+ * `tournaments.regulation_public.fingerprints` (`id:impressão`), contando a
+ * seção que apareceu ou sumiu. Regulamento próprio (texto/PDF) não tem
+ * impressão: devolve `[]`. → ids das seções que mudaram.
+ */
+export function regulationDrift(published, sections = []) {
+  const antes = new Map((Array.isArray(published?.fingerprints) ? published.fingerprints : [])
+    .map((x) => String(x).split(':')).filter((p) => p.length === 2));
+  if (!antes.size) return [];
+  const agora = new Map(sections.map((x) => [x.id, x.fingerprint]));
+  return [...new Set([...antes.keys(), ...agora.keys()])].filter((id) => antes.get(id) !== agora.get(id));
+}

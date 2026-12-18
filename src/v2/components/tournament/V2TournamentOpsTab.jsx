@@ -13,6 +13,7 @@ import {
 import { useEventFinance } from '@/modules/events/hooks/useEventFinance';
 import { computeTournamentOps } from '@/modules/tournament/domain/ops';
 import { tournamentTimeline, tournamentDay, tournamentMoney, tournamentNeeds, modalityResults, tournamentAreas } from '@/modules/tournament/domain/painel';
+import { buildRegulation, regulationDrift } from '@/modules/tournament/domain/regulation';
 import { bagOf } from '@/modules/tournament/domain/bag';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { planMinimum } from '@/modules/tournament/domain/modalityMinimum';
@@ -213,6 +214,7 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
   const jogQ = useMatchesByTournament(tournament.id);
   const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && !embedded;
   const padroesOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_FORMAT_PATTERNS);
+  const regOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_REGULATION);
   const finQ = useEventFinance({ kind: 'tournament', id: tournament.id }, { enabled: bagOn });
 
   const modalities = modQ.data || [];
@@ -235,9 +237,16 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
   const tresLeituras = modQ.isSuccess && regQ.isSuccess && jogQ.isSuccess;
   const played = tresLeituras ? [...new Set(matches.map((m) => m.modality_id).filter(Boolean))] : [];
   const belowMinimum = padroesOn && tresLeituras ? planMinimum({ modalities, registrations, played }).length : 0;
+  // Regulamento publicado × configuração de agora (docs/26 §28.2), com as
+  // modalidades em mãos: sem elas, toda seção pareceria mudada.
+  const regulamentoMudou = regOn && modQ.isSuccess && tournament.regulation_public?.version
+    ? regulationDrift(tournament.regulation_public, buildRegulation({ tournament, modalities, dayRules: tournament.regulation_public.day_rules }).sections).length
+    : 0;
   const needs = tournamentNeeds({
     tournament,
     belowMinimum,
+    regulationChanged: regulamentoMudou,
+    regulationMissing: regOn && !tournament.regulation_public?.version,
     ops: modQ.isSuccess && regQ.isSuccess && jogQ.isSuccess ? ops : null,
     day,
     money,

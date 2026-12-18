@@ -1403,6 +1403,16 @@ exports.federationReview = federationCallable('federationReview', federations.re
 exports.federationMembership = federationCallable('federationMembership', federations.membership);
 exports.federationChargeConfirm = federationCallable('federationChargeConfirm', federations.chargeConfirm);
 
+// Regulamento do torneio publicado (docs/26 §28.2): sem conta, como o torneio.
+exports.tournamentRegulationPublic = onCall({ region: REGION, timeoutSeconds: 30 }, async (req) => {
+  try {
+    return await require('./tournamentRegulation.js').publicView(fedCtx(), req.data || {});
+  } catch (err) {
+    logger.error('tournamentRegulationPublic falhou', err);
+    throw new HttpsError('internal', 'Falha inesperada. Tente de novo.');
+  }
+});
+
 // Verificação pública da carteirinha: sem conta (o QR é lido por qualquer um).
 exports.federationVerify = onCall({ region: REGION, timeoutSeconds: 30 }, async (req) => {
   try {

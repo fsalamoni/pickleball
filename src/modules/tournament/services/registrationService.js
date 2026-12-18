@@ -63,6 +63,7 @@ import { declaredLevelIn, sportField, sportOf } from '@/core/domain/sports';
 
 import { bagOf, modalityKind } from '@/modules/tournament/domain/bag';
 import { isModalityClosed } from '@/modules/tournament/domain/modalityMinimum';
+import { regulationAck } from '../domain/regulationDraft.js';
 import { checkTransfer, registrationUids } from '../domain/registrationTransfer.js';
 
 const COL = 'tournament_registrations';
@@ -189,6 +190,12 @@ export async function createRegistration(input, actor) {
     updated_at: serverTimestamp(),
   };
   payload.label = buildRegistrationLabel(payload, modality.format);
+  // Aceite do regulamento (docs/26 §28.3), só a versão em vigor.
+  const aceite = regulationAck(tournament, input.regulation_ack_version, { byStaff: actorIsAdmin });
+  if (aceite?.stale) {
+    throw new Error(t('O regulamento foi atualizado. Feche e abra a inscrição de novo para ler a versão nova.'));
+  }
+  if (aceite) payload.regulation_ack = aceite;
 
   // Convite de dupla (flag partner_invites): quando o inscrito escolheu um
   // parceiro cadastrado, a inscrição nasce com o convite pendente.

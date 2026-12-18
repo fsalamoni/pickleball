@@ -167,6 +167,30 @@ describe('regulamento do torneio no servidor', () => {
     expect(avisos(c).map((a) => a.user_id).sort()).toEqual(['ana', 'bia']);
   });
 
+  it('página pública: sem conta, só publicado, sem uid; histórico e versão antiga; espelho com as impressões', async () => {
+    const c = cenario();
+    expect(await R.publicView(ctx(c), { id: 't1' })).toEqual({ found: false }); // nada publicado
+    await call(c, 'dono', { action: 'reg_save', draft: { origin: 'generated', day_rules: { wo_minutes: 10 } } });
+    await call(c, 'dono', { action: 'reg_approve', content: CONTEUDO });
+    const pub = c.db.store.docs.get('tournaments/t1').regulation_public;
+    expect(pub.fingerprints).toEqual(['apresentacao:abc12345', 'desempate:def67890']);
+    expect(pub.day_rules.wo_minutes).toBe(10);
+    await call(c, 'dono', { action: 'reg_approve', content: { ...CONTEUDO, title: 'Open de Verão 2' }, reason: 'Novo horário' });
+    const v = await R.publicView(ctx(c), { id: 't1' });
+    expect(v).toMatchObject({ found: true, version: 2, current_version: 2, reason: 'Novo horário', tournament: { id: 't1', name: 'Open de Verão' } });
+    expect(v.history.map((h) => h.version)).toEqual([2, 1]);
+    expect(JSON.stringify(v)).not.toContain('dono'); // nenhum uid
+    expect((await R.publicView(ctx(c), { id: 't1', version: 1 })).content.title).toBe('Open de Verão');
+    expect(await R.publicView(ctx(c), { id: 't1', version: 9 })).toEqual({ found: false });
+    const avisoNovo = avisos(c).find((a) => a.title || a.message);
+    expect(avisoNovo.link).toBe('/torneios/t1/regulamento');
+    c.db.store.docs.set('tournaments/t1', { ...c.db.store.docs.get('tournaments/t1'), status: 'draft' });
+    expect(await R.publicView(ctx(c), { id: 't1' })).toEqual({ found: false });
+    c.db.store.docs.set('tournaments/t1', { ...c.db.store.docs.get('tournaments/t1'), status: 'published' });
+    c.db.store.docs.set('platform_settings/global', { feature_flags: {} });
+    expect(await R.publicView(ctx(c), { id: 't1' })).toEqual({ found: false });
+  });
+
   it('o torneio apagado leva o regulamento e as cópias', async () => {
     const c = cenario();
     await call(c, 'dono', { action: 'reg_save', draft: { origin: 'generated' } });
