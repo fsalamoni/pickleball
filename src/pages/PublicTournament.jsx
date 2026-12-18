@@ -1,25 +1,23 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AvatarGroup } from '@/components/ui/user-avatar';
-import { Trophy, MapPin, Calendar, Hash, Eye, Printer, Share2, Copy, Check } from 'lucide-react';
+import {
+  Trophy, MapPin, Calendar, Printer, Copy, ArrowRight, ArrowDown, ListOrdered, CalendarClock,
+} from 'lucide-react';
 import { getTournament } from '@/modules/tournament/services/tournamentService';
-import { effectiveTournamentStatus } from '@/modules/tournament/domain/registrationWindow';
 import { tournamentPeriodLabel } from '@/modules/tournament/domain/tournamentPeriod';
 import { listModalities } from '@/modules/tournament/services/modalityService';
 import { listAllMatchesForModality } from '@/modules/tournament/services/matchService';
 import { listRegistrations } from '@/modules/tournament/services/registrationService';
 import { computeModalityRankingStructured } from '@/modules/tournament/services/rankingService';
-import {
-  TOURNAMENT_STATUS_LABELS,
-  MATCH_STATUS_LABELS,
-  MODALITY_FORMAT_LABELS,
-} from '@/modules/tournament/domain/constants';
+import { useRegistrationsByTournament } from '@/modules/tournament/hooks/useTournament';
+import { MATCH_STATUS_LABELS, MODALITY_FORMAT_LABELS } from '@/modules/tournament/domain/constants';
 import { useClipboard } from '@/core/lib/useClipboard';
 import { useDocumentMeta } from '@/core/seo/useDocumentMeta';
 import ShareCardButton from '@/modules/sharing/components/ShareCardButton';
@@ -33,21 +31,29 @@ import ModalitiesBrowse from '@/v2/components/tournament/ModalitiesBrowse';
 import TournamentFormatRules from '@/v2/components/tournament/formatPatterns/TournamentFormatRules';
 import TiebreakCaption from '@/v2/components/tournament/TiebreakCaption';
 import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
+import { CompetitionHero, HERO_ACTION } from '@/v2/components/competition/CompetitionHero';
+import TournamentPass from '@/v2/components/tournament/TournamentPass';
+import { TournamentRegisterBar, entryPriceText, entryPriceValue } from '@/v2/components/tournament/TournamentRegisterBar';
+import { passAction, passMoment } from '@/modules/tournament/domain/tournamentPass';
+import { finderStatsFrom } from '@/modules/tournament/domain/modalityFinder';
+import { bagOf, entryPriceRange } from '@/modules/tournament/domain/bag';
+import { coverOf } from '@/modules/tournament/domain/coverImage';
 import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
 import { normalizePhases } from '@/modules/tournament/domain/phases';
 import { standingsWords } from '@/modules/tournament/domain/scoring';
 import { t, fmtData } from '@/core/i18n';
+import { cn } from '@/core/lib/utils';
+import { rolarAte } from '@/v2/ui/rolarAte';
 import { TournamentSanctionBadge } from '@/v2/components/federations/FedTags';
 import ClubTournamentBadge from '@/v2/components/clubs/ClubTournamentBadge';
-import { ExpandableCompetitionText } from '@/v2/components/competition/CompetitionText';
+import { CompetitionText } from '@/v2/components/competition/CompetitionText';
 import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
 import TournamentAwardsShowcase from '@/v2/components/tournament/awards/TournamentAwardsShowcase';
 import VenueInfo from '@/v2/components/events/venue/VenueInfo';
 import { placeOf } from '@/core/domain/maps';
 import { placeLine, resolvedPlace } from '@/core/domain/venuePlace';
 import { registrationFactText } from '@/v2/components/tournament/RegistrationSchedule';
-import { REG_WINDOW, registrationWindow } from '@/modules/tournament/domain/registrationWindow';
-import { plainTextExcerpt } from '@/core/domain/richText';
+import { plainTextExcerpt, textSummary } from '@/core/domain/richText';
 import TournamentIntegrityNotice from '@/v2/components/federations/integrity/TournamentIntegrityNotice';
 import ModalityRegistrants from '@/v2/components/tournament/ModalityRegistrants';
 import { REGISTRANTS_VISIBILITY, registrantsVisibilityOf } from '@/modules/tournament/domain/registrantsView';
@@ -71,29 +77,25 @@ function roundLabel(m) {
   return m.round;
 }
 
+/** O título de cada parte da página: um tamanho só. */
+const SECAO = 'font-display text-xl font-bold tracking-tight text-ink sm:text-2xl';
+
 /**
- * Página pública (sem autenticação) de visualização ao vivo de um torneio.
- * Inspirado em evroon/bracket e CourtHive/TMX — permite que espectadores,
- * familiares e jogadores acompanhem o andamento sem precisar criar conta.
+ * Página pública (sem autenticação) do torneio: o link que se compartilha.
+ * Quem chega aqui quer, nesta ordem, saber se dá para jogar (a credencial da
+ * capa: prazo, valor, vagas e UM botão), escolher a modalidade e, com o
+ * torneio rolando, ver a classificação. O resto (local, patrocínio, prêmios,
+ * regras, fotos) vem depois, para quem rolar — docs/26 §27.
  */
 export default function PublicTournament() {
   const { tournamentId } = useParams();
-  const { copy, copied } = useClipboard();
-  const shareCardsOn = true;
+  const navigate = useNavigate();
+  const { copy } = useClipboard();
+  const { user } = useAuth();
+  const personalOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_PERSONAL_VIEW);
+  const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG);
   const publicUrl =
     typeof window !== 'undefined' ? `${window.location.origin}/p/${tournamentId}` : '';
-
-  async function handleShare() {
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({ title: t('Torneio PickleRush'), url: publicUrl });
-        return;
-      } catch {
-        // usuário cancelou ou share não disponível → cai no copy
-      }
-    }
-    copy(publicUrl, t('Link público copiado!'));
-  }
 
   const {
     data: tournament, isLoading: loadingT, isError: falhouTorneio, error: erroTorneio, refetch: recarregarTorneio,
@@ -121,12 +123,19 @@ export default function PublicTournament() {
     enabled: !!tournament,
     refetchInterval: 60_000,
   });
+  // As vagas da credencial: a MESMA consulta (e chave) do explorador de
+  // modalidades. Falhando, a credencial não afirma vagas.
+  const { data: registrations = [], isError: falhouInscricoes } = useRegistrationsByTournament(tournament ? tournamentId : null);
+  const stats = useMemo(
+    () => finderStatsFrom(modalities, registrations, user?.uid, falhouInscricoes),
+    [modalities, registrations, user?.uid, falhouInscricoes],
+  );
 
   if (loadingT) {
     return (
-      <div className="max-w-5xl mx-auto p-4 space-y-4">
-        <Skeleton className="h-24" />
-        <Skeleton className="h-72" />
+      <div className="mx-auto max-w-6xl space-y-4 p-4">
+        <Skeleton className="h-72 rounded-4xl" />
+        <Skeleton className="h-40" />
       </div>
     );
   }
@@ -175,128 +184,150 @@ export default function PublicTournament() {
     );
   }
 
+  const capa = textSummary(tournament.description);
+  const periodo = tournamentPeriodLabel(tournament);
+  const local = placeLine(lugar);
+  const faixaDePreco = entryPriceRange(bagOn ? bagOf(tournament) : null, modalities);
+  const inscrito = Object.values(stats).some((s) => s.mine);
+  const passo = passAction(passMoment(tournament), { registered: inscrito, hasModalities: modalities.length > 0 });
+  // A inscrição é feita no aplicativo: quem não entrou passa pelo login e
+  // volta para a mesma página (`?next=`), já nas modalidades.
+  const inscreverTo = `/torneios/${tournament.id}/visao-geral#torneio-modalidades`;
+  const verModalidades = () => rolarAte(document.getElementById('torneio-modalidades'));
+  const chamada = {
+    participation: personalOn
+      ? { label: t('Minha participação'), icon: CalendarClock, to: `/torneios/${tournament.id}/minha-participacao` }
+      : { label: t('Ver minhas modalidades'), icon: ArrowRight, to: inscreverTo },
+    register: { label: t('Inscrever-se no torneio'), icon: ArrowRight, to: inscreverTo },
+    games: { label: t('Jogos e resultados'), icon: ListOrdered, onClick: verModalidades },
+    standings: { label: t('Ver a classificação'), icon: Trophy, onClick: verModalidades },
+    modalities: { label: t('Ver modalidades'), icon: ArrowDown, onClick: verModalidades },
+  }[passo] || null;
+
   return (
     <div className="v2-root min-h-screen bg-paper font-inter text-ink">
-      <header className="sticky top-0 z-10 border-b border-gray-100 bg-paper/80 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-3">
+      <header className="sticky top-0 z-20 border-b border-gray-100 bg-paper/85 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
           <Link to="/" className="flex items-center gap-3">
             <BrandMark className="h-7 w-auto" />
             <span className="font-display text-xl font-bold tracking-tight text-ink">{t('PickleRush')}</span>
           </Link>
-          <div className="flex items-center gap-2 flex-wrap">
-            {shareCardsOn ? (
-              <ShareCardButton tournament={tournament} />
-            ) : (
-              <Button size="sm" variant="outline" onClick={handleShare}>
-                {copied ? <Check className="w-4 h-4 text-green-600" /> : <Share2 className="w-4 h-4" />}
-                <span className="ml-1 hidden sm:inline">{t('Compartilhar')}</span>
-              </Button>
-            )}
-            <Button size="sm" variant="outline" onClick={() => copy(publicUrl, t('Link copiado!'))}>
-              <Copy className="w-4 h-4" />
+          <div className="flex items-center gap-2">
+            <ShareCardButton tournament={tournament} />
+            <Button size="sm" variant="outline" onClick={() => copy(publicUrl, t('Link copiado!'))} aria-label={t('Copiar link')}>
+              <Copy className="h-4 w-4" aria-hidden="true" />
               <span className="ml-1 hidden sm:inline">{t('Copiar link')}</span>
             </Button>
-            <Badge variant="success" className="text-xs">
-              <Eye className="w-3 h-3 mr-1" /> {t('Visão pública')}
-            </Badge>
           </div>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto p-4 space-y-4">
-        <Card>
-          <CardContent className="p-5">
-            <h1 className="font-display text-2xl font-bold text-ink flex items-center gap-2">
-              <Trophy className="w-6 h-6 text-acid-dark" /> {tournament.name}
-            </h1>
-            <ExpandableCompetitionText text={tournament.description} className="mt-1" />
-            <div className="mt-3 flex items-center gap-3 text-xs text-gray-500 flex-wrap">
-              <TournamentSanctionBadge tournament={tournament} link={false} />
-              <ClubTournamentBadge tournament={tournament} link={false} />
-              {placeLine(lugar) && (
-                <a href={lugar.name || lugar.address ? "#torneio-local" : undefined} className="inline-flex items-center gap-1 hover:underline">
-                  <MapPin className="w-3 h-3" /> {placeLine(lugar)}
-                </a>
-              )}
-              {tournament.invite_code && (
-                <span className="inline-flex items-center gap-1">
-                  <Hash className="w-3 h-3" /> {t('Código:')} <strong className="text-ink">{tournament.invite_code}</strong>
-                </span>
-              )}
-              {tournamentPeriodLabel(tournament) && (
-                <span className="inline-flex items-center gap-1">
-                  <Calendar className="w-3 h-3" /> {tournamentPeriodLabel(tournament)}
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1">
-                <Trophy className="w-3 h-3" />{' '}
-                {TOURNAMENT_STATUS_LABELS[effectiveTournamentStatus(tournament)] || tournament.status}
-              </span>
-              {[REG_WINDOW.SOON, REG_WINDOW.OPEN].includes(registrationWindow(tournament)) && (
-                <span className="inline-flex items-center gap-1">
-                  <Hash className="w-3 h-3" /> {t('Inscrições:')} {registrationFactText(tournament)}
-                </span>
-              )}
-              <Link
-                to={`/torneios/${tournament.id}/imprimir`}
-                className="inline-flex items-center gap-1 font-bold text-ink hover:underline"
-              >
-                <Printer className="w-3 h-3" /> {t('Versão para impressão')}
-              </Link>
-            </div>
-            {/* Quem chega pelo link compartilhado (muitas vezes sem conta) precisa
-                de um caminho para se inscrever: /torneios/:id leva ao login com
-                a volta (`?next=`) e lá está a inscrição. */}
-            {effectiveTournamentStatus(tournament) === 'registrations_open' && (
-              <Link
-                to={`/torneios/${tournament.id}`}
-                className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-ink px-5 text-sm font-bold text-white hover:opacity-90"
-              >
-                {t('Inscrever-se no torneio')}
+      <main className="mx-auto max-w-6xl space-y-10 px-4 pb-10 pt-4 sm:pt-6">
+        <div className="space-y-4">
+          <CompetitionHero
+            icon={Trophy}
+            cover={coverOf(tournament)}
+            title={tournament.name}
+            description={capa.summary || undefined}
+            moreTo={capa.more ? '#torneio-sobre' : undefined}
+            meta={[
+              { key: 'datas', icon: Calendar, content: periodo || t('Datas a definir') },
+              {
+                key: 'local',
+                icon: MapPin,
+                // Com nome ou endereço, o cartão do local (com o mapa) está mais abaixo.
+                content: local && (lugar.name || lugar.address)
+                  ? <a href="#torneio-local" className="underline decoration-white/30 underline-offset-4 hover:decoration-white">{local}</a>
+                  : local || t('Local a definir'),
+              },
+            ]}
+            note={(
+              <div className="mt-4 flex flex-wrap items-center gap-2 empty:hidden">
+                <TournamentSanctionBadge tournament={tournament} link={false} />
+                <ClubTournamentBadge tournament={tournament} link={false} />
+              </div>
+            )}
+            aside={(
+              <TournamentPass
+                tournament={tournament}
+                modalities={modalities}
+                stats={stats}
+                registered={inscrito}
+                priceText={entryPriceValue(faixaDePreco)}
+                action={chamada}
+              />
+            )}
+            actions={(
+              <Link to={`/torneios/${tournament.id}/imprimir`} className={HERO_ACTION}>
+                <Printer className="h-4 w-4" aria-hidden="true" /> {t('Versão para impressão')}
               </Link>
             )}
-          </CardContent>
-        </Card>
+          />
+          <TournamentIntegrityNotice tournament={tournament} />
+        </div>
 
-        <TournamentIntegrityNotice tournament={tournament} />
+        <section id="torneio-modalidades" aria-labelledby="pub-modalidades" className="scroll-mt-20 space-y-4">
+          <div>
+            <h2 id="pub-modalidades" className={SECAO}>{t('Modalidades')}</h2>
+            {modalities.length > 0 && (
+              <p className="mt-1 text-sm text-gray-500">{t('Em cada uma: classificação, chave, jogos e inscritos.')}</p>
+            )}
+          </div>
+          {falhouModalidades && (
+            <V2ErrorState
+              inline
+              title={t('As modalidades não carregaram')}
+              description={t('O torneio existe; o que falhou foi a lista.')}
+              onRetry={() => recarregarModalidades()}
+            />
+          )}
+          {!falhouModalidades && modalities.length === 0 && (
+            <p className="rounded-3xl border border-dashed border-gray-200 bg-paper-pure p-6 text-center text-sm text-gray-500">
+              {t('Nenhuma modalidade publicada ainda.')}
+            </p>
+          )}
+          {/* Muitas modalidades (com a flag do explorador): escolhe-se UMA e só
+              ela faz as três consultas — eram três por modalidade ao abrir o link. */}
+          <ModalitiesBrowse
+            tournament={tournament}
+            modalities={modalities}
+            renderModality={(m) => <PublicModalityBlock tournament={tournament} modality={m} />}
+          />
+        </section>
 
         <SponsorsStrip doc={tournament} />
         <VenueInfo id="torneio-local" doc={tournament} fallback={placeOf(tournament.venue, tournament.city, tournament.state)} />
         <TournamentAwardsShowcase tournament={tournament} modalities={modalities} />
-
-        {falhouModalidades && (
-          <V2ErrorState
-            inline
-            title={t('As modalidades não carregaram')}
-            description={t('O torneio existe; o que falhou foi a lista.')}
-            onRetry={() => recarregarModalidades()}
-          />
-        )}
-
-        {!falhouModalidades && modalities.length === 0 && (
-          <Card>
-            <CardContent className="p-6 text-sm text-gray-500 text-center">
-              {t('Nenhuma modalidade publicada ainda.')}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Muitas modalidades (com a flag do explorador): escolhe-se UMA e só
-            ela faz as três consultas — eram três por modalidade ao abrir o link. */}
-        <ModalitiesBrowse
-          tournament={tournament}
-          modalities={modalities}
-          renderModality={(m) => <PublicModalityBlock tournament={tournament} modality={m} />}
-        />
-
         {!falhouModalidades && <TournamentFormatRules tournament={tournament} modalities={modalities} />}
+
+        {/* O texto inteiro: a capa mostra só o começo. */}
+        {capa.more && (
+          <section id="torneio-sobre" aria-labelledby="pub-sobre" className="scroll-mt-20 rounded-3xl border border-gray-100 bg-paper-pure p-5 sm:p-6">
+            <h2 id="pub-sobre" className={SECAO}>{t('Sobre o torneio')}</h2>
+            <CompetitionText text={tournament.description} className="mt-3" />
+          </section>
+        )}
 
         <TournamentGallery tournamentId={tournament.id} canManage={false} />
       </main>
 
-      <footer className="text-center text-xs text-gray-400 py-6">
+      <footer id="torneio-rodape" className="py-6 text-center text-xs text-gray-500">
         {t('Plataforma PickleRush · Atualização automática a cada 30s')}
       </footer>
+
+      {/* No celular, a inscrição fica à mão depois que a credencial sai da tela. */}
+      {passo === 'register' && (
+        <TournamentRegisterBar
+          targetId="torneio-rodape"
+          afterId="torneio-credencial"
+          withNav={false}
+          priceText={entryPriceText(faixaDePreco)}
+          deadline={registrationFactText(tournament)}
+          actionLabel={t('Continuar')}
+          icon={ArrowRight}
+          onGo={() => navigate(inscreverTo)}
+        />
+      )}
     </div>
   );
 }
@@ -496,10 +527,33 @@ function PublicModalityBlock({ tournament, modality }) {
     if (falhouInscritos) recarregarInscritos();
   }
 
+  // Uma parte por vez: classificação, chave, jogos e inscritos empilhados
+  // viravam uma parede. Só entram as partes que têm o que mostrar; abre na
+  // classificação (ou na chave) quando há jogo, e nos inscritos antes disso.
+  const [escolhida, setEscolhida] = useState(null);
+  const abas = [
+    rankingPhases.length > 0 && { id: 'classificacao', label: t('Classificação') },
+    chavesPorFase.length > 0 && { id: 'chave', label: t('Chave') },
+    (jogosEmLista.length > 0 || (matches.length === 0 && !falhouJogos)) && { id: 'jogos', label: t('Jogos') },
+    !falhouInscritos && { id: 'inscritos', label: t('Inscritos') },
+  ].filter(Boolean);
+  const padrao = (
+    abas.find((a) => a.id === 'classificacao' || a.id === 'chave')
+    || (jogosEmLista.length > 0 && abas.find((a) => a.id === 'jogos'))
+    || abas.find((a) => a.id === 'inscritos')
+    || abas[0]
+  )?.id;
+  const ativa = abas.some((a) => a.id === escolhida) ? escolhida : padrao;
+  const comAbas = abas.length > 1;
+  const mostra = (id) => !comAbas || ativa === id;
+  // Com as abas, o nome da parte já está no botão escolhido: o título fica
+  // só para leitor de tela.
+  const titulo = comAbas ? 'sr-only' : 'text-sm font-semibold';
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base flex items-center justify-between">
+        <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
           <span>{modality.name}</span>
           <Badge variant="secondary" className="text-xs">
             {isDefaultSport(modality) ? '' : `${sportLabel(sportOf(modality))} · `}{MODALITY_FORMAT_LABELS[modality.format] || modality.format}
@@ -517,9 +571,23 @@ function PublicModalityBlock({ tournament, modality }) {
             onRetry={recarregarOqueFalhou}
           />
         )}
-        {rankingPhases.length > 0 && (
+        {comAbas && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t('O que ver nesta modalidade')}>
+            {abas.map((a) => (
+              <button key={a.id} type="button" aria-pressed={ativa === a.id} onClick={() => setEscolhida(a.id)}
+                className={cn(
+                  'btn-press rounded-full px-4 py-1.5 text-sm font-semibold coarse:min-h-11',
+                  ativa === a.id ? 'bg-ink text-white' : 'border border-gray-200 bg-paper-pure text-gray-600 hover:border-ink hover:text-ink',
+                )}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {rankingPhases.length > 0 && mostra('classificacao') && (
           <div className="space-y-3">
-            <h4 className="text-sm font-semibold">{t('Classificação')}</h4>
+            <h4 className={titulo}>{t('Classificação')}</h4>
             {rankingPhases.map((phase) => (
               <div key={phase.stageIndex} className="space-y-3">
                 {showRankingPhaseHeaders && (
@@ -551,9 +619,9 @@ function PublicModalityBlock({ tournament, modality }) {
           </div>
         )}
 
-        {chavesPorFase.length > 0 && (
+        {chavesPorFase.length > 0 && mostra('chave') && (
           <div className="space-y-4">
-            <h4 className="text-sm font-semibold">{t('Chave')}</h4>
+            <h4 className={titulo}>{t('Chave')}</h4>
             {chavesPorFase.map(([stageIndex, stageMatches]) => (
               <V2BracketTree
                 key={stageIndex}
@@ -567,9 +635,9 @@ function PublicModalityBlock({ tournament, modality }) {
           </div>
         )}
 
-        {jogosEmLista.length > 0 ? (
+        {!mostra('jogos') ? null : jogosEmLista.length > 0 ? (
           <div>
-            <h4 className="text-sm font-semibold mb-2">{t('Jogos')}</h4>
+            <h4 className={cn(titulo, 'mb-2')}>{t('Jogos')}</h4>
             <div className="hidden sm:block overflow-x-auto rounded-3xl border border-gray-100">
               <table className="w-full text-sm">
                 <thead className="bg-paper">
@@ -692,9 +760,9 @@ function PublicModalityBlock({ tournament, modality }) {
 
         {/* Vagas sempre; os nomes conforme o torneio (docs/26 §23). A falha
             já é dita no aviso de cima — aqui não se afirma "sem inscritos". */}
-        {!falhouInscritos && (
+        {!falhouInscritos && mostra('inscritos') && (
           <div>
-            <h4 className="text-sm font-semibold mb-2">{t('Inscritos')}</h4>
+            <h4 className={cn(titulo, 'mb-2')}>{t('Inscritos')}</h4>
             <ModalityRegistrants
               tournament={tournament}
               modality={modality}

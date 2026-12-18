@@ -129,25 +129,27 @@ function ModalityRow({ modality, stat, fit, quem, ctx, onOpen }) {
         )}
       >
         <span className={cn('w-1.5 shrink-0', vis.faixa)} aria-hidden="true" />
-        <span className="flex min-w-0 flex-1 flex-col gap-2 p-4 sm:flex-row sm:items-center">
-          <span className="flex min-w-0 flex-1 items-start gap-3">
-            <span className={cn('mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gray-50', vis.chip)}>
-              <Icone className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span className="min-w-0">
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="font-display text-base font-bold text-ink group-hover:underline">{modality.name}</span>
-                {stat?.mine && <V2Badge tone="green">{t('Você está inscrito')}</V2Badge>}
-              </span>
-              <span className="mt-1 block text-xs leading-5 text-gray-500">
-                {[facetValues('categoria', modality, ctx)[0]?.label, ...chips].filter(Boolean).join(' · ')}
-              </span>
-            </span>
+        {/* Nome e valor na primeira linha, o que a modalidade é na segunda, e
+            embaixo o que decide: serve para mim? tem vaga? */}
+        <span className="flex min-w-0 flex-1 items-start gap-3 p-4">
+          <span className={cn('mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gray-50', vis.chip)}>
+            <Icone className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-12 sm:pl-0 sm:justify-end">
-            <FitBadge fit={fit} quem={quem} />
-            <Vagas stat={stat} />
-            {preco.kind !== 'bag' && <span className="text-xs font-semibold text-ink">{preco.kind === 'fee' ? fmtMoeda(preco.cents / 100) : t('Gratuita')}</span>}
+          <span className="min-w-0 flex-1">
+            <span className="flex items-start justify-between gap-3">
+              <span className="min-w-0 font-display text-base font-bold leading-snug text-ink group-hover:underline">{modality.name}</span>
+              {preco.kind !== 'bag' && (
+                <span className="shrink-0 pt-0.5 text-sm font-bold tabular-nums text-ink">{preco.kind === 'fee' ? fmtMoeda(preco.cents / 100) : t('Gratuita')}</span>
+              )}
+            </span>
+            <span className="mt-0.5 block text-xs leading-5 text-gray-500">
+              {[facetValues('categoria', modality, ctx)[0]?.label, ...chips].filter(Boolean).join(' · ')}
+            </span>
+            <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              {stat?.mine && <V2Badge tone="green">{t('Você está inscrito')}</V2Badge>}
+              <FitBadge fit={fit} quem={quem} />
+              <Vagas stat={stat} />
+            </span>
           </span>
         </span>
       </V2Surface>
@@ -155,7 +157,7 @@ function ModalityRow({ modality, stat, fit, quem, ctx, onOpen }) {
   );
 }
 
-function FiltersDialog({ open, onClose, facets, state, setFilters, total }) {
+function FiltersDialog({ open, onClose, facets, state, setFilters, total, prefs, salvarPref }) {
   const toggle = (facet, key) => {
     const atual = state.filters?.[facet] || [];
     const prox = atual.includes(key) ? atual.filter((k) => k !== key) : [...atual, key];
@@ -188,6 +190,24 @@ function FiltersDialog({ open, onClose, facets, state, setFilters, total }) {
               </div>
             </fieldset>
           ))}
+          {/* Como a lista aparece: fica guardado para a pessoa, neste aparelho. */}
+          <fieldset>
+            <legend className="mb-2 text-sm font-semibold text-ink">{t('Organizar a lista')}</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <V2Select
+                aria-label={t('Agrupar por')}
+                value={prefs.group}
+                onChange={(e) => salvarPref({ group: e.target.value })}
+                options={FINDER_GROUPS.map((g) => ({ value: g, label: t('Agrupar: {v}', { v: t(FINDER_GROUP_LABEL[g]) }) }))}
+              />
+              <V2Select
+                aria-label={t('Ordenar por')}
+                value={prefs.sort}
+                onChange={(e) => salvarPref({ sort: e.target.value })}
+                options={FINDER_SORTS.map((s) => ({ value: s, label: t('Ordem: {v}', { v: t(FINDER_SORT_LABEL[s]) }) }))}
+              />
+            </div>
+          </fieldset>
         </div>
         <div className="sticky bottom-0 -mx-6 -mb-6 flex items-center justify-between gap-3 border-t border-gray-100 bg-paper-pure px-6 py-4">
           <V2Button type="button" variant="ghost" onClick={() => setFilters({})}>{t('Limpar filtros')}</V2Button>
@@ -294,7 +314,10 @@ export default function ModalityFinder({ modalities, stats = {}, profile: perfil
         </div>
       )}
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      {/* Uma linha para procurar (busca e filtros) e uma para dizer PARA QUEM.
+          Agrupar e ordenar ficam dentro de "Filtros": quem chega quer achar a
+          modalidade, não arrumar a lista. */}
+      <div className="flex items-center gap-2">
         <V2SearchInput
           icon={Search}
           type="search"
@@ -302,38 +325,33 @@ export default function ModalityFinder({ modalities, stats = {}, profile: perfil
           onChange={(e) => mudar({ q: e.target.value })}
           placeholder={t('Buscar modalidade (ex.: mista 50+, iniciante)')}
           aria-label={t('Buscar modalidade')}
-          wrapperClassName="flex-1"
+          wrapperClassName="min-w-0 flex-1"
         />
-        <div className="flex flex-wrap items-center gap-2">
-          {(profile || uid) && (
-            <div role="group" aria-label={t('Para quem')} className="flex flex-wrap gap-2" data-dica="torneio-modalidades-para-voce">
-              <V2FilterChip active={!state.forPerson} className="px-4 py-2" onClick={() => mudar({ forPerson: false, person: null })}>{t('Todas')}</V2FilterChip>
-              {profile && (
-                <V2FilterChip active={state.forPerson && !pessoa} className="px-4 py-2" onClick={() => mudar({ forPerson: true, person: null })}>{t('Para você')}</V2FilterChip>
-              )}
-              {uid && (
-                <V2FilterChip active={pessoa?.kind === 'other'} className="px-4 py-2" onClick={() => setEscolhendo('other')}>
-                  {pessoa?.kind === 'other' ? t('Para {nome}', { nome: nomeOutro }) : t('Para outra pessoa')}
-                </V2FilterChip>
-              )}
-              {uid && profile && (
-                <V2FilterChip active={pessoa?.kind === 'pair'} className="px-4 py-2" onClick={() => setEscolhendo('pair')}>
-                  {pessoa?.kind === 'pair' ? t('Você e {nome}', { nome: nomeOutro }) : t('Com minha dupla')}
-                </V2FilterChip>
-              )}
-            </div>
-          )}
-          <V2Button type="button" variant="ghost" onClick={compartilhar} aria-label={t('Compartilhar esta lista')}>
-            <Share2 className="h-4 w-4" aria-hidden="true" /> {t('Compartilhar')}
+        {!poucas && facets.length > 0 && (
+          <V2Button type="button" variant={nFiltros > 0 ? 'secondary' : 'ghost'} onClick={() => setFiltrosAbertos(true)} className="shrink-0">
+            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            {nFiltros > 0 ? t('Filtros ({n})', { n: nFiltros }) : t('Filtros')}
           </V2Button>
-          {!poucas && facets.length > 0 && (
-            <V2Button type="button" variant={nFiltros > 0 ? 'secondary' : 'ghost'} onClick={() => setFiltrosAbertos(true)}>
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              {nFiltros > 0 ? t('Filtros ({n})', { n: nFiltros }) : t('Filtros')}
-            </V2Button>
+        )}
+      </div>
+      {(profile || uid) && (
+        <div role="group" aria-label={t('Para quem')} className="flex flex-wrap gap-2" data-dica="torneio-modalidades-para-voce">
+          <V2FilterChip active={!state.forPerson} className="px-4 py-2" onClick={() => mudar({ forPerson: false, person: null })}>{t('Todas')}</V2FilterChip>
+          {profile && (
+            <V2FilterChip active={state.forPerson && !pessoa} className="px-4 py-2" onClick={() => mudar({ forPerson: true, person: null })}>{t('Para você')}</V2FilterChip>
+          )}
+          {uid && (
+            <V2FilterChip active={pessoa?.kind === 'other'} className="px-4 py-2" onClick={() => setEscolhendo('other')}>
+              {pessoa?.kind === 'other' ? t('Para {nome}', { nome: nomeOutro }) : t('Para outra pessoa')}
+            </V2FilterChip>
+          )}
+          {uid && profile && (
+            <V2FilterChip active={pessoa?.kind === 'pair'} className="px-4 py-2" onClick={() => setEscolhendo('pair')}>
+              {pessoa?.kind === 'pair' ? t('Você e {nome}', { nome: nomeOutro }) : t('Com minha dupla')}
+            </V2FilterChip>
           )}
         </div>
-      </div>
+      )}
 
       {pessoa && outro.isLoading && (
         <p className="text-sm text-gray-500" aria-live="polite">{t('Lendo o perfil público da pessoa escolhida…')}</p>
@@ -375,8 +393,8 @@ export default function ModalityFinder({ modalities, stats = {}, profile: perfil
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500" aria-live="polite">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-gray-500" aria-live="polite">
           <span>
             {visiveis.length === modalities.length
               ? (modalities.length === 1 ? t('1 modalidade') : t('{n} modalidades', { n: modalities.length }))
@@ -398,24 +416,10 @@ export default function ModalityFinder({ modalities, stats = {}, profile: perfil
             </button>
           )}
         </div>
-        {!poucas && (
-          <div className="flex gap-2">
-            <V2Select
-              aria-label={t('Agrupar por')}
-              className="h-10 w-auto text-xs"
-              value={prefs.group}
-              onChange={(e) => salvarPref({ group: e.target.value })}
-              options={FINDER_GROUPS.map((g) => ({ value: g, label: t('Agrupar: {v}', { v: t(FINDER_GROUP_LABEL[g]) }) }))}
-            />
-            <V2Select
-              aria-label={t('Ordenar por')}
-              className="h-10 w-auto text-xs"
-              value={prefs.sort}
-              onChange={(e) => salvarPref({ sort: e.target.value })}
-              options={FINDER_SORTS.map((s) => ({ value: s, label: t('Ordem: {v}', { v: t(FINDER_SORT_LABEL[s]) }) }))}
-            />
-          </div>
-        )}
+        <button type="button" onClick={compartilhar} aria-label={t('Compartilhar esta lista')}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-sm font-semibold text-ink hover:bg-gray-100 coarse:min-h-11">
+          <Share2 className="h-4 w-4" aria-hidden="true" /> {t('Compartilhar')}
+        </button>
       </div>
 
       {visiveis.length === 0 ? (
@@ -458,6 +462,8 @@ export default function ModalityFinder({ modalities, stats = {}, profile: perfil
         state={state}
         setFilters={setFilters}
         total={visiveis.length}
+        prefs={prefs}
+        salvarPref={salvarPref}
       />
 
       <Dialog open={Boolean(aberta)} onOpenChange={(o) => !o && setAbertaId(null)}>

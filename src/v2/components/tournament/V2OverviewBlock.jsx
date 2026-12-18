@@ -11,7 +11,6 @@ import {
   Wallet,
 } from 'lucide-react';
 import V2CollapsibleCard from '@/v2/ui/V2CollapsibleCard';
-import { entryPriceText } from '@/v2/components/tournament/TournamentRegisterBar';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -46,7 +45,7 @@ import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat'
 import { finderStatsFrom } from '@/modules/tournament/domain/modalityFinder';
 import { useRespondPartnerInvite, useSelfCheckIn } from '@/modules/tournament/hooks/useTournament';
 import { toast } from 'sonner';
-import { bagOf, entryPriceRange, modalityKind } from '@/modules/tournament/domain/bag';
+import { bagOf, modalityKind } from '@/modules/tournament/domain/bag';
 import { rolarAte } from '@/v2/ui/rolarAte';
 import { V2Badge, V2Button, V2ErrorState, V2Surface } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
@@ -214,12 +213,12 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
   const confirmedRegistrations = registrations.filter(isActiveRegistration).length;
   const abertas = registrationWindow(tournament) === REG_WINDOW.OPEN;
   const regrasDoJogo = RULESET_LABELS[tournament.scoring?.ruleset || tournament.ruleset] || t('Oficiais do esporte');
-  // Uma linha que responde "quantas, quanta gente, quanto custa" antes da lista.
+  // Quanta gente já entrou. O valor está na credencial da capa, e o explorador
+  // conta as modalidades (com ele, a contagem não se repete aqui).
   const resumoModalidades = modalitiesFailed || modalities.length === 0 ? '' : [
-    modalities.length === 1 ? t('1 modalidade') : t('{n} modalidades', { n: modalities.length }),
+    finderOn ? null : modalities.length === 1 ? t('1 modalidade') : t('{n} modalidades', { n: modalities.length }),
     registrationsFailed ? null
       : confirmedRegistrations === 1 ? t('1 inscrição confirmada') : t('{n} inscrições confirmadas', { n: confirmedRegistrations }),
-    abertas ? entryPriceText(entryPriceRange(sacolaDoTorneio, modalities)) : null,
   ].filter(Boolean).join(' · ');
 
   // A capa mostra o primeiro parágrafo; o texto inteiro só aparece aqui
