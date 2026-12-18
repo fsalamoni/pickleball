@@ -895,4 +895,8 @@ export default {
   "Confira se o ponto no mapa é o local certo. Se não for, complete o endereço (rua, número, cidade).": "Check that the pin on the map is the right place. If not, complete the address (street, number, city).",
   "O nome do lugar e, se puder, o endereço: vira o mapa com \"Como chegar\" na página do torneio.": "The name of the place and, if you can, the address: it becomes the map with \"Directions\" on the tournament page.",
   "Como chegar a {lugar}": "Directions to {lugar}",
+  "Inscrições abrem": "Registration opens",
+  "Inscrições encerram": "Registration closes",
+  "Prazo do pagamento": "Payment deadline",
+  "Já passou": "Already passed",
 };

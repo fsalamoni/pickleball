@@ -546,3 +546,14 @@ impressão (zero banco). Ajuda `formatos-padrao` e guias
 - Tela: aba Regulamento da gestão (`TournamentRegulationTab` + `RegulationEditor`
   + `RegulationHistory`) e o desenho `RegulationDocument`
   (`src/v2/components/tournament/regulation/`).
+
+## A página do torneio com cor e quadra (docs/26 §29)
+
+- `domain/pageLook.js`: `modalityTone(modalidade)` (faixa da categoria →
+  `beginner`/`intermediate`/`advanced`/`pro`/`open`, ou `null` fora do
+  pickleball) e `tournamentMilestones(torneio, agora)` (as datas da linha do
+  tempo com o estado de cada uma). Nunca decida cor de categoria ou estado de
+  prazo numa tela.
+- Na tela: `LevelPill`/`levelStyleOf` (`v2/components/tournament/levelTone.jsx`)
+  e `TournamentDatesStrip` (`TournamentDates.jsx`); a capa clara é
+  `CompetitionHero light` e as abas escuras `CompetitionTabs variant="dark"`.

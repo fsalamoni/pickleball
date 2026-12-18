@@ -55,7 +55,9 @@ describe('⭐ a dívida de design só desce', () => {
     // Isenção única: a paleta de IDENTIDADE dos grupos do Play (oito cores
     // distintas para distinguir grupos, não estados) — mapear colapsaria
     // laranja em âmbar e esmeralda em verde, e dois grupos ficariam iguais.
-    const semGrupos = v2.filter((p) => !p.endsWith('playGroups/playGroupTheme.js'));
+    // Segunda isenção, pelo mesmo motivo: a cor de IDENTIDADE das categorias do
+    // torneio (Avançado é laranja no desenho aprovado; âmbar é o aviso).
+    const semGrupos = v2.filter((p) => !p.endsWith('playGroups/playGroupTheme.js') && !p.endsWith('tournament/levelTone.jsx'));
     expect(conta(semGrupos, /-(?:emerald|orange|rose|sky)-\d{2,3}\b/g)).toBeLessThanOrEqual(TETOS['emerald/orange/rose/sky']);
   });
 

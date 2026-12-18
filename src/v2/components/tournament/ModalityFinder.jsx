@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { V2Badge, V2Button, V2ErrorState, V2FilterChip, V2SearchInput, V2Select, V2Surface } from '@/v2/ui/primitives';
+import { LevelPill, levelStyleOf } from '@/v2/components/tournament/levelTone';
 import PersonPicker from '@/v2/components/people/PersonPicker';
 import { useAthlete } from '@/modules/athletes/hooks/useAthletes';
 import { useMyUnifiedLevel } from '@/modules/rating/hooks/useMyUnifiedLevel';
@@ -110,8 +111,11 @@ function Vagas({ stat }) {
 function ModalityRow({ modality, stat, fit, quem, ctx, onOpen }) {
   const vis = visualDe(modality);
   const Icone = vis.icone;
+  // A faixa da borda é a cor da CATEGORIA (docs/26 §28); o ícone segue dizendo o gênero.
+  const estilo = levelStyleOf(modality);
   const preco = modalityPriceView(ctx.sacola, modality);
-  const chips = ['idade', 'nivel', 'tipo', 'dia']
+  // O nível vai na etiqueta colorida (`LevelPill`), não repetido no texto.
+  const chips = ['idade', 'tipo', 'dia']
     .flatMap((f) => facetValues(f, modality, ctx))
     .filter((v) => v.key !== 'open' && v.key !== 'sem' && v.key !== 'sem-data')
     .map((v) => v.label);
@@ -128,7 +132,7 @@ function ModalityRow({ modality, stat, fit, quem, ctx, onOpen }) {
           stat?.mine && 'border-acid/50 bg-acid/5',
         )}
       >
-        <span className={cn('w-1.5 shrink-0', vis.faixa)} aria-hidden="true" />
+        <span className={cn('w-1.5 shrink-0', estilo?.stripe || vis.faixa)} aria-hidden="true" />
         {/* Nome e valor na primeira linha, o que a modalidade é na segunda, e
             embaixo o que decide: serve para mim? tem vaga? */}
         <span className="flex min-w-0 flex-1 items-start gap-3 p-4">
@@ -146,6 +150,7 @@ function ModalityRow({ modality, stat, fit, quem, ctx, onOpen }) {
               {[facetValues('categoria', modality, ctx)[0]?.label, ...chips].filter(Boolean).join(' · ')}
             </span>
             <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <LevelPill modality={modality} />
               {stat?.mine && <V2Badge tone="green">{t('Você está inscrito')}</V2Badge>}
               <FitBadge fit={fit} quem={quem} />
               <Vagas stat={stat} />

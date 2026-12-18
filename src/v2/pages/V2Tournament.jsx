@@ -35,7 +35,8 @@ import { V2TournamentMatches } from '@/v2/components/tournament/V2MatchesBlock';
 import { V2TournamentRanking } from '@/v2/components/tournament/V2RankingBlock';
 import { V2TournamentGallery } from '@/v2/components/tournament/V2Gallery';
 import { V2Badge, V2EmptyState, V2ErrorState, V2Skeleton, V2Surface, V2BackLink, V2Page } from '@/v2/ui/primitives';
-import { CompetitionHero, HERO_ACTION } from '@/v2/components/competition/CompetitionHero';
+import { CompetitionHero, HERO_ACTION_LIGHT, heroLinkClass } from '@/v2/components/competition/CompetitionHero';
+import { TournamentDatesStrip } from '@/v2/components/tournament/TournamentDates';
 import { CompetitionTabs } from '@/v2/components/competition/CompetitionNav';
 import { t } from '@/core/i18n';
 import { tournamentPeriodLabel } from '@/modules/tournament/domain/tournamentPeriod';
@@ -264,26 +265,29 @@ export default function V2Tournament() {
       )}
 
       <CompetitionHero
+        light
         icon={Trophy}
         cover={coverOf(tournament)}
         title={tournament.name}
         description={capa.summary || undefined}
         moreTo={capa.more ? `/torneios/${tournament.id}/visao-geral#torneio-sobre` : undefined}
         meta={[
-          { key: 'datas', icon: Calendar, content: dateRange || t('Datas a definir') },
+          { key: 'datas', icon: Calendar, tone: 'blue', content: dateRange || t('Datas a definir') },
           {
             key: 'local',
             icon: MapPin,
+            tone: 'amber',
             // Com nome ou endereço, a Visão geral tem o cartão com o mapa.
             content: location && (lugar.name || lugar.address)
-              ? <Link to={`/torneios/${tournament.id}/visao-geral#torneio-local`} className="underline decoration-white/30 underline-offset-4 hover:decoration-white">{location}</Link>
+              ? <Link to={`/torneios/${tournament.id}/visao-geral#torneio-local`} className={heroLinkClass(true)}>{location}</Link>
               : location || t('Local a definir'),
           },
           ...(doEvento ? [{
             key: 'evento',
             icon: CalendarClock,
+            tone: 'violet',
             content: (
-              <Link to={doEvento.page} className="underline decoration-white/30 underline-offset-4 hover:decoration-white">
+              <Link to={doEvento.page} className={heroLinkClass(true)}>
                 {tournament.event_id ? t('Parte do evento {nome}', { nome: doEvento.title || '' }).trim() : t('Ver o evento do clube')}
               </Link>
             ),
@@ -308,12 +312,12 @@ export default function V2Tournament() {
         actions={(
           <>
             {isPublic && !isDraft && (
-              <button type="button" onClick={() => copy(publicUrl, t('Link público copiado!'))} className={HERO_ACTION}>
+              <button type="button" onClick={() => copy(publicUrl, t('Link público copiado!'))} className={HERO_ACTION_LIGHT}>
                 <Share2 className="h-4 w-4" aria-hidden="true" /> {t('Compartilhar')}
               </button>
             )}
             {calendarExportOn && toDateSafe(tournament.starts_at) && (
-              <button type="button" onClick={downloadTournamentIcs} className={HERO_ACTION}>
+              <button type="button" onClick={downloadTournamentIcs} className={HERO_ACTION_LIGHT}>
                 <CalendarPlus className="h-4 w-4" aria-hidden="true" /> {t('Adicionar à agenda')}
               </button>
             )}
@@ -321,7 +325,7 @@ export default function V2Tournament() {
                 topo não virar uma parede de botões. */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" className={HERO_ACTION} aria-label={t('Mais opções do torneio')}>
+                <button type="button" className={HERO_ACTION_LIGHT} aria-label={t('Mais opções do torneio')}>
                   <MoreHorizontal className="h-4 w-4" aria-hidden="true" /> {t('Mais')}
                 </button>
               </DropdownMenuTrigger>
@@ -349,6 +353,8 @@ export default function V2Tournament() {
           </>
         )}
       />
+
+      <TournamentDatesStrip tournament={tournament} className="mt-4" />
 
       <TournamentIntegrityNotice tournament={tournament} className="mt-6" />
 
@@ -378,7 +384,7 @@ export default function V2Tournament() {
         <MyNextMatchStrip tournament={tournament} onOpen={() => goTab('minha-participacao')} />
       )}
 
-      <CompetitionTabs tabs={tabs} active={activeTab} onSelect={goTab} ariaLabel={t('Abas do torneio')} dica="torneio-abas" className="mt-6" />
+      <CompetitionTabs tabs={tabs} active={activeTab} onSelect={goTab} ariaLabel={t('Abas do torneio')} dica="torneio-abas" className="mt-6" variant="dark" />
 
       <div className="mt-6">
         {activeTab === 'visao-geral' && <TournamentBagCard tournament={tournament} />}
