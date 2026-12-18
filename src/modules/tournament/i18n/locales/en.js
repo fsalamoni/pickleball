@@ -3309,4 +3309,13 @@ export default {
   "A próxima fase depende de sorteio: quando esta terminar, use “Sortear a próxima fase”.": "The next phase needs a draw: when this one ends, use “Draw the next phase”.",
   "Esta fase é sorteada quando a anterior terminar, pelo botão “Sortear a próxima fase” da fase anterior.": "This phase is drawn when the previous one ends, with the “Draw the next phase” button of the previous phase.",
   "Isso acontece sozinho a cada resultado. O botão serve para o que ficou para trás (quem entra a dedo, torneio bloqueado).": "This happens on its own with each result. The button is for what was left behind (hand-picked entries, locked tournament).",
+  "A fase {n} terminou. Os classificados saem quando a organização sortear a próxima fase.": "Phase {n} is over. The qualifiers come out when the organizers draw the next phase.",
+  "A fase {n} terminou. A próxima fase sai sozinha, com os classificados.": "Phase {n} is over. The next phase comes on its own, with the qualifiers.",
+  "Não seguiu para o mata-mata.": "Did not advance to the knockout.",
+  "Quem se classificar entra no mata-mata sozinho, assim que a fase terminar.": "Whoever qualifies enters the knockout on their own as soon as the phase ends.",
+  "Próximo: {rodada}.": "Next: {rodada}.",
+  "Quando uma fase termina, a próxima é gerada sozinha pela plataforma com os classificados, na ordem da classificação — sem novo sorteio.": "When a phase ends, the platform generates the next one on its own with the qualifiers, in standings order — no new draw.",
+  "Exceção: em {modalidades}, a organização sorteia a fase seguinte, porque o formato dela forma grupos ou duplas novos.": "Exception: in {modalidades}, the organizers draw the next phase, because its format forms new groups or pairs.",
+  "No mata-mata montado jogo a jogo, cada jogo nasce sozinho quando os dois lados estão definidos.": "In a knockout built game by game, each game is created on its own when both sides are set.",
+  "Cada jogo do mata-mata nasce sozinho quando os dois lados estão definidos.": "Each knockout game is created on its own when both sides are set.",
 };

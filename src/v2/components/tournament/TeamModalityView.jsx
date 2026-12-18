@@ -36,6 +36,7 @@ import TeamRegistrationDialog from './TeamRegistrationDialog';
 import TeamConfrontationCard from './TeamConfrontationCard';
 import TeamStandingsTable from './TeamStandingsTable';
 import V2BracketTree from './V2BracketTree';
+import { modalityBrackets } from '@/modules/tournament/domain/modalityBrackets';
 import { t } from '@/core/i18n';
 
 function TeamCard({ team, config, canEdit, onEdit }) {
@@ -114,6 +115,16 @@ export default function TeamModalityView({ tournament, modality, isAdmin }) {
   const structure = useMemo(
     () => buildConfrontationStructure(matches, modality.stages),
     [matches, modality.stages],
+  );
+  // Montada por etapas (docs/26 §32): as rodadas de mata-mata são UMA chave
+  // ligada na classificação, desenhada de ponta a ponta.
+  const chaveMontada = useMemo(
+    () => (matches.length > 0 ? modalityBrackets(modality.stages, matches).find((b) => b.diagram) || null : null),
+    [matches, modality.stages],
+  );
+  const estruturaTabela = useMemo(
+    () => (chaveMontada ? structure.filter((st) => !chaveMontada.stageIndexes.includes(st.stageIndex)) : structure),
+    [structure, chaveMontada],
   );
   const confrontationCount = useMemo(() => matches.filter(isTeamConfrontation).length, [matches]);
 
@@ -297,7 +308,7 @@ export default function TeamModalityView({ tournament, modality, isAdmin }) {
           </V2Surface>
         ) : (
           <div className="space-y-6">
-            {structure.map((stage) => {
+            {estruturaTabela.map((stage) => {
               const stageMatches = matches.filter((m) => Number(m.stage_index ?? 0) === stage.stageIndex);
               return (
                 <div key={stage.stageIndex} className="space-y-3">
@@ -325,6 +336,22 @@ export default function TeamModalityView({ tournament, modality, isAdmin }) {
                 </div>
               );
             })}
+            {chaveMontada && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 border-b border-gray-100 pb-2">
+                  <Trophy className="h-4 w-4 text-gray-400" />
+                  <span className="font-display text-base font-bold text-ink">{t('Mata-mata')}</span>
+                </div>
+                <V2Surface className="p-4">
+                  <V2BracketTree
+                    matches={chaveMontada.matches}
+                    labelById={teamNameById}
+                    diagram={chaveMontada.diagram}
+                    nota={t('Cada jogo do mata-mata nasce sozinho quando os dois lados estão definidos.')}
+                  />
+                </V2Surface>
+              </div>
+            )}
           </div>
         )
       )}

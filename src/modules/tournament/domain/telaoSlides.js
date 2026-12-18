@@ -10,7 +10,7 @@
  * - **Cabe na TV.** Muitos jogos ou muitos grupos viram várias páginas, cada
  *   uma uma tela (`page`/`pages`), para a letra continuar grande.
  * - **Mata-mata é chave, nunca tabela** — a mesma separação da página pública
- *   (`isKnockoutStage`).
+ *   (`modalityBrackets`: a mesma resposta das outras telas).
  * - **Classificação que não carregou é dita** (`error`), nunca some calada.
  * - A chave (`key`) de cada tela é estável entre as atualizações: é por ela
  *   que o telão sabe em que tela está.
@@ -19,7 +19,7 @@ import { categorizeBoardMatches, toTime } from './tournamentBoard.js';
 import { MATCH_STATUS } from './constants.js';
 import { normalizeCourtNumbers } from '@/core/domain/courtNumbers';
 import { telaoSponsors } from '@/core/domain/sponsors';
-import { isKnockoutStage } from './bracketLayout.js';
+import { modalityBrackets } from './modalityBrackets.js';
 import { normalizePhases } from './phases.js';
 
 export const TELAO_PAGE = Object.freeze({
@@ -158,11 +158,13 @@ export function buildTournamentTelaoSlides(board = {}, { now, windowMinutes, age
       if (!porFase.has(k)) porFase.set(k, []);
       porFase.get(k).push(m);
     });
-    const chaves = new Set(
-      [...porFase.entries()]
-        .filter(([k, lista]) => isKnockoutStage(config[k] || { type: lista[0]?.stage_type }, lista))
-        .map(([k]) => k),
-    );
+    // As chaves saem da MESMA resposta das outras telas (`modalityBrackets`):
+    // na modalidade montada por etapas, todas as rodadas de mata-mata são UMA
+    // chave ligada, que aparece já antes dos jogos (cada vaga diz de onde vem).
+    const brackets = modalityBrackets(modality.stages, matches);
+    const chavePorFase = new Map();
+    brackets.forEach((b) => chavePorFase.set(b.stageIndexes[0], b));
+    const chaves = new Set(brackets.flatMap((b) => b.stageIndexes));
     const variasFases = [...porFase.keys()].some((k) => k > 0);
     const tabelas = new Map((phases || []).map((p) => [Number(p.stageIndex), p]));
 
@@ -170,17 +172,20 @@ export function buildTournamentTelaoSlides(board = {}, { now, windowMinutes, age
       telas.push({ key: `classificacao:${modality.id}:erro`, kind: 'classificacao', ...base, error: true });
     }
 
-    [...porFase.keys()].sort((a, b) => a - b).forEach((k) => {
+    [...new Set([...porFase.keys(), ...chavePorFase.keys()])].sort((a, b) => a - b).forEach((k) => {
       const fase = { stageIndex: k, phaseNumber: variasFases ? k + 1 : null };
       if (chaves.has(k)) {
+        const b = chavePorFase.get(k);
+        if (!b) return; // rodada seguinte de uma chave montada: já está na tela dela
         telas.push({
           key: `chave:${modality.id}:${k}`,
           kind: 'chave',
           ...base,
           ...fase,
-          matches: porFase.get(k),
+          matches: b.matches,
           thirdPlace: Boolean(config[k]?.third_place),
           double: config[k]?.type === 'double_knockout',
+          ...(b.diagram ? { diagram: b.diagram } : {}),
         });
         return;
       }

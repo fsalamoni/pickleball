@@ -61,6 +61,28 @@ describe('V2BracketTree — o diagrama', () => {
     expect(onClick).toHaveBeenCalledWith(expect.objectContaining({ id: 's2', number: 2 }));
   });
 
+  it('chave montada por etapas: desenhada antes dos jogos, cada vaga dizendo de onde vem', async () => {
+    const { modalityBrackets } = await import('@/modules/tournament/domain/modalityBrackets');
+    const stages = [
+      { type: 'groups', division_mode: 'group_count', group_count: 2, qualifiers_per_group: 2 },
+      { type: 'knockout_round', name: 'Semifinal', slots: [
+        { a: { kind: 'group', stage: 0, group: 0, pos: 1 }, b: { kind: 'group', stage: 0, group: 1, pos: 2 } },
+        { a: { kind: 'group', stage: 0, group: 1, pos: 1 }, b: { kind: 'group', stage: 0, group: 0, pos: 2 } },
+      ] },
+      { type: 'knockout_round', name: 'Final', slots: [
+        { a: { kind: 'winner', stage: 1, game: 1 }, b: { kind: 'winner', stage: 1, game: 2 }, final: true },
+      ] },
+    ];
+    const [c] = modalityBrackets(stages, [{ id: 'g', stage_index: 0, group: 'A' }, { id: 'h', stage_index: 0, group: 'B' }]);
+    act(() => { root.render(<V2BracketTree matches={c.matches} diagram={c.diagram} nota="Nasce sozinho." />); });
+    const t = container.textContent;
+    expect(t).toContain('Semifinal');
+    expect(t).toContain('1º do Grupo A');
+    expect(t).toContain('2º do Grupo B');
+    expect(t).toContain('Final');
+    expect(t).toContain('Nasce sozinho.');
+  });
+
   it('grupo não vira diagrama', () => {
     act(() => { root.render(<V2BracketTree matches={[{ id: 'g', round: 1, position: 1, stage_type: 'groups' }]} />); });
     expect(container.textContent).toBe('');

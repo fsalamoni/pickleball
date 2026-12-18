@@ -783,6 +783,24 @@ export function buildStageDiagram(stages, { matchesByStage = {}, groupCounts, na
   };
 }
 
+/**
+ * A chave da modalidade montada a partir dos JOGOS gravados — o mesmo
+ * desenho em toda tela (resultados, página pública, impressão, telão). O
+ * número de grupos de cada etapa sai dos próprios jogos, para a origem dizer
+ * "1º do Grupo C" mesmo quando o sorteio decidiu quantos grupos.
+ */
+export function stageDiagramFromMatches(stages, matches = []) {
+  const matchesByStage = {};
+  const grupos = {};
+  (matches || []).forEach((m) => {
+    const s = m?.stage_index ?? 0;
+    (matchesByStage[s] ||= []).push(m);
+    if (m?.group) (grupos[s] ||= new Set()).add(m.group);
+  });
+  const groupCounts = Object.fromEntries(Object.entries(grupos).map(([s, set]) => [s, set.size]));
+  return buildStageDiagram(stages, { matchesByStage, groupCounts });
+}
+
 /* -------------------------------------------------------------------------- */
 /* Em palavras (regulamento)                                                  */
 /* -------------------------------------------------------------------------- */

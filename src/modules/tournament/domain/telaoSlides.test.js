@@ -73,6 +73,30 @@ describe('buildTournamentTelaoSlides', () => {
     expect(telas.filter((s) => s.kind === 'classificacao').map((s) => s.stageIndex)).toEqual([0]);
   });
 
+  it('modalidade montada por etapas: UMA chave ligada, já antes do mata-mata', () => {
+    const stages = [
+      { type: 'groups', division_mode: 'group_count', group_count: 2, qualifiers_per_group: 2 },
+      { type: 'knockout_round', name: 'Semifinal', slots: [
+        { a: { kind: 'group', stage: 0, group: 0, pos: 1 }, b: { kind: 'group', stage: 0, group: 1, pos: 2 } },
+        { a: { kind: 'group', stage: 0, group: 1, pos: 1 }, b: { kind: 'group', stage: 0, group: 0, pos: 2 } },
+      ] },
+      { type: 'knockout_round', name: 'Final', slots: [
+        { a: { kind: 'winner', stage: 1, game: 1 }, b: { kind: 'winner', stage: 1, game: 2 }, final: true },
+      ] },
+    ];
+    const telas = buildTournamentTelaoSlides({
+      modalities: [modalidade({
+        stages,
+        matches: [{ id: 'g', status: 'finished', group: 'A', round: 1, stage_index: 0 }],
+        phases: [{ stageIndex: 0, played: true, groups: [{ name: 'A', rows: linhas(3) }] }],
+      })],
+    });
+    const chaves = telas.filter((s) => s.kind === 'chave');
+    expect(chaves).toHaveLength(1);
+    expect(chaves[0]).toMatchObject({ key: 'chave:m1:1', stageIndex: 1, matches: [] });
+    expect(chaves[0].diagram.sections[0].columns.map((c) => c.label)).toEqual(['Semifinal', 'Final']);
+  });
+
   it('classificação que não carregou é dita, não some', () => {
     const telas = buildTournamentTelaoSlides({
       modalities: [modalidade({ matches: [{ id: 'j', status: 'finished', group: 'A', round: 1 }], standingsFailed: true })],

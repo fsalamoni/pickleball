@@ -1870,7 +1870,7 @@ atleta — para que se saiba de relance onde se está:
   botão "Gerenciar torneio" em azul (`data-dica="torneio-gerenciar"`
   mantido).
 
-## 32. Montar a modalidade por fases e etapas (partes 1 a 3 no ar, 2026-12-18)
+## 32. Montar a modalidade por fases e etapas (partes 1 a 4 no ar, 2026-12-18)
 
 Pedido do dono: montar o torneio ponto a ponto — a Fase 1 com uma etapa de
 grupos, a Fase 2 com as rodadas do mata-mata, e cada jogo dizendo de onde vem
@@ -2022,5 +2022,41 @@ sem a flag, e mesmo com uma etapa só). A regra está em `planStageGames`
   (campeão e vice pela final, 3º pelo jogo de 3º ou dividido) e
   `isModalityComplete` só fecha com a final decidida (`stageBuiltComplete`).
 
-As partes 4 e 5 (desenho em todas as telas e no telão, ajuda/dicas/padrões de
-fábrica) entram nos próximos PRs.
+**Parte 4 — o desenho em todo lugar.** A modalidade montada vira UMA chave
+ligada, com todas as rodadas de mata-mata, em toda tela que mostra a
+modalidade. A resposta é uma só, `modalityBrackets` (`domain/modalityBrackets.js`,
+puro): na montada, uma entrada com o desenho de `stageDiagramFromMatches`
+(número de grupos tirado dos próprios jogos); nas outras, uma chave por fase de
+mata-mata, como antes. Cada vaga diz de onde vem ("1º do Grupo A",
+"Vencedor do jogo 3") e a chave aparece já antes de os jogos do mata-mata
+existirem, com a nota "Cada jogo do mata-mata nasce sozinho quando os dois
+lados estão definidos".
+
+- **Resultados** (`V2ModalityMatches`, usado na gestão, na página do torneio,
+  na página da modalidade e no evento): as etapas de antes seguem fase a fase;
+  as rodadas de mata-mata viram a seção "Mata-mata". Tocar num jogo abre as
+  mesmas ações, e o placar é o da fase DO JOGO (`scoringConfig` pode ser uma
+  função do jogo).
+- **Classificação** (`V2ModalityRanking`) e **equipes** (`TeamModalityView`):
+  a tabela dos grupos e, no fim, a chave "Mata-mata".
+- **Página pública `/p/:id` e impressão**: a mesma chave (`PublicTournament`,
+  `PrintTournament`).
+- **Telão** (`buildTournamentTelaoSlides`): uma tela "chave" para a modalidade
+  montada (`diagram` na tela), já antes do mata-mata; as rodadas seguintes não
+  repetem a tela. O zoom sai da primeira coluna do desenho.
+- **Minha participação**: "Ver a chave" mostra a chave montada, e o que vem
+  pela frente segue a VAGA (`projecaoMontada` em `personalTimeline.js`): se
+  vencer, o próximo jogo e contra quem; se perder, a disputa de 3º lugar
+  quando há; nos grupos, "Quem se classificar entra no mata-mata sozinho";
+  fora do mata-mata, "Não seguiu para o mata-mata". No ramo antigo, a fase que
+  terminou diz se a próxima sai sozinha ou depende do sorteio da organização
+  (`nextPhaseNeedsDraw`).
+- **Regulamento**, seção "Cabeças de chave e sorteio": com mais de uma fase,
+  diz que a próxima é gerada sozinha com os classificados, aponta as
+  modalidades em que a organização sorteia a fase seguinte (grupos ou duplas
+  novos) e, na montada, que cada jogo do mata-mata nasce sozinho. A impressão
+  dessa seção não mudou (o texto sai das fases, que já entram no Formato), então
+  regulamento aprovado não acusa mudança.
+
+A parte 5 (padrões de fábrica por etapas, ajuda, dicas e tutorial) entra no
+próximo PR.

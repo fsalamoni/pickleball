@@ -393,7 +393,7 @@ de longe, e troca sozinho depois do tempo escolhido.
 | `proximos` | próximos jogos (os 20 primeiros), com hora e quadra | 10 por tela |
 | `resultados` | os resultados mais recentes, vencedor em destaque | 10 |
 | `classificacao` | a tabela de cada grupo, por modalidade e fase (com o aviso de exceção da fase) | 20 linhas por tela, "(continuação)" |
-| `chave` | o mata-mata de cada fase, o mesmo `V2BracketTree` | uma tela por fase |
+| `chave` | o mata-mata de cada fase, o mesmo `V2BracketTree` (`modalityBrackets`; a modalidade montada por etapas é UMA chave ligada, já antes do mata-mata — docs/26 §32) | uma tela por fase (a montada, uma só) |
 | `dia_de_jogo` | o telão inteiro de cada dia de jogo de **hoje** do evento | só no evento |
 
 - **Tela vazia é pulada sozinha**; sem nenhuma, o telão diz que ainda não há

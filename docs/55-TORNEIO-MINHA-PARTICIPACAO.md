@@ -68,7 +68,12 @@ Dentro de `/torneios/:id`, ao lado das abas de sempre:
     é campeão.", "Parou em: Semifinal.", disputa de 3º. Em fase que não é chave e
     tem fase seguinte ainda não criada: quando saem os classificados. Dupla
     eliminação mostra só a chave (a projeção da repescagem não é óbvia o
-    bastante para afirmar).
+    bastante para afirmar). Na modalidade **montada por etapas** (docs/26 §32)
+    a projeção segue a ORIGEM da vaga (`projecaoMontada`): "Se vencer: Final
+    contra …", "Próximo: Disputa de 3º lugar.", "Quem se classificar entra no
+    mata-mata sozinho…" e "Não seguiu para o mata-mata."; "Ver a chave" mostra a
+    chave montada inteira (`modalityBrackets`). Fase que terminou diz se a
+    próxima sai sozinha ou se a organização a sorteia (`nextPhaseNeedsDraw`).
 - **A colocação e a chave saem das mesmas funções do resto do torneio** (pódio,
   diagrama da chave, rótulos de fase) — nunca uma cópia.
 

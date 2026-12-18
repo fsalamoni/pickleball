@@ -24,6 +24,7 @@ import { REGISTRATION_STATUS, REGISTRATION_STATUS_LABELS } from '@/modules/tourn
 import { isActiveRegistration } from '@/modules/tournament/domain/checkin';
 import { normalizePhases } from '@/modules/tournament/domain/phases';
 import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
+import { modalityBrackets } from '@/modules/tournament/domain/modalityBrackets';
 import { readViewPreference, writeViewPreference } from '@/core/lib/viewPreference';
 import {
   V2Avatar, V2Badge, V2Button, V2EmptyState, V2ErrorState, V2Skeleton, V2Surface,
@@ -162,6 +163,13 @@ function InscricaoCard({ entry, tournament, data, pessoa, mostrarPessoa }) {
   const fases = normalizePhases(entry.modality?.stages);
   // A fase de chave mais adiantada em que a inscrição aparece.
   const chave = useMemo(() => {
+    // Montada por etapas (docs/26 §32): a chave inteira, ligada, desde o
+    // primeiro jogo da categoria — mostra por onde a inscrição pode seguir.
+    const daCategoria = data.matches.filter((m) => m.modality_id === entry.modality?.id);
+    const montada = daCategoria.length > 0
+      ? modalityBrackets(entry.modality?.stages, daCategoria).find((b) => b.diagram)
+      : null;
+    if (montada) return { lista: montada.matches, fase: montada.phase, diagram: montada.diagram };
     for (let si = fases.length - 1; si >= 0; si -= 1) {
       const lista = data.matches.filter((m) => m.modality_id === entry.modality?.id && (m.stage_index ?? 0) === si);
       const aparece = lista.some((m) => (m.side_a_ids || []).map(String).includes(regId) || (m.side_b_ids || []).map(String).includes(regId));
@@ -214,6 +222,7 @@ function InscricaoCard({ entry, tournament, data, pessoa, mostrarPessoa }) {
           <V2BracketTree
             matches={chave.lista}
             labelById={labelById}
+            diagram={chave.diagram}
             thirdPlace={Boolean(chave.fase?.third_place)}
             double={chave.fase?.type === 'double_knockout'}
             destaque={new Set([regId])}

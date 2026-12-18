@@ -233,9 +233,12 @@ function Classificacao({ slide }) {
  * A chave fica num cartão claro (o desenho da plataforma) e cresce conforme o
  * tamanho: uma chave pequena precisa ser lida do outro lado do ginásio.
  */
-function zoomDaChave(matches) {
+function zoomDaChave(matches, diagram) {
   const r1 = Math.min(...matches.map((m) => Number(m.round) || 1));
-  const primeira = matches.filter((m) => (Number(m.round) || 1) === r1 && !m.bracket).length;
+  // Chave montada: o tamanho é a primeira coluna do desenho (existe antes dos jogos).
+  const primeira = diagram
+    ? diagram.sections[0].columns[0]?.cells.length || 0
+    : matches.filter((m) => (Number(m.round) || 1) === r1 && !m.bracket).length;
   if (primeira <= 2) return 1.8;
   if (primeira <= 4) return 1.4;
   if (primeira <= 8) return 1.05;
@@ -245,10 +248,11 @@ function zoomDaChave(matches) {
 function Chave({ slide, labelById }) {
   return (
     <div className="overflow-auto rounded-3xl bg-white p-6 text-ink">
-      <div style={{ zoom: zoomDaChave(slide.matches || []) }}>
+      <div style={{ zoom: zoomDaChave(slide.matches || [], slide.diagram) }}>
         <V2BracketTree
           matches={slide.matches || []}
           labelById={labelById}
+          diagram={slide.diagram}
           thirdPlace={slide.thirdPlace}
           double={slide.double}
         />

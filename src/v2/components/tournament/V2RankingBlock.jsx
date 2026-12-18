@@ -10,6 +10,8 @@ import { describeTiebreakOrder } from '@/core/domain/tiebreak';
 import { tournamentTiebreakSummary } from '@/modules/tournament/domain/tournamentTiebreak';
 import V2BracketTree from './V2BracketTree';
 import { isKnockoutStage } from '@/modules/tournament/domain/bracketLayout';
+import { modalityBrackets } from '@/modules/tournament/domain/modalityBrackets';
+import { KNOCKOUT_ROUND, isStageBuilt } from '@/modules/tournament/domain/stageBuilderConfig';
 import { V2Badge, V2Surface } from '@/v2/ui/primitives';
 import V2Collapsible from './V2Collapsible';
 import ModalitiesBrowse from './ModalitiesBrowse';
@@ -138,24 +140,31 @@ export function V2ModalityRanking({ modality, picked = false }) {
   // Modalidade de EQUIPES: quem classifica é a equipe e o "set" é a ETAPA
   // vencida dentro do confronto.
   const isTeam = Boolean(modality.team_config);
-  const phases = (data?.phases || []).filter((p) => p.played && p.groups.length > 0);
-  const showPhaseHeaders = phases.length > 1;
   // Mata-mata não tem "classificação em tabela": é a chave, desenhada.
   const configPhases = useMemo(() => normalizePhases(modality.stages), [modality.stages]);
-  const temChave = phases.some((p) => p.type === 'knockout' || p.type === 'double_knockout');
+  // Montada por etapas (docs/26 §32): as rodadas de mata-mata são UMA chave.
+  const montada = isStageBuilt(modality.stages);
+  const phases = (data?.phases || []).filter((p) => p.played && p.groups.length > 0
+    && !(montada && configPhases[p.stageIndex]?.type === KNOCKOUT_ROUND));
+  const temChave = montada || phases.some((p) => p.type === 'knockout' || p.type === 'double_knockout');
   const { data: matches = [], isLoading: carregandoChave } = useAllModalityMatches(temChave ? modality.id : null);
   const { data: registrations = [] } = useRegistrations(temChave ? modality.id : null);
   const labelById = useMemo(
     () => new Map(registrations.map((r) => [r.id, r.label || r.player_a_name])),
     [registrations],
   );
+  const chaveMontada = useMemo(
+    () => (montada && matches.length > 0 ? modalityBrackets(modality.stages, matches).find((b) => b.diagram) || null : null),
+    [montada, modality.stages, matches],
+  );
+  const showPhaseHeaders = phases.length + (chaveMontada ? 1 : 0) > 1;
   const subtitle = isLoading ? t('Carregando…') : phases.length === 0 ? t('Aguardando resultados') : showPhaseHeaders ? t('{n} fases com resultados', { n: phases.length }) : t('Classificação');
 
   return (
     <V2Collapsible defaultOpen={picked} persistId={picked ? undefined : `rank:${modality.id}`} title={<span className="inline-flex items-center gap-2"><Trophy className="h-4 w-4 text-ink" /> {modality.name}</span>} subtitle={subtitle}>
       {isLoading ? (
         <p className="text-sm text-gray-500">{t('Carregando…')}</p>
-      ) : phases.length === 0 ? (
+      ) : phases.length === 0 && !chaveMontada ? (
         <p className="text-sm text-gray-500">{t('Aguardando resultados.')}</p>
       ) : (
         <div className="space-y-3">
@@ -195,6 +204,22 @@ export function V2ModalityRanking({ modality, picked = false }) {
               </V2Collapsible>
             );
           })}
+          {chaveMontada && (() => {
+            const body = (
+              <V2BracketTree
+                matches={chaveMontada.matches}
+                labelById={labelById}
+                diagram={chaveMontada.diagram}
+                nota={t('Cada jogo do mata-mata nasce sozinho quando os dois lados estão definidos.')}
+              />
+            );
+            if (!showPhaseHeaders) return <div key="chave">{body}</div>;
+            return (
+              <V2Collapsible key="chave" tone="nested" defaultOpen={false} persistId={`rank:${modality.id}:fase:chave`} title={t('Mata-mata')}>
+                {body}
+              </V2Collapsible>
+            );
+          })()}
         </div>
       )}
     </V2Collapsible>

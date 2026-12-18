@@ -32,6 +32,7 @@ import {
 import { normalizePhases } from './phases.js';
 import { KNOCKOUT_ROUND, isStageBuilt } from './stageBuilderConfig.js';
 import { describeKnockoutRounds } from './stageBuilder.js';
+import { nextPhaseNeedsDraw } from './phaseProgression.js';
 import { describePhaseRules } from './phaseRules.js';
 import { describePhaseExceptions } from './phaseExceptions.js';
 import { resolveStageScoringConfig, phaseScoringLine } from './scoring.js';
@@ -403,6 +404,19 @@ function sorteio({ modalities }) {
     t('Na chave, cada inscrito entra pela posição do seu número de cabeça; quando o número de inscritos não fecha a chave, quem avança direto (bye) são os cabeças mais bem colocados.'),
   ];
   if (direta) itens.push(t('Algumas fases têm entrada direta: os atletas indicados na seção Formato de disputa pulam as fases anteriores.'));
+  // O que é automático e o que é sorteado (docs/26 §32). Sai das fases, que
+  // já entram na impressão do Formato: aqui não muda a impressão desta seção.
+  const varias = ms0.filter((m) => normalizePhases(m.stages).length > 1);
+  if (varias.length) {
+    itens.push(t('Quando uma fase termina, a próxima é gerada sozinha pela plataforma com os classificados, na ordem da classificação — sem novo sorteio.'));
+    const sorteadas = varias.filter((m) => normalizePhases(m.stages).some((f, i) => i > 0 && nextPhaseNeedsDraw(f)));
+    if (sorteadas.length) {
+      itens.push(t('Exceção: em {modalidades}, a organização sorteia a fase seguinte, porque o formato dela forma grupos ou duplas novos.', { modalidades: fmtLista(sorteadas.map(nomeDe)) }));
+    }
+    if (varias.some((m) => isStageBuilt(m.stages))) {
+      itens.push(t('No mata-mata montado jogo a jogo, cada jogo nasce sozinho quando os dois lados estão definidos.'));
+    }
+  }
   return { dados: { direta, outro }, blocos: [list(itens)] };
 }
 
