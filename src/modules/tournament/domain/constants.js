@@ -51,6 +51,9 @@ export const TOURNAMENT_STAGE_TYPE = Object.freeze({
   // ainda não se encontrou; a classificação soma todas as etapas. Ver
   // `domain/americanoEtapas.js` (flag `tournament_americano_etapas`).
   AMERICANO_ETAPAS: 'americano_etapas',
+  // UMA rodada de mata-mata, com a origem de cada lado escrita na etapa —
+  // montagem por etapas (`domain/stageBuilder.js`, docs/26 §29).
+  KNOCKOUT_ROUND: 'knockout_round',
 });
 
 export const TOURNAMENT_STAGE_TYPE_LABELS = rotulos({
@@ -62,6 +65,7 @@ export const TOURNAMENT_STAGE_TYPE_LABELS = rotulos({
   [TOURNAMENT_STAGE_TYPE.AMERICANO]: tk('Americana (rotação)'),
   [TOURNAMENT_STAGE_TYPE.MEXICANO]: tk('Mexicano (rotação dinâmica)'),
   [TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS]: tk('Americano aprimorado em etapas'),
+  [TOURNAMENT_STAGE_TYPE.KNOCKOUT_ROUND]: tk('Mata-mata'),
 });
 
 /**
@@ -217,6 +221,13 @@ export const PHASE_BRACKET_SEEDING_LABELS = rotulos({
 
 /** Limite de segurança para o número de fases de uma modalidade. */
 export const MAX_PHASES_PER_MODALITY = 6;
+
+/**
+ * Limite de ETAPAS guardadas — o que `normalizePhases` aceita. É maior que o
+ * do editor antigo porque na montagem por etapas cada rodada do mata-mata é
+ * uma etapa (grupos + 32 avos + … + final cabem em 12).
+ */
+export const MAX_STAGES_PER_MODALITY = 12;
 
 /** Conjunto de regras oficiais aplicáveis. */
 export const RULESET = Object.freeze({
