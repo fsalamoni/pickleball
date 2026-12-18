@@ -10,9 +10,13 @@ import {
   finalSlotOf,
   gameNumbers,
   linkFromPrevious,
+  orderSeedEntrants,
+  pickedIds,
+  planStageGames,
   qualifierTiers,
   resolveRound,
   resolveSource,
+  stageBuiltComplete,
   stagePlacements,
   validateStageLinks,
 } from './stageBuilder.js';
@@ -310,5 +314,67 @@ describe('o modelo gravado', () => {
     expect(describeSource({ kind: 'seed', seed: 3 })).toBe('Cabeça 3');
     expect(describeSource({ kind: 'pick', id: 'r1' }, { names: { r1: 'Ana e Bia' } })).toBe('Escolhido: Ana e Bia');
     expect(describeSource(null)).toBe('A definir');
+  });
+});
+
+describe('o mata-mata andando (planStageGames)', () => {
+  const st = montar(grupos(3), { thirdPlace: true });
+  const standings = {
+    0: ['A', 'B', 'C'].map((g, i) => ({ index: i, ranked: [ent(`${g}1`, 2), ent(`${g}2`, 1), ent(`${g}3`)] })),
+  };
+  const ids = (l) => l.map((j) => `${j.stage}:${j.game}`);
+
+  it('sem a classificação, nada nasce; com ela, só as quartas', () => {
+    expect(planStageGames(st, {}).create).toEqual([]);
+    const p = planStageGames(st, { standings });
+    expect(ids(p.create)).toEqual(['1:1', '1:2']);
+    expect(p.waiting).toBe(4);
+  });
+
+  it('o resultado faz a semifinal nascer; desfeito, ela sai; com placar, fica', () => {
+    const q1 = { ...jogo(1, 1, 'B2', 'C2'), id: 'q1' };
+    const q2 = { ...jogo(1, 2, 'C1', 'A2'), id: 'q2', status: 'scheduled', winner_side: null };
+    const p = planStageGames(st, { standings, matchesByStage: { 1: [q1, q2] } });
+    expect(ids(p.create)).toEqual(['2:1']);
+    expect(p.create[0]).toMatchObject({ a: ['A1'], b: ['B2'], bye: false });
+    const s1 = { ...jogo(2, 1, 'A1', 'B2'), id: 's1', status: 'scheduled', winner_side: null };
+    const desfeito = planStageGames(st, {
+      standings, matchesByStage: { 1: [{ ...q1, status: 'scheduled', winner_side: null }, q2], 2: [s1] },
+    });
+    expect(desfeito.remove).toEqual([{ id: 's1', stage: 2, game: 1 }]);
+    const jogado = planStageGames(st, {
+      standings, matchesByStage: { 1: [{ ...q1, winner_side: 'b' }, q2], 2: [{ ...s1, status: 'finished', winner_side: 'a' }] },
+    });
+    expect(jogado.update).toEqual([]);
+    expect(jogado.locked).toBe(2);
+  });
+
+  it('origem que não existiu vira bye, e o outro lado segue na mesma passada', () => {
+    const curto = { 0: [standings[0][0], standings[0][1], { index: 2, ranked: [ent('C1', 2)] }] };
+    const p = planStageGames(st, { standings: curto });
+    // J1 é 2ºB × 2ºC: sem 2º do C, o 2º do B passa e a semifinal J3 já nasce.
+    expect(p.create.find((j) => j.stage === 1 && j.game === 1)).toMatchObject({ a: ['B2'], b: [], bye: true });
+    expect(p.create.find((j) => j.stage === 2 && j.game === 1)).toMatchObject({ a: ['A1'], b: ['B2'] });
+  });
+
+  it('a chave como 1ª etapa: cabeças pela ordem, byes viram entrada direta', () => {
+    const { stages: ko } = eliminationFromFeeder({ feeder: null, feederIndex: -1, entrants: 5, startIndex: 0 });
+    const seeds = orderSeedEntrants(
+      [{ id: 'e', strength: 2 }, { id: 'a', strength: 9 }, { id: 'c', strength: 5 }, { id: 'b', strength: 7 }, { id: 'd', strength: 3 }],
+      'x',
+    ).map((e) => ({ ...e, members: [e.id] }));
+    expect(seeds.map((e) => e.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    const p = planStageGames(ko, { seeds });
+    expect(p.create.map((j) => [...j.a, ...j.b].sort().join(''))).toEqual(['de', 'bc']);
+    expect(stageBuiltComplete(ko, {})).toBe(false);
+  });
+
+  it('escolhidos a dedo e o fim do mata-mata', () => {
+    const comPick = [...st];
+    comPick[2] = { ...st[2], slots: [{ a: { kind: 'pick', id: 'r7' }, b: st[2].slots[0].b }, st[2].slots[1]] };
+    expect([...pickedIds(comPick)]).toEqual(['r7']);
+    const fim = { 1: [jogo(1, 1, 'B2', 'C2'), jogo(1, 2, 'C1', 'A2')], 3: [jogo(3, 1, 'A1', 'C1'), jogo(3, 2, 'B2', 'B1')] };
+    expect(stageBuiltComplete(st, fim)).toBe(true);
+    expect(stageBuiltComplete(st, { ...fim, 3: [fim[3][0]] })).toBe(false);
   });
 });

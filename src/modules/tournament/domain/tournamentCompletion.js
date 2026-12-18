@@ -23,7 +23,9 @@ import { computeStageAdvance, stageSupportsAdvance } from './progression.js';
 import { recommendedSwissRounds } from './swiss.js';
 import { recommendedMexicanoRounds } from './mexicano.js';
 import { etapasProgress } from './americanoEtapas.js';
-import { normalizePhase } from './phases.js';
+import { normalizePhase, normalizePhases } from './phases.js';
+import { isStageBuilt } from './stageBuilderConfig.js';
+import { stageBuiltComplete } from './stageBuilder.js';
 import { consolationOf } from './americanoExceptions.js';
 
 const PENDING_STATUSES = new Set([MATCH_STATUS.SCHEDULED, MATCH_STATUS.IN_PROGRESS]);
@@ -89,6 +91,13 @@ function deriveAdvanceCtx(stageType, stage, stageMatches) {
 export function isModalityComplete(modality, modalityMatches = []) {
   if (!modalityMatches || modalityMatches.length === 0) return false;
   if (hasPendingMatch(modalityMatches)) return false;
+  // Montada por etapas (docs/26 §32): acabou quando a final marcada (e o 3º
+  // lugar, se houver) está decidida — os jogos nascem aos poucos.
+  if (isStageBuilt(modality?.stages)) {
+    const porEtapa = {};
+    modalityMatches.forEach((m) => { (porEtapa[Number(m.stage_index) || 0] ||= []).push(m); });
+    return stageBuiltComplete(normalizePhases(modality.stages), porEtapa);
+  }
   if (!isModalityFinalStageReached(modality, modalityMatches)) return false;
 
   const idx = finalStageIndex(modality);

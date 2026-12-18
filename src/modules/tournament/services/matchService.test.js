@@ -12,10 +12,12 @@ const h = vi.hoisted(() => ({
   batchCommit: vi.fn(),
   batchSet: vi.fn(),
   getDoc: vi.fn(),
+  sync: vi.fn(),
   serverTs: Symbol('ts'),
 }));
 
 vi.mock('@/core/config/firebase', () => ({ db: {} }));
+vi.mock('./stageBuiltService.js', () => ({ syncStageBuiltGames: h.sync }));
 vi.mock('@/core/services/auditService', () => ({ createAuditLog: h.createAuditLog }));
 vi.mock('firebase/firestore', () => ({
   collection: vi.fn(() => ({})),
@@ -215,12 +217,25 @@ describe('autoAdvanceBracket — a chave anda sozinha', () => {
     expect(h.batchSet.mock.calls[0][1]).toMatchObject({ sport: SPORT.TENNIS, round: 2 });
   });
 
-  it('não faz nada fora do mata-mata', async () => {
+  it('não faz nada fora do mata-mata (só lê a modalidade, para saber se é montada)', async () => {
+    h.getDoc.mockResolvedValueOnce(exists({ id: 'mod1', stages: [{ type: 'groups' }, { type: 'knockout' }] }));
     const res = await autoAdvanceBracket(
       { tournamentId: 't1', modalityId: 'mod1', stageIndex: 0, stageType: 'groups' },
       { uid: 'admin' },
     );
     expect(res).toEqual({ created: 0, updated: 0 });
-    expect(h.getDoc).not.toHaveBeenCalled();
+    expect(h.getDoc).toHaveBeenCalledTimes(1);
+    expect(h.batchCommit).not.toHaveBeenCalled();
+  });
+
+  it('modalidade montada por etapas: quem anda é o mata-mata montado', async () => {
+    h.getDoc.mockResolvedValueOnce(exists({ id: 'mod1', stages: [{ type: 'groups' }, { type: 'knockout_round', slots: [] }] }));
+    h.sync.mockResolvedValueOnce({ created: 2, updated: 0, removed: 0 });
+    const res = await autoAdvanceBracket(
+      { tournamentId: 't1', modalityId: 'mod1', stageIndex: 0, stageType: 'groups' },
+      { uid: 'admin' },
+    );
+    expect(h.sync).toHaveBeenCalledWith({ tournamentId: 't1', modalityId: 'mod1' }, { uid: 'admin' });
+    expect(res).toMatchObject({ created: 2 });
   });
 });

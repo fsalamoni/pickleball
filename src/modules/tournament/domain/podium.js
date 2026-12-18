@@ -25,6 +25,8 @@ import { isMatchDecided, matchLoserIds, matchWinnerIds } from './progression.js'
 import { isConsolationMatch } from './luckyLoser.js';
 import { MATCH_STATUS, TOURNAMENT_STAGE_TYPE, rotulos } from './constants.js';
 import { isModalityComplete } from './tournamentCompletion.js';
+import { KNOCKOUT_ROUND } from './stageBuilderConfig.js';
+import { stagePlacements } from './stageBuilder.js';
 import { phaseFinalOrder, phaseStandings, sideIds as idsDoLado } from './phaseStandings.js';
 import { t, tk } from '@/core/i18n';
 
@@ -133,6 +135,14 @@ export function modalityPlacement({ modality = null, tournament = null, matches 
     if (s.position == null || posicao < s.position) s.position = posicao;
   });
 
+  // Montada por etapas (docs/26 §32): a final é a do jogo MARCADO como final,
+  // e as rodadas se medem pela distância até ela.
+  if (tipo === KNOCKOUT_ROUND) {
+    const porEtapa = {};
+    daCategoria.forEach((m) => { (porEtapa[Number(m.stage_index ?? 0) || 0] ||= []).push(m); });
+    stagePlacements(fases, porEtapa, { allRounds }).forEach(({ ids, place }) => coloca(ids, place));
+    return saida;
+  }
   if (tipo === TOURNAMENT_STAGE_TYPE.KNOCKOUT) {
     colocacaoMataMata(naUltima, coloca, allRounds);
     return saida;
