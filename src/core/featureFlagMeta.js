@@ -97,6 +97,10 @@ export const FEATURE_FLAG_META = Object.freeze({
     label: tk('Torneio — ferramentas de organização'),
     description: tk('O torneio é o próprio evento: ao criar, a pessoa escolhe "Torneio básico" ou "Com ferramentas de organização" (e pode ligar depois, na aba Geral). Com as ferramentas, a gestão do torneio ganha Equipe (funções como diretor, mesa de controle, arbitragem), Tarefas em quadro, Avisos aos inscritos (todos, por modalidade ou quem não pagou) e lembretes, Patrocínio e fornecedores (contratos e parcelas nas contas), Local (arena da plataforma, com pedido de quadras, ou outro lugar) e Premiação e brindes (troféus, medalhas, kits e prêmios). Quem é da equipe e não administra o torneio vê só as próprias tarefas. Desligada, as abas somem; nada é apagado.'),
   },
+  [FEATURE_FLAG.TOURNAMENT_REGULATION]: {
+    label: tk('Torneio — regulamento'),
+    description: tk('A gestão do torneio ganha a aba Regulamento, com um modelo montado de toda a configuração do torneio: modalidades, categorias, valores, formatos e fases, sorteio e cabeças de chave, desempate, modalidades canceladas ou juntadas, exceções, premiação, local e regras do dia. Hoje dá para conferir, copiar o texto e imprimir ou salvar em PDF. Desligada, a aba some; nada é gravado.'),
+  },
   [FEATURE_FLAG.FORMAT_EXCEPTIONS]: {
     label: tk('Torneio — exceções de formato'),
     description: tk('Quando o número de inscritos não fecha o formato, a aba de sorteio oferece uma exceção à regra. Hoje: o Americano com jogo de complemento (por exemplo, 7 inscritos): sobra uma dupla, que faz um jogo a mais contra os dois últimos colocados (ou dois sorteados, ou escolhidos), e a organização decide como esse jogo conta na classificação. A exceção aparece sempre com o aviso "Exceção à regra" nos jogos, na classificação, na página pública, no telão e na impressão. Desligada, a opção some; o que já foi configurado continua valendo.'),
