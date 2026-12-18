@@ -138,19 +138,29 @@ export function CompetitionCreateHero({ eyebrow, title, description, children, p
   );
 }
 
-/** O cabeçalho compacto da página de gestão: o que é, o nome, a situação e as saídas. */
+/**
+ * O cabeçalho da página de gestão, no TOM DA ORGANIZAÇÃO (docs/26 §31): tinta
+ * com grade fina e o azul de gestão — o lado público é claro com o verde-limão.
+ * Quem organiza sabe, de relance, em que lado está.
+ */
 export function CompetitionAdminHeader({ kicker, title, status, children }) {
   return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-paper-pure p-4">
-      <div className="min-w-0">
-        <div className="flex items-center gap-2 text-2xs font-bold uppercase tracking-widest text-gray-500">
-          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> {kicker}
+    <div className="relative mb-5 overflow-hidden rounded-[1.75rem] bg-ink p-4 text-white sm:p-5">
+      <div className="pointer-events-none absolute inset-0 opacity-[0.07]" aria-hidden="true"
+        style={{ backgroundImage: 'linear-gradient(#FFFFFF 1px, transparent 1px), linear-gradient(90deg, #FFFFFF 1px, transparent 1px)', backgroundSize: '24px 24px' }} />
+      <div className="absolute inset-y-0 left-0 w-1.5 bg-blue-500" aria-hidden="true" />
+      <div className="relative flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/25 px-2.5 py-1 text-xs font-bold text-blue-100">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> {kicker}
+            </span>
+            {status && <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-white/85">{status}</span>}
+          </div>
+          <h1 className="mt-2 break-words font-display text-2xl font-bold leading-tight text-white sm:text-3xl">{title}</h1>
+          <p className="mt-1 text-sm text-white/65">{t('Área da organização: só quem organiza vê esta página.')}</p>
         </div>
-        <h1 className="mt-0.5 truncate font-display text-xl font-bold text-ink">{title}</h1>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {status && <V2Badge tone="neutral">{status}</V2Badge>}
-        {children}
+        <div className="flex flex-wrap items-center gap-2">{children}</div>
       </div>
     </div>
   );
@@ -164,13 +174,14 @@ export function CompetitionAdminHeader({ kicker, title, status, children }) {
 export function CompetitionAdminHub({ title, description }) {
   return (
     <div className="relative overflow-hidden rounded-4xl bg-ink px-5 py-4 shadow-organic sm:p-8">
-      <div className="absolute -right-10 -top-10 h-56 w-56 rounded-full bg-acid opacity-20 blur-[80px]" />
+      {/* O azul é o tom da gestão (docs/26 §31); o verde-limão fica no lado público. */}
+      <div className="absolute -right-10 -top-10 h-56 w-56 rounded-full bg-blue-500 opacity-25 blur-[80px]" />
       <div className="relative z-10 max-w-3xl">
         <div className="hidden flex-wrap items-center gap-2 sm:flex">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1 font-display text-xs font-bold uppercase tracking-widest text-acid">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/25 px-3 py-1 font-display text-xs font-bold uppercase tracking-widest text-blue-100">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> {t('Hub administrativo')}
           </span>
-          <V2Badge tone="amber">{t('Somente admins')}</V2Badge>
+          <V2Badge tone="blue">{t('Somente admins')}</V2Badge>
         </div>
 
         <div className="flex items-start gap-4 sm:mt-5">

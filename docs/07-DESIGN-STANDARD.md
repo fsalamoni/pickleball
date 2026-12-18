@@ -208,6 +208,12 @@ Regras de densidade: no máximo uma camada de destaque forte por viewport
 inicial; métrica pequena responde a uma pergunta concreta; texto explicativo
 longo vai em bloco contextual, não espalhado em cartões ornamentais.
 
+**Gestão × página pública (torneio e liga).** A área de quem organiza usa
+tinta com azul (`CompetitionAdminHeader`: grade fina, barra e selo azuis,
+"Área da organização"; botões de gestão `bg-blue-600`). O ácido fica para a
+chamada da página do atleta. Assim se sabe de relance em qual ambiente se
+está (docs/26 §31).
+
 ## 6. Navegação
 
 - **Barra lateral** (desktop): hubs de nível 1, recolhível; cada pessoa escolhe

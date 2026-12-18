@@ -41,7 +41,8 @@ export function CompetitionTabs({ tabs, active, onSelect, ariaLabel, dica, class
           aria-current={active === value ? 'page' : undefined}
           className={cn(
             'inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors coarse:min-h-11 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink',
-            escura && 'min-h-10 font-bold focus-visible:ring-acid sm:min-h-11',
+            // No celular as abas escuras ficam mais justas: duas linhas, não três.
+            escura && 'min-h-10 px-3.5 font-bold focus-visible:ring-acid sm:min-h-11 sm:px-5',
             active === value
               ? (escura ? 'bg-paper-pure text-ink shadow-md' : 'bg-ink text-white shadow-md')
               : (escura ? 'text-white/75 hover:text-white' : 'text-gray-500 hover:text-ink'),

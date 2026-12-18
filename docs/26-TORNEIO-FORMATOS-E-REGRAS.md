@@ -1821,3 +1821,51 @@ inscrição também.
 pílula, `cover`, `meta`, `aside`) saiu da `CompetitionHero`, que voltou a ser
 só a capa escura da liga — sem mudança para a liga. Zero coleção, regra,
 índice ou flag nova.
+
+## 31. O desenho em todas as páginas do torneio, e a gestão em outro tom (2026-12-18)
+
+Pedido do Flavio: "deve fazer o redesign em todas as páginas do torneio que
+são acessadas por usuários" e "ajustes de design condizentes nas páginas de
+admin do torneio, mas com tonalidade um pouco diferente para que se possa
+observar claramente que se está no ambiente admin". A §30 tinha levado o
+desenho só à Visão geral. Barra lateral e barras superiores seguem como
+estavam; rotas, dados e fluxos também. Zero coleção, regra, índice ou flag.
+
+**O que o atleta vê**
+
+- **Abas do torneio** (Jogos, Classificação, Minha participação, Acompanhar,
+  Regulamento, Fotos) — a capa vira a faixa compacta
+  (`TournamentHero compact`): miniatura da capa ou da quadra, situação, nome,
+  data e local, e UM botão ácido que leva à aba da chamada principal (some
+  quando a pessoa já está nela). A linha das datas fica só na Visão geral.
+  Com poucas modalidades, Jogos e Classificação mostram atalhos com o ponto da
+  cor da categoria (`levelStyleOf`).
+- **Jogos** — para quem não edita, os jogos são cartões em grade (1, 2 ou 3
+  colunas) com o placar em caixas por game e o game vencido em tinta
+  (`ScoreBoxes` em `V2MatchesBlock.jsx`); a tabela de computador ficou só para
+  quem edita. O mesmo cartão vale na página pública `/p/:id` (`PlacarDoLado`).
+- **Página da modalidade** (`/torneios/:id/modalidades/:mid`) — a capa
+  escura deu lugar à `TournamentHero` com a credencial da modalidade: vagas
+  livres ou lotada, a barra de vagas na cor da categoria, o valor (fora da
+  sacola) e "Inscrever-se"; abas escuras (`CompetitionTabs variant="dark"`).
+  Os selos de formato, gênero e idade não se repetem dentro da Visão geral
+  (`V2ModalityInfoContent hideBadges`).
+- **Lista de torneios** — `CompetitionCard` ganhou `media`: a faixa de cima
+  com a capa enviada ou a quadra desenhada; o nome quebra em até duas linhas
+  em vez de cortar.
+- **Abas escuras no celular** — botões mais justos (`px-3.5`, `sm:px-5`):
+  cabem em duas linhas em vez de três.
+
+**O que é da gestão (tom próprio)**
+
+A área de quem organiza usa tinta com azul — nunca o ácido da página do
+atleta — para que se saiba de relance onde se está:
+
+- `CompetitionAdminHeader` (cabeçalho da gestão do torneio e da liga): fundo
+  tinta com grade fina, barra azul à esquerda, selo azul "Gestão do torneio" e
+  a frase "Área da organização: só quem organiza vê esta página." O link de
+  voltar fica acima dele.
+- `CompetitionAdminHub` com o brilho e o selo em azul.
+- Na página do torneio, a faixa "Você organiza este torneio" é tinta com o
+  botão "Gerenciar torneio" em azul (`data-dica="torneio-gerenciar"`
+  mantido).

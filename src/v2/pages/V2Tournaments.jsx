@@ -27,6 +27,8 @@ import {
 import { t, fmtData } from '@/core/i18n';
 import { placeLine, resolvedPlace } from '@/core/domain/venuePlace';
 import CompetitionCard from '@/v2/components/competition/CompetitionCard';
+import { Quadra } from '@/v2/components/tournament/TournamentHero';
+import { coverOf } from '@/modules/tournament/domain/coverImage';
 import { CompetitionTabs } from '@/v2/components/competition/CompetitionNav';
 import { TournamentSanctionBadge } from '@/v2/components/federations/FedTags';
 import ClubTournamentBadge from '@/v2/components/clubs/ClubTournamentBadge';
@@ -187,12 +189,17 @@ function TournamentCard({ tournament, distancia = null }) {
   const dateRange = formatDateRange(tournament.starts_at, tournament.ends_at);
   // O local que vale é o da aba Local, quando publicado (docs/66 §5).
   const location = placeLine(resolvedPlace(tournament)) || t('Local a definir');
+  const capa = coverOf(tournament);
 
   return (
     <CompetitionCard
       to={`/torneios/${tournament.id}`}
       icon={Trophy}
       title={tournament.name}
+      // A mesma capa da página do torneio: quem viu o cartão reconhece a página.
+      media={capa?.url
+        ? <img src={capa.url} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" />
+        : <Quadra small />}
       status={(
         <>
           <V2Badge tone={STATUS_TONE[effectiveTournamentStatus(tournament)] || 'neutral'}>

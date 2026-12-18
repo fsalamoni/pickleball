@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { Calendar, Layers, Plus, ShieldCheck, Target, Trophy, Users, Wallet } from 'lucide-react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Calendar, Layers, Plus, ShieldCheck, Trophy, Users } from 'lucide-react';
+import TournamentHero from '@/v2/components/tournament/TournamentHero';
+import { LevelPill, levelStyleOf } from '@/v2/components/tournament/levelTone';
+import { CompetitionTabs } from '@/v2/components/competition/CompetitionNav';
+import { coverOf } from '@/modules/tournament/domain/coverImage';
+import { tournamentPeriodLabel } from '@/modules/tournament/domain/tournamentPeriod';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { useTournament, useIsTournamentAdmin, useModalities, useRegistrations } from '@/modules/tournament/hooks/useTournament';
 import {
@@ -20,7 +25,7 @@ import ModalityRegistrationDialog from '@/modules/tournament/components/Modality
 import { V2ModalityGallery } from '@/v2/components/tournament/V2Gallery';
 import { V2ModalityMatches } from '@/v2/components/tournament/V2MatchesBlock';
 import { V2ModalityRanking } from '@/v2/components/tournament/V2RankingBlock';
-import { V2Badge, V2Button, V2Skeleton, V2Surface, V2ErrorState, V2BackLink, V2Page, HERO_TITLE } from '@/v2/ui/primitives';
+import { V2Badge, V2Button, V2Skeleton, V2Surface, V2ErrorState, V2BackLink, V2Page } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
 import TeamModalityView from '@/v2/components/tournament/TeamModalityView';
 import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat';
@@ -28,7 +33,6 @@ import { modalityBlockReason } from '@/modules/tournament/domain/registrationWin
 import { t, tn } from '@/core/i18n';
 import { useTournamentBag } from '@/modules/tournament/hooks/useTournamentBag';
 import { modalityPriceView } from '@/modules/tournament/domain/bag';
-import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 
 const ABAS_DA_MODALIDADE = ['info', 'inscricao', 'jogos', 'ranking', 'fotos'];
 
@@ -122,28 +126,28 @@ export default function V2ModalityPage() {
   const alreadyRegistered = registrations.some((r) => registrationIncludesUid(r, user?.uid));
   const registerLabel = registerLabelFor({ alreadyRegistered, canRegister, slotsFull, isAdmin: !!isAdmin, isTeam, windowBlock });
 
+  // A categoria vai na etiqueta colorida (LevelPill); aqui o resto.
   const badges = [
     ...(isDefaultSport(modality) ? [] : [sportLabel(sportOf(modality))]),
     isTeam ? t('Equipes') : MODALITY_FORMAT_LABELS[modality.format],
-    modalityLevelLabel(modality),
     GENDER_CATEGORY_LABELS[modality.gender_category],
     ageCategoryText(modality),
   ].filter(Boolean);
+  const tom = levelStyleOf(modality);
 
+  // Sacola cobrando pela contagem: a modalidade não fala de valor (docs/64 §5).
   const preco = modalityPriceView(sacola, modality);
+  const precoTexto = preco.kind === 'fee' ? `R$ ${(preco.cents / 100).toFixed(2).replace('.', ',')}` : t('Gratuita');
   const facts = [
-    { icon: Layers, label: t('Formato'), value: competitionLabel(modality) },
-    { icon: Target, label: t('Perfil'), value: modalityLevelLabel(modality) },
-    { icon: Users, label: t('Inscrições'), value: seats.unlimited ? tn(seats.occupied, '{n} inscrita, sem limite', '{n} inscritas, sem limite') : tn(seats.free, '{occupiedCount}/{max_entries} ocupadas · {n} livre', '{occupiedCount}/{max_entries} ocupadas · {n} livres', { occupiedCount: seats.occupied, max_entries: seats.max }) },
-    // Sacola cobrando pela contagem: a modalidade não fala de valor (docs/64 §5).
-    ...(preco.kind === 'bag' ? [] : [{ icon: Wallet, label: t('Taxa'), value: preco.kind === 'fee' ? `R$ ${(preco.cents / 100).toFixed(2).replace('.', ',')}` : t('Gratuita') }]),
-  ].filter(Boolean);
+    { key: 'formato', icon: Layers, tone: 'violet', label: t('Formato'), content: competitionLabel(modality) },
+    { key: 'quando', icon: Calendar, tone: 'blue', label: t('Quando'), content: tournamentPeriodLabel(tournament) || t('Datas a definir') },
+  ];
 
   const tabs = [
     { value: 'info', label: t('Visão geral') },
     { value: 'inscricao', label: t('Inscrição') },
     { value: 'jogos', label: t('Jogos') },
-    { value: 'ranking', label: t('Ranking') },
+    { value: 'ranking', label: t('Classificação') },
     { value: 'fotos', label: t('Fotos') },
   ];
 
@@ -151,44 +155,52 @@ export default function V2ModalityPage() {
     <V2Page>
       <V2BackLink to={`/torneios/${tournamentId}`} className="mb-5">{tournament.name}</V2BackLink>
 
-      {/* Hero */}
-      <div className="relative overflow-hidden rounded-4xl bg-mesh p-8 shadow-organic">
-        <div className="absolute -right-10 -top-10 h-56 w-56 rounded-full bg-acid opacity-20 blur-[80px]" />
-        <div className="relative z-10">
-          <span className="rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-acid">{t('Modalidade do torneio')}</span>
-          <div className="mt-4 flex flex-wrap items-start gap-3">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-white backdrop-blur-sm"><Trophy className="h-6 w-6" /></div>
-            <div className="min-w-0 flex-1">
-              <h1 className={HERO_TITLE}>{modality.name}</h1>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {badges.map((b) => <span key={b} className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">{b}</span>)}
-                {alreadyRegistered && <span className="rounded-full bg-acid px-3 py-1 text-xs font-bold text-ink"><ShieldCheck className="mr-1 inline h-3 w-3" /> {t('Inscrito')}</span>}
+      {/* A capa da modalidade é a do torneio (docs/26 §31): mesma quadra (ou
+          capa enviada), a cor da categoria e o cartão da inscrição por cima. */}
+      <TournamentHero
+        cover={coverOf(tournament)}
+        title={modality.name}
+        pills={(
+          <>
+            <LevelPill modality={modality} />
+            {badges.map((b) => <span key={b} className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-bold text-gray-700">{b}</span>)}
+          </>
+        )}
+        facts={facts}
+        pass={(
+          <section aria-label={t('Inscrição na modalidade')} className="flex flex-col gap-3.5 rounded-[1.75rem] bg-paper-pure p-5 text-ink shadow-organic sm:p-6">
+            {alreadyRegistered && (
+              <span className="inline-flex w-fit items-center gap-1 rounded-full bg-green-100 px-2.5 py-1 text-xs font-bold text-green-800">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> {isTeam ? t('Sua equipe está inscrita') : t('Você está inscrito')}
+              </span>
+            )}
+            <p className="font-display text-2xl font-bold leading-tight text-ink">
+              {seats.unlimited
+                ? tn(seats.occupied, '{n} inscrição feita', '{n} inscrições feitas')
+                : seats.full ? t('Modalidade lotada') : tn(seats.free, '{n} vaga livre', '{n} vagas livres')}
+            </p>
+            {!seats.unlimited && seats.max > 0 && (
+              <div className="h-2 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-label={t('Vagas preenchidas')}
+                aria-valuenow={Math.min(seats.occupied, seats.max)} aria-valuemin={0} aria-valuemax={seats.max}>
+                <div className={cn('h-full rounded-full', seats.full ? 'bg-amber-500' : (tom?.bar || 'bg-ink'))}
+                  style={{ width: `${Math.min(100, Math.round((seats.occupied / seats.max) * 100))}%` }} />
               </div>
-            </div>
-          </div>
-
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {facts.map(({ icon: Icon, label, value }) => (
-              <div key={label} className="rounded-2.5xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-2xs font-bold uppercase tracking-widest text-white/60">{label}</span>
-                  <Icon className="h-4 w-4 text-white/70" />
-                </div>
-                <p className="mt-2 text-sm font-medium text-white">{value}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-6 flex flex-wrap gap-2">
-            <V2Button onClick={() => setRegisterOpen(true)} disabled={alreadyRegistered || !canRegister || (slotsFull && !isAdmin)}>
-              <Plus className="h-4 w-4" /> {registerLabel}
-            </V2Button>
-            <V2Button asChild variant="ghost" className="border-white/20 bg-white/10 text-white hover:border-white/40">
-              <Link to={`/torneios/${tournamentId}/jogos`}>{t('Ver jogos do torneio')}</Link>
-            </V2Button>
-          </div>
-        </div>
-      </div>
+            )}
+            {preco.kind !== 'bag' && (
+              <p className="text-sm text-gray-500">{t('Valor')}: <strong className="font-semibold text-ink">{precoTexto}</strong></p>
+            )}
+            {!alreadyRegistered && (
+              <button type="button" onClick={() => setRegisterOpen(true)} disabled={!canRegister || (slotsFull && !isAdmin)}
+                className="btn-press flex min-h-[3.25rem] w-full items-center justify-center gap-2.5 rounded-full bg-acid px-5 text-base font-bold text-ink hover:brightness-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ink/30 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 disabled:hover:brightness-100">
+                <Plus className="h-5 w-5" aria-hidden="true" /> {registerLabel}
+              </button>
+            )}
+            <Link to={`/torneios/${tournamentId}/jogos`} className="text-center text-sm font-semibold text-ink underline underline-offset-4 hover:no-underline">
+              {t('Ver jogos do torneio')}
+            </Link>
+          </section>
+        )}
+      />
 
       <ModalityRegistrationDialog modality={modality} tournament={tournament} isAdmin={!!isAdmin} open={registerOpen} onClose={() => setRegisterOpen(false)} />
 
@@ -198,20 +210,13 @@ export default function V2ModalityPage() {
         </div>
       ) : (
         <>
-      {/* Tabs */}
-      <div className="mt-6 overflow-x-auto">
-        <div className="inline-flex gap-1.5 rounded-full border border-gray-100 bg-paper-pure p-1.5 shadow-sm">
-          {tabs.map((tt) => (
-            <button key={tt.value} onClick={() => setTab(tt.value)}
-              className={cn('whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-semibold transition-colors', tab === tt.value ? 'bg-ink text-white shadow-md' : 'text-gray-500 hover:text-ink')}>
-              {tt.label}
-            </button>
-          ))}
-        </div>
+      {/* As mesmas abas escuras da página do torneio. */}
+      <div className="pointer-events-none relative z-20 mt-6 sm:sticky sm:top-3">
+        <CompetitionTabs tabs={tabs} active={tab} onSelect={setTab} ariaLabel={t('Abas da modalidade')} variant="dark" className="pointer-events-auto" />
       </div>
 
       <div className="mt-6">
-        {tab === 'info' && <V2Surface><V2ModalityInfoContent modality={modality} tournament={tournament} registrationsCount={confirmed.length} sacola={sacola} /></V2Surface>}
+        {tab === 'info' && <V2Surface><V2ModalityInfoContent modality={modality} tournament={tournament} registrationsCount={confirmed.length} sacola={sacola} hideBadges /></V2Surface>}
         {tab === 'inscricao' && (
           <V2Surface>
             <div className="flex flex-wrap items-center justify-between gap-3">

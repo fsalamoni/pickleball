@@ -29,7 +29,7 @@ function formatConfirmedCount(count) {
   return `${count} ${count === 1 ? t('inscrição confirmada') : t('inscrições confirmadas')}`;
 }
 
-export default function V2ModalityInfoContent({ modality, tournament, registrationsCount = 0, sacola = null }) {
+export default function V2ModalityInfoContent({ modality, tournament, registrationsCount = 0, sacola = null, hideBadges = false }) {
   if (!modality) return null;
   const stages = Array.isArray(modality.stages) && modality.stages.length > 0 ? modality.stages : [];
   const isMultiPhase = stages.length > 1;
@@ -43,7 +43,7 @@ export default function V2ModalityInfoContent({ modality, tournament, registrati
 
   return (
     <div className="space-y-5 text-sm text-gray-600">
-      <section>
+      {!hideBadges && <section>
         <div className="flex flex-wrap gap-1.5">
           <SportBadges sports={[sportOf(modality)]} />
           <V2Badge tone="neutral">{MODALITY_FORMAT_LABELS[modality.format]}</V2Badge>
@@ -56,7 +56,7 @@ export default function V2ModalityInfoContent({ modality, tournament, registrati
             stageType && <V2Badge tone="neutral">{TOURNAMENT_STAGE_TYPE_LABELS[stageType]}</V2Badge>
           )}
         </div>
-      </section>
+      </section>}
 
       <section className="space-y-2">
         <h4 className="flex items-center gap-2 font-display font-bold text-ink">

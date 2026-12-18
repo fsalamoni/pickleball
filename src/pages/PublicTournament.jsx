@@ -116,6 +116,24 @@ function PublicRegulationSection({ tournament }) {
  * torneio rolando, ver a classificação. O resto (local, patrocínio, prêmios,
  * regras, fotos) vem depois, para quem rolar — docs/26 §27.
  */
+/** Os games de um lado, um quadradinho por game; o game vencido em tinta. */
+function PlacarDoLado({ games, side }) {
+  return (
+    <span className="flex shrink-0 gap-1 tabular-nums">
+      {games.map((g, i) => {
+        const meu = side === 'a' ? g.a : g.b;
+        const outro = side === 'a' ? g.b : g.a;
+        return (
+          <span key={i} className={cn('flex h-7 min-w-[1.75rem] items-center justify-center rounded-lg px-1 text-sm font-bold',
+            Number(meu) > Number(outro) ? 'bg-ink text-white' : 'bg-paper text-gray-500')}>
+            {meu}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 export default function PublicTournament() {
   const { tournamentId } = useParams();
   const navigate = useNavigate();
@@ -673,75 +691,15 @@ function PublicModalityBlock({ tournament, modality }) {
         {!mostra('jogos') ? null : jogosEmLista.length > 0 ? (
           <div>
             <h4 className={cn(titulo, 'mb-2')}>{t('Jogos')}</h4>
-            <div className="hidden sm:block overflow-x-auto rounded-3xl border border-gray-100">
-              <table className="w-full text-sm">
-                <thead className="bg-paper">
-                  <tr className="text-left">
-                    {multiPhase && <th className="px-3 py-2">{t('Fase')}</th>}
-                    <th className="px-3 py-2">{t('Rod.')}</th>
-                    {jogosEmLista.some((m) => m.group) && <th className="px-3 py-2">{t('Grupo')}</th>}
-                    {jogosEmLista.some((m) => m.court || m.scheduled_at) && (
-                      <>
-                        <th className="px-3 py-2">{t('Quadra')}</th>
-                        <th className="px-3 py-2">{t('Horário')}</th>
-                      </>
-                    )}
-                    <th className="px-3 py-2">{t('Lado A')}</th>
-                    <th className="px-3 py-2">{t('Lado B')}</th>
-                    <th className="px-3 py-2 text-right">{t('Placar')}</th>
-                    <th className="px-3 py-2">{t('Status')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {jogosEmLista.map((m) => (
-                    <tr key={m.id} className="border-t">
-                      {multiPhase && <td className="px-3 py-2 tabular-nums">{(m.stage_index ?? 0) + 1}</td>}
-                      <td className="px-3 py-2">{roundLabel(m)} <ExceptionBadge match={m} /></td>
-                      {jogosEmLista.some((mm) => mm.group) && (
-                        <td className="px-3 py-2">{m.group || '—'}</td>
-                      )}
-                      {jogosEmLista.some((mm) => mm.court || mm.scheduled_at) && (
-                        <>
-                          <td className="px-3 py-2">{m.court || '—'}</td>
-                          <td className="px-3 py-2 tabular-nums">{formatPublicMatchTime(m.scheduled_at)}</td>
-                        </>
-                      )}
-                      <td className="px-3 py-2">
-                        <div className="flex items-center gap-1.5">
-                          <AvatarGroup size="xs" people={sidePeople(m, 'side_a')} />
-                          <span>{renderSide(m, 'side_a')}</span>
-                        </div>
-                      </td>
-                      <td className="px-3 py-2">
-                        <div className="flex items-center gap-1.5">
-                          <AvatarGroup size="xs" people={sidePeople(m, 'side_b')} />
-                          <span>{renderSide(m, 'side_b')}</span>
-                        </div>
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">
-                        {(m.games || []).map((g, i) => (
-                          <span key={i} className="ml-1">
-                            {g.a}-{g.b}
-                          </span>
-                        ))}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Badge variant="secondary" className="text-xs">
-                          {MATCH_STATUS_LABELS[m.status] || m.status}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-3 space-y-2.5 sm:hidden">
+            {/* Os jogos em cartões, em grade no computador (docs/26 §31): o mesmo
+                desenho da aba Jogos do aplicativo. */}
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {jogosEmLista.map((m) => {
                 const hasGroup = Boolean(m.group);
                 const hasSched = Boolean(m.court || m.scheduled_at);
                 const hasScore = (m.games || []).length > 0;
                 return (
-                  <div key={m.id} className="rounded-2xl border border-gray-200 bg-white p-3">
+                  <div key={m.id} className={cn('rounded-[1.25rem] p-3.5 ring-1', m.status === 'in_progress' ? 'bg-amber-50/70 ring-amber-200' : 'bg-paper-pure ring-gray-100')}>
                     <div className="mb-2 flex flex-wrap items-center gap-1.5">
                       {multiPhase && (
                         <span className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-medium text-green-700">{t('Fase')} {(m.stage_index ?? 0) + 1}</span>
@@ -767,9 +725,7 @@ function PublicModalityBlock({ tournament, modality }) {
                           <AvatarGroup size="xs" people={sidePeople(m, 'side_a')} />
                           <span className="truncate">{renderSide(m, 'side_a')}</span>
                         </div>
-                        {hasScore && (
-                          <span className="shrink-0 tabular-nums font-semibold text-gray-600">{m.games.map((g) => g.a).join('  ')}</span>
-                        )}
+                        {hasScore && <PlacarDoLado games={m.games} side="a" />}
                       </div>
                       <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-gray-300">
                         <span className="h-px flex-1 bg-paper" />{t('vs')}<span className="h-px flex-1 bg-paper" />
@@ -779,9 +735,7 @@ function PublicModalityBlock({ tournament, modality }) {
                           <AvatarGroup size="xs" people={sidePeople(m, 'side_b')} />
                           <span className="truncate">{renderSide(m, 'side_b')}</span>
                         </div>
-                        {hasScore && (
-                          <span className="shrink-0 tabular-nums font-semibold text-gray-600">{m.games.map((g) => g.b).join('  ')}</span>
-                        )}
+                        {hasScore && <PlacarDoLado games={m.games} side="b" />}
                       </div>
                     </div>
                   </div>

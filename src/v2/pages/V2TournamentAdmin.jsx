@@ -61,6 +61,8 @@ export default function V2TournamentAdmin() {
   return (
     <V2Page>
       {/* Cabeçalho compacto e objetivo — sem hero/vitrine. */}
+      <V2BackLink to="/perfil/torneios" className="mb-4">{t('Meus torneios')}</V2BackLink>
+
       <CompetitionAdminHeader
         kicker={t('Gestão do torneio')}
         title={tournament.name}
@@ -78,8 +80,6 @@ export default function V2TournamentAdmin() {
           <Link to={`/torneios/${tournamentId}`} data-dica="torneio-pagina-publica"><Eye className="h-4 w-4" /> {t('Ver página pública')}</Link>
         </V2Button>
       </CompetitionAdminHeader>
-
-      <V2BackLink to="/perfil/torneios" className="mb-4">{t('Meus torneios')}</V2BackLink>
 
       <V2TournamentAdminPanel tournament={tournament} areas={isAdmin ? null : (equipe.data?.my_grants || [])} />
     </V2Page>

@@ -923,4 +923,6 @@ export default {
   "Valor das inscrições: {valor}.": "Registration fee: {valor}.",
   "Não deu para conferir as vagas agora. Abra a modalidade para se inscrever.": "Couldn't check the spots right now. Open the division to register.",
   "Escolher minhas modalidades": "Choose my divisions",
+  "Área da organização: só quem organiza vê esta página.": "Organizer area: only the organizers see this page.",
+  "Abas da modalidade": "Division tabs",
 };
