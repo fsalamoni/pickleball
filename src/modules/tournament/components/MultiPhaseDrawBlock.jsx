@@ -48,6 +48,10 @@ import StageExplanation from './StageExplanation';
 import PhaseRulesSummary from './PhaseRulesSummary';
 import NextPhasePreview from './NextPhasePreview';
 import DirectEntryPanel from '@/v2/components/tournament/DirectEntryPanel';
+import { StageBuiltAdvancePanel, StageBuiltPicksPanel } from '@/v2/components/tournament/StageBuiltPanels';
+import { KNOCKOUT_ROUND, isStageBuilt } from '@/modules/tournament/domain/stageBuilderConfig';
+import { nextPhaseNeedsDraw } from '@/modules/tournament/domain/phaseProgression';
+import { useDrawStageBuiltKnockout } from '@/modules/tournament/hooks/useStageBuilt';
 import { t, fmtData } from '@/core/i18n';
 
 function formatMatchTime(iso) {
@@ -58,6 +62,7 @@ function formatMatchTime(iso) {
 
 function roundLabel(m) {
   if (m.third_place) return t('Disputa de 3º lugar');
+  if (m.stage_type === KNOCKOUT_ROUND) return t('Jogo {n}', { n: m.position });
   if (m.bracket === 'cons') return t('Consolação R{round}', { round: m.round });
   if (m.bracket === 'gf') return m.round === 2 ? t('Final (reset)') : t('Grande final');
   if (m.bracket === 'wb') return t('Vencedores R{round}', { round: m.round });
@@ -97,10 +102,17 @@ export default function MultiPhaseDrawBlock({ tournament, modality, isAdmin }) {
     }
   };
 
+  // Montada por etapas (docs/26 §32): o mata-mata é jogo a jogo, e quem pula
+  // etapas entra A DEDO numa vaga do mata-mata — a entrada direta por fase
+  // não vale aqui.
+  const built = isStageBuilt(modality.stages);
+
   return (
     <CollapsibleSection
       title={modality.name}
-      subtitle={t('{n} fases · inscrição em lista única · {n2} inscrito(s)', { n: phases.length, n2: registrations.length })}
+      subtitle={built
+        ? t('{n} etapas · montado por etapas · {n2} inscrito(s)', { n: phases.length, n2: registrations.length })
+        : t('{n} fases · inscrição em lista única · {n2} inscrito(s)', { n: phases.length, n2: registrations.length })}
       defaultOpen
     >
       <div className="space-y-3">
@@ -108,19 +120,30 @@ export default function MultiPhaseDrawBlock({ tournament, modality, isAdmin }) {
             escolher quem entra direto exige ver os NOMES — e é justamente no
             torneio de VÁRIAS fases que ela faz sentido (pular fase exige fase
             para pular). Ver `domain/directEntry.js`. */}
-        <DirectEntryPanel
-          modality={modality}
-          registrations={activeRegistrations}
-          isTeam={isTeam}
-          isAdmin={isAdmin}
-          saving={savingStages}
-          onSave={handleSaveStages}
-        />
+        {built ? (
+          <StageBuiltPicksPanel
+            modality={modality}
+            registrations={activeRegistrations}
+            isAdmin={isAdmin}
+            locked={Boolean(tournament?.results_locked)}
+            saving={savingStages}
+            onSave={handleSaveStages}
+          />
+        ) : (
+          <DirectEntryPanel
+            modality={modality}
+            registrations={activeRegistrations}
+            isTeam={isTeam}
+            isAdmin={isAdmin}
+            saving={savingStages}
+            onSave={handleSaveStages}
+          />
+        )}
 
         {/* O PLANO da 1ª fase, com o número REAL de inscritos, antes de clicar
             em sortear: jogos, jogos por atleta, classificados, se a chave
             fecha, e as outras divisões possíveis para aquele número. */}
-        {isAdmin && activeRegistrations.length > 0 && phases[0] && (
+        {isAdmin && activeRegistrations.length > 0 && phases[0] && phases[0].type !== KNOCKOUT_ROUND && (
           <StageExplanation
             stageType={phases[0].type}
             playerCount={activeRegistrations.length}
@@ -143,6 +166,9 @@ export default function MultiPhaseDrawBlock({ tournament, modality, isAdmin }) {
             stageIndex={index}
             isFirst={index === 0}
             isLast={index === phases.length - 1}
+            built={built}
+            nextIsKo={built && phases[index + 1]?.type === KNOCKOUT_ROUND}
+            nextPhase={phases[index + 1]}
             isAdmin={isAdmin}
             labelById={labelById}
             activeRegistrations={activeRegistrations}
@@ -157,9 +183,16 @@ export default function MultiPhaseDrawBlock({ tournament, modality, isAdmin }) {
 }
 
 function PhaseSection({
-  tournament, modality, phase, stageIndex, isFirst, isLast, isAdmin,
-  labelById, activeRegistrations, registrations = [], savingStages = false, onSaveStages,
+  tournament, modality, phase, stageIndex, isFirst, isLast, isAdmin, built = false, nextIsKo = false,
+  nextPhase, labelById, activeRegistrations, registrations = [], savingStages = false, onSaveStages,
 }) {
+  // Etapa de mata-mata montada: os jogos nascem sozinhos pelas ligações.
+  const ehKo = phase.type === KNOCKOUT_ROUND;
+  // A próxima fase sai SOZINHA quando não depende de sorteio (chave, grupos
+  // herdados ou juntados). O botão continua como reserva.
+  const proximaSorteia = !isLast && !ehKo && !nextIsKo && nextPhaseNeedsDraw(nextPhase);
+  const proximaAuto = !isLast && !ehKo && !nextIsKo && !proximaSorteia;
+  const drawKo = useDrawStageBuiltKnockout();
   // Modalidade de EQUIPES: o participante é a equipe — não há substituição de
   // jogador por aqui (o elenco é editado na inscrição da equipe).
   const isTeam = Boolean(modality.team_config);
@@ -193,6 +226,15 @@ function PhaseSection({
     setError(null);
     setRunning(true);
     try {
+      if (ehKo) {
+        const r = await drawKo.mutateAsync({
+          tournamentId: tournament.id,
+          modalityId: modality.id,
+          replacesKnownMatches: matches.length > 0,
+        });
+        toast.success(t('Chave sorteada: {n} inscrito(s), {c} jogo(s) criados.', { n: r.seeded, c: r.created }));
+        return;
+      }
       const res = await runPhaseDraw.mutateAsync({
         tournamentId: tournament.id,
         modalityId: modality.id,
@@ -252,7 +294,9 @@ function PhaseSection({
       {isFirst && (
         <Button size="sm" onClick={doDraw} disabled={running}>
           <Shuffle className="w-4 h-4 mr-1" />
-          {matches.length > 0 ? t('Re-sortear') : t('Sortear grupos e jogos')}
+          {ehKo
+            ? (matches.length > 0 ? t('Re-sortear a chave') : t('Sortear a chave'))
+            : (matches.length > 0 ? t('Re-sortear') : t('Sortear grupos e jogos'))}
         </Button>
       )}
       {hasGroups && (
@@ -266,7 +310,7 @@ function PhaseSection({
           <Users className="w-4 h-4 mr-1" /> {t('Editar grupos')}
         </Button>
       )}
-      {withinAdvance && matches.length > 0 && (!ehEtapas || progEtapas.podeGerar) && (
+      {!ehKo && withinAdvance && matches.length > 0 && (!ehEtapas || progEtapas.podeGerar) && (
         <Button
           size="sm"
           variant="outline"
@@ -277,7 +321,7 @@ function PhaseSection({
           <ChevronsRight className="w-4 h-4 mr-1" /> {ehEtapas ? etapaBotaoTexto(progEtapas) : t('Avançar rodada')}
         </Button>
       )}
-      {!isLast && (
+      {!isLast && !ehKo && !nextIsKo && (
         <Button
           size="sm"
           variant="outline"
@@ -287,7 +331,7 @@ function PhaseSection({
             ? t('Classificar e gerar a próxima fase')
             : (ehEtapas && allDone ? t('Jogue as {total} etapas antes de gerar a próxima fase', { total: progEtapas.total }) : t('Conclua todos os jogos desta fase'))}
         >
-          <ArrowDownToLine className="w-4 h-4 mr-1" /> {t('Gerar próxima fase')}
+          <ArrowDownToLine className="w-4 h-4 mr-1" /> {proximaSorteia ? t('Sortear a próxima fase') : t('Gerar próxima fase agora')}
         </Button>
       )}
     </>
@@ -297,7 +341,9 @@ function PhaseSection({
     <CollapsibleSection
       className="border-gray-200 bg-paper/40"
       headerClassName="py-1.5"
-      title={t('Fase {v1}', { v1: stageIndex + 1 })}
+      title={built
+        ? (phase.name || t('Etapa {n}', { n: stageIndex + 1 }))
+        : t('Fase {v1}', { v1: stageIndex + 1 })}
       badges={(
         <>
           <Badge variant="secondary">{TOURNAMENT_STAGE_TYPE_LABELS[phase.type]}</Badge>
@@ -322,6 +368,7 @@ function PhaseSection({
         {/* O QUE ESTÁ EM VIGOR nesta fase. A configuração mora em Modalidades e
             o sorteio acontece aqui: sem este resumo, quem organiza clica sem
             eco nenhum do que configurou. Ver `domain/phaseRules.js`. */}
+        {!ehKo && (<>
         <PhaseRulesSummary
           tournament={tournament}
           phase={phase}
@@ -380,6 +427,7 @@ function PhaseSection({
           isAdmin={isAdmin && !falhouJogos}
           locked={Boolean(tournament?.results_locked)}
         />
+        </>)}
 
         {ehEtapas && etapasResumo(progEtapas) && !falhouJogos && (
           <p className="rounded-md bg-white px-2.5 py-2 text-xs font-medium text-gray-600 border border-gray-200" role="status">
@@ -389,7 +437,23 @@ function PhaseSection({
 
         {/* QUEM VAI PARA A PRÓXIMA FASE, antes de clicar. Sai da mesma função
             que o serviço usa para gravar — o que se anuncia é o que acontece. */}
-        {isAdmin && !isLast && matches.length > 0 && (
+        {isAdmin && nextIsKo && !ehKo && matches.length > 0 && !falhouJogos && (
+          <StageBuiltAdvancePanel
+            tournament={tournament}
+            modality={modality}
+            labelById={labelById}
+            closed={faseFechada}
+            version={`${playedCount}/${matches.length}`}
+          />
+        )}
+        {isAdmin && !isLast && !ehKo && !nextIsKo && matches.length > 0 && (
+          <p className="text-xs text-gray-500">
+            {proximaAuto
+              ? t('A próxima fase sai sozinha quando o último jogo desta terminar, do jeito definido em Modalidades.')
+              : t('A próxima fase depende de sorteio: quando esta terminar, use “Sortear a próxima fase”.')}
+          </p>
+        )}
+        {isAdmin && !isLast && !ehKo && !nextIsKo && matches.length > 0 && (
           <NextPhasePreview
             tournament={tournament}
             modality={modality}
@@ -483,9 +547,13 @@ function PhaseSection({
           </div>
         )}
 
-        {matches.length === 0 && !isFirst && (
+        {matches.length === 0 && !isFirst && !falhouJogos && (
           <p className="text-xs text-gray-500">
-            {t('Esta fase será gerada automaticamente ao concluir a fase anterior e clicar em “Gerar próxima fase”.')}
+            {ehKo
+              ? t('Os jogos desta etapa aparecem sozinhos quando os dois lados de cada jogo estiverem definidos.')
+              : nextPhaseNeedsDraw(phase)
+                ? t('Esta fase é sorteada quando a anterior terminar, pelo botão “Sortear a próxima fase” da fase anterior.')
+                : t('Esta fase é gerada sozinha quando o último jogo da fase anterior terminar.')}
           </p>
         )}
       </div>

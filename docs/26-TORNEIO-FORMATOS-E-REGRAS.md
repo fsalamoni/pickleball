@@ -1870,7 +1870,7 @@ atleta — para que se saiba de relance onde se está:
   botão "Gerenciar torneio" em azul (`data-dica="torneio-gerenciar"`
   mantido).
 
-## 32. Montar a modalidade por fases e etapas (partes 1 e 2 no ar, 2026-12-18)
+## 32. Montar a modalidade por fases e etapas (partes 1 a 3 no ar, 2026-12-18)
 
 Pedido do dono: montar o torneio ponto a ponto — a Fase 1 com uma etapa de
 grupos, a Fase 2 com as rodadas do mata-mata, e cada jogo dizendo de onde vem
@@ -1968,10 +1968,59 @@ tipo, e qualquer origem em cada lado; só o que não fecha é recusado.
   grupos, que os confrontos são refeitos no sorteio na mesma lógica. A faixa de
   padrão montada também sai detalhada ("Faixa 9, etapa por etapa:"). A
   contagem por etapa usa o mesmo rótulo.
-- **Sorteio**: até a parte 3, a aba de sorteio mostra que a modalidade montada
-  por etapas espera a próxima atualização (os dois ramos antigos não sabem ler
-  uma rodada montada) — nada é sorteado errado.
+**Parte 3 — o torneio andando.** A aba de sorteio manda toda
+modalidade montada para o ramo de várias fases (`MultiPhaseDrawBlock`, com ou
+sem a flag, e mesmo com uma etapa só). A regra está em `planStageGames`
+(domínio puro) e a gravação em `services/stageBuiltService.js`:
 
-As partes 3 a 5 (sorteio etapa por etapa e avanço jogo a jogo, desenho em
-todas as telas e no telão, ajuda/dicas/padrões de fábrica) entram nos
-próximos PRs.
+- **Cada jogo do mata-mata nasce sozinho quando os DOIS lados estão
+  definidos** — pela classificação dos grupos fechados, pelo vencedor/perdedor
+  de um jogo, pelo cabeça ou pela escolha a dedo. Lado sem adversário (bye)
+  nasce como W.O. e o presente segue. Nada de rodada inteira de uma vez: o J2
+  da semifinal pode sair antes do J1.
+- **Grupos → mata-mata, sozinho** (pedido do Flavio, 2026-12-18: "tudo que
+  for automático fica realmente automático e tudo que precisar de sorteio fica
+  manual"). A cada resultado (`advanceBracketAfterResult` →
+  `autoAdvanceBracket` → `syncStageBuiltGames`), a classificação das etapas de
+  grupos FECHADAS é calculada e os jogos do mata-mata que já têm os dois lados
+  nascem — nenhum clique. A prévia ("Quem vai para o mata-mata",
+  `previewStageBuilt`) mostra o que entrou, e a correção de um placar de grupo
+  troca quem estava num jogo ainda sem placar. Sozinho, nada é gravado com o
+  torneio bloqueado ou com um escolhido a dedo que jogou as etapas anteriores;
+  vaga "a dedo" sem nome só espera. Para isso fica o botão de reserva **"Gerar
+  o mata-mata agora"** (`confirm`), que recusa dizendo o motivo.
+- **Jogo com placar nunca é tocado** (`isLockedStageGame`). Jogo sem placar
+  cuja origem ficou indefinida (resultado desfeito) sai; o que mudou de lado é
+  corrigido no lugar. Re-sortear os grupos com o mata-mata já tendo placar é
+  recusado; sem placar, o mata-mata é apagado e as rodadas automáticas são
+  refeitas com o número real de grupos antes da conferência.
+- **Mata-mata como 1ª etapa**: "Sortear a chave" (`drawStageBuiltKnockout`)
+  ordena os cabeças pelo nível (sorteio só entre quem empata,
+  `orderSeedEntrants`), refaz as rodadas automáticas para o número real de
+  inscritos (byes para os melhores cabeças), grava a ordem em
+  `tournament_modalities.stage_seeds` e cria a 1ª rodada. Re-sortear com jogo
+  de placar exige que a tela tenha visto os jogos (`canDiscardStageMatches`).
+- **Escolha a dedo** (`pick`): quem organiza escolhe a inscrição de cada vaga
+  no painel "Quem entra a dedo no mata-mata" (no lugar da entrada direta do
+  ramo antigo); essa inscrição não entra no sorteio das etapas anteriores.
+- **Próxima fase do ramo antigo, sozinha quando não há sorteio**
+  (`nextPhaseNeedsDraw`, domínio puro). Depois de cada resultado,
+  `autoAdvancePhaseIfReady` gera a fase seguinte quando a atual fechou (a
+  mesma conferência do botão, `stageNotClosedReason`), a seguinte ainda não
+  tem jogos e o torneio não está bloqueado. Automático: chave (mata-mata
+  simples ou dupla eliminação, que só cruzam colocações), grupos herdados
+  (`group_keep`), grupos juntados (`group_merge`) e fase de grupo único.
+  **Manual** ("Sortear a próxima fase"): grupos novos sorteados entre os
+  classificados (`pool_all` com divisão em grupos) e os formatos de rodízio
+  (Americano, Mexicano, Suíço, Americano em etapas), cujo sorteio de duplas e
+  grupos é sorteio de verdade. O botão "Gerar próxima fase agora" segue como
+  reserva, e a fase sem jogos diz se sai sozinha ou se depende de sorteio.
+- Na etapa de mata-mata não há "Avançar rodada", "Gerar próxima fase",
+  repescagem nem exceções de formato: tudo anda pelos jogos. O jogo aparece
+  como "Jogo N" da etapa.
+- **Pódio e fim da modalidade**: `modalityPlacement` usa `stagePlacements`
+  (campeão e vice pela final, 3º pelo jogo de 3º ou dividido) e
+  `isModalityComplete` só fecha com a final decidida (`stageBuiltComplete`).
+
+As partes 4 e 5 (desenho em todas as telas e no telão, ajuda/dicas/padrões de
+fábrica) entram nos próximos PRs.

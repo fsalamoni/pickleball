@@ -231,7 +231,8 @@ export function buildFullElimination(stages, opts = {}) {
   const { stages: rodadas, issue } = eliminationFromFeeder({
     feeder: f >= 0 ? base[f] : null,
     feederIndex: f,
-    groupCount: f >= 0 ? estimatedGroupCounts(base, opts.expected)[f] : null,
+    // No sorteio vale o número REAL de grupos (`opts.groupCount`).
+    groupCount: f >= 0 ? (opts.groupCount ?? estimatedGroupCounts(base, opts.expected)[f]) : null,
     entrants: opts.expected,
     startIndex: base.length,
     thirdPlace: terceiro,
@@ -251,13 +252,14 @@ export function buildFullElimination(stages, opts = {}) {
  * deu às rodadas ficam quando o número de rodadas não muda. Se alguma rodada
  * foi mexida à mão (`auto_links: false`), nada é tocado.
  */
-export function refreshAutoRounds(stages, { expected } = {}) {
+export function refreshAutoRounds(stages, { expected, groupCount, koFirst = false } = {}) {
   const list = stages || [];
   let fim = list.length;
   while (fim > 0 && isKo(list[fim - 1])) fim -= 1;
   const antigas = list.slice(fim);
-  if (fim === 0 || antigas.length === 0 || antigas.some((s) => s.auto_links === false)) return list;
-  const { stages: novas, issue } = buildFullElimination(list, { expected });
+  // `koFirst`: o mata-mata é a 1ª etapa e o sorteio sabe quantos cabeças há.
+  if ((fim === 0 && !koFirst) || antigas.length === 0 || antigas.some((s) => s.auto_links === false)) return list;
+  const { stages: novas, issue } = buildFullElimination(list, { expected, groupCount });
   if (issue) return list;
   if (novas.length - fim !== antigas.length) return novas;
   return novas.map((s, i) => (i < fim || !antigas[i - fim].name ? s : { ...s, name: antigas[i - fim].name }));

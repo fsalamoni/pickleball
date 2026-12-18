@@ -44,7 +44,8 @@ import { registrationLevelMeta } from '../domain/modalityLevel.js';
 import { normalizePhases, BRACKET_FORMATS } from '../domain/phases.js';
 import { drawGroups } from '../domain/grouping.js';
 import { buildPhaseDraw } from '../domain/phaseDraw.js';
-import { rankEntrantsInGroup } from '../domain/phaseProgression.js';
+import { nextPhaseNeedsDraw, rankEntrantsInGroup } from '../domain/phaseProgression.js';
+import { logger } from '@/core/lib/logger';
 import { effectiveTiebreakOrder } from '../domain/tournamentTiebreak.js';
 import { phaseDrawIssues, previewPhaseAdvance } from '../domain/phaseAdvancePreview.js';
 import { getMatchResult, resolveStageScoringConfig } from '../domain/scoring.js';
@@ -67,6 +68,9 @@ import {
   persistMatches, listMatches, listAllMatchesForModality, assertCanDiscardStageMatches,
 } from './matchService.js';
 import { planDirectEntries } from '../domain/directEntry.js';
+import { KNOCKOUT_ROUND, isStageBuilt } from '../domain/stageBuilderConfig.js';
+import { feederIndexOf, isLockedStageGame, pickedIds, validateStageLinks } from '../domain/stageBuilder.js';
+import { refreshAutoRounds } from '../domain/stageBuilderEdit.js';
 import { headToHeadFromMatches } from '../domain/ranking.js';
 import { t } from '@/core/i18n';
 import { isDefaultSport, sportField, sportOf } from '@/core/domain/sports';
@@ -241,6 +245,11 @@ export async function getFirstPhaseEntrants(modalityId, modality) {
  *
  * @returns {{ first: object[], byPhase: Map<number, object[]>, warnings: Array }}
  */
+/** Os inscritos ativos já como entrants (nível do esporte, gênero, rótulo). */
+export function entrantsOfRegistrations(registrations, modality) {
+  return (registrations || []).filter(isActiveRegistration).map((r) => registrationToEntrant(r, modality));
+}
+
 export async function planPhaseEntries(modalityId, modality) {
   const regs = await listRegistrations(modalityId);
   const active = regs.filter(isActiveRegistration);
@@ -347,10 +356,21 @@ export async function runPhaseDraw(params, actor) {
   if (!compat.compatible) throw new Error(compat.reason);
 
   // Entrants: explícitos (fases > 0), ou das inscrições (1ª fase).
+  // MONTADA POR ETAPAS (docs/26 §32): a rodada de mata-mata não se sorteia
+  // aqui — cada jogo nasce quando os dois lados estão definidos.
+  const montada = isStageBuilt(modality.stages);
+  if (phase.type === KNOCKOUT_ROUND) {
+    throw new Error(t('O mata-mata montado por etapas não se sorteia por aqui: use “Sortear a chave” na 1ª rodada; depois dos grupos ele é montado sozinho.'));
+  }
   let entrants = params.entrants;
   if (!entrants) {
     if (stageIndex === 0) {
       entrants = await getFirstPhaseEntrants(modalityId, modality);
+      // Quem foi escolhido a dedo para uma rodada à frente não joga a 1ª etapa.
+      if (montada) {
+        const dedo = pickedIds(phases);
+        entrants = entrants.filter((e) => !dedo.has(e.id));
+      }
     } else {
       throw new Error(t('Defina os classificados desta fase avançando a fase anterior.'));
     }
@@ -387,6 +407,34 @@ export async function runPhaseDraw(params, actor) {
     );
   }
 
+  // Montada por etapas e esta é a etapa que ALIMENTA o mata-mata: agora o
+  // número real de grupos é conhecido. As rodadas ligadas automaticamente são
+  // refeitas por ele; as ligadas à mão são conferidas e, se não couberem, o
+  // sorteio para antes de gravar qualquer coisa. Jogos de mata-mata sem
+  // resultado saem (a chave renasce do novo sorteio); com resultado, nada sai.
+  let etapasRefeitas = null;
+  const koDepois = [];
+  if (montada) {
+    const primeiroKo = phases.findIndex((s) => s.type === KNOCKOUT_ROUND);
+    if (primeiroKo > stageIndex) {
+      const outros = (await listAllMatchesForModality(modalityId))
+        .filter((m) => phases[m.stage_index ?? 0]?.type === KNOCKOUT_ROUND);
+      if (outros.some(isLockedStageGame)) {
+        throw new Error(t('O mata-mata já tem jogo com resultado: sortear esta etapa de novo apagaria a chave. Desfaça aqueles resultados antes.'));
+      }
+      koDepois.push(...outros);
+    }
+    if (primeiroKo > stageIndex && feederIndexOf(phases, primeiroKo) === stageIndex) {
+      const reais = { [stageIndex]: groups.length };
+      const refeitas = refreshAutoRounds(phases, { groupCount: groups.length, expected: entrants.length });
+      const { errors } = validateStageLinks(refeitas, { groupCounts: reais });
+      if (errors.length) {
+        throw new Error(t('As ligações do mata-mata não cabem neste sorteio ({n} grupo(s)): {problema} Ajuste o mata-mata em Modalidades.', { n: groups.length, problema: errors[0] }));
+      }
+      if (refeitas !== phases) etapasRefeitas = refeitas;
+    }
+  }
+
   const playerMetaByMember = buildPlayerMetaByMember(entrants);
   const draw = buildPhaseDraw(phase, groups, {
     seed,
@@ -405,6 +453,13 @@ export async function runPhaseDraw(params, actor) {
       (m) => (m.stage_index ?? 0) < stageIndex && typeof m.slot === 'number',
     );
     if (earlier.length > 0) slotOffset = Math.max(...earlier.map((m) => m.slot)) + 1;
+  }
+
+  if (etapasRefeitas) await updateModality(modalityId, { stages: etapasRefeitas }, actor);
+  if (koDepois.length) {
+    const lote = writeBatch(db);
+    koDepois.forEach((m) => lote.delete(doc(db, 'tournament_matches', m.id)));
+    await lote.commit();
   }
 
   // Persiste os jogos (sem deixar persistMatches mexer nos grupos — gravamos a
@@ -469,33 +524,90 @@ export async function advanceToNextPhase(params, actor) {
   const nextPhase = phases[stageIndex + 1];
   if (!prevPhase) throw new Error(t('Fase atual não encontrada.'));
   if (!nextPhase) throw new Error(t('Esta já é a última fase — não há próxima fase para gerar.'));
+  // Montada por etapas: o mata-mata nasce jogo a jogo, pelas ligações.
+  if (nextPhase.type === KNOCKOUT_ROUND) {
+    const { syncStageBuiltGames } = await import('./stageBuiltService.js');
+    return syncStageBuiltGames({ tournamentId, modalityId, confirm: true }, actor);
+  }
 
-  const scoringConfig = resolveStageScoringConfig(modality, tournament, stageIndex);
   const matches = await listMatches(modalityId, stageIndex);
-  if (matches.length === 0) throw new Error(t('Sorteie e dispute a fase atual antes de avançar.'));
+  const falta = stageNotClosedReason(prevPhase, matches);
+  if (falta) throw new Error(falta);
+  const groupsRanked = await rankStageGroups({ modality, tournament, stageIndex, phase: prevPhase, matches });
 
-  const undecided = matches.filter(
-    (m) => m.status !== 'finished' && m.status !== 'walkover',
-  );
+  const seed = providedSeed || `${tournamentId}_${modalityId}_${stageIndex + 1}_${Date.now()}`;
+  // Quem entra DIRETO na próxima fase (pulou as anteriores).
+  const { byPhase: entradasPorFase } = await planPhaseEntries(modalityId, modality);
+  const directEntrants = entradasPorFase.get(stageIndex + 1) || [];
+  return finishPhaseAdvance({
+    tournamentId, modalityId, stageIndex, modality, prevPhase, nextPhase, groupsRanked, seed, directEntrants,
+  }, actor);
+}
+
+/**
+ * Depois de cada resultado: se a fase acabou e a próxima NÃO pede sorteio
+ * (`nextPhaseNeedsDraw`), ela é gerada sozinha, do jeito definido em
+ * Modalidades — o mesmo `advanceToNextPhase` do botão. Nunca regera uma fase
+ * que já tem jogo, e falha não derruba o resultado: o botão segue na tela.
+ * O mata-mata montado anda pelo `syncStageBuiltGames`, não por aqui.
+ */
+export async function autoAdvancePhaseIfReady({ tournamentId, modalityId, stageIndex = 0 }, actor) {
+  try {
+    const modality = await getModality(modalityId);
+    const phases = normalizePhases(modality?.stages || []);
+    const prox = phases[stageIndex + 1];
+    if (!prox || prox.type === KNOCKOUT_ROUND || phases[stageIndex]?.type === KNOCKOUT_ROUND) return null;
+    if (nextPhaseNeedsDraw(prox)) return { needsDraw: true };
+    const [atuais, seguintes, tournament] = await Promise.all([
+      listMatches(modalityId, stageIndex), listMatches(modalityId, stageIndex + 1), getTournament(tournamentId),
+    ]);
+    if (seguintes.length || tournament?.results_locked) return null;
+    if (stageNotClosedReason(phases[stageIndex], atuais)) return null;
+    // ponytail: dois resultados finais ao mesmo tempo podem gerar duas vezes;
+    // o segundo regrava a mesma fase (runPhaseDraw substitui), sem duplicar.
+    return await advanceToNextPhase({ tournamentId, modalityId, stageIndex }, actor);
+  } catch (err) {
+    logger.warn('Geração automática da próxima fase falhou', err);
+    return { error: true };
+  }
+}
+
+/**
+ * A fase pode ser classificada? A mensagem do que falta, ou `null`.
+ * A MESMA conferência do "Gerar próxima fase" e do mata-mata montado.
+ */
+export function stageNotClosedReason(phase, matches) {
+  if (!matches?.length) return t('Sorteie e dispute a fase atual antes de avançar.');
+  const undecided = matches.filter((m) => m.status !== 'finished' && m.status !== 'walkover');
   if (undecided.length > 0) {
-    throw new Error(t('Conclua todos os jogos da fase atual ({n} pendente(s)).', { n: undecided.length }));
+    return t('Conclua todos os jogos da fase atual ({n} pendente(s)).', { n: undecided.length });
   }
   // Americano com a exceção do complemento: a dupla que ficou de fora ainda
   // não jogou o jogo dela. Avançar agora a deixaria com um jogo a menos.
-  const complemento = americanoComplementGameOf(prevPhase);
-  const desistiram = withdrawalOf(prevPhase)?.entrants || [];
+  const complemento = americanoComplementGameOf(phase);
+  const desistiram = withdrawalOf(phase)?.entrants || [];
   if (complemento && americanoMissingPairs(matches, { withdrawn: desistiram }).some((f) => !f.covered)) {
-    throw new Error(t('Gere e jogue o jogo de complemento (a exceção do Americano) antes de gerar a próxima fase.'));
+    return t('Gere e jogue o jogo de complemento (a exceção do Americano) antes de gerar a próxima fase.');
   }
-
   // Americano em etapas: entre uma etapa e a próxima não há jogo pendente, e
   // a fase ainda não acabou. A próxima fase só sai depois da ÚLTIMA etapa.
-  if (prevPhase.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS) {
-    const prog = etapasProgress(matches, prevPhase);
+  if (phase?.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS) {
+    const prog = etapasProgress(matches, phase);
     if (!prog.completa) {
-      throw new Error(t('Jogue as {total} etapas antes de gerar a próxima fase (a fase está na etapa {atual}).', { total: prog.total, atual: prog.atual }));
+      return t('Jogue as {total} etapas antes de gerar a próxima fase (a fase está na etapa {atual}).', { total: prog.total, atual: prog.atual });
     }
   }
+  return null;
+}
+
+/**
+ * A classificação de cada grupo de uma fase JÁ FECHADA, no formato de
+ * `previewPhaseAdvance` e de `resolveSource` (`{ index, name, ranked, headToHead }`).
+ */
+export async function rankStageGroups({ modality, tournament, stageIndex, phase, matches, registrations }) {
+  const modalityId = modality.id;
+  const prevPhase = phase;
+  const scoringConfig = resolveStageScoringConfig(modality, tournament, stageIndex);
   const opcoesExcecao = phaseExceptionOptions(prevPhase);
 
   // Reconstrói os grupos da fase atual (ou um grupo único, se não houver subdivisão).
@@ -507,7 +619,7 @@ export async function advanceToNextPhase(params, actor) {
     // Fase de grupo único: monta um grupo a partir dos ids dos jogos, enriquecendo
     // cada entrant com gênero/nível/rótulo das inscrições (essencial para a
     // classificação "melhor de cada gênero").
-    const regs = await listRegistrations(modalityId);
+    const regs = registrations || await listRegistrations(modalityId);
     const entrantByReg = new Map(
       regs.map((r) => [r.id, registrationToEntrant(r, modality)]),
     );
@@ -552,11 +664,13 @@ export async function advanceToNextPhase(params, actor) {
       }),
     };
   });
+  return groupsRanked;
+}
 
-  const seed = providedSeed || `${tournamentId}_${modalityId}_${stageIndex + 1}_${Date.now()}`;
-  // Quem entra DIRETO na próxima fase (pulou as anteriores).
-  const { byPhase: entradasPorFase } = await planPhaseEntries(modalityId, modality);
-  const directEntrants = entradasPorFase.get(stageIndex + 1) || [];
+async function finishPhaseAdvance(input, actor) {
+  const {
+    tournamentId, modalityId, stageIndex, modality, prevPhase, nextPhase, groupsRanked, seed, directEntrants,
+  } = input;
 
   // A PRÉVIA que a tela mostra e o AVANÇO que grava saem DAQUI, da mesma
   // chamada: o que foi anunciado é o que será gravado. Ver

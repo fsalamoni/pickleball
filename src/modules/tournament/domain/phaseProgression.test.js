@@ -3,6 +3,7 @@ import {
   rankEntrantsInGroup,
   selectQualifiers,
   buildNextPhaseEntrants,
+  nextPhaseNeedsDraw,
 } from './phaseProgression.js';
 import { normalizePhase } from './phases.js';
 import {
@@ -519,5 +520,22 @@ describe('⭐ o organizador manda nas regras', () => {
       tiebreakOrder: ['head_to_head', 'wins'],
     });
     expect(comConfronto[0].id).toBe('y');
+  });
+});
+
+describe('nextPhaseNeedsDraw — automático × sorteio', () => {
+  const fase = (o) => normalizePhase(o, { isFirst: false });
+  it('chave e grupos herdados saem sozinhos', () => {
+    expect(nextPhaseNeedsDraw(fase({ type: 'knockout' }))).toBe(false);
+    expect(nextPhaseNeedsDraw(fase({ type: 'double_knockout' }))).toBe(false);
+    expect(nextPhaseNeedsDraw({ type: 'knockout_round' })).toBe(false);
+    expect(nextPhaseNeedsDraw(fase({ type: 'groups', feed_mode: 'inherit_groups', division_mode: 'group_count', group_count: 2 }))).toBe(false);
+    expect(nextPhaseNeedsDraw(fase({ type: 'round_robin', division_mode: 'single' }))).toBe(false);
+    expect(nextPhaseNeedsDraw(null)).toBe(false);
+  });
+  it('grupos redivididos e rotação pedem sorteio', () => {
+    expect(nextPhaseNeedsDraw(fase({ type: 'groups', feed_mode: 'pool_all', division_mode: 'group_count', group_count: 2 }))).toBe(true);
+    expect(nextPhaseNeedsDraw(fase({ type: 'americano' }))).toBe(true);
+    expect(nextPhaseNeedsDraw(fase({ type: 'swiss' }))).toBe(true);
   });
 });

@@ -108,16 +108,9 @@ export default function TournamentDrawTab({ tournament, isAdmin }) {
         <React.Fragment key={m.id}>
           {m.merge_log && <ModalityClosedNote modality={m} />}
           {padroesOn && isAdmin && m.format_rule && <FormatRuleDrawNotice tournament={tournament} modality={m} />}
-          {isStageBuilt(m.stages) ? (
-            // Montagem por etapas (docs/26 §32): o sorteio dela é o da parte 3.
-            // Os dois ramos abaixo não sabem ler uma rodada montada à mão.
-            <V2Surface className="p-5">
-              <h3 className="font-display text-base font-bold text-ink">{m.name}</h3>
-              <p className="mt-2 text-sm text-gray-600">
-                {t('Esta modalidade foi montada por etapas. O sorteio etapa por etapa chega na próxima atualização da plataforma; até lá, a montagem fica salva e já aparece no regulamento.')}
-              </p>
-            </V2Surface>
-          ) : multiPhaseEnabled && (m.stages?.length || 0) > 1 ? (
+          {/* Montagem por etapas (docs/26 §32, parte 3): sempre o ramo de várias
+              etapas, que sabe ler o mata-mata montado jogo a jogo. */}
+          {isStageBuilt(m.stages) || (multiPhaseEnabled && (m.stages?.length || 0) > 1) ? (
             <MultiPhaseDrawBlock tournament={tournament} modality={m} isAdmin={isAdmin} />
           ) : (
             <ModalityDrawBlock tournament={tournament} modality={m} isAdmin={isAdmin} />

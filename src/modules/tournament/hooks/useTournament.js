@@ -867,6 +867,9 @@ export function useRecordMatchResult(modalityId, scoringConfig) {
       qc.invalidateQueries({ queryKey: ['matches-tournament'] });
       qc.invalidateQueries({ queryKey: ['ranking', modalityId] });
       qc.invalidateQueries({ queryKey: ['ranking-structured', modalityId] });
+      // O último resultado de uma fase pode gerar a próxima sozinho.
+      qc.invalidateQueries({ queryKey: ['phase-groups', modalityId] });
+      qc.invalidateQueries({ queryKey: ['stage-built-preview', modalityId] });
     },
   });
 }

@@ -58,6 +58,9 @@ export function useRecordConfrontation(modalityId) {
       qc.invalidateQueries({ queryKey: ['ranking', modalityId] });
       qc.invalidateQueries({ queryKey: ['ranking-structured', modalityId] });
       qc.invalidateQueries({ queryKey: ['matches-tournament'] });
+      // O último confronto de uma fase pode gerar a próxima sozinho.
+      qc.invalidateQueries({ queryKey: ['phase-groups', modalityId] });
+      qc.invalidateQueries({ queryKey: ['stage-built-preview', modalityId] });
     },
   });
 }

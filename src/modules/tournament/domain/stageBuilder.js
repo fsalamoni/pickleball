@@ -13,6 +13,8 @@
  *  - `validateStageLinks`: o que a tela confere antes de salvar;
  *  - `describeSource`/`gameNumbers`: "1º do Grupo A", "Vencedor do J3";
  *  - `resolveRound`: as origens viram inscritos de verdade;
+ *  - `planStageGames`: o que criar, corrigir e tirar para o mata-mata andar
+ *    jogo a jogo (nunca toca jogo com resultado);
  *  - `stagePlacements`: pódio e colocação pela final MARCADA;
  *  - `describeKnockoutRounds`: o mata-mata em palavras, jogo a jogo
  *    (regulamento);
@@ -22,10 +24,10 @@
  * PURO. Sem React, sem Firebase.
  */
 import { t } from '@/core/i18n';
-import { PHASE_DIVISION_MODE, TOURNAMENT_STAGE_TYPE } from './constants.js';
+import { MATCH_STATUS, PHASE_DIVISION_MODE, TOURNAMENT_STAGE_TYPE } from './constants.js';
 import { KNOCKOUT_ROUND, SOURCE_KIND, normalizeSource } from './stageBuilderConfig.js';
 import { groupLetter } from './grouping.js';
-import { bracketSeedOrder, nextPowerOfTwo } from './drawPrimitives.js';
+import { bracketSeedOrder, nextPowerOfTwo, seededRng, shuffle } from './drawPrimitives.js';
 import { advancingIds, isMatchDecided, matchLoserIds, matchWinnerIds } from './progression.js';
 import { CROSS_GROUP_METHOD, normalizeCrossGroupMethod, rankAcrossGroups, withoutLastPlaced } from './crossGroup.js';
 
@@ -524,6 +526,110 @@ export function resolveRound(stages, stageIndex, ctx = {}) {
     ...(slot?.final ? { final: true } : {}),
     ...(slot?.third_place ? { third_place: true } : {}),
   }));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Execução: os jogos do mata-mata andando                                    */
+/* -------------------------------------------------------------------------- */
+
+const mesmoLado = (x, y) => [...(x || [])].sort().join('+') === [...(y || [])].sort().join('+');
+
+/**
+ * Jogo de mata-mata que NUNCA muda: tem os dois lados e já saiu do "agendado"
+ * (em andamento, com placar, W.O. de verdade, cancelado). O bye (um lado só)
+ * não é resultado: segue a origem dele.
+ */
+export function isLockedStageGame(m) {
+  if (!(m?.side_a_ids || []).length || !(m?.side_b_ids || []).length) return false;
+  return Boolean(m.status) && m.status !== MATCH_STATUS.SCHEDULED;
+}
+
+/**
+ * O que gravar para o mata-mata montado ficar em dia com o que já se sabe:
+ * cada jogo de cada rodada vira (ou continua) um jogo de verdade quando os
+ * DOIS lados estão definidos. Um lado vazio (a origem não existiu: "3º do
+ * Grupo C" num grupo de 2) vira bye — o outro lado segue. As rodadas são
+ * vistas em ordem, já com o que a anterior criou, então byes em cascata
+ * andam de uma vez.
+ *
+ * Nunca toca jogo travado (`isLockedStageGame`). Jogo sem resultado cuja
+ * origem mudou é corrigido (`update`); cuja origem voltou a ser incerta
+ * (resultado desfeito), sai (`remove`).
+ *
+ * @param {object[]} stages
+ * @param {{ standings?: object, matchesByStage?: Record<number, object[]>, seeds?: object[], picks?: Record<string, object> }} ctx
+ *   o mesmo de `resolveSource`; `matchesByStage` são os jogos GRAVADOS.
+ * @returns {{ create: object[], update: object[], remove: object[], empty: Array<{ stage: number, game: number }>,
+ *   waiting: number, locked: number }} `create`/`update`: `{ stage, game, a, b, bye, final?, third_place?, id? }`.
+ */
+export function planStageGames(stages, ctx = {}) {
+  const list = stages || [];
+  const work = {};
+  Object.entries(ctx.matchesByStage || {}).forEach(([k, v]) => { work[k] = [...(v || [])]; });
+  const out = { create: [], update: [], remove: [], empty: [], waiting: 0, locked: 0 };
+  list.forEach((s, si) => {
+    if (!isKo(s)) return;
+    resolveRound(list, si, { ...ctx, matchesByStage: work }).forEach((r) => {
+      const atual = jogoNa(work, si, r.game);
+      const troca = (novo) => { work[si] = [...(work[si] || []).filter((m) => m !== atual), ...(novo ? [novo] : [])]; };
+      if (atual && isLockedStageGame(atual)) { out.locked += 1; return; }
+      const a = r.a.ids || [];
+      const b = r.b.ids || [];
+      const incerto = r.a.pending || r.b.pending;
+      if (incerto || (!a.length && !b.length)) {
+        if (incerto) out.waiting += 1; else out.empty.push({ stage: si, game: r.game });
+        if (atual) { out.remove.push({ id: atual.id, stage: si, game: r.game }); troca(null); }
+        return;
+      }
+      const bye = !a.length || !b.length;
+      const jogo = {
+        stage: si, game: r.game, a, b, bye,
+        ...(r.final ? { final: true } : {}),
+        ...(r.third_place ? { third_place: true } : {}),
+      };
+      if (atual && mesmoLado(atual.side_a_ids, a) && mesmoLado(atual.side_b_ids, b)) return;
+      if (atual) out.update.push({ ...jogo, id: atual.id }); else out.create.push(jogo);
+      troca({
+        ...(atual || {}),
+        position: r.game,
+        side_a_ids: a,
+        side_b_ids: b,
+        winner_side: null,
+        status: bye ? MATCH_STATUS.WALKOVER : MATCH_STATUS.SCHEDULED,
+      });
+    });
+  });
+  return out;
+}
+
+/** O mata-mata montado terminou: final decidida (e o 3º lugar, se houver). */
+export function stageBuiltComplete(stages, matchesByStage) {
+  const list = stages || [];
+  const final = finalSlotOf(list);
+  if (!final) return false;
+  const decidido = (si, gi) => { const m = jogoNa(matchesByStage, si, gi); return Boolean(m && isMatchDecided(m)); };
+  if (!decidido(final.stage, final.game)) return false;
+  return list.every((s, si) => !isKo(s) || (s.slots || []).every((slot, pi) => !slot?.third_place || decidido(si, pi + 1)));
+}
+
+/**
+ * A ordem dos cabeças quando o mata-mata é a 1ª etapa: o nível (mais forte
+ * primeiro), e o sorteio só entre quem empata — o mesmo critério da chave de
+ * sempre. Quem não tem nível vai para o fim, sorteado.
+ */
+export function orderSeedEntrants(entrants, seed) {
+  const forca = (e) => (Number.isFinite(e?.strength) && e.strength >= 0 ? e.strength : -1);
+  return shuffle(entrants || [], seededRng(seed)).sort((x, y) => forca(y) - forca(x));
+}
+
+/** Os inscritos escolhidos a dedo nas rodadas (`pick`): não jogam a 1ª etapa. */
+export function pickedIds(stages) {
+  const ids = new Set();
+  (stages || []).forEach((s) => (isKo(s) ? s.slots || [] : []).forEach((slot) => [slot?.a, slot?.b].forEach((o) => {
+    const x = normalizeSource(o);
+    if (x?.kind === SOURCE_KIND.PICK && x.id) ids.add(x.id);
+  })));
+  return ids;
 }
 
 /* -------------------------------------------------------------------------- */

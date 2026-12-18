@@ -308,6 +308,17 @@ direto na fase 3 não aparece no sorteio nem na classificação das fases 1 e 2 
 a exclusão acontece na origem (`planPhaseEntries`), não como remendo em cada
 tela. Ver `docs/26-TORNEIO-FORMATOS-E-REGRAS.md`.
 
+**Modalidade montada por fases e etapas** (`docs/26` §32, todos opcionais):
+cada item de `stages[]` pode levar `phase_no`/`phase_name` (rótulo da fase) e
+o tipo `knockout_round` (UMA rodada de mata-mata) com `slots: [{ a, b, final?,
+third_place? }]` — cada lado é uma origem `{ kind: 'group'|'best'|'winner'|
+'loser'|'seed'|'pick', … }` (ids gravados) — e `auto_links` (padrão `true`).
+Na modalidade, `stage_seeds` (lista de ids de inscrição) guarda a ordem dos
+cabeças quando o mata-mata montado é a 1ª etapa; é gravado só pelo sorteio
+(`drawStageBuiltKnockout`). Os jogos dessas rodadas são `tournament_matches`
+comuns com `stage_type: 'knockout_round'`, `round: 1` e `position` = número do
+jogo na etapa.
+
 ### `tournament_admins/{tournamentId_uid}`
 Admin compartilhado do torneio (não afeta admin da plataforma).
 `tournament_id`, `user_id`, `user_name`, `role` (`owner|admin`), `created_at`.

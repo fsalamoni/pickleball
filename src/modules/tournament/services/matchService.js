@@ -21,6 +21,7 @@ import { db } from '@/core/config/firebase';
 import { createAuditLog } from '@/core/services/auditService';
 import { MATCH_STATUS } from '../domain/constants.js';
 import { canDiscardStageMatches } from '../domain/drawSafety.js';
+import { isStageBuilt } from '../domain/stageBuilderConfig.js';
 import { getMatchResult, stampGames } from '../domain/scoring.js';
 import { normalizeWoReason } from '@/modules/rating/domain/walkoverPolicy.js';
 import { assignSchedule, remapMatchCourts } from '../domain/scheduling.js';
@@ -233,9 +234,15 @@ export async function autoAdvanceBracket(ref, actor) {
   const { tournamentId, modalityId } = ref || {};
   const stageIndex = ref?.stageIndex ?? 0;
   if (!tournamentId || !modalityId) return { created: 0, updated: 0 };
-  if (ref.stageType && !BRACKET_TYPES.has(ref.stageType)) return { created: 0, updated: 0 };
+  // Montada por etapas: qualquer resultado (de grupo ou de mata-mata) pode
+  // mudar quem ocupa os jogos seguintes — a conta é do mata-mata montado.
   try {
     const modality = await getModality(modalityId);
+    if (isStageBuilt(modality?.stages)) {
+      const { syncStageBuiltGames } = await import('./stageBuiltService.js');
+      return await syncStageBuiltGames({ tournamentId, modalityId }, actor);
+    }
+    if (ref.stageType && !BRACKET_TYPES.has(ref.stageType)) return { created: 0, updated: 0 };
     if (!BRACKET_TYPES.has(modality?.stages?.[stageIndex]?.type)) return { created: 0, updated: 0 };
     const tSnap = await getDoc(doc(db, 'tournaments', tournamentId));
     const tournament = tSnap.exists() ? tSnap.data() : null;
@@ -489,12 +496,17 @@ export async function getMatch(id) {
 export async function advanceBracketAfterResult(matchId, actor) {
   const m = await getMatch(matchId).catch(() => null);
   if (!m) return null;
-  return autoAdvanceBracket({
+  const ref = {
     tournamentId: m.tournament_id,
     modalityId: m.modality_id,
     stageIndex: m.stage_index ?? 0,
     stageType: m.stage_type || undefined,
-  }, actor);
+  };
+  const res = await autoAdvanceBracket(ref, actor);
+  // A próxima FASE também sai sozinha quando não pede sorteio (docs/26 §32).
+  const { autoAdvancePhaseIfReady } = await import('./phaseService.js');
+  const phase = await autoAdvancePhaseIfReady(ref, actor);
+  return phase ? { ...res, phase } : res;
 }
 
 export async function recordMatchResult(matchId, payload, scoringConfig, actor) {
