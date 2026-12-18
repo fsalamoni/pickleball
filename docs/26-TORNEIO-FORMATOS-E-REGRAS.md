@@ -1418,7 +1418,7 @@ páginas têm UM botão principal visível sem rolar, um botão fixo no celular 
 revelam o detalhe aos poucos.
 
 **O que mudou na `/torneios/:id` (Visão geral)** — `V2Tournament.jsx` e
-`V2OverviewBlock.jsx`; `/p/:id` (V1) ficou como estava:
+`V2OverviewBlock.jsx`; `/p/:id` (V1) ficou como estava nesta parte (redesenhado na §27):
 
 - **Capa** (opcional): a imagem que a organização sobe em Gerir → Geral →
   "Capa e patrocinadores" (`TournamentPageImagesCard`) aparece no topo da
@@ -1452,3 +1452,53 @@ Zero coleção, zero regra, zero índice. Campos novos opcionais em
 `tournaments`: `cover_image_url`, `cover_image_alt`, `cover_image_path`,
 `cover_image_width`, `cover_image_height` (docs/05). Duplicar leva a capa e a
 descrição dela. Testes: `coverImage.test.js`, `bagPriceView.test.js`.
+
+## 27. A credencial do torneio, nas duas páginas (2026-12-18)
+
+Pedido do Flavio: "Quero um redesign moderno, responsivo, interativo, fácil de
+compreender e de usar… Página publica e página da plataforma mesmo". A §26
+pôs as modalidades primeiro; esta parte refaz o topo das DUAS páginas — a do
+aplicativo (`/torneios/:id`, `V2Tournament.jsx`) e o link público
+(`/p/:id`, `src/pages/PublicTournament.jsx`) — com as mesmas peças.
+
+- **A credencial** (`TournamentPass.jsx`, regra pura em
+  `tournament/domain/tournamentPass.js`, com teste): o cartão que, no
+  computador, fica na coluna da direita da capa e sobe sobre a imagem; no
+  celular, logo abaixo do nome. Diz o MOMENTO (`passMoment`: rascunho, em
+  breve, inscrições abertas, encerradas, em andamento, encerrado,
+  cancelado), um contador em destaque ("Encerram em 19 dias", "Abrem em 3
+  horas", "Começa amanhã" — `passCountdown`), o valor (`entryPriceValue`),
+  as vagas que sobram com a barra de preenchimento (`passSeats`, sobre
+  `finderStatsFrom`; consulta que falhou ⇒ não afirma vagas) e UM botão
+  verde-limão escolhido por `passAction`. Âncora `#torneio-credencial`, dica
+  `data-dica="torneio-credencial"`; o botão segue `torneio-chamada`.
+- **`CompetitionHero`** ganhou `meta` (datas e local sob o nome) e `aside`
+  (a credencial). Sem `aside` (a liga) nada muda. `moreTo` que começa com
+  `#` vira âncora da própria página.
+- **Página do aplicativo**: quem organiza vê uma faixa própria acima da capa
+  ("Você organiza este torneio" e "Gerenciar torneio"); a capa fica para
+  quem chega para jogar. Ações da capa: Compartilhar, Adicionar à agenda e
+  "Mais". No explorador de modalidades, agrupar e ordenar foram para o
+  diálogo Filtros ("Organizar a lista"), e cada linha mostra nome e valor em
+  cima, os detalhes embaixo e "serve para você" e vagas no pé. O valor saiu
+  do resumo (está na credencial). A barra fixa do celular diz "Escolher
+  modalidade".
+- **Link público `/p/:id`**: a mesma capa (com a imagem) e a mesma
+  credencial. Com inscrições abertas, o botão é "Inscrever-se no torneio" e
+  leva a `/torneios/:id/visao-geral#torneio-modalidades` (sem conta, passa
+  pelo login e volta); em andamento, "Jogos e resultados"/"Ver a
+  classificação" rolam até as modalidades. Ordem: capa → Modalidades →
+  patrocínio → local → premiação → regras → "Sobre o torneio" (o texto
+  inteiro, só quando a capa mostra só o começo) → fotos. Cada modalidade
+  mostra **uma parte por vez** — Classificação, Chave, Jogos, Inscritos —,
+  só as que têm o que mostrar; abre na classificação (ou na chave) quando há
+  jogo e nos inscritos antes disso. No celular, a barra fixa
+  (`TournamentRegisterBar`, `withNav={false}`, "Continuar") aparece depois
+  que a credencial sai da tela. Saíram do topo o código, a situação repetida
+  e o selo "Visão pública". Impressão e telão não mudaram.
+
+Zero coleção, zero regra, zero índice, nenhuma flag nova. Pesquisa que
+orientou (páginas de evento que vendem): um botão principal acima da
+dobra, barra fixa no celular, preço/vagas/prazo cedo e o resto sob pedido —
+tickettailor.com, asp.events, baymard.com (event ticketing UX),
+pickleballtournaments.com, usapickleball.org (nationals FAQ).

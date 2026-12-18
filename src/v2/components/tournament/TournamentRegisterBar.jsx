@@ -20,22 +20,32 @@ export function entryPriceText(range) {
   return t('A partir de {valor}', { valor: r(range.min) });
 }
 
+/** O mesmo valor, sem a palavra "Inscrição" — para a linha "Valor" da credencial. */
+export function entryPriceValue(range) {
+  if (!range) return '';
+  if (range.max <= 0) return t('Gratuita');
+  if (range.min === range.max) return fmtMoeda(range.min / 100);
+  return entryPriceText(range);
+}
+
 /**
- * Verdadeiro enquanto o elemento de `id` ainda está ABAIXO da tela — a pessoa
- * não chegou nele. Na tela ou já para trás (rolou além), falso. O elemento
- * pode nascer depois (a lista carrega): procura de novo por alguns segundos.
+ * Onde o elemento de `id` está em relação à tela: 'acima' (a pessoa já passou
+ * dele), 'na-tela' ou 'abaixo' (ainda não chegou). `null` enquanto não se sabe.
+ * O elemento pode nascer depois (a lista carrega): procura de novo por alguns
+ * segundos.
  */
-function useAindaAbaixo(id) {
-  const [abaixo, setAbaixo] = useState(false);
+function useLadoDaTela(id) {
+  const [lado, setLado] = useState(null);
   useEffect(() => {
-    if (typeof document === 'undefined' || typeof IntersectionObserver === 'undefined') return undefined;
+    if (!id || typeof document === 'undefined' || typeof IntersectionObserver === 'undefined') return undefined;
     let obs = null;
     let tentativas = 0;
     const ligar = () => {
       const el = document.getElementById(id);
       if (!el) return false;
       obs = new IntersectionObserver(([e]) => {
-        setAbaixo(!e.isIntersecting && e.boundingClientRect.top > 0);
+        if (e.isIntersecting) setLado('na-tela');
+        else setLado(e.boundingClientRect.top > 0 ? 'abaixo' : 'acima');
       }, { threshold: 0 });
       obs.observe(el);
       return true;
@@ -47,19 +57,28 @@ function useAindaAbaixo(id) {
     }, 300);
     return () => { clearInterval(timer); if (obs) obs.disconnect(); };
   }, [id]);
-  return abaixo;
+  return lado;
 }
 
-export function TournamentRegisterBar({ targetId, priceText, deadline, onGo }) {
-  const abaixo = useAindaAbaixo(targetId);
-  if (!abaixo) return null;
+/**
+ * - `targetId`: as modalidades. Na tela ou já para trás, a barra sai.
+ * - `afterId`: a credencial da capa. Enquanto ela está na tela o botão dela já
+ *   responde, e a barra esperaria — duas chamadas iguais na mesma tela confundem.
+ * - `withNav`: a página tem a barra de navegação do aplicativo embaixo (o link
+ *   público `/p/:id` não tem).
+ */
+export function TournamentRegisterBar({ targetId, afterId, priceText, deadline, onGo, withNav = true, actionLabel, icon: Icone = ArrowDown }) {
+  const alvo = useLadoDaTela(targetId);
+  const antes = useLadoDaTela(afterId);
+  if (alvo !== 'abaixo') return null;
+  if (afterId && antes !== 'acima') return null;
   return (
     <>
       {/* Espaço para a barra não cobrir o fim da página. */}
       <div className="h-20 lg:hidden" aria-hidden="true" />
       <div
         className="fixed inset-x-3 z-30 lg:hidden"
-        style={{ bottom: 'calc(4.75rem + env(safe-area-inset-bottom))' }}
+        style={{ bottom: withNav ? 'calc(4.75rem + env(safe-area-inset-bottom))' : 'calc(0.75rem + env(safe-area-inset-bottom))' }}
       >
         <button type="button"
           onClick={onGo}
@@ -72,7 +91,7 @@ export function TournamentRegisterBar({ targetId, priceText, deadline, onGo }) {
             )}
           </span>
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-acid px-4 py-2.5 text-sm font-bold text-ink">
-            {t('Ver modalidades')} <ArrowDown className="h-4 w-4" aria-hidden="true" />
+            {actionLabel || t('Ver modalidades')} <Icone className="h-4 w-4" aria-hidden="true" />
           </span>
         </button>
       </div>

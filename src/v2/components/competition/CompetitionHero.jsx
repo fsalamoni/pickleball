@@ -52,44 +52,89 @@ export function HeroFact({ icon: Icon, label, value }) {
  *   note?: React.ReactNode,
  *   actions?: React.ReactNode,
  *   cover?: { url: string, alt?: string } | null,
+ *   meta?: Array<{ icon: React.ComponentType<any>, key: string, content: React.ReactNode }>,
+ *   aside?: React.ReactNode,
  * }} props
  * `cover`: a imagem do topo (a capa do torneio). Sem ela, a capa é a de sempre.
+ * `meta`: uma linha de fatos curtos com ícone (data, local) no lugar dos
+ * quadros de `facts` — o torneio usa; a liga segue com os quadros.
+ * `aside`: a coluna da direita no computador (a credencial do torneio), que
+ * sobe por cima da imagem; no celular ela vem logo abaixo do nome.
  */
-export function CompetitionHero({ icon: Icon, title, description, moreTo, chips, facts = [], note, actions, cover }) {
+export function CompetitionHero({ icon: Icon, title, description, moreTo, chips, facts = [], meta = [], note, actions, cover, aside }) {
+  const comCapa = Boolean(cover?.url);
+  const descricao = (description || moreTo) ? (
+    <>
+      {description && <p className={cn('max-w-2xl whitespace-pre-line break-words text-sm leading-7 text-gray-300', aside ? 'mt-6 lg:mt-4' : 'mt-3')}>{description}</p>}
+      {/* `#secao` é uma âncora da própria página (o link público, que rola no
+          documento): o navegador rola sozinho; o Link do roteador não rola. */}
+      {moreTo && React.createElement(
+        moreTo.startsWith('#') ? 'a' : Link,
+        {
+          ...(moreTo.startsWith('#') ? { href: moreTo } : { to: moreTo }),
+          className: 'mt-2 inline-flex min-h-9 items-center text-sm font-semibold text-acid underline underline-offset-4 hover:no-underline coarse:min-h-11',
+        },
+        t('Ler a descrição completa'),
+      )}
+    </>
+  ) : null;
   return (
-    <div className="relative overflow-hidden rounded-4xl bg-mesh shadow-organic">
-      {cover?.url && (
-        <div className="relative aspect-[16/9] w-full sm:aspect-[3/1]">
+    <div className="relative rounded-4xl bg-mesh shadow-organic">
+      {comCapa && (
+        <div className="relative aspect-[16/9] w-full overflow-hidden rounded-t-4xl sm:aspect-[3/1]">
           <img src={cover.url} alt={cover.alt || ''} className="h-full w-full object-cover" loading="eager" decoding="async" />
           {/* A imagem desce para o escuro da capa: o nome fica legível sem texto por cima da foto. */}
-          <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-ink to-transparent" aria-hidden="true" />
+          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-ink to-transparent" aria-hidden="true" />
         </div>
       )}
-      {!cover?.url && <div className="absolute -right-10 -top-10 h-64 w-64 rounded-full bg-acid opacity-20 blur-[80px]" />}
-      <div className="relative z-10 p-6 sm:p-8">
-        <div className="flex flex-wrap items-start gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-white backdrop-blur-sm"><Icon className="h-6 w-6" aria-hidden="true" /></div>
+      {!comCapa && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-4xl" aria-hidden="true">
+          <div className="absolute -right-10 -top-10 h-64 w-64 rounded-full bg-acid opacity-20 blur-[80px]" />
+        </div>
+      )}
+      {/* Com `aside`, três partes: o nome (com data e local), a credencial e o
+          resto. No celular nessa ordem — a credencial logo abaixo do nome, antes
+          do texto; no computador ela vai para a coluna da direita. */}
+      <div className={cn('relative z-10 p-6 sm:p-8', aside && 'lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-10')}>
+        <div className={cn('flex min-w-0 flex-wrap items-start gap-4', aside && 'lg:col-start-1 lg:row-start-1')}>
+          {/* Com a imagem da capa, o ícone sobra: a foto já diz o que é. */}
+          {!(comCapa && aside) && (
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-white backdrop-blur-sm"><Icon className="h-6 w-6" aria-hidden="true" /></div>
+          )}
           <div className="min-w-0 flex-1">
             <h1 className={HERO_TITLE}>{title}</h1>
-            {description && <p className="mt-2 max-w-2xl whitespace-pre-line break-words text-sm leading-7 text-gray-300">{description}</p>}
-            {moreTo && (
-              <Link to={moreTo} className="mt-2 inline-flex min-h-9 items-center text-sm font-semibold text-acid underline underline-offset-4 hover:no-underline coarse:min-h-11">
-                {t('Ler a descrição completa')}
-              </Link>
+            {meta.length > 0 && (
+              <ul className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-white/85">
+                {meta.map(({ icon: MetaIcon, key, content }) => (
+                  <li key={key} className="inline-flex min-w-0 items-center gap-2">
+                    <MetaIcon className="h-4 w-4 shrink-0 text-acid" aria-hidden="true" />
+                    <span className="min-w-0">{content}</span>
+                  </li>
+                ))}
+              </ul>
             )}
+            {!aside && descricao}
           </div>
         </div>
 
-        {chips && <div className="mt-6 flex flex-wrap items-center gap-2">{chips}</div>}
-
-        {facts.length > 0 && (
-          <div className={cn('mt-6 grid gap-3', facts.length >= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
-            {facts.map((f) => <HeroFact key={f.label} {...f} />)}
-          </div>
+        {/* No computador a credencial sobe por cima da foto da capa. */}
+        {aside && (
+          <div className={cn('mt-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0', comCapa && 'lg:-mt-40')}>{aside}</div>
         )}
-        {note}
 
-        {actions && <div className="mt-6 flex flex-wrap gap-2">{actions}</div>}
+        <div className={cn('min-w-0', aside && 'lg:col-start-1 lg:row-start-2')}>
+          {aside && descricao}
+          {chips && <div className="mt-6 flex flex-wrap items-center gap-2">{chips}</div>}
+
+          {facts.length > 0 && (
+            <div className={cn('mt-6 grid gap-3', facts.length >= 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+              {facts.map((f) => <HeroFact key={f.label} {...f} />)}
+            </div>
+          )}
+          {note}
+
+          {actions && <div className="mt-6 flex flex-wrap gap-2">{actions}</div>}
+        </div>
       </div>
     </div>
   );

@@ -518,3 +518,12 @@ impressão (zero banco). Ajuda `formatos-padrao` e guias
   enviada em Gerir → Geral → "Capa e patrocinadores" (`TournamentPageImagesCard`).
 - O valor mostrado é `entryPriceText(entryPriceRange(sacola, modalidades))`
   (`domain/bag.js`).
+
+## A credencial do torneio (docs/26 §27)
+
+- O topo de `/torneios/:id` e de `/p/:id` é a mesma `CompetitionHero` com a
+  credencial `TournamentPass` (`aside`): momento, contador, valor, vagas e UM
+  botão. A regra é `domain/tournamentPass.js` (`passMoment`, `passCountdown`,
+  `passSeats`, `passAction`) — nunca decida o botão ou o contador numa tela.
+- No `/p/:id`, cada modalidade mostra uma parte por vez (Classificação,
+  Chave, Jogos, Inscritos), só as que têm conteúdo.
