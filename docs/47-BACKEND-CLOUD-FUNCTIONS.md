@@ -890,7 +890,13 @@ recusados — testes em `functions/tournamentOrgTools.test.js`; a equipe do torn
 ações `awards_list`/`award_save`/`award_delete`/`awards_add` de `functions/tournamentAwards.js`,
 docs/65 §11, que gravam `event_ops/tournament_{id}.awards` e a vitrine `tournaments.awards_public` e
 juntam a previsão do que falta comprar às contas pela leitura do financeiro — testes em
-`functions/tournamentAwards.test.js`), que também serve as
+`functions/tournamentAwards.test.js`; o regulamento do torneio são as ações `reg_get`/`reg_save`/
+`reg_submit`/`reg_approve`/`reg_return`/`reg_errata` de `functions/tournamentRegulation.js` (régua
+em `tournamentRegulationPolicy.js`, paridade dos limites com `regulationDraft.js`), docs/26 §28.1:
+rascunho, aprovação por SHA-256 (dono sozinho ou duas pessoas), versão publicada com cópia oficial
+no Storage, errata, avisos com `origin: 'server'`; `cleanupRegulation` roda no gatilho
+`tournamentBagCleanup` quando o torneio é apagado — testes em `functions/tournamentRegulation.test.js`),
+que também serve as
 ferramentas `eventWall`, `eventFinance` e `eventInvite` nele (parte 2b; a
 operação do dia e os administradores seguem só no evento de clube). O
 `wall_on`/`finance_on` vai para a coleção do alvo por `colDoAlvo`, o link de

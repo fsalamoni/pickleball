@@ -217,6 +217,8 @@ const ACOES = {
   ...require('./eventVenue.js').ACOES,
   // A premiação e os brindes do torneio (`tournamentAwards.js`, docs/65 §11).
   ...require('./tournamentAwards.js').ACOES,
+  // O regulamento do torneio: rascunho, aprovação, versões e errata (`tournamentRegulation.js`, docs/26 §28).
+  ...require('./tournamentRegulation.js').ACOES,
 };
 
 async function manage(ctx, actor, data = {}) {

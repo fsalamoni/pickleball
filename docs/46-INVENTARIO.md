@@ -21,8 +21,8 @@
 | Cloud Functions exportadas | 152 |
 | Feature flags ligáveis (`FEATURE_FLAG`) | 43 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
-| Caminhos de Storage com regra | 15 |
-| Arquivos de teste (`*.test.js(x)`) | 1193 |
+| Caminhos de Storage com regra | 16 |
+| Arquivos de teste (`*.test.js(x)`) | 1198 |
 | Workflows do GitHub Actions | 8 |
 | Documentos/pastas em `docs/` | 72 |
 
@@ -71,7 +71,7 @@ Colunas = arquivos de código (sem testes) por camada; `·` = a camada não exis
 | `search` | 1 | · | · | · | · | · | sim |
 | `sharing` | 1 | · | · | 2 | · | · | sim |
 | `social` | 1 | 1 | 2 | 1 | · | · | sim |
-| `tournament` | 80 | 20 | 10 | 19 | · | 2 | sim |
+| `tournament` | 81 | 20 | 11 | 19 | · | 2 | sim |
 | `training` | 19 | 13 | 12 | · | · | 2 | sim |
 | `trophies` | 2 | 1 | 1 | · | · | · | sim |
 
@@ -505,7 +505,7 @@ Cada coleção raiz tem um bloco `match`; a linha leva à regra exata. Campos e 
 
 ## 9. Storage (`storage.rules`)
 
-`/b/` · `/uploads/` · `/uploads/` · `/uploads/` · `/treino/` · `/carreira/` · `/carreira-publica/` · `/mercado/` · `/federacao/` · `/clube-protecao/` · `/federacao-acervo/` · `/federacao-contas/` · `/clube-acervo/` · `/clube-contas/` · `/evento-contas/`
+`/b/` · `/uploads/` · `/uploads/` · `/uploads/` · `/treino/` · `/carreira/` · `/carreira-publica/` · `/mercado/` · `/federacao/` · `/clube-protecao/` · `/federacao-acervo/` · `/torneio-regulamento/` · `/federacao-contas/` · `/clube-acervo/` · `/clube-contas/` · `/evento-contas/`
 
 ## 10. Automação e comandos
 

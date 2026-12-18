@@ -907,6 +907,25 @@ custo, origem nem anotação). O servidor grava os dois (`functions/tournamentAw
 lida só por `awardsOf` (confere o formato: o documento do torneio também é gravável por quem o
 administra); ausente = sem premiação cadastrada.
 
+**Regulamento do torneio** (docs/26 §28.1, flag `tournament_regulation`; **sem regra**: só a
+`eventManage` `reg_*`, `functions/tournamentRegulation.js`):
+- `tournament_regulations/{tid}` — o rascunho: `origin` (`generated`|`external_text`|`external_pdf`,
+  gravado), `day_rules` (só as mudadas; número `null`/texto vazio = "não dizer nada"), `edits`
+  (`{ idDaSeção: texto }`), `custom` (`[{ id, title, text, after }]`, até 10), `external_text`,
+  `external_file` (`{ path, name, size }`), `require_second`, `status`
+  (`draft`|`editing`|`pending`|`returned`|`published`), `pending` (`{ content_json, sha256, reason,
+  by, at_ms }`), `approvals` (`[{ uid, owner, at_ms }]`), `return_note`, `return_by`,
+  `current_version`, `updated_ms`, `updated_by`.
+- `tournament_regulation_versions/{tid}_v{n}` — a versão publicada (nunca editada): `tournament_id`,
+  `version`, `origin`, `content`, `sha256`, `url` (cópia oficial em JSON), `file?` (`{ name, size,
+  path, sha256, url }`), `reason`, `changes` (`[{ id, title, kind }]`, kind `changed`|`added`|
+  `removed`), `submitted_by`, `approved_by` (`[{ uid, at_ms }]`), `published_by`, `published_ms`,
+  `errata` (`[{ id, text, reason, section_id, at_ms, by }]`, até 30). Só uids; os nomes saem na leitura.
+- Vitrine opcional `tournaments/{id}.regulation_public` (`{ version, published_ms, url, sha256, origin,
+  file_url?, file_sha256?, errata: [{ text, reason, section_id, at_ms }] }`), gravada só pelo servidor.
+- Storage: `torneio-regulamento/{uid}/` (envio do PDF; regra: só o dono, só PDF, até 10 MB) e
+  `torneio-regulamento-oficial/{tid}/v{n}.json|.pdf` (só o servidor; link público com token).
+
 ### `tournaments/{id}` (torneio de um EVENTO DE PESSOA — docs/65 §3)
 Campos extras opcionais, gravados **só pelo servidor** (`eventManage`, ações `pe_tournament` e
 `pe_attach_tournament`; nenhuma regra nova): `event_id` (o `person_events`) e `event_title` (cópia do

@@ -2461,6 +2461,7 @@ exports.tournamentBagCleanup = onDocumentDeleted(
       await require('./eventPartners').cleanupPartners(ctx, chave);
       await require('./eventVenue').cleanupVenue(ctx, chave);
       await require('./tournamentStaff').cleanupStaff(ctx, event.params.tournamentId);
+      await require('./tournamentRegulation').cleanupRegulation(comBucket(ctx), event.params.tournamentId);
     } catch (err) {
       logger.error('limpeza da organização do torneio falhou', { tournamentId: event.params.tournamentId, err });
     }
