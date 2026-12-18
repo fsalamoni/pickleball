@@ -1870,7 +1870,7 @@ atleta — para que se saiba de relance onde se está:
   botão "Gerenciar torneio" em azul (`data-dica="torneio-gerenciar"`
   mantido).
 
-## 32. Montar a modalidade por fases e etapas (em construção, 2026-12-18)
+## 32. Montar a modalidade por fases e etapas (partes 1 e 2 no ar, 2026-12-18)
 
 Pedido do dono: montar o torneio ponto a ponto — a Fase 1 com uma etapa de
 grupos, a Fase 2 com as rodadas do mata-mata, e cada jogo dizendo de onde vem
@@ -1918,5 +1918,60 @@ gravado de outro jeito; a modalidade antiga segue idêntica.
   (colunas, células, `feeders`, 3º lugar e campeão), com a referência nova
   `{ tipo: 'origem', texto }` para quem entra direto.
 
-As partes 2 a 5 (editor, sorteio e avanço, desenho em todas as telas e telão,
-flag `tournament_stage_builder`) entram nos próximos PRs.
+**Parte 2 — o editor e o regulamento (flag `tournament_stage_builder`, padrão
+desligada).** O dono pediu liberdade total: o exemplo dele (1º do A direto na
+semifinal) é UM caso, não a estrutura. Nada é fixo: até 12 etapas, de qualquer
+tipo, e qualquer origem em cada lado; só o que não fecha é recusado.
+
+- **Quem decide qual editor abre**: a modalidade já montada
+  (`isStageBuilt(stages)`) abre SEMPRE no editor por etapas, com a flag ligada
+  ou não (o que foi montado continua editável). A flag só decide como a
+  modalidade NOVA nasce (`initialStages(format)`: uma fase com uma etapa de
+  grupos) e se aparece "Passar para a montagem por etapas" nas antigas. A
+  conversão (`toStageBuilt`) só é oferecida enquanto a modalidade não tem jogo
+  (consulta de jogos carregada e vazia — falha não conta como vazio); o
+  mata-mata inteiro vira rodadas ligadas e cada fase antiga vira uma fase.
+- **O editor** (`modules/tournament/components/StageBuilderEditor.jsx`): fases
+  com nome opcional; em cada fase, etapas com tipo (Grupos, Mata-mata,
+  Americano e "Mais formatos": Suíço, Mexicano, Dupla eliminação, Americano em
+  etapas — `stageTypeChoices`, compatível com o formato da modalidade) e nome.
+  A etapa de grupos/Americano usa os MESMOS campos do editor antigo
+  (`PhaseFields` em `PhasesEditor.jsx`, em modo `builder`: sem "formato da
+  fase" e sem entrada direta, que aqui é a própria ligação dos lados; sem
+  "quem passa" quando a etapa seguinte é mata-mata montado, porque quem passa
+  está escrito nos jogos). A rodada de mata-mata lista os jogos: cada lado
+  escolhe de onde vem (`sourceOptions`: colocação no grupo, melhores entre os
+  grupos, vencedor/perdedor de um jogo anterior, cabeça de chave, escolha a
+  dedo), marca final e 3º lugar, acrescenta/tira jogos e "Ligar à rodada
+  anterior". "Montar eliminatória completa" (`buildFullElimination`, com ou sem
+  3º lugar) cria as rodadas depois da última etapa e substitui o mata-mata que
+  já estiver no fim.
+- **Ligação automática**: rodada criada sozinha tem `auto_links: true` e é
+  refeita quando a etapa que a alimenta muda de estrutura (número de grupos,
+  classificados, repescagem — `refreshAutoRounds`, mantendo o nome dado às
+  rodadas). Mexer num lado grava `auto_links: false` e a rodada passa a valer
+  exatamente como ficou. "Inscritos esperados" só serve para prever grupos e
+  chave na tela.
+- **Conferência ao salvar**: `validateStageLinks` reprova o que não fecha (o
+  primeiro erro vira aviso e nada é gravado); avisos só aparecem na caixa
+  "Confira". A prévia "Como fica a chave" é o `V2BracketTree` com o desenho
+  pronto de `buildStageDiagram` (prop `diagram`).
+- **Formatos padrão** (§21): a faixa usa o MESMO editor
+  (`FormatPatternEditor`); `validatePattern` passa as ligações de cada faixa por
+  `validateStageLinks` e recusa lado escolhido a dedo (`pick`, não serve num
+  padrão). `describeStages` usa o nome da rodada ("Semifinal").
+- **Regulamento** (§28): modalidade montada sai etapa por etapa — "Fase 1 ·
+  Classificatória — Fase de grupos", "Fase 2 — Semifinal" — e cada rodada de
+  mata-mata jogo a jogo (`describeKnockoutRounds`: "J2: 1º do Grupo A ×
+  Vencedor do J1", "(final)", "(disputa de 3º lugar)"), com "Entram direto
+  nesta etapa: …" e, na rodada automática que depende do número real de
+  grupos, que os confrontos são refeitos no sorteio na mesma lógica. A faixa de
+  padrão montada também sai detalhada ("Faixa 9, etapa por etapa:"). A
+  contagem por etapa usa o mesmo rótulo.
+- **Sorteio**: até a parte 3, a aba de sorteio mostra que a modalidade montada
+  por etapas espera a próxima atualização (os dois ramos antigos não sabem ler
+  uma rodada montada) — nada é sorteado errado.
+
+As partes 3 a 5 (sorteio etapa por etapa e avanço jogo a jogo, desenho em
+todas as telas e no telão, ajuda/dicas/padrões de fábrica) entram nos
+próximos PRs.

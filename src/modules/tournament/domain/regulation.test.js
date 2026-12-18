@@ -160,3 +160,31 @@ describe('regulationDrift', () => {
     expect(regulationDrift(pub, buildRegulation({ tournament: { ...tournament, name: 'Outro' }, modalities: [] }).sections).length).toBeGreaterThan(0);
   });
 });
+
+describe('montagem por etapas no regulamento (docs/26 §32)', () => {
+  // O exemplo do pedido: 3 grupos de 3; o 1º de A e o de B vão direto à
+  // semifinal, o 1º de C e o melhor 2º disputam a outra vaga.
+  const stages = [
+    { type: 'groups', division_mode: 'group_count', group_count: 3, qualifiers_per_group: 1, phase_no: 1, phase_name: 'Classificatória' },
+    { type: 'knockout_round', phase_no: 2, name: 'Quartas', slots: [{ a: { kind: 'group', stage: 0, group: 2, pos: 1 }, b: { kind: 'best', stage: 0, pos: 2, rank: 1 } }] },
+    { type: 'knockout_round', phase_no: 2, name: 'Semifinal', slots: [
+      { a: { kind: 'group', stage: 0, group: 0, pos: 1 }, b: { kind: 'winner', stage: 1, game: 1 } },
+      { a: { kind: 'group', stage: 0, group: 1, pos: 1 }, b: { kind: 'group', stage: 0, group: 1, pos: 2 } },
+    ] },
+    { type: 'knockout_round', phase_no: 2, name: 'Final', slots: [{ a: { kind: 'winner', stage: 2, game: 1 }, b: { kind: 'winner', stage: 2, game: 2 }, final: true }] },
+  ];
+  const r = buildRegulation({ tournament: torneio(), modalities: [modalidade({ stages })] });
+  const txt = texto(r, 'formato');
+
+  it('descreve cada etapa com o nome da fase e jogo a jogo', () => {
+    expect(txt).toContain('Fase 1 · Classificatória — Fase de grupos');
+    expect(txt).toContain('Fase 2 — Semifinal');
+    expect(txt).toContain('J1');
+    expect(txt).toContain('(final)');
+    expect(txt).toContain('Entram direto nesta etapa');
+  });
+
+  it('não repete "quem passa de fase" antes de um mata-mata montado à mão', () => {
+    expect(txt).not.toContain('Quem passa de fase');
+  });
+});

@@ -1,5 +1,5 @@
 /**
- * MONTAGEM POR ETAPAS — a regra (docs/26 §29).
+ * MONTAGEM POR ETAPAS — a regra (docs/26 §32).
  *
  * O modelo gravado mora em `stageBuilderConfig.js` (leve). Aqui fica o que
  * se faz com ele:
@@ -14,6 +14,8 @@
  *  - `describeSource`/`gameNumbers`: "1º do Grupo A", "Vencedor do J3";
  *  - `resolveRound`: as origens viram inscritos de verdade;
  *  - `stagePlacements`: pódio e colocação pela final MARCADA;
+ *  - `describeKnockoutRounds`: o mata-mata em palavras, jogo a jogo
+ *    (regulamento);
  *  - `buildStageDiagram`: o desenho da chave, no mesmo formato de
  *    `buildKnockoutDiagram` (o `V2BracketTree` desenha os dois).
  *
@@ -673,4 +675,46 @@ export function buildStageDiagram(stages, { matchesByStage = {}, groupCounts, na
     champion,
     double: false,
   };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Em palavras (regulamento)                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * As rodadas de mata-mata em palavras, jogo a jogo: de onde vem cada lado,
+ * qual é a final e a disputa de 3º, e quem ENTRA DIRETO numa rodada que não
+ * é a primeira. É o que o regulamento escreve — da mesma conta que monta os
+ * jogos, então nunca diverge do que acontece na quadra.
+ *
+ * @returns {Array<{ index: number, title: string, games: string[], direct: string[], auto: boolean }>}
+ *   `auto`: a rodada é ligada automaticamente e a etapa que a alimenta ainda
+ *   não tem o número de grupos fixo (o sorteio refaz pela mesma regra).
+ */
+export function describeKnockoutRounds(stages, { groupCounts, names } = {}) {
+  const list = stages || [];
+  const numbers = gameNumbers(list);
+  const ctx = { stages: list, numbers, groupCounts, names };
+  const out = [];
+  let primeira = true;
+  list.forEach((s, si) => {
+    if (!isKo(s)) { primeira = true; return; }
+    const games = (s.slots || []).map((slot, pi) => {
+      const n = numbers.get(slotKey(si, pi + 1));
+      const lados = t('{a} × {b}', { a: describeSource(slot?.a, ctx), b: describeSource(slot?.b, ctx) });
+      if (slot?.third_place) return t('J{n} (disputa de 3º lugar): {lados}', { n, lados });
+      if (slot?.final) return t('J{n} (final): {lados}', { n, lados });
+      return t('J{n}: {lados}', { n, lados });
+    });
+    const direct = primeira ? [] : (s.slots || [])
+      .flatMap((slot) => [slot?.a, slot?.b])
+      .map(normalizeSource)
+      .filter((x) => x && x.kind !== SOURCE_KIND.WINNER && x.kind !== SOURCE_KIND.LOSER)
+      .map((x) => describeSource(x, ctx));
+    const f = feederIndexOf(list, si);
+    const auto = s.auto_links !== false && f >= 0 && knownGroupCount(list[f], groupCounts?.[f]) == null;
+    out.push({ index: si, title: s.name || t('Etapa {n}', { n: si + 1 }), games, direct, auto });
+    primeira = false;
+  });
+  return out;
 }

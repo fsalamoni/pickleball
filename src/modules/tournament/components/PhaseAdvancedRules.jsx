@@ -50,7 +50,7 @@ const formatNumberList = (lista) => (Array.isArray(lista) ? lista.join(', ') : '
  * }} props
  */
 export default function PhaseAdvancedRules({
-  tournament = null, phase, index, isFirst, isLast, grouped, unit = 'atletas', onChange,
+  tournament = null, phase, index, isFirst, isLast, grouped, unit = 'atletas', onChange, noDirectEntry = false,
 }) {
   // Americano em etapas: uma tabela só (sem grupos que classifiquem nem
   // repescagem), mas a ordem de desempate é dele.
@@ -176,7 +176,7 @@ export default function PhaseAdvancedRules({
           )}
 
           {/* ---------------- entrada direta (pular fases) ---------------- */}
-          {!isFirst && (
+          {!isFirst && !noDirectEntry && (
             <div className="md:col-span-2 space-y-2 rounded-md border border-acid/40 bg-acid/5 p-2">
               <div className="text-xs font-semibold text-ink">
                 {t('Quem entra direto nesta fase (pulando as anteriores)')}

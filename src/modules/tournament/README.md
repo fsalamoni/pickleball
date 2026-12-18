@@ -603,4 +603,10 @@ Regra em `domain/stageBuilder.js` (+ `stageBuilderConfig.js`, leve, usado por
 `best`, `winner`, `loser`, `seed`, `pick` — ids gravados), a eliminatória gerada
 a partir dos grupos (`eliminationFromFeeder`), a conferência
 (`validateStageLinks`), quem é quem (`resolveSource`), a colocação
-(`stagePlacements`) e o desenho (`buildStageDiagram`). Ainda sem tela nem flag.
+(`stagePlacements`), o desenho (`buildStageDiagram`) e o texto do regulamento
+(`describeKnockoutRounds`). A edição é pura em `domain/stageBuilderEdit.js`
+(etapas e fases, tipos oferecidos, eliminatória completa, ligações
+automáticas `refreshAutoRounds`, opções de origem, conversão `toStageBuilt`) e
+a tela é `components/StageBuilderEditor.jsx`, que reaproveita `PhaseFields` de
+`PhasesEditor.jsx`. Flag `tournament_stage_builder` (só decide como a
+modalidade nova nasce; a montada abre sempre no editor). Sorteio e avanço: parte 3.

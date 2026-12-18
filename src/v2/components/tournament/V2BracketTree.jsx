@@ -243,11 +243,15 @@ function Section({ section, nameOf, onMatchClick, champion, thirdPlace, destaque
 
 export default function V2BracketTree({
   matches = [], labelById, title, onMatchClick, thirdPlace = false, double = false, larguraMax, destaque,
+  // Montagem por etapas: o desenho já pronto (`buildStageDiagram`) e o texto
+  // de rodapé (o padrão fala da chave que nasce sozinha).
+  diagram: pronto = null, nota,
 }) {
-  const diagram = useMemo(
-    () => buildKnockoutDiagram(matches, { thirdPlace, double }),
-    [matches, thirdPlace, double],
+  const calculado = useMemo(
+    () => (pronto ? null : buildKnockoutDiagram(matches, { thirdPlace, double })),
+    [pronto, matches, thirdPlace, double],
   );
+  const diagram = pronto || calculado;
   if (!diagram) return null;
   const nameOf = (ids, fallback) => (ids || []).map((id) => labelById?.get?.(id) || id).join(' + ') || fallback || '';
   const champion = {
@@ -279,7 +283,7 @@ export default function V2BracketTree({
         </div>
       </div>
       <p className="mt-2 text-xs text-gray-500">
-        {t('O próximo confronto nasce sozinho assim que os dois jogos que o alimentam terminam.')}
+        {nota ?? t('O próximo confronto nasce sozinho assim que os dois jogos que o alimentam terminam.')}
         <span className="sm:hidden"> {t('Arraste para o lado para ver a chave inteira.')}</span>
       </p>
     </div>

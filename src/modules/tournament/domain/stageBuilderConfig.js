@@ -1,6 +1,6 @@
 /**
  * MONTAGEM POR ETAPAS — a parte LEVE (o modelo gravado), sem dependências,
- * para `phases.js` normalizar sem puxar o resto (docs/26 §29).
+ * para `phases.js` normalizar sem puxar o resto (docs/26 §32).
  *
  * A modalidade montada por etapas continua sendo a lista `stages[]` de
  * sempre. Duas coisas são novas, ambas opcionais:

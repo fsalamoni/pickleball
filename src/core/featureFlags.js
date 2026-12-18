@@ -253,6 +253,16 @@ export const FEATURE_FLAG = Object.freeze({
   TOURNAMENT_REGULATION: 'tournament_regulation',
 
   /**
+   * MONTAGEM POR ETAPAS (docs/26 §32): a modalidade é montada etapa a etapa —
+   * Grupos, Mata-mata (uma rodada por etapa), Americano e mais formatos —, e
+   * cada lado de cada jogo do mata-mata diz de onde vem (colocação no grupo,
+   * vencedor ou perdedor de um jogo, cabeça de chave). Tudo entra no
+   * regulamento. Desligada, some só o "montar por etapas" das modalidades
+   * novas; o que já foi montado continua valendo e editável.
+   */
+  TOURNAMENT_STAGE_BUILDER: 'tournament_stage_builder',
+
+  /**
    * LISTAS DO TORNEIO (docs/26 §22): a organização escolhe as listas do
    * próprio torneio a partir das listas padrão da plataforma. Hoje: na aba
    * Geral, como a idade é contada nas faixas etárias (na inscrição ou no ano,

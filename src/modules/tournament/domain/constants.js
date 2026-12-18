@@ -52,7 +52,7 @@ export const TOURNAMENT_STAGE_TYPE = Object.freeze({
   // `domain/americanoEtapas.js` (flag `tournament_americano_etapas`).
   AMERICANO_ETAPAS: 'americano_etapas',
   // UMA rodada de mata-mata, com a origem de cada lado escrita na etapa —
-  // montagem por etapas (`domain/stageBuilder.js`, docs/26 §29).
+  // montagem por etapas (`domain/stageBuilder.js`, docs/26 §32).
   KNOCKOUT_ROUND: 'knockout_round',
 });
 
