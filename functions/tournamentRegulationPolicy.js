@@ -197,11 +197,19 @@ function changesBetween(anterior, atual) {
  * admin da plataforma); com `require_second`, também a de outra pessoa que
  * organiza o torneio.
  */
-function approvalsComplete(approvals, requireSecond) {
+/**
+ * As aprovações bastam? Sempre a de um DONO; com `requireSecond`, duas
+ * pessoas diferentes de quem organiza; no torneio chancelado
+ * (`requireFederation`), também a da equipe de competições da federação
+ * (`federation: true`), que não conta como pessoa da organização.
+ */
+function approvalsComplete(approvals, requireSecond, requireFederation = false) {
   const lista = Array.isArray(approvals) ? approvals : [];
-  const temDono = lista.some((a) => a.owner === true);
-  const pessoas = new Set(lista.map((a) => a.uid));
-  return temDono && (!requireSecond || pessoas.size >= 2);
+  const daOrganizacao = lista.filter((a) => a.federation !== true);
+  const temDono = daOrganizacao.some((a) => a.owner === true);
+  const pessoas = new Set(daOrganizacao.map((a) => a.uid));
+  const federacao = !requireFederation || lista.some((a) => a.federation === true);
+  return temDono && (!requireSecond || pessoas.size >= 2) && federacao;
 }
 
 function normalizeErrata(raw, sectionIds) {

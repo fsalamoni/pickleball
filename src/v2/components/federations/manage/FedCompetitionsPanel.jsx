@@ -7,7 +7,7 @@
  * Toda escrita é o patch estreito que a regra aceita; o ranking em si é do
  * servidor (`federationRankingRecompute`).
  */
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Ban, CheckCircle2, ClipboardList, Download, FileText, Lock, Medal, Plus, RotateCcw, Trophy, XCircle } from 'lucide-react';
@@ -34,6 +34,11 @@ import DirectorReportForm from '../competitions/DirectorReportForm';
 import FinalCircuitDialog from '../competitions/FinalCircuitDialog';
 import PrizeParityNote from '../competitions/PrizeParityNote';
 import DuprSheetButton from '../competitions/DuprSheetButton';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
+
+// O regulamento do torneio chancelado (docs/26 §28.3): só com a flag, e só baixa quando ligada.
+const FedRegulationApprovals = lazy(() => import('./FedRegulationApprovals'));
 
 const TIERS = Object.values(SANCTION_TIER).map((v) => ({ value: v, label: SANCTION_TIER_LABELS[v] }));
 
@@ -197,6 +202,7 @@ function ChancelasTab({ tournamentsQ, federation }) {
   const reportsQ = useFederationTournamentReports(federation?.id);
   const taxaDe = (tt) => (feesQ.isSuccess ? (feesQ.data || []).find((c) => c.id === tt.federation_sanction?.fee_charge_id) || null : undefined);
   const relatorioDe = (tt) => (reportsQ.data || []).find((r) => r.id === tt.id) || null;
+  const regulamentoOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_REGULATION);
   if (tournamentsQ.isError) return <V2ErrorState title={t('Não carregaram os torneios')} onRetry={() => tournamentsQ.refetch()} />;
   if (!tournamentsQ.isSuccess) return <V2Skeleton lines={5} />;
   // A busca e o "Mostrar mais" valem sobre a lista inteira; os grupos saem do que está visível.
@@ -217,6 +223,9 @@ function ChancelasTab({ tournamentsQ, federation }) {
           </V2Button>
         )}
       </div>
+      {regulamentoOn && federation?.id && (
+        <Suspense fallback={<V2Skeleton lines={2} />}><FedRegulationApprovals federation={federation} /></Suspense>
+      )}
       <div className="space-y-3">
         <div className="flex flex-wrap gap-2">{FILTROS_CHANCELA.map((id) => <V2FilterChip key={id} active={filtro === id} onClick={() => setFiltro(id)}>{`${rotulos[id]} (${contagem[id]})`}</V2FilterChip>)}</div>
         {lista.length > 0 && <BuscaLista id="ch-busca" value={busca.termo} onChange={busca.setTermo} placeholder={t('Buscar torneio por nome ou cidade')} total={lista.length} achados={busca.filtrados.length} />}

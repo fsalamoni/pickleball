@@ -20,7 +20,9 @@ vi.mock('@/modules/tournament/hooks/useTournamentRegulation', () => ({
   useTournamentRegulation: () => ({ isSuccess: true, isError: false, data: vista }),
   useTournamentRegulationAction: () => ({ mutateAsync, mutate: vi.fn(), isPending: false }),
   uploadRegulationPdf: vi.fn(),
+  useRegulationModel: () => modelo,
 }));
+let modelo = { isSuccess: true, isError: false, data: { day_rules: {}, edits: {} } };
 
 const { default: TournamentRegulationTab } = await import('./TournamentRegulationTab');
 
@@ -68,5 +70,43 @@ describe('regulamento do torneio — aprovação e versões', () => {
     expect(container.textContent).toContain('Aprovado por: Ana, Conta removida');
     expect(container.textContent).toContain('A final é às 16h.');
     expect(botao('Publicar uma errata')).toBeTruthy();
+  });
+
+  it('sem rascunho, parte do MODELO da plataforma e o copia no primeiro salvar', async () => {
+    modelo = { isSuccess: true, isError: false, data: { day_rules: { wo_minutes: 10 }, edits: { conduta: 'Respeito ao adversário, sempre.' } } };
+    vista = { ok: true, draft: null, current: null, versions: [], me: { approve: true, owner: true }, names: {} };
+    await montar();
+    expect(container.textContent).toContain('Respeito ao adversário, sempre.');
+    await act(async () => { botao('Aprovar e publicar').click(); });
+    const salvar = mutateAsync.mock.calls[0][0];
+    expect(salvar.draft.day_rules).toEqual({ wo_minutes: 10 });
+    expect(salvar.draft.edits).toEqual({ conduta: 'Respeito ao adversário, sempre.' });
+    modelo = { isSuccess: false, isError: true, data: undefined };
+  });
+
+  it('modelo que não carrega não trava a aba e é dito', async () => {
+    modelo = { isSuccess: false, isError: true, data: undefined };
+    vista = { ok: true, draft: null, current: null, versions: [], me: { approve: true, owner: true }, names: {} };
+    await montar();
+    expect(container.textContent).toContain('O modelo de regulamento da plataforma não carregou.');
+    expect(botao('Aprovar e publicar')).toBeTruthy();
+    modelo = { isSuccess: true, isError: false, data: { day_rules: {}, edits: {} } };
+  });
+
+  it('torneio chancelado: o botão manda à federação e a espera é dita', async () => {
+    vista = { ok: true, draft: null, current: null, versions: [], me: { approve: true, owner: true }, names: {}, federation: { id: 'fgp', name: 'FGP', approved: false, waiting: false } };
+    await montar();
+    expect(botao('Aprovar e enviar à federação')).toBeTruthy();
+    expect(container.textContent).toContain('Torneio chancelado pela FGP');
+    act(() => root.unmount()); root = createRoot(container);
+    vista = {
+      ok: true, current: null, versions: [], me: { approve: true, owner: true }, names: { u1: 'Ana', f1: 'Fábio' },
+      federation: { id: 'fgp', name: 'FGP', approved: false, waiting: true },
+      draft: { origin: 'generated', status: 'pending', approvals: [{ uid: 'u1', owner: true }], current_version: 0,
+        pending: { sha256: 'abc', by: 'u1', reason: '', content: { title: 'X', sections: [] } } },
+    };
+    await montar();
+    expect(container.textContent).toContain('Falta a aprovação da federação FGP');
+    expect(botao('Aprovar')).toBeUndefined(); // eu já aprovei
   });
 });

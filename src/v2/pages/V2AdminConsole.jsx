@@ -67,7 +67,7 @@ import {
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ImageUpload } from '@/components/ui/image-upload';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { UserCog, Wrench, FileDown, TicketPercent, BadgeCheck, FlaskConical, Send, Route, ListOrdered, ListTree } from 'lucide-react';
+import { UserCog, Wrench, FileDown, TicketPercent, BadgeCheck, FlaskConical, Send, Route, ListOrdered, ListTree, ScrollText } from 'lucide-react';
 import ProfilesTab from './V2AdminProfiles.jsx';
 import {
   FLAG_GROUPS, FLAG_GROUP_OTHER, FLAG_GROUP_ARENA_V3, bucketAllFlags,
@@ -107,6 +107,7 @@ const AdminAvatarAiTab = lazy(() => import('@/v2/components/admin/AdminAvatarAiT
 const AdminGameDaysTab = lazy(() => import('@/v2/components/admin/AdminGameDaysTab'));
 const AdminTournamentListsTab = lazy(() => import('@/v2/components/admin/AdminTournamentListsTab'));
 const AdminFormatPatternsTab = lazy(() => import('@/v2/components/admin/AdminFormatPatternsTab'));
+const AdminRegulationModelTab = lazy(() => import('@/v2/components/admin/AdminRegulationModelTab'));
 const DuprPolicyCard = lazy(() => import('@/v2/components/admin/DuprPolicyCard'));
 const AdminDuprPilotTab = lazy(() => import('@/v2/components/admin/AdminDuprPilotTab'));
 const AdminDuprSubmissionsTab = lazy(() => import('@/v2/components/admin/AdminDuprSubmissionsTab'));
@@ -155,6 +156,7 @@ const SECTIONS = Object.freeze([
     { id: 'game-days', label: tk('Dias de jogo'), icon: CalendarClock, keywords: ['dia de jogo', 'play', 'americano', 'ajustar', 'horário', 'data', 'organizador'] },
     { id: 'tournament-lists', label: tk('Listas padrão'), icon: ListOrdered, keywords: ['faixa etária', 'idade', 'sub', 'nível', 'categoria', 'lista'] },
     { id: 'format-patterns', label: tk('Formatos padrão'), icon: ListTree, keywords: ['padrão', 'formato', 'modalidade', 'inscritos', 'mínimo', 'juntar', 'grupos', 'chave'] },
+    { id: 'regulation-model', label: tk('Modelo do regulamento'), icon: ScrollText, keywords: ['regulamento', 'modelo', 'W.O.', 'conduta', 'imagem', 'casos omissos', 'arbitragem'] },
   ] },
   { id: 'arenasSection', label: tk('Arenas'), icon: Building2, tabs: [
     { id: 'arenas', label: tk('Arenas'), icon: Building2 },
@@ -291,6 +293,9 @@ export default function V2AdminConsole() {
           )}
         {tab === 'format-patterns' && (
           <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}><AdminFormatPatternsTab /></Suspense>
+        )}
+        {tab === 'regulation-model' && (
+          <Suspense fallback={<V2Skeleton className="h-40 rounded-3xl" />}><AdminRegulationModelTab /></Suspense>
         )}
         {tab === 'partners'   && <PartnersTab />}
         {tab === 'arenas'     && <ArenasTab />}

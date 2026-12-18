@@ -2723,6 +2723,17 @@ entre gêneros). É aviso, não trava.
 Guias: `federacao-chancela` (atualizado) e `federacao-final-circuito`.
 Artigo: `federacao-torneios`.
 
+### 31.9 O regulamento do torneio chancelado (2026-12-18)
+
+Com a flag `tournament_regulation`, cada versão do regulamento de um torneio
+com chancela APROVADA precisa também da aprovação da federação. Na aba
+Chancelas, "Regulamentos para aprovar" (`FedRegulationApprovals`, âncora
+`federacao-regulamentos`) lista o que espera: quem tem `competitions` ou
+`admin` lê o texto ou o PDF, aprova (conferindo o SHA-256 visto) ou devolve
+com a nota. Só pelo servidor (`reg_fed_*` em
+`functions/tournamentRegulation.js`), zero regra nova; a aprovação da
+federação não substitui a da organização. Detalhes em docs/26 §28.3.
+
 ## 32. Seleção estadual e editais de apoio ao atleta (Bloco 3 das próximas frentes, 2026-10-22)
 
 Dois módulos novos, ligáveis por federação: **Seleção e delegações**

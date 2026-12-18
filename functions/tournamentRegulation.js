@@ -87,6 +87,27 @@ async function avisar(ctx, uids, { title, message, link }) {
 }
 
 const linkGestao = (alvo) => `/torneios/${alvo.id}/gerenciar?secao=regulamento`;
+const linkFederacao = (fedId) => `/federacoes/${fedId}/gerir?aba=chancelas`;
+
+/** Torneio chancelado: a equipe de competições da federação também aprova (D2, docs/26 §28.3). */
+const federacaoQueAprova = (t) => (t && t.federation_id && t.federation_sanction && t.federation_sanction.status === 'approved' ? String(t.federation_id) : null);
+
+/** Quem na federação aprova: competições ou admin, com o mandato valendo. */
+async function equipeDaFederacao(ctx, fedId) {
+  const F = require('./federations.js');
+  const [a, b] = await Promise.all([F.staffIds(ctx, fedId, 'competitions'), F.staffIds(ctx, fedId, 'admin')]);
+  return [...new Set([...a, ...b])];
+}
+
+/** Falta só a federação: avisa a equipe de competições dela. */
+async function avisarFederacao(ctx, alvo, fedId, approvals, requireSecond) {
+  if (!fedId || approvals.some((a) => a.federation === true) || !P.approvalsComplete(approvals, requireSecond)) return;
+  await avisar(ctx, await equipeDaFederacao(ctx, fedId), {
+    title: tx('Regulamento para aprovar'),
+    message: tx('O regulamento do torneio chancelado "{torneio}" espera a aprovação da federação.', { torneio: alvo.title }),
+    link: linkFederacao(fedId),
+  });
+}
 const linkPublico = (alvo) => `/torneios/${alvo.id}/regulamento`;
 
 function pendenteParaTela(p) {
@@ -104,6 +125,19 @@ function vista(rascunho, versoes, alvo) {
     current: lista[0] || null,
     versions: lista.map(({ content: _c, ...resto }) => resto),
     me: { approve: alvo.canModerate, owner: alvo.owner },
+    federation: federacaoQueAprova(alvo.doc) ? daFederacao(alvo.doc, rascunho) : null,
+  };
+}
+
+/** A federação que aprova junto; `waiting`: a organização já aprovou e falta só ela. */
+function daFederacao(t, rascunho) {
+  const approvals = (rascunho && Array.isArray(rascunho.approvals)) ? rascunho.approvals : [];
+  const pendente = Boolean(rascunho && rascunho.status === 'pending' && rascunho.pending);
+  return {
+    id: String(t.federation_id),
+    name: String(t.federation_sanction.federation_acronym || t.federation_sanction.federation_name || '').slice(0, 120),
+    approved: approvals.some((a) => a.federation === true),
+    waiting: pendente && !approvals.some((a) => a.federation === true) && P.approvalsComplete(approvals, rascunho.require_second === true),
   };
 }
 
@@ -296,9 +330,10 @@ async function approve(ctx, actor, data) {
     falha('failed-precondition', 'Confira os itens que a plataforma calcula antes de aprovar.');
   }
   const approvals = Array.isArray(rascunho.approvals) ? rascunho.approvals : [];
-  if (approvals.some((a) => a.uid === actor.uid)) falha('failed-precondition', 'Você já aprovou. Falta a aprovação de outra pessoa.');
+  if (approvals.some((a) => a.uid === actor.uid && a.federation !== true)) falha('failed-precondition', 'Você já aprovou. Falta a aprovação de outra pessoa.');
   const todas = [...approvals, { uid: actor.uid, owner: alvo.owner === true, at_ms: ctx.now }];
-  if (P.approvalsComplete(todas, rascunho.require_second === true)) {
+  const fedId = federacaoQueAprova(alvo.doc);
+  if (P.approvalsComplete(todas, rascunho.require_second === true, Boolean(fedId))) {
     if (!rascunho.status || rascunho.status !== 'pending') {
       // O passo único: o pending ainda não está gravado — grava antes de publicar.
       await ctx.db.collection(DRAFTS).doc(alvo.id).set({ pending: rascunho.pending, approvals: [], status: 'pending' }, { merge: true });
@@ -310,13 +345,127 @@ async function approve(ctx, actor, data) {
   w.set(ctx.db.collection(DRAFTS).doc(alvo.id), { pending: rascunho.pending, approvals: todas, status: 'pending', updated_ms: ctx.now }, { merge: true });
   auditar(ctx, w, actor, alvo, 'tournament_regulation_approved', { sha256: rascunho.pending.sha256 });
   await w.commit();
-  const quem = (await organizerUids(ctx, alvo)).filter((u) => u !== actor.uid);
-  await avisar(ctx, quem, {
+  if (P.approvalsComplete(todas, rascunho.require_second === true)) {
+    // A organização já aprovou: falta só a federação.
+    await avisarFederacao(ctx, alvo, fedId, todas, rascunho.require_second === true);
+  } else {
+    const quem = (await organizerUids(ctx, alvo)).filter((u) => u !== actor.uid);
+    await avisar(ctx, quem, {
+      title: tx('Regulamento para aprovar'),
+      message: tx('O regulamento do torneio "{torneio}" espera a sua aprovação.', { torneio: alvo.title }),
+      link: linkGestao(alvo),
+    });
+  }
+  return get(ctx, actor, data);
+}
+
+/* ------------------------------------------------ a federação (torneio chancelado) -- */
+
+/**
+ * A equipe de competições (ou admin) da federação que chancelou: confere a
+ * flag do regulamento, a permissão NESTA federação e que o torneio é dela e
+ * está chancelado. Devolve o torneio como `alvo` (id, título, documento).
+ */
+async function acessoFederacao(ctx, actor, data, { tournament = true } = {}) {
+  if (!actor || !actor.uid) falha('unauthenticated', 'Entre na sua conta.');
+  const s = await ctx.db.collection('platform_settings').doc('global').get();
+  const flags = (s.exists && s.data().feature_flags) || {};
+  if (flags.tournament_regulation !== true || flags.federations !== true) falha('failed-precondition', 'O regulamento do torneio não está disponível.');
+  const fedId = String(data && data.federationId || '').slice(0, 80);
+  if (!fedId) falha('invalid-argument', 'Informe a federação.');
+  const perms = await require('./federations.js').staffPerms(ctx, fedId, actor);
+  if (!perms.includes('competitions') && !perms.includes('admin')) falha('permission-denied', 'Só a equipe de competições da federação aprova o regulamento.');
+  if (!tournament) return { fedId };
+  const id = String(data.id || '').slice(0, 80);
+  const snap = id ? await ctx.db.collection('tournaments').doc(id).get() : null;
+  const t = snap && snap.exists ? snap.data() : null;
+  if (!t || federacaoQueAprova(t) !== fedId) falha('not-found', 'Este torneio não está chancelado por esta federação.');
+  return { fedId, alvo: { kind: 'tournament', id, doc: t, title: String(t.name || 'Torneio').slice(0, 80) } };
+}
+
+/** O que espera a federação: os torneios chancelados com regulamento em aprovação. */
+async function fedList(ctx, actor, data) {
+  const { fedId } = await acessoFederacao(ctx, actor, data, { tournament: false });
+  const snap = await ctx.db.collection('tournaments').where('federation_id', '==', fedId).get();
+  const chancelados = snap.docs.filter((d) => federacaoQueAprova(d.data()) === fedId);
+  const itens = await Promise.all(chancelados.map(async (d) => {
+    const r = await lerRascunho(ctx, d.id);
+    if (!r || r.status !== 'pending' || !r.pending) return null;
+    const approvals = Array.isArray(r.approvals) ? r.approvals : [];
+    return {
+      id: d.id, name: String(d.data().name || 'Torneio').slice(0, 120),
+      pending: pendenteParaTela(r.pending),
+      organizer_done: P.approvalsComplete(approvals, r.require_second === true),
+      federation_done: approvals.some((a) => a.federation === true),
+      current_version: r.current_version || 0,
+    };
+  }));
+  return { ok: true, items: itens.filter(Boolean).sort((a, b) => (a.pending.at_ms || 0) - (b.pending.at_ms || 0)) };
+}
+
+async function fedApprove(ctx, actor, data) {
+  const { fedId, alvo } = await acessoFederacao(ctx, actor, data);
+  const rascunho = await lerRascunho(ctx, alvo.id);
+  if (!rascunho || rascunho.status !== 'pending' || !rascunho.pending) falha('failed-precondition', 'Não há regulamento esperando aprovação.');
+  if (data.sha256 !== rascunho.pending.sha256) falha('aborted', 'O regulamento mudou desde que você abriu. Confira de novo.');
+  const approvals = Array.isArray(rascunho.approvals) ? rascunho.approvals : [];
+  if (approvals.some((a) => a.federation === true)) falha('failed-precondition', 'A federação já aprovou este regulamento.');
+  const todas = [...approvals, { uid: actor.uid, federation: true, at_ms: ctx.now }];
+  if (P.approvalsComplete(todas, rascunho.require_second === true, true)) {
+    const n = await publicar(ctx, actor, alvo, rascunho, todas);
+    return { ...(await fedList(ctx, actor, { federationId: fedId })), published: n };
+  }
+  const w = ctx.db.batch();
+  w.set(ctx.db.collection(DRAFTS).doc(alvo.id), { approvals: todas, updated_ms: ctx.now }, { merge: true });
+  auditar(ctx, w, actor, alvo, 'tournament_regulation_approved', { sha256: rascunho.pending.sha256, federation_id: fedId });
+  await w.commit();
+  await avisar(ctx, await organizerUids(ctx, alvo), {
     title: tx('Regulamento para aprovar'),
-    message: tx('O regulamento do torneio "{torneio}" espera a sua aprovação.', { torneio: alvo.title }),
+    message: tx('A federação aprovou o regulamento do torneio "{torneio}". Falta a aprovação de quem organiza.', { torneio: alvo.title }),
     link: linkGestao(alvo),
   });
-  return get(ctx, actor, data);
+  return fedList(ctx, actor, { federationId: fedId });
+}
+
+/**
+ * O PDF próprio que espera aprovação: ainda está na pasta de quem enviou (o
+ * Storage não deixa a federação ler), então vai pela resposta, até 7 MB.
+ */
+async function fedFile(ctx, actor, data) {
+  const { alvo } = await acessoFederacao(ctx, actor, data);
+  const rascunho = await lerRascunho(ctx, alvo.id);
+  const arq = rascunho && rascunho.status === 'pending' && rascunho.origin === 'external_pdf' ? rascunho.external_file : null;
+  if (!arq || !arq.path || !ctx.bucket) falha('not-found', 'Não há PDF esperando aprovação.');
+  const file = ctx.bucket.file(arq.path);
+  const [meta] = await file.getMetadata().catch(() => [null]);
+  if (!meta) falha('not-found', 'O arquivo não foi encontrado.');
+  if (Number(meta.size) > 7 * 1024 * 1024) falha('failed-precondition', 'O PDF é grande demais para abrir aqui. Peça uma cópia à organização do torneio.');
+  const partes = await new Promise((resolve, reject) => {
+    const lista = [];
+    file.createReadStream().on('data', (c) => lista.push(c)).on('end', () => resolve(lista)).on('error', reject);
+  });
+  return { ok: true, name: String(arq.name || 'regulamento.pdf').slice(0, 120), base64: Buffer.concat(partes).toString('base64') };
+}
+
+async function fedReturn(ctx, actor, data) {
+  const { fedId, alvo } = await acessoFederacao(ctx, actor, data);
+  const rascunho = await lerRascunho(ctx, alvo.id);
+  if (!rascunho || rascunho.status !== 'pending') falha('failed-precondition', 'Não há regulamento esperando aprovação.');
+  const note = String(data.note == null ? '' : data.note).replace(/\s+/g, ' ').trim().slice(0, P.LIMITS.note);
+  if (note.length < 3) falha('invalid-argument', 'Diga o que precisa mudar.');
+  const w = ctx.db.batch();
+  w.set(ctx.db.collection(DRAFTS).doc(alvo.id), {
+    status: 'returned', return_note: note, return_by: actor.uid, return_federation: true, approvals: [],
+    pending: ctx.FieldValue.delete(), updated_ms: ctx.now,
+  }, { merge: true });
+  auditar(ctx, w, actor, alvo, 'tournament_regulation_returned', { federation_id: fedId });
+  await w.commit();
+  await avisar(ctx, await organizerUids(ctx, alvo), {
+    title: tx('Regulamento devolvido'),
+    message: tx('A federação devolveu o regulamento do torneio "{torneio}" com um pedido de ajuste: {nota}', { torneio: alvo.title, nota: note }),
+    link: linkGestao(alvo),
+  });
+  return fedList(ctx, actor, { federationId: fedId });
 }
 
 async function giveBack(ctx, actor, data) {
@@ -328,7 +477,7 @@ async function giveBack(ctx, actor, data) {
   if (note.length < 3) falha('invalid-argument', 'Diga o que precisa mudar.');
   const w = ctx.db.batch();
   w.set(ctx.db.collection(DRAFTS).doc(alvo.id), {
-    status: 'returned', return_note: note, return_by: actor.uid, approvals: [],
+    status: 'returned', return_note: note, return_by: actor.uid, return_federation: false, approvals: [],
     pending: ctx.FieldValue.delete(), updated_ms: ctx.now,
   }, { merge: true });
   auditar(ctx, w, actor, alvo, 'tournament_regulation_returned', {});
@@ -442,6 +591,10 @@ const ACOES = {
   reg_approve: approve,
   reg_return: giveBack,
   reg_errata: errata,
+  reg_fed_list: fedList,
+  reg_fed_approve: fedApprove,
+  reg_fed_return: fedReturn,
+  reg_fed_file: fedFile,
 };
 
 module.exports = { ACOES, cleanupRegulation, publicView };

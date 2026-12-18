@@ -1509,9 +1509,9 @@ Pedido do Flavio: o torneio precisa de uma página de regulamento, e a gestão
 de um espaço para construir, importar e aprovar o regulamento — com um modelo
 padrão que leve em conta toda a configuração do torneio. O plano aprovado
 (`/mnt/project-files/torneios/plano-regulamento-do-torneio.md`, fora do
-repositório) tem quatro partes; **esta seção descreve o que existe hoje: as
-partes 1 (modelo gerado), 2 (rascunho, aprovação, versões e erratas) e 3
-(página pública, aceite e aviso no Painel).**
+repositório) tem quatro partes, e **as quatro existem**: 1 (modelo gerado),
+2 (rascunho, aprovação, versões e erratas), 3 (página pública, aceite e aviso
+no Painel) e 4 (aprovação da federação, modelo do admin e ajuda, §28.3).
 
 **O modelo gerado** é a régua pura `buildRegulation({ tournament,
 modalities, dayRules })` (`tournament/domain/regulation.js`, com teste). Ela
@@ -1673,8 +1673,53 @@ Sem nenhuma versão publicada, o Painel só lembra, em azul, "Ainda não há
 regulamento publicado" (`regulationMissing`): não trava publicar o torneio
 nem abrir inscrições (decisão D3).
 
-Ainda não existem (parte 4 do plano): a aprovação da federação no torneio
-chancelado, o modelo do admin e a ajuda.
+### 28.3 A federação aprova, o modelo do admin e a ajuda (parte 4)
+
+**Torneio chancelado.** Com a chancela APROVADA (`federation_id` e
+`federation_sanction.status === 'approved'`), cada versão precisa também da
+aprovação da equipe de competições da federação (permissão `competitions` ou
+`admin` em `federation_staff`). A conta é UMA, `approvalsComplete(approvals,
+requireSecond, requireFederation)` (`functions/tournamentRegulationPolicy.js`):
+a aprovação da federação é marcada `federation: true` em `approvals[]` e **não
+conta como pessoa da organização** — o dono continua obrigatório e a segunda
+pessoa, se exigida, também. A ordem é livre: a federação pode aprovar antes;
+quem completa a conta publica. Quando a organização termina e falta só a
+federação, o servidor avisa a equipe da federação (link para a Central →
+Competições → Chancelas); quando a federação aprova primeiro, avisa a
+organização.
+
+Na Central da federação, a aba Chancelas mostra "Regulamentos para aprovar"
+(`FedRegulationApprovals`, lazy, só com a flag) com o texto (ou o PDF), o
+SHA-256 visto e "Aprovar pela federação" / "Devolver à organização" (nota de
+pelo menos 3 letras). Tudo pelas ações `reg_fed_list`, `reg_fed_approve`,
+`reg_fed_return` e `reg_fed_file` da `eventManage`
+(`functions/tournamentRegulation.js`), que exigem as flags
+`tournament_regulation` **e** `federations`, a permissão na federação e o
+torneio chancelado POR ELA. O PDF pendente vai em base64 pela ação
+`reg_fed_file` (até 7 MB): a regra do Storage não deixa a federação ler a
+pasta de quem organiza. A aprovação confere o SHA-256 visto, como a da
+organização. Devolver grava `return_federation: true` e limpa aprovações e
+pedido; a aba Regulamento do torneio mostra "Devolvido pela federação". A
+errata segue só da organização (não muda o texto aprovado). Zero regra nova.
+
+**O modelo do admin.** Painel admin → Torneios → **Modelo do regulamento**
+(`AdminRegulationModelTab`) grava `platform_settings/tournament_regulation_model`
+(regra de `platform_settings` que já existia: lê quem tem conta, escreve o
+admin): as regras do dia e o texto das seções `conduta`, `imagem` e
+`alteracoes`. A régua é `normalizeRegulationModel`
+(`tournament/domain/regulationModel.js`, com teste): só chaves conhecidas,
+números inteiros ≥ 0, textos no limite do rascunho. **É ponto de partida
+copiado, nunca referência viva**: o rascunho de um torneio copia o modelo só
+quando ainda não foi salvo (`draftFromModel`); mudar o modelo não reescreve
+regulamento nenhum. Modelo que não carregou é dito na aba Regulamento ("o
+rascunho parte só da configuração"), e a tela do admin com a leitura falhando
+não oferece salvar. Mudança auditada (`tournament_regulation_model_changed`).
+
+**A ajuda.** Artigo "O regulamento do torneio" (`regulamento-do-torneio`) e
+guia "Montar e publicar o regulamento do torneio" (`torneio-regulamento`,
+âncoras `torneio-aba-regulamento` e `torneio-regulamento`), os dois com
+`flags: ['tournament_regulation']`; o artigo entra em "Ajuda para esta tela"
+na gestão e nas abas do torneio.
 
 Fontes que orientaram o conteúdo: USA Pickleball Official Rulebook 2026
 (W.O., tempos técnicos, conduta, protestos), regulamentos publicados de

@@ -899,7 +899,11 @@ no Storage, errata, avisos com `origin: 'server'`; `cleanupRegulation` roda no g
 `tournamentBagCleanup` quando o torneio é apagado — testes em `functions/tournamentRegulation.test.js`;
 a página pública lê pela callable **sem login** `tournamentRegulationPublic` (`publicView`, `onCall`
 próprio, 30 s, docs/26 §28.2: só torneio publicado e não arquivado, com versão e com a flag;
-`found: false` igual para tudo; nenhum uid; histórico e versão antiga por `version`),
+`found: false` igual para tudo; nenhum uid; histórico e versão antiga por `version`); no torneio
+chancelado a federação aprova pelas ações `reg_fed_list`/`reg_fed_approve`/`reg_fed_return`/
+`reg_fed_file` (só com `tournament_regulation` e `federations`, permissão `competitions` ou `admin`
+na federação que chancelou; a aprovação da federação não conta como pessoa da organização em
+`approvalsComplete`; o PDF pendente sai em base64, até 7 MB), docs/26 §28.3,
 que também serve as
 ferramentas `eventWall`, `eventFinance` e `eventInvite` nele (parte 2b; a
 operação do dia e os administradores seguem só no evento de clube). O
