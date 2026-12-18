@@ -16,13 +16,13 @@ const MEMBER_STATUS = Object.freeze(['invited', 'active']);
 const GRANTS = Object.freeze([
   'tasks', 'checkin', 'finance',
   // As áreas da gestão do TORNEIO (docs/65 §10.2): cada aba vira uma atribuição.
-  'general', 'lists', 'modalities', 'patterns', 'registrations', 'draw', 'results', 'team', 'notices', 'partners', 'venue', 'awards',
+  'general', 'lists', 'modalities', 'patterns', 'registrations', 'draw', 'results', 'team', 'notices', 'partners', 'venue', 'awards', 'regulation',
 ]);
 /** O que se pode liberar no evento de clube e no de pessoa. */
 const EVENT_GRANTS = Object.freeze(['tasks', 'checkin', 'finance']);
 /** No torneio: TODAS as abas da gestão, na ordem delas (a presença do dia não existe no torneio). */
 const TOURNAMENT_GRANTS = Object.freeze([
-  'general', 'lists', 'modalities', 'patterns', 'registrations', 'draw', 'results', 'finance',
+  'general', 'lists', 'modalities', 'patterns', 'registrations', 'draw', 'results', 'regulation', 'finance',
   'team', 'tasks', 'notices', 'partners', 'venue', 'awards',
 ]);
 /** As atribuições que valem num tipo de alvo. */

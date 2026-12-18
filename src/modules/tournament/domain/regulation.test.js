@@ -1,0 +1,141 @@
+import { describe, it, expect } from 'vitest';
+import {
+  buildRegulation, regulationText, fingerprintOf, dayRulesOf, DAY_RULES_DEFAULTS, REGULATION_SECTIONS,
+} from './regulation.js';
+
+const torneio = (extra = {}) => ({
+  id: 't1', name: 'Open de Verão', status: 'registrations_open', visibility: 'public',
+  starts_at: '2027-01-16', ends_at: '2027-01-17', venue: 'Arena Sol', city: 'Porto Alegre', state: 'RS',
+  registration_opens_ms: Date.UTC(2026, 11, 1, 12), registration_closes_ms: Date.UTC(2027, 0, 10, 23),
+  tiebreak_order: ['wins', 'head_to_head', 'balance'],
+  ...extra,
+});
+const modalidade = (extra = {}) => ({
+  id: 'm1', name: 'Duplas Masculinas 3.5', format: 'doubles', gender: 'male', max_entries: 16, entry_fee_cents: 8000,
+  stages: [{ type: 'groups', division_mode: 'group_count', group_count: 2, qualifiers_per_group: 2 }, { type: 'knockout' }],
+  ...extra,
+});
+const ids = (r) => r.sections.map((s) => s.id);
+const texto = (r, id) => JSON.stringify(r.sections.find((s) => s.id === id)?.blocks || null);
+
+describe('buildRegulation', () => {
+  it('gera as seções na ordem do regulamento, com título e impressão', () => {
+    const r = buildRegulation({ tournament: torneio(), modalities: [modalidade()] });
+    const ordem = REGULATION_SECTIONS.map((s) => s.id).filter((id) => ids(r).includes(id));
+    expect(ids(r)).toEqual(ordem);
+    expect(ids(r)).toEqual(expect.arrayContaining(['apresentacao', 'regras', 'modalidades', 'valores', 'formato', 'desempate', 'horarios', 'alteracoes']));
+    r.sections.forEach((s) => {
+      expect(s.title).toBeTruthy();
+      expect(s.fingerprint).toMatch(/^[0-9a-f]{8}$/);
+      expect(s.blocks.length).toBeGreaterThan(0);
+    });
+  });
+
+  it('seção sem dado não aparece: premiação, antidopagem, exceções, mínimo', () => {
+    const r = buildRegulation({ tournament: torneio(), modalities: [modalidade()] });
+    ['premiacao', 'antidopagem', 'excecoes', 'minimo'].forEach((id) => expect(ids(r)).not.toContain(id));
+  });
+
+  it('modalidade cancelada sai da tabela e aparece no mínimo', () => {
+    const r = buildRegulation({
+      tournament: torneio(),
+      modalities: [modalidade(), modalidade({ id: 'm2', name: 'Simples 4.0', closed: { kind: 'cancelled' } })],
+    });
+    expect(texto(r, 'modalidades')).not.toContain('Simples 4.0');
+    expect(texto(r, 'minimo')).toContain('Simples 4.0');
+  });
+
+  it('o mínimo com junção diz para onde vai', () => {
+    const r = buildRegulation({
+      tournament: torneio(),
+      modalities: [
+        modalidade({ minimum_plan: { count: 4, action: 'merge', targets: ['m2'] } }),
+        modalidade({ id: 'm2', name: 'Duplas Masculinas 4.0' }),
+      ],
+    });
+    expect(texto(r, 'minimo')).toContain('Duplas Masculinas 4.0');
+  });
+
+  it('torneio chancelado ganha antidopagem, a federação e o filiado', () => {
+    const r = buildRegulation({
+      tournament: torneio({ federation_sanction: { status: 'approved', federation_name: 'FGP', requires_membership: true, tier_name: 'FGP 500' } }),
+      modalities: [modalidade()],
+    });
+    expect(ids(r)).toContain('antidopagem');
+    expect(texto(r, 'elegibilidade')).toContain('FGP');
+    expect(texto(r, 'ranking')).toContain('FGP 500');
+  });
+
+  it('sacola por número de inscrições mostra a tabela e a devolução', () => {
+    const r = buildRegulation({
+      tournament: torneio({ bag: { on: true, mode: 'count', tiers: [10000, 7500, 5000], refund: 'credit', max_per_athlete: 3 } }),
+      modalities: [modalidade()],
+    });
+    expect(texto(r, 'valores')).toContain('número de inscrições');
+    expect(texto(r, 'desistencia')).toContain('crédito');
+    expect(texto(r, 'inscricoes')).toContain('3');
+  });
+
+  it('sem valor nenhum, as inscrições são gratuitas', () => {
+    const r = buildRegulation({ tournament: torneio(), modalities: [modalidade({ entry_fee_cents: 0 })] });
+    expect(texto(r, 'valores')).toContain('gratuitas');
+  });
+
+  it('modalidades com as mesmas fases viram um bloco só', () => {
+    const r = buildRegulation({ tournament: torneio(), modalities: [modalidade(), modalidade({ id: 'm2', name: 'Duplas Femininas 3.5', gender: 'female' })] });
+    const formato = r.sections.find((s) => s.id === 'formato');
+    expect(formato.blocks.filter((b) => b.kind === 'list')).toHaveLength(1);
+  });
+
+  it('premiação publicada aparece por modalidade', () => {
+    const r = buildRegulation({
+      tournament: torneio({ awards_public: [{ id: 'a', kind: 'money', name: '', modality_id: 'm1', place: '1', prize_cents: 50000 }] }),
+      modalities: [modalidade()],
+    });
+    expect(texto(r, 'premiacao')).toContain('Duplas Masculinas 3.5');
+  });
+
+  it('regras do dia: o padrão por baixo e null cala a frase', () => {
+    expect(dayRulesOf(null)).toEqual(DAY_RULES_DEFAULTS);
+    const com = buildRegulation({ tournament: torneio(), modalities: [modalidade()] });
+    const sem = buildRegulation({ tournament: torneio(), modalities: [modalidade()], dayRules: { wo_minutes: null } });
+    expect(texto(com, 'horarios')).toContain('15');
+    expect(texto(sem, 'horarios')).not.toContain('15 minutos');
+    const h = (r) => r.sections.find((s) => s.id === 'horarios').fingerprint;
+    expect(h(com)).not.toBe(h(sem));
+  });
+
+  it('a impressão muda só na seção cujo dado mudou', () => {
+    const a = buildRegulation({ tournament: torneio(), modalities: [modalidade()] });
+    const b = buildRegulation({ tournament: torneio({ tiebreak_order: ['wins', 'balance', 'head_to_head'] }), modalities: [modalidade()] });
+    const mudou = a.sections.filter((s, i) => s.fingerprint !== b.sections[i].fingerprint).map((s) => s.id);
+    expect(mudou).toEqual(['desempate']);
+  });
+
+  it('torneio privado não conta no ranking', () => {
+    const r = buildRegulation({ tournament: torneio({ visibility: 'private' }), modalities: [modalidade()] });
+    expect(texto(r, 'ranking')).toContain('privado');
+  });
+
+  it('sem modalidades, o regulamento ainda sai (sem as seções que dependem delas)', () => {
+    const r = buildRegulation({ tournament: torneio(), modalities: [] });
+    expect(ids(r)).toContain('apresentacao');
+    expect(ids(r)).not.toContain('modalidades');
+    expect(ids(r)).not.toContain('formato');
+  });
+});
+
+describe('fingerprintOf e regulationText', () => {
+  it('a ordem das chaves não muda a impressão', () => {
+    expect(fingerprintOf({ a: 1, b: [1, 2] })).toBe(fingerprintOf({ b: [1, 2], a: 1 }));
+    expect(fingerprintOf({ a: 1 })).not.toBe(fingerprintOf({ a: 2 }));
+  });
+
+  it('o texto corrido numera as seções', () => {
+    const r = buildRegulation({ tournament: torneio(), modalities: [modalidade()] });
+    const txt = regulationText({ title: 'Regulamento', sections: r.sections });
+    expect(txt.startsWith('Regulamento')).toBe(true);
+    expect(txt).toContain('1. Apresentação');
+    expect(txt).toContain('• ');
+  });
+});

@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ClipboardCheck, FolderCog, Handshake, LayoutDashboard, ListChecks, ListOrdered, ListTree, MapPin, Megaphone, Settings2, Swords, Trophy, Users, UsersRound, Wallet } from 'lucide-react';
+import { ClipboardCheck, FileText, FolderCog, Handshake, LayoutDashboard, ListChecks, ListOrdered, ListTree, MapPin, Megaphone, Settings2, Swords, Trophy, Users, UsersRound, Wallet } from 'lucide-react';
 import { CompetitionAdminHub } from '@/v2/components/competition/CompetitionHero';
 import V2TournamentOpsTab from '@/v2/components/tournament/V2TournamentOpsTab';
 import V2TournamentModalitiesTab from '@/v2/components/tournament/V2TournamentModalitiesTab';
@@ -34,6 +34,9 @@ const EventVenuePanel = lazy(() => import('@/v2/components/events/venue/EventVen
 const TournamentOrgToolsCard = lazy(() => import('@/v2/components/tournament/TournamentOrgToolsCard'));
 const TournamentAwardsPanel = lazy(() => import('@/v2/components/tournament/awards/TournamentAwardsPanel'));
 const EventToolSummary = lazy(() => import('@/v2/components/events/panel/EventPanel').then((m) => ({ default: m.EventToolSummary })));
+
+// Regulamento (flag `tournament_regulation`, docs/26 §28): só baixa quando a aba abre.
+const TournamentRegulationTab = lazy(() => import('@/v2/components/tournament/regulation/TournamentRegulationTab'));
 
 // Padrões de formato (docs/26 §21): só baixa quando a aba abre.
 const TournamentFormatPatternsTab = lazy(() => import('@/v2/components/tournament/formatPatterns/TournamentFormatPatternsTab'));
@@ -75,6 +78,7 @@ const ADMIN_TABS = [
   { value: 'inscricoes', label: tk('Inscrições'), icon: Users, dica: 'torneio-aba-inscricoes' },
   { value: 'sorteio', label: tk('Sorteio'), icon: ClipboardCheck, dica: 'torneio-aba-sorteio' },
   { value: 'resultados', label: tk('Resultados'), icon: Swords, dica: 'torneio-aba-resultados' },
+  { value: 'regulamento', label: tk('Regulamento'), icon: FileText, dica: 'torneio-aba-regulamento', flag: FEATURE_FLAG.TOURNAMENT_REGULATION },
 ];
 // A aba Financeiro (sacola, docs/64) entra com a flag `tournament_bag`.
 const TAB_FINANCEIRO = { value: 'financeiro', label: tk('Financeiro'), icon: Wallet, dica: 'torneio-aba-financeiro' };
@@ -95,7 +99,7 @@ const ORG_IDS = ORG_TABS.map((a) => a.value);
 const STAFF_IDS = ['tarefas', 'equipe'];
 const TAB_GRANT = Object.freeze({
   geral: 'general', listas: 'lists', modalidades: 'modalities', padroes: 'patterns', inscricoes: 'registrations',
-  sorteio: 'draw', resultados: 'results', financeiro: 'finance', avisos: 'notices', parceiros: 'partners',
+  sorteio: 'draw', resultados: 'results', regulamento: 'regulation', financeiro: 'finance', avisos: 'notices', parceiros: 'partners',
   local: 'venue', premiacao: 'awards',
 });
 /** A equipe abre a aba? (`areas`: as atribuições dela; `null` = administra) */
@@ -125,6 +129,7 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   const padroesOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_FORMAT_PATTERNS);
   const daUrl = params.get('secao');
   const listasOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_LISTS);
+  const regulamentoOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_REGULATION);
   const orgFlag = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_ORG_TOOLS);
   const orgOn = orgToolsOn(orgFlag, tournament) && !embedded;
   // 🐞 Com as ferramentas desligadas no torneio, não havia aba de patrocínio
@@ -138,7 +143,7 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
   const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) && tournament?.origin !== 'club_event';
   // 🐞 `?secao=financeiro` com a sacola desligada abria uma aba em branco.
   const flagLigada = (aba) => (aba === 'resumo' ? !staffOnly : staffSees(areas, aba)) && (
-    aba === 'listas' ? listasOn : aba === PATTERNS_TAB.value ? padroesOn : aba === TAB_FINANCEIRO.value ? bagOn
+    aba === 'listas' ? listasOn : aba === 'regulamento' ? regulamentoOn : aba === PATTERNS_TAB.value ? padroesOn : aba === TAB_FINANCEIRO.value ? bagOn
       : aba === 'parceiros' ? parceirosAba : ORG_IDS.includes(aba) ? orgOn : true);
   const pedida = embedded ? abaLocal : (TAB_IDS.includes(daUrl) ? daUrl : (staffOnly ? 'tarefas' : initialTab));
   // Link para uma aba com a flag desligada cai na primeira aba.
@@ -231,6 +236,9 @@ export default function V2TournamentAdminPanel({ tournament, initialTab = 'resum
         )}
         {activeTab === 'sorteio' && <V2TournamentDrawTab tournament={tournament} isAdmin />}
         {activeTab === 'resultados' && <V2TournamentMatches tournament={tournament} isAdmin />}
+        {activeTab === 'regulamento' && regulamentoOn && (
+          <Suspense fallback={<V2Skeleton className="h-64 rounded-3xl" />}><TournamentRegulationTab tournament={tournament} /></Suspense>
+        )}
         {activeTab === 'financeiro' && bagOn && (
           <Suspense fallback={<V2Skeleton className="h-64 w-full rounded-3xl" />}>
             <EventFinancePanel alvo={alvo} title={tournament.name} view="staff" />

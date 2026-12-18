@@ -20,13 +20,13 @@ export const TEAM_LIMITS = Object.freeze({
 export const TEAM_GRANTS = Object.freeze([
   'tasks', 'checkin', 'finance',
   // As áreas da gestão do TORNEIO (docs/65 §10.2): cada aba vira uma atribuição.
-  'general', 'lists', 'modalities', 'patterns', 'registrations', 'draw', 'results', 'team', 'notices', 'partners', 'venue', 'awards',
+  'general', 'lists', 'modalities', 'patterns', 'registrations', 'draw', 'results', 'team', 'notices', 'partners', 'venue', 'awards', 'regulation',
 ]);
 /** O que se pode liberar no evento de clube e no de pessoa. */
 export const EVENT_GRANTS = Object.freeze(['tasks', 'checkin', 'finance']);
 /** No torneio: TODAS as abas da gestão, na ordem delas (a presença do dia não existe no torneio). */
 export const TOURNAMENT_GRANTS = Object.freeze([
-  'general', 'lists', 'modalities', 'patterns', 'registrations', 'draw', 'results', 'finance',
+  'general', 'lists', 'modalities', 'patterns', 'registrations', 'draw', 'results', 'regulation', 'finance',
   'team', 'tasks', 'notices', 'partners', 'venue', 'awards',
 ]);
 /** As atribuições que valem num tipo de alvo. */
@@ -47,6 +47,7 @@ export const TEAM_GRANT_LABELS = Object.freeze({
   partners: tk('Patrocínio e fornecedores'),
   venue: tk('Local'),
   awards: tk('Premiação e brindes'),
+  regulation: tk('Regulamento'),
 });
 /** Nos torneios os rótulos falam das abas (o "financeiro" é a sacola, "tarefas" é o quadro). */
 export const TOURNAMENT_GRANT_LABELS = Object.freeze({
