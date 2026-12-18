@@ -96,7 +96,7 @@ export function StageBuiltAdvancePanel({ tournament, modality, labelById, versio
   if (!closed) {
     return (
       <p className="rounded-md border border-gray-200 bg-white px-2.5 py-2 text-xs text-gray-600">
-        {t('Quando todos os jogos desta etapa terminarem, aparece aqui quem vai para cada jogo do mata-mata.')}
+        {t('Quando todos os jogos desta etapa terminarem, o mata-mata é montado sozinho e aparece aqui quem vai para cada jogo.')}
       </p>
     );
   }
@@ -158,9 +158,14 @@ export function StageBuiltAdvancePanel({ tournament, modality, labelById, versio
           {t('Escolha quem entra a dedo nas vagas do mata-mata ({n} vaga(s) sem nome ou com inscrição que não está mais ativa).', { n: missingPicks })}
         </p>
       )}
+      {mudancas > 0 && (
+        <p className="text-2xs text-gray-500">
+          {t('Isso acontece sozinho a cada resultado. O botão serve para o que ficou para trás (quem entra a dedo, torneio bloqueado).')}
+        </p>
+      )}
       <V2Button size="sm" onClick={gerar} disabled={rodando || mudancas === 0 || missingPicks > 0 || tournament?.results_locked}>
         <ArrowDownToLine aria-hidden="true" className="mr-1 h-4 w-4" />
-        {started ? t('Atualizar o mata-mata') : t('Gerar o mata-mata')}
+        {started ? t('Atualizar o mata-mata agora') : t('Gerar o mata-mata agora')}
       </V2Button>
     </div>
   );

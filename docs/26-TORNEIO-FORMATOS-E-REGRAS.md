@@ -1978,15 +1978,17 @@ sem a flag, e mesmo com uma etapa só). A regra está em `planStageGames`
   de um jogo, pelo cabeça ou pela escolha a dedo. Lado sem adversário (bye)
   nasce como W.O. e o presente segue. Nada de rodada inteira de uma vez: o J2
   da semifinal pode sair antes do J1.
-- **Grupos → mata-mata**: o mata-mata nunca nasce sozinho dos grupos. Quando a
-  última etapa de grupos fecha, a fase mostra a **prévia** ("Quem vai para o
-  mata-mata", `previewStageBuilt`) com cada jogo e quem entra direto, e o botão
-  **"Gerar o mata-mata"** grava (`syncStageBuiltGames` com `confirm`). A
-  confirmação recusa torneio bloqueado, etapa que não fechou, vaga "a dedo"
-  sem nome (ou com inscrição que saiu) e escolhido a dedo que jogou as etapas
-  anteriores. Depois disso, **todo resultado** anda o mata-mata
-  (`autoAdvanceBracket` delega para o serviço) — inclusive a correção de um
-  placar de grupo, que troca quem estava num jogo ainda sem placar.
+- **Grupos → mata-mata, sozinho** (pedido do Flavio, 2026-12-18: "tudo que
+  for automático fica realmente automático e tudo que precisar de sorteio fica
+  manual"). A cada resultado (`advanceBracketAfterResult` →
+  `autoAdvanceBracket` → `syncStageBuiltGames`), a classificação das etapas de
+  grupos FECHADAS é calculada e os jogos do mata-mata que já têm os dois lados
+  nascem — nenhum clique. A prévia ("Quem vai para o mata-mata",
+  `previewStageBuilt`) mostra o que entrou, e a correção de um placar de grupo
+  troca quem estava num jogo ainda sem placar. Sozinho, nada é gravado com o
+  torneio bloqueado ou com um escolhido a dedo que jogou as etapas anteriores;
+  vaga "a dedo" sem nome só espera. Para isso fica o botão de reserva **"Gerar
+  o mata-mata agora"** (`confirm`), que recusa dizendo o motivo.
 - **Jogo com placar nunca é tocado** (`isLockedStageGame`). Jogo sem placar
   cuja origem ficou indefinida (resultado desfeito) sai; o que mudou de lado é
   corrigido no lugar. Re-sortear os grupos com o mata-mata já tendo placar é
@@ -2001,6 +2003,18 @@ sem a flag, e mesmo com uma etapa só). A regra está em `planStageGames`
 - **Escolha a dedo** (`pick`): quem organiza escolhe a inscrição de cada vaga
   no painel "Quem entra a dedo no mata-mata" (no lugar da entrada direta do
   ramo antigo); essa inscrição não entra no sorteio das etapas anteriores.
+- **Próxima fase do ramo antigo, sozinha quando não há sorteio**
+  (`nextPhaseNeedsDraw`, domínio puro). Depois de cada resultado,
+  `autoAdvancePhaseIfReady` gera a fase seguinte quando a atual fechou (a
+  mesma conferência do botão, `stageNotClosedReason`), a seguinte ainda não
+  tem jogos e o torneio não está bloqueado. Automático: chave (mata-mata
+  simples ou dupla eliminação, que só cruzam colocações), grupos herdados
+  (`group_keep`), grupos juntados (`group_merge`) e fase de grupo único.
+  **Manual** ("Sortear a próxima fase"): grupos novos sorteados entre os
+  classificados (`pool_all` com divisão em grupos) e os formatos de rodízio
+  (Americano, Mexicano, Suíço, Americano em etapas), cujo sorteio de duplas e
+  grupos é sorteio de verdade. O botão "Gerar próxima fase agora" segue como
+  reserva, e a fase sem jogos diz se sai sozinha ou se depende de sorteio.
 - Na etapa de mata-mata não há "Avançar rodada", "Gerar próxima fase",
   repescagem nem exceções de formato: tudo anda pelos jogos. O jogo aparece
   como "Jogo N" da etapa.

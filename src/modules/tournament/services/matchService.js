@@ -496,12 +496,17 @@ export async function getMatch(id) {
 export async function advanceBracketAfterResult(matchId, actor) {
   const m = await getMatch(matchId).catch(() => null);
   if (!m) return null;
-  return autoAdvanceBracket({
+  const ref = {
     tournamentId: m.tournament_id,
     modalityId: m.modality_id,
     stageIndex: m.stage_index ?? 0,
     stageType: m.stage_type || undefined,
-  }, actor);
+  };
+  const res = await autoAdvanceBracket(ref, actor);
+  // A próxima FASE também sai sozinha quando não pede sorteio (docs/26 §32).
+  const { autoAdvancePhaseIfReady } = await import('./phaseService.js');
+  const phase = await autoAdvancePhaseIfReady(ref, actor);
+  return phase ? { ...res, phase } : res;
 }
 
 export async function recordMatchResult(matchId, payload, scoringConfig, actor) {

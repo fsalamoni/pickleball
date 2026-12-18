@@ -249,6 +249,27 @@ function applyPairing(qualifiers, pairingMode, groupLabel) {
 }
 
 /**
+ * A próxima fase precisa de SORTEIO, ou sai sozinha do que já foi definido?
+ * Pedido do dono (2026-12-18): o que é automático fica automático; só o que
+ * de fato se sorteia fica para o clique.
+ *
+ * Sai sozinha: chave (mata-mata, dupla eliminação, rodada montada) — a ordem
+ * vem da classificação —, e grupos/pontos corridos que HERDAM ou JUNTAM os
+ * grupos anteriores ou são um grupo único. Pede sorteio: grupos redivididos
+ * num pote só (`assignBalancedGroups`) e os formatos de rotação/pareamento
+ * (Americano, Mexicano, Suíço, Americano em etapas), que montam duplas e
+ * confrontos ao gerar.
+ */
+export function nextPhaseNeedsDraw(nextPhase) {
+  const tipo = nextPhase?.type;
+  if (!tipo) return false;
+  if (tipo === TOURNAMENT_STAGE_TYPE.KNOCKOUT_ROUND || BRACKET_FORMATS.has(tipo)) return false;
+  if (tipo !== TOURNAMENT_STAGE_TYPE.GROUPS && tipo !== TOURNAMENT_STAGE_TYPE.ROUND_ROBIN) return true;
+  if ((nextPhase.feed_mode || PHASE_FEED_MODE.POOL_ALL) !== PHASE_FEED_MODE.POOL_ALL) return false;
+  return supportsGroups(tipo) && (nextPhase.division_mode || PHASE_DIVISION_MODE.SINGLE) !== PHASE_DIVISION_MODE.SINGLE;
+}
+
+/**
  * Constrói os grupos/entrants da PRÓXIMA fase a partir das fases anteriores.
  *
  * @param {Array<{ index: number, name: string, ranked: object[] }>} sourceGroups

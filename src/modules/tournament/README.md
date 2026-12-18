@@ -614,9 +614,14 @@ modalidade nova nasce; a montada abre sempre no editor).
 O torneio andando (parte 3): `planStageGames` decide quais jogos do mata-mata
 nascem, mudam ou saem (só jogo sem placar; cada jogo nasce com os dois lados
 definidos) e `services/stageBuiltService.js` grava — `previewStageBuilt`,
-`syncStageBuiltGames` (com `confirm` = "Gerar o mata-mata" depois dos grupos;
-sem ele, chamado por `autoAdvanceBracket` a cada resultado) e
-`drawStageBuiltKnockout` (mata-mata como 1ª etapa, ordem em `stage_seeds`).
+`syncStageBuiltGames` (chamado por `autoAdvanceBracket` a cada resultado: o
+mata-mata depois dos grupos nasce SOZINHO; `confirm` = o botão de reserva
+"Gerar o mata-mata agora") e `drawStageBuiltKnockout` (mata-mata como 1ª
+etapa, ordem em `stage_seeds`). No ramo antigo, `autoAdvancePhaseIfReady`
+(`phaseService.js`) gera a próxima fase depois do último resultado quando
+`nextPhaseNeedsDraw` (`domain/phaseProgression.js`) diz que ela não depende
+de sorteio; grupos novos sorteados e rodízios ficam no botão "Sortear a
+próxima fase".
 Hooks em `hooks/useStageBuilt.js`; telas em
 `v2/components/tournament/StageBuiltPanels.jsx`, montadas no
 `MultiPhaseDrawBlock` (toda modalidade montada usa esse ramo). Pódio e fim por

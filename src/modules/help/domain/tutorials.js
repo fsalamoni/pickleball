@@ -94,7 +94,7 @@ const TORNEIO = {
         tk('ANTES de clicar, a aba mostra o plano para o número REAL de inscritos: quantos jogos, quantos jogos por atleta, quantos classificados e se a chave fecha — com as outras divisões possíveis ao lado. Número "quebrado" de inscritos é o caso normal, não um erro: grupos de tamanhos diferentes são comparados por aproveitamento.'),
         tk('É aqui também que se define a ENTRADA DIRETA — quem pula as primeiras fases e entra mais à frente, seja os N melhores cabeças (modelo de qualificatória), seja uma lista escolhida a dedo. A tela mostra os nomes e o que vai acontecer antes de você sortear.'),
         tk('Depois de sortear você não fica preso ao resultado: dá para MOVER um participante de grupo, SUBSTITUIR um jogador que faltou, RESORTEAR apenas os jogos que ainda não aconteceram e RECALCULAR quadras e horários sem mexer nos confrontos.'),
-        tk('Em formatos por rodada, é aqui que você gera a próxima rodada com base nos resultados já lançados. E em torneio de várias fases, "Gerar próxima fase" mostra antes quem passa, quem entra por repescagem e quem entra direto.'),
+        tk('Em formatos por rodada, é aqui que você gera a próxima rodada com base nos resultados já lançados. Em torneio de várias fases, a próxima fase sai SOZINHA quando o último jogo da anterior termina — só o que depende de sorteio (grupos novos, rodízio) pede o clique em "Sortear a próxima fase". Antes disso a tela mostra quem passa, quem entra por repescagem e quem entra direto.'),
       ],
       tip: tk('Corrigir o sorteio nunca apaga resultado já lançado — só os jogos que ainda não foram disputados são refeitos.'),
     },

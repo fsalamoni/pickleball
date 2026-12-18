@@ -73,12 +73,22 @@ describe('grupos → mata-mata montado', () => {
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: 'stage_built_synced' }));
   });
 
-  it('sem confirmar e sem mata-mata ainda: nada é gravado', async () => {
+  it('depois do último resultado dos grupos, sem clique: o mata-mata nasce sozinho', async () => {
     h.getModality.mockResolvedValue({ tournament_id: 't1', stages: montado() });
     h.listAll.mockResolvedValue([]);
     const r = await syncStageBuiltGames({ tournamentId: 't1', modalityId: 'm1' }, { uid: 'adm' });
-    expect(r.created).toBe(0);
-    expect(h.rank).not.toHaveBeenCalled();
+    expect(r.created).toBeGreaterThan(0);
+    expect(h.commit).toHaveBeenCalled();
+  });
+
+  it('grupos ainda abertos ou torneio bloqueado: sozinho, nada é gravado', async () => {
+    h.getModality.mockResolvedValue({ tournament_id: 't1', stages: montado() });
+    h.listAll.mockResolvedValue([]);
+    h.notClosed.mockReturnValue('Faltam 2 jogos.');
+    expect((await syncStageBuiltGames({ tournamentId: 't1', modalityId: 'm1' }, {})).created).toBe(0);
+    h.notClosed.mockReturnValue(null);
+    h.getDoc.mockResolvedValue({ exists: () => true, data: () => ({ results_locked: true }) });
+    expect((await syncStageBuiltGames({ tournamentId: 't1', modalityId: 'm1' }, {})).created).toBe(0);
     expect(h.commit).not.toHaveBeenCalled();
   });
 

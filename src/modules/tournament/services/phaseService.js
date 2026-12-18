@@ -44,7 +44,8 @@ import { registrationLevelMeta } from '../domain/modalityLevel.js';
 import { normalizePhases, BRACKET_FORMATS } from '../domain/phases.js';
 import { drawGroups } from '../domain/grouping.js';
 import { buildPhaseDraw } from '../domain/phaseDraw.js';
-import { rankEntrantsInGroup } from '../domain/phaseProgression.js';
+import { nextPhaseNeedsDraw, rankEntrantsInGroup } from '../domain/phaseProgression.js';
+import { logger } from '@/core/lib/logger';
 import { effectiveTiebreakOrder } from '../domain/tournamentTiebreak.js';
 import { phaseDrawIssues, previewPhaseAdvance } from '../domain/phaseAdvancePreview.js';
 import { getMatchResult, resolveStageScoringConfig } from '../domain/scoring.js';
@@ -359,7 +360,7 @@ export async function runPhaseDraw(params, actor) {
   // aqui — cada jogo nasce quando os dois lados estão definidos.
   const montada = isStageBuilt(modality.stages);
   if (phase.type === KNOCKOUT_ROUND) {
-    throw new Error(t('O mata-mata montado por etapas não se sorteia por aqui: use “Sortear a chave” na 1ª rodada ou “Gerar o mata-mata” depois dos grupos.'));
+    throw new Error(t('O mata-mata montado por etapas não se sorteia por aqui: use “Sortear a chave” na 1ª rodada; depois dos grupos ele é montado sozinho.'));
   }
   let entrants = params.entrants;
   if (!entrants) {
@@ -541,6 +542,34 @@ export async function advanceToNextPhase(params, actor) {
   return finishPhaseAdvance({
     tournamentId, modalityId, stageIndex, modality, prevPhase, nextPhase, groupsRanked, seed, directEntrants,
   }, actor);
+}
+
+/**
+ * Depois de cada resultado: se a fase acabou e a próxima NÃO pede sorteio
+ * (`nextPhaseNeedsDraw`), ela é gerada sozinha, do jeito definido em
+ * Modalidades — o mesmo `advanceToNextPhase` do botão. Nunca regera uma fase
+ * que já tem jogo, e falha não derruba o resultado: o botão segue na tela.
+ * O mata-mata montado anda pelo `syncStageBuiltGames`, não por aqui.
+ */
+export async function autoAdvancePhaseIfReady({ tournamentId, modalityId, stageIndex = 0 }, actor) {
+  try {
+    const modality = await getModality(modalityId);
+    const phases = normalizePhases(modality?.stages || []);
+    const prox = phases[stageIndex + 1];
+    if (!prox || prox.type === KNOCKOUT_ROUND || phases[stageIndex]?.type === KNOCKOUT_ROUND) return null;
+    if (nextPhaseNeedsDraw(prox)) return { needsDraw: true };
+    const [atuais, seguintes, tournament] = await Promise.all([
+      listMatches(modalityId, stageIndex), listMatches(modalityId, stageIndex + 1), getTournament(tournamentId),
+    ]);
+    if (seguintes.length || tournament?.results_locked) return null;
+    if (stageNotClosedReason(phases[stageIndex], atuais)) return null;
+    // ponytail: dois resultados finais ao mesmo tempo podem gerar duas vezes;
+    // o segundo regrava a mesma fase (runPhaseDraw substitui), sem duplicar.
+    return await advanceToNextPhase({ tournamentId, modalityId, stageIndex }, actor);
+  } catch (err) {
+    logger.warn('Geração automática da próxima fase falhou', err);
+    return { error: true };
+  }
 }
 
 /**

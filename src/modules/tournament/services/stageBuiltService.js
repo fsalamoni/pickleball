@@ -9,9 +9,11 @@
  * Três portas:
  *  - `previewStageBuilt`: o que vai nascer (a tela mostra antes do clique).
  *  - `syncStageBuiltGames`: grava. Com `confirm` (o botão "Gerar o
- *    mata-mata") lê a classificação dos grupos fechados; sem ele (depois de
- *    cada resultado) só anda o que já existe — o mata-mata nunca nasce
- *    sozinho dos grupos, a organização vê a prévia e confirma.
+ *    mata-mata agora", reserva para quando algo não andou sozinho) recusa o
+ *    que não fecha com a mensagem; sem ele (depois de CADA resultado) o
+ *    mata-mata anda sozinho — nasce quando os grupos fecham, do jeito
+ *    montado em Modalidades (pedido do dono: o que não é sorteio é
+ *    automático).
  *  - `drawStageBuiltKnockout`: quando o mata-mata é a 1ª etapa, o sorteio
  *    dos cabeças (a ordem fica gravada em `stage_seeds`).
  *
@@ -48,7 +50,7 @@ async function tournamentOf(id) {
 }
 
 /** Tudo o que a conta precisa, lido uma vez. */
-async function contexto({ tournamentId, modalityId, force }) {
+async function contexto({ tournamentId, modalityId }) {
   const modality = await getModality(modalityId);
   if (!modality) throw new Error(t('Modalidade não encontrada.'));
   if (modality.tournament_id !== tournamentId) throw new Error(t('Modalidade não pertence ao torneio.'));
@@ -61,20 +63,18 @@ async function contexto({ tournamentId, modalityId, force }) {
   all.forEach((m) => { (matchesByStage[m.stage_index ?? 0] ||= []).push(m); });
   const koJaExiste = stages.some((s, i) => isKo(s) && (matchesByStage[i] || []).length > 0);
 
-  // A classificação dos grupos só entra na conta quando o mata-mata já
-  // existe (corrigir um placar de grupo anda junto) ou na confirmação.
+  // A classificação de cada etapa FECHADA entra na conta: é o que faz o
+  // mata-mata nascer sozinho e corrigir um placar de grupo andar junto.
   const standings = {};
   const notClosed = {};
-  if (force || koJaExiste) {
-    for (let i = 0; i < stages.length; i += 1) {
-      if (isKo(stages[i])) continue;
-      const jogos = matchesByStage[i] || [];
-      const falta = stageNotClosedReason(stages[i], jogos);
-      if (falta) { notClosed[i] = falta; continue; }
-      standings[i] = await rankStageGroups({
-        modality: { ...modality, id: modalityId }, tournament, stageIndex: i, phase: stages[i], matches: jogos, registrations: regs,
-      });
-    }
+  for (let i = 0; i < stages.length; i += 1) {
+    if (isKo(stages[i])) continue;
+    const jogos = matchesByStage[i] || [];
+    const falta = stageNotClosedReason(stages[i], jogos);
+    if (falta) { notClosed[i] = falta; continue; }
+    standings[i] = await rankStageGroups({
+      modality: { ...modality, id: modalityId }, tournament, stageIndex: i, phase: stages[i], matches: jogos, registrations: regs,
+    });
   }
   const entrants = entrantsOfRegistrations(regs, modality);
   const porId = new Map(entrants.map((e) => [e.id, e]));
@@ -91,7 +91,7 @@ async function contexto({ tournamentId, modalityId, force }) {
 
 /** O que o próximo "Gerar o mata-mata" faria — nada é gravado. */
 export async function previewStageBuilt({ tournamentId, modalityId }) {
-  const c = await contexto({ tournamentId, modalityId, force: true });
+  const c = await contexto({ tournamentId, modalityId });
   return { plan: c.plan, notClosed: c.notClosed, missingPicks: c.missingPicks, started: c.koJaExiste };
 }
 
@@ -131,10 +131,13 @@ function payloadDe(j, ctx) {
 
 /**
  * Grava o que o plano manda. `confirm` = o botão "Gerar/Atualizar o
- * mata-mata"; sem ele, só a chave já criada anda (chamado após resultados).
+ * mata-mata agora"; sem ele, depois de cada resultado.
  */
 export async function syncStageBuiltGames({ tournamentId, modalityId, confirm = false }, actor) {
-  const c = await contexto({ tournamentId, modalityId, force: confirm });
+  const c = await contexto({ tournamentId, modalityId });
+  const escolhidos = pickedIds(c.stages);
+  const jogaramAntes = c.stages.some((s, i) => !isKo(s) && (c.matchesByStage[i] || [])
+    .some((m) => [...(m.side_a_ids || []), ...(m.side_b_ids || [])].some((id) => escolhidos.has(id))));
   if (confirm) {
     if (c.tournament?.results_locked) throw new Error(t('Torneio bloqueado: desbloqueie as alterações para gerar o mata-mata.'));
     const primeiroKo = c.stages.findIndex(isKo);
@@ -143,10 +146,10 @@ export async function syncStageBuiltGames({ tournamentId, modalityId, confirm = 
     if (c.missingPicks > 0) {
       throw new Error(t('Escolha quem entra a dedo nas vagas do mata-mata ({n} vaga(s) sem nome ou com inscrição que não está mais ativa).', { n: c.missingPicks }));
     }
-    const escolhidos = pickedIds(c.stages);
-    const jogaramAntes = c.stages.some((s, i) => !isKo(s) && (c.matchesByStage[i] || [])
-      .some((m) => [...(m.side_a_ids || []), ...(m.side_b_ids || [])].some((id) => escolhidos.has(id))));
     if (jogaramAntes) throw new Error(t('Quem entra a dedo no mata-mata não pode ter jogado as etapas anteriores. Troque a escolha em Modalidades.'));
+  } else if (c.tournament?.results_locked || jogaramAntes) {
+    // Sozinho, só o que fecha: o resto espera o clique, que diz o motivo.
+    return { created: 0, updated: 0, removed: 0, waiting: c.plan.waiting, scheduleWarnings: [] };
   }
   const { plan } = c;
   if (!plan.create.length && !plan.update.length && !plan.remove.length) {
