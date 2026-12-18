@@ -10,14 +10,14 @@
  *   gestão (`/torneios/:id/gerenciar` e `/ligas/:id/gerenciar`).
  * - `HERO_CHIP`, `HERO_ACTION`, `HERO_ACTION_PRIMARY`: as classes dos selos e
  *   dos botões em cima da capa escura; `HERO_ACTION_LIGHT`, o botão da capa
- *   CLARA (`light`, a do torneio — docs/26 §28).
+ *   clara do torneio (`TournamentHero`, docs/26 §30).
  */
 import React from 'react';
 import { MapPin, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react';
 import { t } from '@/core/i18n';
 import { cn } from '@/core/lib/utils';
 import { Link } from 'react-router-dom';
-import { HERO_TITLE, PAGE_TITLE, V2Badge } from '@/v2/ui/primitives';
+import { HERO_TITLE, V2Badge } from '@/v2/ui/primitives';
 import { textSummary } from '@/core/domain/richText';
 
 export const HERO_CHIP = 'rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs font-bold text-white';
@@ -26,50 +26,6 @@ export const HERO_ACTION = 'btn-press inline-flex items-center gap-2 rounded-ful
 export const HERO_ACTION_PRIMARY = 'btn-press inline-flex items-center gap-2 rounded-full bg-acid px-4 py-2 text-sm font-bold text-ink coarse:min-h-11';
 /** O botão secundário em cima da capa CLARA. */
 export const HERO_ACTION_LIGHT = 'btn-press inline-flex items-center gap-2 rounded-full border border-gray-200 bg-paper-pure px-4 py-2 text-sm font-semibold text-ink hover:border-ink coarse:min-h-11';
-/** O link dentro de um fato da capa (o local, o evento), nas duas capas. */
-export const heroLinkClass = (light) => (light
-  ? 'underline decoration-gray-300 underline-offset-4 hover:decoration-ink'
-  : 'underline decoration-white/30 underline-offset-4 hover:decoration-white');
-
-/** A cor do quadradinho do ícone de cada fato na capa clara. */
-const META_TONE = {
-  blue: 'bg-blue-100 text-blue-700',
-  amber: 'bg-amber-100 text-amber-800',
-  green: 'bg-green-100 text-green-800',
-  violet: 'bg-violet-100 text-violet-700',
-};
-
-/**
- * A quadra desenhada: a capa clara de quem não enviou imagem. Ilustração — as
- * cores são fixas de propósito (a quadra é verde e azul no claro e no escuro).
- */
-function CourtArt() {
-  return (
-    <svg viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice" className="h-full w-full" aria-hidden="true" focusable="false">
-      <rect width="1200" height="400" fill="#1F7A4D" />
-      <rect x="0" y="0" width="1200" height="400" fill="url(#quadra-luz)" />
-      <defs>
-        <radialGradient id="quadra-luz" cx="0.3" cy="0.2" r="0.9">
-          <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.18" />
-          <stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <g transform="translate(220 70)">
-        <rect width="760" height="260" rx="6" fill="#2B6CB0" />
-        <rect width="760" height="260" rx="6" fill="none" stroke="#FFFFFF" strokeWidth="5" />
-        {/* A cozinha (zona de não voleio): 7 dos 22 pés de cada lado da rede. */}
-        <rect x="259" y="0" width="242" height="260" fill="#2F7DC8" />
-        <line x1="259" y1="0" x2="259" y2="260" stroke="#FFFFFF" strokeWidth="5" />
-        <line x1="501" y1="0" x2="501" y2="260" stroke="#FFFFFF" strokeWidth="5" />
-        <line x1="0" y1="130" x2="259" y2="130" stroke="#FFFFFF" strokeWidth="5" />
-        <line x1="501" y1="130" x2="760" y2="130" stroke="#FFFFFF" strokeWidth="5" />
-        <line x1="380" y1="-14" x2="380" y2="274" stroke="#0F172A" strokeOpacity="0.55" strokeWidth="7" strokeLinecap="round" />
-        <circle cx="600" cy="72" r="15" fill="#D4F53C" stroke="#0F172A" strokeOpacity="0.25" strokeWidth="2" />
-      </g>
-    </svg>
-  );
-}
-
 /** O selo "Admin" da capa, para quem organiza. */
 export function HeroAdminChip() {
   return <span className={HERO_CHIP_ACID}><ShieldCheck className="mr-1 inline h-3 w-3" aria-hidden="true" /> {t('Admin')}</span>;
@@ -88,6 +44,7 @@ export function HeroFact({ icon: Icon, label, value }) {
 }
 
 /**
+ * A capa escura da liga. O torneio tem a sua (`TournamentHero`, docs/26 §30).
  * @param {{
  *   icon: React.ComponentType<any>,
  *   title: React.ReactNode,
@@ -97,100 +54,29 @@ export function HeroFact({ icon: Icon, label, value }) {
  *   facts?: Array<{ icon: React.ComponentType<any>, label: string, value: React.ReactNode }>,
  *   note?: React.ReactNode,
  *   actions?: React.ReactNode,
- *   cover?: { url: string, alt?: string } | null,
- *   meta?: Array<{ icon: React.ComponentType<any>, key: string, content: React.ReactNode, tone?: 'blue'|'amber'|'green'|'violet' }>,
- *   aside?: React.ReactNode,
- *   light?: boolean,
  * }} props
- * `cover`: a imagem do topo (a capa do torneio). Sem ela, a capa é a de sempre.
- * `meta`: uma linha de fatos curtos com ícone (data, local) no lugar dos
- * quadros de `facts` — o torneio usa; a liga segue com os quadros.
- * `aside`: a coluna da direita no computador (a credencial do torneio), que
- * sobe por cima da imagem; no celular ela vem logo abaixo do nome.
- * `light`: a capa CLARA (o torneio, docs/26 §28) — fundo claro, a quadra
- * desenhada quando não há imagem e cada fato numa pílula com o ícone na cor do
- * `tone`. Sem ela, a capa escura de sempre (a liga).
  */
-export function CompetitionHero({ icon: Icon, title, description, moreTo, chips, facts = [], meta = [], note, actions, cover, aside, light = false }) {
-  const comCapa = Boolean(cover?.url);
-  // A capa clara sempre tem uma faixa no topo: a imagem ou a quadra desenhada.
-  const comFaixa = comCapa || light;
-  const descricao = (description || moreTo) ? (
-    <>
-      {description && <p className={cn('max-w-2xl whitespace-pre-line break-words text-sm leading-7', light ? 'text-gray-600' : 'text-gray-300', aside ? 'mt-6 lg:mt-4' : 'mt-3')}>{description}</p>}
-      {/* `#secao` é uma âncora da própria página (o link público, que rola no
-          documento): o navegador rola sozinho; o Link do roteador não rola. */}
-      {moreTo && React.createElement(
-        moreTo.startsWith('#') ? 'a' : Link,
-        {
-          ...(moreTo.startsWith('#') ? { href: moreTo } : { to: moreTo }),
-          className: cn('mt-2 inline-flex min-h-9 items-center text-sm font-semibold underline underline-offset-4 hover:no-underline coarse:min-h-11', light ? 'text-ink' : 'text-acid'),
-        },
-        t('Ler a descrição completa'),
-      )}
-    </>
-  ) : null;
+export function CompetitionHero({ icon: Icon, title, description, moreTo, chips, facts = [], note, actions }) {
   return (
-    <div className={cn('relative rounded-4xl shadow-organic', light ? 'bg-paper-pure ring-1 ring-gray-100' : 'bg-mesh')}>
-      {comFaixa && (
-        <div className={cn('relative w-full overflow-hidden rounded-t-4xl', comCapa ? 'aspect-[16/9] sm:aspect-[3/1]' : 'aspect-[5/2] sm:aspect-[4/1]')}>
-          {comCapa
-            ? <img src={cover.url} alt={cover.alt || ''} className="h-full w-full object-cover" loading="eager" decoding="async" />
-            : <CourtArt />}
-          {/* A imagem desce para a cor da capa: o nome fica legível sem texto por cima da foto. */}
-          <div className={cn('absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t to-transparent', light ? 'from-paper-pure/90' : 'from-ink')} aria-hidden="true" />
-        </div>
-      )}
-      {!comFaixa && (
-        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-4xl" aria-hidden="true">
-          <div className="absolute -right-10 -top-10 h-64 w-64 rounded-full bg-acid opacity-20 blur-[80px]" />
-        </div>
-      )}
-      {/* Com `aside`, três partes: o nome (com data e local), a credencial e o
-          resto. No celular nessa ordem — a credencial logo abaixo do nome, antes
-          do texto; no computador ela vai para a coluna da direita. */}
-      <div className={cn('relative z-10 p-6 sm:p-8', aside && 'lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-10')}>
-        <div className={cn('flex min-w-0 flex-wrap items-start gap-4', aside && 'lg:col-start-1 lg:row-start-1')}>
-          {/* Com a imagem da capa, o ícone sobra: a foto já diz o que é. */}
-          {!(comFaixa && aside) && (
-            <div className={cn('flex h-14 w-14 items-center justify-center rounded-2xl', light ? 'bg-gray-100 text-ink' : 'bg-white/10 text-white backdrop-blur-sm')}><Icon className="h-6 w-6" aria-hidden="true" /></div>
-          )}
+    <div className="relative rounded-4xl bg-mesh shadow-organic">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-4xl" aria-hidden="true">
+        <div className="absolute -right-10 -top-10 h-64 w-64 rounded-full bg-acid opacity-20 blur-[80px]" />
+      </div>
+      <div className="relative z-10 p-6 sm:p-8">
+        <div className="flex min-w-0 flex-wrap items-start gap-4">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-white backdrop-blur-sm"><Icon className="h-6 w-6" aria-hidden="true" /></div>
           <div className="min-w-0 flex-1">
-            <h1 className={light ? PAGE_TITLE : HERO_TITLE}>{title}</h1>
-            {meta.length > 0 && !light && (
-              <ul className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-white/85">
-                {meta.map(({ icon: MetaIcon, key, content }) => (
-                  <li key={key} className="inline-flex min-w-0 items-center gap-2">
-                    <MetaIcon className="h-4 w-4 shrink-0 text-acid" aria-hidden="true" />
-                    <span className="min-w-0">{content}</span>
-                  </li>
-                ))}
-              </ul>
+            <h1 className={HERO_TITLE}>{title}</h1>
+            {description && <p className="mt-3 max-w-2xl whitespace-pre-line break-words text-sm leading-7 text-gray-300">{description}</p>}
+            {moreTo && (
+              <Link to={moreTo} className="mt-2 inline-flex min-h-9 items-center text-sm font-semibold text-acid underline underline-offset-4 hover:no-underline coarse:min-h-11">
+                {t('Ler a descrição completa')}
+              </Link>
             )}
-            {/* Na capa clara cada fato é uma pílula com o ícone num quadrado de cor. */}
-            {meta.length > 0 && light && (
-              <ul className="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
-                {meta.map(({ icon: MetaIcon, key, content, tone }) => (
-                  <li key={key} className="inline-flex min-w-0 items-center gap-2 rounded-full bg-gray-50 py-1 pl-1 pr-3 ring-1 ring-gray-100">
-                    <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full', META_TONE[tone] || 'bg-gray-100 text-ink')}>
-                      <MetaIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0">{content}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {!aside && descricao}
           </div>
         </div>
 
-        {/* No computador a credencial sobe por cima da imagem (ou da quadra). */}
-        {aside && (
-          <div className={cn('mt-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0', comFaixa && 'lg:-mt-40')}>{aside}</div>
-        )}
-
-        <div className={cn('min-w-0', aside && 'lg:col-start-1 lg:row-start-2')}>
-          {aside && descricao}
+        <div className="min-w-0">
           {chips && <div className="mt-6 flex flex-wrap items-center gap-2">{chips}</div>}
 
           {facts.length > 0 && (

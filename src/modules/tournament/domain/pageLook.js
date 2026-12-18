@@ -6,7 +6,8 @@
 import { categoryBand, bandOfNumber } from '@/core/domain/levelStandard';
 import { instanteEmMs, instanteDoDiaEmMs } from '@/core/domain/instant';
 import { isDefaultSport } from '@/core/domain/sports';
-import { TOURNAMENT_STATUS } from './constants';
+import { GENDER_CATEGORY, MODALITY_FORMAT, TOURNAMENT_STATUS } from './constants';
+import { modalityPriceView, tierPrice } from './bag';
 
 /** As cores das categorias (o desenho do Flavio, 2026-12-18). */
 export const LEVEL_TONE = Object.freeze({
@@ -81,4 +82,31 @@ export function tournamentMilestones(tournament, agora = Date.now()) {
     if (!proximaMarcada) { proximaMarcada = true; return { ...m, state: 'next' }; }
     return { ...m, state: 'later' };
   });
+}
+
+/**
+ * O "tipo" da modalidade nas pílulas da página (docs/26 §30): simples, duplas,
+ * mistas (duplas de categoria mista) ou equipes.
+ * @returns {'simples'|'duplas'|'mistas'|'equipes'}
+ */
+export function choiceKind(m) {
+  if (m?.team_config) return 'equipes';
+  if (m?.format === MODALITY_FORMAT.SINGLES) return 'simples';
+  return m?.gender_category === GENDER_CATEGORY.MIXED ? 'mistas' : 'duplas';
+}
+
+/**
+ * Quanto custam as modalidades ESCOLHIDAS na página, na ordem da escolha
+ * (centavos). Pela sacola por contagem, cada uma entra no degrau seguinte às
+ * `before` inscrições que a pessoa já tem; fora dela, o valor da modalidade.
+ * É a estimativa da barra: o diálogo de inscrição mostra a conta da sacola.
+ */
+export function chosenTotalCents(sacola, chosen = [], before = 0) {
+  let total = 0;
+  let n = before;
+  for (const m of chosen) {
+    const v = modalityPriceView(sacola, m);
+    if (v.kind === 'bag') { n += 1; total += tierPrice(sacola.tiers, n); } else if (v.kind === 'fee') total += v.cents;
+  }
+  return total;
 }

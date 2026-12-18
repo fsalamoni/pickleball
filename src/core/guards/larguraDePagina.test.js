@@ -54,6 +54,7 @@ const PORTAS = {
 const TITULO_PROPRIO = {
   'CompetitionHero.jsx': [1, 'barra fixa e compacta da gestão do torneio e da liga'],
   'V2MarketOrder.jsx': [1, 'recibo para imprimir'],
+  'TournamentHero.jsx': [1, 'capa do torneio: o nome em tamanho de cartaz, ao lado da quadra (docs/26 §30)'],
 };
 
 function jsx(dir) {

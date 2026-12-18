@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { sportOf } from '@/core/domain/sports';
 import { SportBadges } from '@/v2/components/sports/SportChips';
 import { Link } from 'react-router-dom';
@@ -42,10 +42,13 @@ import {
 } from '@/modules/tournament/domain/partnerInvite';
 import { hasCheckedIn, isActiveRegistration, selfCheckInState } from '@/modules/tournament/domain/checkin';
 import { registrationIncludesUid } from '@/modules/tournament/domain/teamFormat';
-import { finderStatsFrom } from '@/modules/tournament/domain/modalityFinder';
+import { FIT, FINDER_FACETS, FINDER_MIN_MODALITIES, finderStatsFrom, modalityFit } from '@/modules/tournament/domain/modalityFinder';
+import { chosenTotalCents } from '@/modules/tournament/domain/pageLook';
+import { ChooserCart, ChooserSearchToggle, ModalityChooser } from '@/v2/components/tournament/ModalityChooser';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useRespondPartnerInvite, useSelfCheckIn } from '@/modules/tournament/hooks/useTournament';
 import { toast } from 'sonner';
-import { bagOf, modalityKind } from '@/modules/tournament/domain/bag';
+import { bagOf, modalityKind, modalityPriceView, tiersText } from '@/modules/tournament/domain/bag';
 import { rolarAte } from '@/v2/ui/rolarAte';
 import { V2Badge, V2Button, V2ErrorState, V2Surface } from '@/v2/ui/primitives';
 import { cn } from '@/core/lib/utils';
@@ -54,7 +57,7 @@ import { describeTiebreakOrder, tiebreakPresetOf } from '@/core/domain/tiebreak'
 import { isTeamModality, tournamentTiebreakSummary } from '@/modules/tournament/domain/tournamentTiebreak';
 import { BRACKET_FORMATS, normalizePhases } from '@/modules/tournament/domain/phases';
 import { textSummary } from '@/core/domain/richText';
-import { t } from '@/core/i18n';
+import { fmtMoeda, t } from '@/core/i18n';
 import { CompetitionAbout } from '@/v2/components/competition/CompetitionText';
 import SponsorsStrip from '@/v2/components/sponsors/SponsorsStrip';
 import TournamentAwardsShowcase from '@/v2/components/tournament/awards/TournamentAwardsShowcase';
@@ -167,7 +170,7 @@ function TiebreakCard({ tournament, modalities, modalitiesFailed }) {
   );
 }
 
-export function V2TournamentOverview({ tournament, isAdmin }) {
+export function V2TournamentOverview({ tournament, isAdmin, onCartChange }) {
   const { user, userProfile } = useAuth();
   const finderOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_MODALITY_FINDER);
   const sacolaDoTorneio = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG) ? bagOf(tournament) : null;
@@ -179,6 +182,14 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
   const { data: registrations = [], isError: registrationsFailed } = useRegistrationsByTournament(tournament.id);
   const [infoModalityId, setInfoModalityId] = useState(null);
   const [registerModalityId, setRegisterModalityId] = useState(null);
+  // Os cartões que se marcam (docs/26 §30): o detalhe completo, a escolha, o
+  // filtro rápido e a busca completa (o explorador) quando há muitas.
+  const [detailId, setDetailId] = useState(null);
+  const [escolhidas, setEscolhidas] = useState([]);
+  const [filtro, setFiltro] = useState('eu');
+  const comParametrosDeBusca = typeof window !== 'undefined'
+    && ['q', 'para', 'modalidade', ...FINDER_FACETS].some((k) => new URLSearchParams(window.location.search).has(k));
+  const [buscaCompleta, setBuscaCompleta] = useState(comParametrosDeBusca);
 
   const confirmedByModality = (mid) =>
     registrations.filter((r) => r.modality_id === mid && isActiveRegistration(r)).length;
@@ -212,11 +223,42 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
   const isPublic = (tournament.visibility || TOURNAMENT_VISIBILITY.PRIVATE) === TOURNAMENT_VISIBILITY.PUBLIC;
   const confirmedRegistrations = registrations.filter(isActiveRegistration).length;
   const abertas = registrationWindow(tournament) === REG_WINDOW.OPEN;
+
+  // Os cartões que se marcam (docs/26 §30). Marca quem pode se inscrever
+  // sozinho agora; o resto (inscrito, lotada, fora do prazo, não serve, a
+  // equipe do torneio) abre o detalhe completo. Sem os números das inscrições
+  // nada se marca: a tela não afirma vaga que não conferiu (docs/27).
+  const podeInscrever = isPublic || hasPrivateAccess;
+  const fits = useMemo(
+    () => Object.fromEntries(modalities.map((m) => [m.id, modalityFit(m, userProfile || null, { tournament })])),
+    [modalities, userProfile, tournament],
+  );
+  const convites = useMemo(
+    () => new Set(registrations.filter((r) => canRespondToPartnerInvite(r, user?.uid)).map((r) => r.modality_id)),
+    [registrations, user?.uid],
+  );
+  const marcavel = (m) => {
+    const s = finderStats[m.id];
+    return Boolean(!isAdmin && podeInscrever && s && !s.mine && !s.full && !convites.has(m.id)
+      && !modalityBlockReason(tournament, m) && fits[m.id]?.status !== FIT.BLOCKED);
+  };
+  const escolhidasAgora = escolhidas.map((id) => modalities.find((m) => m.id === id)).filter((m) => m && marcavel(m));
+  // O total estimado: na sacola por número de inscrições, as que a pessoa já tem contam antes.
+  const jaTenho = modalities.filter((m) => finderStats[m.id]?.mine && modalityPriceView(sacolaDoTorneio, m).kind === 'bag').length;
+  const totalEscolhido = chosenTotalCents(sacolaDoTorneio, escolhidasAgora, jaTenho);
+  const temEscolha = escolhidasAgora.length > 0;
+  useEffect(() => { onCartChange?.(temEscolha); }, [temEscolha, onCartChange]);
+  const alternar = (m) => setEscolhidas((atual) => (atual.includes(m.id) ? atual.filter((x) => x !== m.id) : [...atual, m.id]));
+  const detailModality = modalities.find((m) => m.id === detailId) || null;
+  const muitas = finderOn && modalities.length >= FINDER_MIN_MODALITIES;
+  const valorDaSacola = sacolaDoTorneio?.mode === 'count' && sacolaDoTorneio.tiers?.length
+    ? tiersText(sacolaDoTorneio.tiers, (c) => fmtMoeda(c / 100))
+    : '';
   const regrasDoJogo = RULESET_LABELS[tournament.scoring?.ruleset || tournament.ruleset] || t('Oficiais do esporte');
   // Quanta gente já entrou. O valor está na credencial da capa, e o explorador
   // conta as modalidades (com ele, a contagem não se repete aqui).
   const resumoModalidades = modalitiesFailed || modalities.length === 0 ? '' : [
-    finderOn ? null : modalities.length === 1 ? t('1 modalidade') : t('{n} modalidades', { n: modalities.length }),
+    muitas && buscaCompleta ? null : modalities.length === 1 ? t('1 modalidade') : t('{n} modalidades', { n: modalities.length }),
     registrationsFailed ? null
       : confirmedRegistrations === 1 ? t('1 inscrição confirmada') : t('{n} inscrições confirmadas', { n: confirmedRegistrations }),
   ].filter(Boolean).join(' · ');
@@ -229,20 +271,22 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
     <div className="space-y-6">
       {/* Quem chega procura primeiro ONDE jogar (docs/26 §25): as modalidades
           abrem a página. O resto vem depois, do mais pedido ao mais técnico. */}
-      <section id="torneio-modalidades" className="scroll-mt-4 space-y-4" aria-labelledby="torneio-modalidades-titulo">
+      <section id="torneio-modalidades" className="scroll-mt-20 space-y-4" aria-labelledby="torneio-modalidades-titulo">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="torneio-modalidades-titulo" className="font-display text-2xl font-bold text-ink">
-              {abertas ? t('Escolha sua modalidade') : t('Modalidades')}
+          <div className="min-w-0">
+            <h2 id="torneio-modalidades-titulo" className="font-display text-2xl font-bold text-ink sm:text-3xl">
+              {abertas ? t('Escolha suas modalidades') : t('Modalidades')}
             </h2>
+            {valorDaSacola && <p className="mt-1.5 text-[0.9375rem] text-gray-600">{t('Valor das inscrições: {valor}.', { valor: valorDaSacola })}</p>}
             {resumoModalidades && <p className="mt-1 text-sm text-gray-500">{resumoModalidades}</p>}
           </div>
-          {!isPublic && !hasPrivateAccess && !isAdmin && (
-            <div className="rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
-              {t('Torneio privado: use o código recebido em')} <strong>{t('Ingressar com código')}</strong> {t('para liberar inscrições.')}
-            </div>
-          )}
+          {muitas && <ChooserSearchToggle on={buscaCompleta} onClick={() => setBuscaCompleta((v) => !v)} />}
         </div>
+        {!isPublic && !hasPrivateAccess && !isAdmin && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+            {t('Torneio privado: use o código recebido em')} <strong>{t('Ingressar com código')}</strong> {t('para liberar inscrições.')}
+          </div>
+        )}
 
         {modalitiesFailed ? (
           <V2ErrorState inline onRetry={refetchModalities} />
@@ -254,7 +298,7 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
                 : t('A organização ainda não cadastrou as modalidades deste torneio.')}
             </p>
           </V2Surface>
-        ) : finderOn ? (
+        ) : muitas && buscaCompleta ? (
           <Suspense fallback={<div className="h-40 animate-pulse rounded-3xl bg-gray-50" />}>
             <ModalityFinder
               modalities={modalities}
@@ -266,9 +310,26 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
             />
           </Suspense>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
-            {modalities.map((m) => renderCard(m))}
-          </div>
+          <>
+            {registrationsFailed && (
+              <p className="text-sm text-amber-800" role="status">
+                {t('Não deu para conferir as vagas agora. Abra a modalidade para se inscrever.')}
+              </p>
+            )}
+            <ModalityChooser
+              modalities={modalities}
+              stats={finderStats}
+              fits={fits}
+              selected={escolhidas}
+              isSelectable={marcavel}
+              invites={convites}
+              hasProfile={Boolean(userProfile)}
+              filter={filtro}
+              onFilter={setFiltro}
+              onToggle={alternar}
+              onOpen={(m) => setDetailId(m.id)}
+            />
+          </>
         )}
       </section>
 
@@ -322,6 +383,31 @@ export function V2TournamentOverview({ tournament, isAdmin }) {
         isAdmin={isAdmin}
         open={Boolean(registerModality)}
         onClose={() => setRegisterModalityId(null)}
+      />
+      {/* O detalhe: o cartão completo de sempre (convite, pagamento, check-in,
+          lista de espera e o botão da inscrição) — uma porta de inscrição só. */}
+      <Dialog open={Boolean(detailModality)} onOpenChange={(o) => !o && setDetailId(null)}>
+        <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto p-3 sm:p-4">
+          <DialogHeader className="sr-only">
+            <DialogTitle>{detailModality?.name}</DialogTitle>
+            <DialogDescription>{t('Detalhes e inscrição da modalidade')}</DialogDescription>
+          </DialogHeader>
+          {detailModality && fits[detailModality.id]?.reasons?.length > 0 && !finderStats[detailModality.id]?.mine && (
+            <ul className={cn(
+              'mb-3 list-disc rounded-3xl border p-4 pl-8 text-sm leading-6',
+              fits[detailModality.id].status === FIT.BLOCKED ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-900',
+            )}>
+              {fits[detailModality.id].reasons.map((r) => <li key={r}>{r}</li>)}
+            </ul>
+          )}
+          {detailModality && renderCard(detailModality, () => setDetailId(null))}
+        </DialogContent>
+      </Dialog>
+      <ChooserCart
+        chosen={escolhidasAgora}
+        totalCents={totalEscolhido}
+        onRegister={() => setRegisterModalityId(escolhidasAgora[0].id)}
+        onClear={() => setEscolhidas([])}
       />
     </div>
   );

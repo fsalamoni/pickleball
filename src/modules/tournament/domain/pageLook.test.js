@@ -1,6 +1,27 @@
 import { describe, it, expect } from 'vitest';
 import { Timestamp } from 'firebase/firestore';
-import { modalityTone, tournamentMilestones, LEVEL_TONE } from './pageLook';
+import { modalityTone, tournamentMilestones, LEVEL_TONE, choiceKind, chosenTotalCents } from './pageLook';
+
+describe('choiceKind — as pílulas de tipo', () => {
+  it('simples, duplas, mistas e equipes', () => {
+    expect(choiceKind({ format: 'singles' })).toBe('simples');
+    expect(choiceKind({ format: 'doubles', gender_category: 'male' })).toBe('duplas');
+    expect(choiceKind({ format: 'doubles', gender_category: 'mixed' })).toBe('mistas');
+    expect(choiceKind({ format: 'doubles', team_config: { size: 4 } })).toBe('equipes');
+  });
+});
+
+describe('chosenTotalCents — o total da barra', () => {
+  const sacola = { mode: 'count', tiers: [6000, 4000], modality_kinds: { c: 'own' } };
+  it('na contagem, cada escolha entra no degrau seguinte', () => {
+    expect(chosenTotalCents(sacola, [{ id: 'a' }, { id: 'b' }])).toBe(10000);
+    expect(chosenTotalCents(sacola, [{ id: 'a' }], 1)).toBe(4000);
+  });
+  it('fora da contagem vale o valor da modalidade; sem sacola, a soma', () => {
+    expect(chosenTotalCents(sacola, [{ id: 'c', entry_fee_cents: 2500 }])).toBe(2500);
+    expect(chosenTotalCents(null, [{ id: 'a', entry_fee_cents: 3000 }, { id: 'b' }])).toBe(3000);
+  });
+});
 
 describe('modalityTone — a cor da modalidade pela categoria', () => {
   it('as faixas oficiais e os nomes antigos', () => {

@@ -31,7 +31,7 @@ export function CompetitionTabs({ tabs, active, onSelect, ariaLabel, dica, class
       aria-label={ariaLabel}
       data-dica={dica}
       onKeyDown={moverFocoComSetas}
-      className={cn('inline-flex flex-wrap gap-1.5 rounded-3xl p-1.5', escura ? 'bg-ink shadow-organic' : 'border border-gray-100 bg-paper-pure shadow-sm', className)}
+      className={cn('inline-flex flex-wrap gap-1.5 p-1.5', escura ? 'rounded-[1.75rem] bg-ink shadow-organic sm:rounded-full' : 'rounded-3xl border border-gray-100 bg-paper-pure shadow-sm', className)}
     >
       {tabs.map(({ value, label, icon: Icon }) => (
         <button
@@ -41,7 +41,7 @@ export function CompetitionTabs({ tabs, active, onSelect, ariaLabel, dica, class
           aria-current={active === value ? 'page' : undefined}
           className={cn(
             'inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors coarse:min-h-11 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink',
-            escura && 'focus-visible:ring-acid',
+            escura && 'min-h-10 font-bold focus-visible:ring-acid sm:min-h-11',
             active === value
               ? (escura ? 'bg-paper-pure text-ink shadow-md' : 'bg-ink text-white shadow-md')
               : (escura ? 'text-white/75 hover:text-white' : 'text-gray-500 hover:text-ink'),
