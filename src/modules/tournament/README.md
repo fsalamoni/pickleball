@@ -527,3 +527,14 @@ impressão (zero banco). Ajuda `formatos-padrao` e guias
   `passSeats`, `passAction`) — nunca decida o botão ou o contador numa tela.
 - No `/p/:id`, cada modalidade mostra uma parte por vez (Classificação,
   Chave, Jogos, Inscritos), só as que têm conteúdo.
+
+## O regulamento gerado (docs/26 §28, flag `tournament_regulation`)
+
+- `domain/regulation.js`: `buildRegulation({ tournament, modalities, dayRules })`
+  monta as seções do regulamento a partir da configuração, pelas mesmas
+  réguas das telas (fases, desempate, mínimo, sacola, premiação, faixa
+  etária…). Puro, com teste; zero banco. `regulationText` vira texto corrido.
+- Os ids de `REGULATION_SECTIONS` e as chaves de `DAY_RULES_DEFAULTS` serão
+  gravados: nunca renomeie.
+- Tela: aba Regulamento da gestão (`TournamentRegulationTab`) e o desenho
+  `RegulationDocument` (`src/v2/components/tournament/regulation/`).

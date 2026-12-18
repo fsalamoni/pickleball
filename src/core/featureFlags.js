@@ -245,6 +245,14 @@ export const FEATURE_FLAG = Object.freeze({
   TOURNAMENT_ORG_TOOLS: 'tournament_org_tools',
 
   /**
+   * REGULAMENTO DO TORNEIO (docs/26 §28): a gestão ganha a aba Regulamento,
+   * com o modelo montado de TODA a configuração do torneio (modalidades,
+   * formatos, desempate, mesclar, valores, premiação…). Hoje: a prévia, para
+   * copiar e imprimir. Desligada, a aba some; nada é gravado.
+   */
+  TOURNAMENT_REGULATION: 'tournament_regulation',
+
+  /**
    * LISTAS DO TORNEIO (docs/26 §22): a organização escolhe as listas do
    * próprio torneio a partir das listas padrão da plataforma. Hoje: na aba
    * Geral, como a idade é contada nas faixas etárias (na inscrição ou no ano,

@@ -1502,3 +1502,71 @@ orientou (páginas de evento que vendem): um botão principal acima da
 dobra, barra fixa no celular, preço/vagas/prazo cedo e o resto sob pedido —
 tickettailor.com, asp.events, baymard.com (event ticketing UX),
 pickleballtournaments.com, usapickleball.org (nationals FAQ).
+
+## 28. O regulamento do torneio (2026-12-18, flag `tournament_regulation`)
+
+Pedido do Flavio: o torneio precisa de uma página de regulamento, e a gestão
+de um espaço para construir, importar e aprovar o regulamento — com um modelo
+padrão que leve em conta toda a configuração do torneio. O plano aprovado
+(`/mnt/project-files/torneios/plano-regulamento-do-torneio.md`, fora do
+repositório) tem quatro partes; **esta seção descreve o que existe hoje: a
+parte 1.**
+
+**O modelo gerado** é a régua pura `buildRegulation({ tournament,
+modalities, dayRules })` (`tournament/domain/regulation.js`, com teste). Ela
+devolve `{ sections: [{ id, title, blocks, fingerprint }] }` e **não lê nada
+do banco**: tudo sai do torneio e das modalidades que a tela já tem, pelas
+MESMAS funções que as telas usam — `describePhaseRules`/`normalizePhases`
+(fases), `tournamentTiebreakSummary`/`describeTiebreakOrder` (desempate),
+`describePhaseExceptions` (exceções), `effectiveMinimum`/`isModalityClosed`
+(mínimo, juntar e cancelar), `publicPatternsOf`/`describeStages` (formato que
+depende do número de inscritos), `ageCategoryOf`/`ageReferenceText` (faixa
+etária), `modalityLevelLabel`, `bagOf`/`modalityPriceView`/`tiersText`
+(valores e devolução da sacola), `awardsOf`/`awardsByModality` (premiação),
+`resolveStageScoringConfig`/`phaseScoringLine` (contagem), `resolvedPlace`
+(local), `isDefaultSport` (outros esportes) e `federation_sanction`
+(chancela, ranking oficial, filiados). Nunca escreva a regra de novo no
+regulamento: mudou a régua, o texto muda junto.
+
+As 21 seções, nesta ordem (`REGULATION_SECTIONS`; os ids serão gravados nas
+próximas partes — nunca renomeie): apresentação, regras do jogo, modalidades
+e categorias, quem pode jogar, inscrições, valores e pagamento, desistência,
+transferência, mínimo de inscritos/junção/cancelamento, formato de disputa,
+cabeças de chave e sorteio, desempate, horários/chamada/W.O., exceções,
+ranking/rating/DUPR/federação, premiação, local, conduta/arbitragem/protestos,
+imagem e dados pessoais, antidopagem (só no torneio chancelado) e alterações.
+Seção sem dado **some** (sem premiação, sem exceção, sem mínimo…); nada é
+inventado. Modalidades com as mesmas fases aparecem juntas no formato. Fatos
+que o texto afirma, conferidos no código: só a organização cancela e
+transfere inscrição; transferir depois do sorteio pede novo sorteio; os
+cabeças vão um por grupo antes dos demais e os byes vão aos melhores cabeças;
+confronto direto entre quem não se enfrentou é pulado; torneio privado não
+conta no ranking.
+
+As **regras do dia** (W.O. 15 min, aquecimento 2 min, 1 tempo técnico,
+autoarbitragem, remarcação só por acordo, protesto em 30 min) são
+`DAY_RULES_DEFAULTS`; nesta parte valem sempre os padrões (`dayRulesOf`).
+
+Cada seção leva uma **impressão** (`fingerprint`, FNV-1a dos DADOS que a
+geraram, não do texto): é o que as próximas partes vão comparar para avisar
+"a configuração mudou depois da aprovação".
+
+**Na gestão**: aba **Regulamento** (`?secao=regulamento`,
+`TournamentRegulationTab`, lazy), depois de Resultados. Mostra o modelo com
+índice (`RegulationDocument`, o mesmo desenho que a página pública vai usar),
+"Copiar o texto" (`regulationText`) e "Imprimir ou salvar em PDF" (a folha
+`cartao-folha-raiz recibo-folha`, sempre no claro). Modalidades que não
+carregaram ⇒ `V2ErrorState`, nunca um regulamento sem elas. A equipe vê a aba
+com a atribuição nova **Regulamento** (`regulation`, nos dois lados:
+`eventTeam.js` ↔ `functions/eventTeamPolicy.js`).
+
+**Zero banco** nesta parte: nada é gravado; nenhuma regra, coleção ou índice.
+Ainda não existem (partes 2 a 4 do plano): rascunho editável e regras do dia
+próprias, regulamento externo (texto ou PDF), aprovação e versões, página
+pública, aceite na inscrição, aviso de nova versão, alerta de divergência no
+Painel e a aprovação da federação no torneio chancelado.
+
+Fontes que orientaram o conteúdo: USA Pickleball Official Rulebook 2026
+(W.O., tempos técnicos, conduta, protestos), regulamentos publicados de
+circuitos e federações (seções de inscrição, desistência, W.O., arbitragem,
+imagem) e a LGPD (Lei 13.709/2018) para imagem e dados pessoais.
