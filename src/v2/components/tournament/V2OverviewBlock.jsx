@@ -62,7 +62,7 @@ import VenueInfo from '@/v2/components/events/venue/VenueInfo';
 import { placeOf } from '@/core/domain/maps';
 import { modalitySponsor } from '@/core/domain/sponsors';
 import { useHashScroll } from '@/v2/ui/useHashScroll';
-import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
+import { LevelPill, levelStyleOf } from '@/v2/components/tournament/levelTone';
 import {
   CapacityBar, CriteriaCard, RankingRule, ruleOrder,
 } from '@/v2/components/competition/CompetitionOverview';
@@ -413,14 +413,17 @@ function ModalityCard({ modality, tournament, currentUserId, allRegistrations, i
   const seats = modalitySeats(modalityRegs, modality.max_entries);
   const pct = getCapacityProgress(seats.occupied, modality.max_entries);
   const pendingRegistrations = seats.pending;
+  // A cor da categoria (docs/26 §28): a faixa da borda, o ícone e a barra das vagas.
+  const estilo = levelStyleOf(modality);
 
   return (
     <div
       className={cn(
-        'flex h-full flex-col rounded-4xl border border-gray-100 bg-paper-pure p-5 shadow-organic-sm sm:p-6',
+        'relative flex h-full flex-col overflow-hidden rounded-4xl border border-gray-100 bg-paper-pure p-5 shadow-organic-sm sm:p-6',
         alreadyRegistered && 'border-acid/40 bg-acid/5',
       )}
     >
+      {estilo && <span className={cn('absolute inset-y-0 left-0 w-1.5', estilo.stripe)} aria-hidden="true" />}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -441,16 +444,16 @@ function ModalityCard({ modality, tournament, currentUserId, allRegistrations, i
             </p>
           )}
           <div className="mt-3 flex flex-wrap gap-1.5">
+            <LevelPill modality={modality} />
             <SportBadges sports={[sportOf(modality)]} />
             <V2Badge tone="neutral">{MODALITY_FORMAT_LABELS[modality.format]}</V2Badge>
-            <V2Badge tone="neutral">{modalityLevelLabel(modality)}</V2Badge>
             <V2Badge tone="neutral">{GENDER_CATEGORY_LABELS[modality.gender_category]}</V2Badge>
             <V2Badge tone="neutral">{ageCategoryText(modality)}</V2Badge>
             {stageBadgeLabel && <V2Badge tone="neutral">{stageBadgeLabel}</V2Badge>}
           </div>
         </div>
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-ink text-acid">
-          <Trophy className="h-4.5 w-4.5" />
+        <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl', estilo?.pill || 'bg-ink text-acid')}>
+          <Trophy className="h-4.5 w-4.5" aria-hidden="true" />
         </div>
       </div>
 
@@ -478,7 +481,7 @@ function ModalityCard({ modality, tournament, currentUserId, allRegistrations, i
           <ModalitySeatsSummary seats={seats} modality={modality} className="mt-2" />
           <div className="mt-3">
             {pct !== null ? (
-              <CapacityBar value={seats.occupied} max={modality.max_entries} full={slotsFull} />
+              <CapacityBar value={seats.occupied} max={modality.max_entries} full={slotsFull} barClass={estilo?.bar} />
             ) : (
               <div className="rounded-2xl border border-dashed border-acid/40 bg-acid/10 px-3 py-2 text-2xs text-ink">
                 {t('Vagas abertas sem limite definido para esta modalidade.')}

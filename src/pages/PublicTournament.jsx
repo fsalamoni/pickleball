@@ -31,7 +31,9 @@ import ModalitiesBrowse from '@/v2/components/tournament/ModalitiesBrowse';
 import TournamentFormatRules from '@/v2/components/tournament/formatPatterns/TournamentFormatRules';
 import TiebreakCaption from '@/v2/components/tournament/TiebreakCaption';
 import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
-import { CompetitionHero, HERO_ACTION } from '@/v2/components/competition/CompetitionHero';
+import { CompetitionHero, HERO_ACTION_LIGHT, heroLinkClass } from '@/v2/components/competition/CompetitionHero';
+import { TournamentDatesStrip } from '@/v2/components/tournament/TournamentDates';
+import { LevelPill, levelStyleOf } from '@/v2/components/tournament/levelTone';
 import TournamentPass from '@/v2/components/tournament/TournamentPass';
 import { TournamentRegisterBar, entryPriceText, entryPriceValue } from '@/v2/components/tournament/TournamentRegisterBar';
 import { passAction, passMoment } from '@/modules/tournament/domain/tournamentPass';
@@ -225,19 +227,21 @@ export default function PublicTournament() {
       <main className="mx-auto max-w-6xl space-y-10 px-4 pb-10 pt-4 sm:pt-6">
         <div className="space-y-4">
           <CompetitionHero
+            light
             icon={Trophy}
             cover={coverOf(tournament)}
             title={tournament.name}
             description={capa.summary || undefined}
             moreTo={capa.more ? '#torneio-sobre' : undefined}
             meta={[
-              { key: 'datas', icon: Calendar, content: periodo || t('Datas a definir') },
+              { key: 'datas', icon: Calendar, tone: 'blue', content: periodo || t('Datas a definir') },
               {
                 key: 'local',
                 icon: MapPin,
+                tone: 'amber',
                 // Com nome ou endereço, o cartão do local (com o mapa) está mais abaixo.
                 content: local && (lugar.name || lugar.address)
-                  ? <a href="#torneio-local" className="underline decoration-white/30 underline-offset-4 hover:decoration-white">{local}</a>
+                  ? <a href="#torneio-local" className={heroLinkClass(true)}>{local}</a>
                   : local || t('Local a definir'),
               },
             ]}
@@ -258,11 +262,12 @@ export default function PublicTournament() {
               />
             )}
             actions={(
-              <Link to={`/torneios/${tournament.id}/imprimir`} className={HERO_ACTION}>
+              <Link to={`/torneios/${tournament.id}/imprimir`} className={HERO_ACTION_LIGHT}>
                 <Printer className="h-4 w-4" aria-hidden="true" /> {t('Versão para impressão')}
               </Link>
             )}
           />
+          <TournamentDatesStrip tournament={tournament} />
           <TournamentIntegrityNotice tournament={tournament} />
         </div>
 
@@ -549,12 +554,15 @@ function PublicModalityBlock({ tournament, modality }) {
   // Com as abas, o nome da parte já está no botão escolhido: o título fica
   // só para leitor de tela.
   const titulo = comAbas ? 'sr-only' : 'text-sm font-semibold';
+  // A cor da categoria (docs/26 §28): a faixa da borda e a etiqueta.
+  const estilo = levelStyleOf(modality);
 
   return (
-    <Card>
+    <Card className="relative overflow-hidden">
+      {estilo && <span className={cn('absolute inset-y-0 left-0 w-1.5', estilo.stripe)} aria-hidden="true" />}
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
-          <span>{modality.name}</span>
+          <span className="flex flex-wrap items-center gap-2">{modality.name} <LevelPill modality={modality} /></span>
           <Badge variant="secondary" className="text-xs">
             {isDefaultSport(modality) ? '' : `${sportLabel(sportOf(modality))} · `}{MODALITY_FORMAT_LABELS[modality.format] || modality.format}
           </Badge>

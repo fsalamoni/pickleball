@@ -72,10 +72,11 @@ export function capacityPct(n, max) {
 }
 
 /** A barra de vagas do card de modalidade / divisão. */
-export function CapacityBar({ value, max, full }) {
+export function CapacityBar({ value, max, full, barClass }) {
   const pct = capacityPct(value, max);
   if (pct === null) return null;
-  const tone = full ? 'bg-amber-500' : pct >= 80 ? 'bg-amber-400' : 'bg-acid';
+  // Lotando é aviso (âmbar) em qualquer cor; `barClass` troca só a cor normal (a da categoria, docs/26 §28).
+  const tone = full ? 'bg-amber-500' : pct >= 80 ? 'bg-amber-400' : (barClass || 'bg-acid');
   return (
     <>
       <div className="mb-1 flex items-center justify-between text-2xs text-gray-500">
