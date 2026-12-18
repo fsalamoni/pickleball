@@ -31,10 +31,11 @@ import ModalitiesBrowse from '@/v2/components/tournament/ModalitiesBrowse';
 import TournamentFormatRules from '@/v2/components/tournament/formatPatterns/TournamentFormatRules';
 import TiebreakCaption from '@/v2/components/tournament/TiebreakCaption';
 import TiebreakNotes from '@/v2/components/competition/TiebreakNotes';
-import { CompetitionHero, HERO_ACTION_LIGHT, heroLinkClass } from '@/v2/components/competition/CompetitionHero';
+import { HERO_ACTION_LIGHT } from '@/v2/components/competition/CompetitionHero';
+import TournamentHero from '@/v2/components/tournament/TournamentHero';
 import { TournamentDatesStrip } from '@/v2/components/tournament/TournamentDates';
 import { LevelPill, levelStyleOf } from '@/v2/components/tournament/levelTone';
-import TournamentPass from '@/v2/components/tournament/TournamentPass';
+import TournamentPass, { TournamentStatusPill } from '@/v2/components/tournament/TournamentPass';
 import { TournamentRegisterBar, entryPriceText, entryPriceValue } from '@/v2/components/tournament/TournamentRegisterBar';
 import { passAction, passMoment } from '@/modules/tournament/domain/tournamentPass';
 import { finderStatsFrom } from '@/modules/tournament/domain/modalityFinder';
@@ -252,32 +253,31 @@ export default function PublicTournament() {
 
       <main className="mx-auto max-w-6xl space-y-10 px-4 pb-10 pt-4 sm:pt-6">
         <div className="space-y-4">
-          <CompetitionHero
-            light
-            icon={Trophy}
+          <TournamentHero
             cover={coverOf(tournament)}
             title={tournament.name}
             description={capa.summary || undefined}
             moreTo={capa.more ? '#torneio-sobre' : undefined}
-            meta={[
-              { key: 'datas', icon: Calendar, tone: 'blue', content: periodo || t('Datas a definir') },
+            pills={(
+              <>
+                <TournamentStatusPill tournament={tournament} />
+                <TournamentSanctionBadge tournament={tournament} link={false} />
+                <ClubTournamentBadge tournament={tournament} link={false} />
+              </>
+            )}
+            facts={[
+              { key: 'datas', icon: Calendar, tone: 'blue', label: t('Quando'), content: periodo || t('Datas a definir') },
               {
                 key: 'local',
                 icon: MapPin,
                 tone: 'amber',
+                label: t('Onde'),
+                content: local || t('Local a definir'),
                 // Com nome ou endereço, o cartão do local (com o mapa) está mais abaixo.
-                content: local && (lugar.name || lugar.address)
-                  ? <a href="#torneio-local" className={heroLinkClass(true)}>{local}</a>
-                  : local || t('Local a definir'),
+                to: local && (lugar.name || lugar.address) ? '#torneio-local' : undefined,
               },
             ]}
-            note={(
-              <div className="mt-4 flex flex-wrap items-center gap-2 empty:hidden">
-                <TournamentSanctionBadge tournament={tournament} link={false} />
-                <ClubTournamentBadge tournament={tournament} link={false} />
-              </div>
-            )}
-            aside={(
+            pass={(
               <TournamentPass
                 tournament={tournament}
                 modalities={modalities}

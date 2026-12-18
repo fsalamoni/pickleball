@@ -1735,7 +1735,7 @@ categoria). Valem as mesmas rotas, abas, dados e fluxos de inscrição; só a
 aparência mudou, nas DUAS páginas (`V2Tournament.jsx` e
 `src/pages/PublicTournament.jsx`).
 
-- **Capa clara** — `CompetitionHero` ganhou a prop `light`: fundo de papel,
+- **Capa clara** (substituída pela `TournamentHero` na §30) — `CompetitionHero` ganhou a prop `light`: fundo de papel,
   faixa de cima com a capa enviada ou, sem capa, a quadra de pickleball
   desenhada em SVG (`CourtArt`, sem arquivo e sem banco), título
   `PAGE_TITLE` e cada item de `meta` como pílula com o ícone num círculo de
@@ -1773,3 +1773,51 @@ modalidades do desenho NÃO foi feito: a inscrição é por modalidade, com
 dupla ou equipe no diálogo próprio, e a sacola (docs/64) já soma o total —
 um segundo carrinho seria uma segunda porta de inscrição. Zero coleção,
 zero regra, zero índice, nenhuma flag nova.
+
+## 30. A página do torneio igual ao desenho aprovado (2026-12-18)
+
+Pedido do Flavio: "O design que está no site está ainda muito diferente do que
+esse que você desenvolveu aqui. Por favor, aplique o novo design, apenas não
+mude a barra lateral e as barras superiores." A §29 tinha adaptado peças
+existentes; esta parte segue o desenho do canvas. Barra lateral, barra de
+busca do topo e abas de Competir ficaram como estavam; rotas, dados e fluxos de
+inscrição também.
+
+- **Capa** — `TournamentHero` (`v2/components/tournament/TournamentHero.jsx`)
+  no lugar da `CompetitionHero` nas duas páginas (`V2Tournament.jsx` e
+  `src/pages/PublicTournament.jsx`): a situação numa pílula
+  (`TournamentStatusPill`, em `TournamentPass.jsx`) e os selos, o nome em
+  tamanho de cartaz (isento no `larguraDePagina.test.js` com motivo), o
+  resumo, os cartões "Quando", "Onde" (leva ao mapa: rota na página do app,
+  `#torneio-local` no link público) e "Evento", as ações, e à direita a
+  quadra desenhada (ou a capa enviada) com a credencial sobreposta.
+- **Credencial** — `TournamentPass` virou o cartão branco do desenho: o
+  contador grande com o número destacado, "até {quando}", a barra de vagas, o
+  valor e o botão. Na página do app o botão diz "Escolher minhas modalidades"
+  e desce até os cartões.
+- **Datas** — `TournamentDatesStrip` em grade: um ponto e uma linha por
+  marco, o que passou em verde com ✓, o momento atual em destaque com "Agora".
+- **Abas** — a barra escura acompanha a rolagem a partir do tablet
+  (`sm:sticky`); no celular ela quebra em linhas e fica no lugar (presa no
+  alto cobriria a tela).
+- **Escolher modalidades** — na Visão geral, "Escolha suas modalidades" com
+  filtros "Para mim" (só com perfil), "Todas" e os tipos presentes, e um
+  cartão por modalidade (`ModalityChooser.jsx`): categoria colorida, quando
+  joga, vagas, se serve para a pessoa (`modalityFit`) e "Detalhes" (o MESMO
+  cartão completo de antes, num diálogo). Tocar no cartão o escolhe; a
+  barra escura de baixo (`ChooserCart`) soma o valor (`chosenTotalCents`, que
+  respeita a sacola por número de inscrições) e "Inscrever" abre o diálogo de
+  inscrição da primeira escolhida — a inscrição continua por modalidade, com
+  dupla ou equipe, e a que foi feita sai da escolha sozinha. Não dá para
+  escolher modalidade lotada, já inscrita, com convite de dupla esperando,
+  bloqueada ou que não serve; com as vagas sem carregar nada é escolhível e a
+  tela avisa. Enquanto houver escolha, a barra de inscrição do celular
+  (`TournamentRegisterBar`) sai para não haver duas.
+- **Muitas modalidades** — com o explorador ligado e 6 ou mais modalidades,
+  "Busca e filtros" troca os cartões pelo explorador da §19 (que abre sozinho
+  quando o endereço já traz os filtros dele).
+
+**Limpeza.** A capa clara da §29 (`light`, a quadra em SVG, os fatos em
+pílula, `cover`, `meta`, `aside`) saiu da `CompetitionHero`, que voltou a ser
+só a capa escura da liga — sem mudança para a liga. Zero coleção, regra,
+índice ou flag nova.

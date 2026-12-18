@@ -485,7 +485,7 @@ módulos importa do outro):
 
 | Peça | O quê | Torneio | Liga |
 |---|---|---|---|
-| `CompetitionHero` | a capa (ícone, título, selos, três fatos, nota, ações); `light` (capa clara com a quadra) só no torneio | `V2Tournament` | `V2League` |
+| `CompetitionHero` | a capa escura (ícone, título, selos, três fatos, nota, ações); o torneio tem a própria, `TournamentHero` (docs/26 §30) | — | `V2League` |
 | `CompetitionTabs` | a barra de abas em pílula (teclado pelas setas); `variant="dark"` só no torneio | abas do torneio e "Públicos / Meus" | abas da liga e "Abertas / Minhas" |
 | `CompetitionAdminHeader` + `CompetitionAdminHub` | o cabeçalho compacto da gestão; a faixa escura só aparece onde explica algo (torneio de evento, equipe — docs/26 §25) | `V2TournamentAdmin` | `V2LeagueAdmin` |
 | `CompetitionCard` | o cartão da lista | `V2Tournaments` | `V2Leagues` |

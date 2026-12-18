@@ -15,17 +15,30 @@ import { cn } from '@/core/lib/utils';
 import { PASS_MOMENT, passCountdown, passMoment, passSeats } from '@/modules/tournament/domain/tournamentPass';
 import { tournamentPeriodLabel } from '@/modules/tournament/domain/tournamentPeriod';
 import { RegistrationWindowNote, formatInstant } from './RegistrationSchedule';
-import { V2Surface } from '@/v2/ui/primitives';
 
 const MOMENTO = {
-  [PASS_MOMENT.DRAFT]: { texto: 'Rascunho', ponto: 'bg-amber-500' },
-  [PASS_MOMENT.SOON]: { texto: 'Inscrições em breve', ponto: 'bg-amber-500' },
-  [PASS_MOMENT.OPEN]: { texto: 'Inscrições abertas', ponto: 'bg-green-500', pulsa: true },
-  [PASS_MOMENT.CLOSED]: { texto: 'Inscrições encerradas', ponto: 'bg-gray-400' },
-  [PASS_MOMENT.LIVE]: { texto: 'Torneio em andamento', ponto: 'bg-red-500', pulsa: true },
-  [PASS_MOMENT.FINISHED]: { texto: 'Torneio encerrado', ponto: 'bg-gray-400' },
-  [PASS_MOMENT.CANCELLED]: { texto: 'Torneio cancelado', ponto: 'bg-red-500' },
+  [PASS_MOMENT.DRAFT]: { texto: 'Rascunho', ponto: 'bg-amber-500', pilula: 'bg-amber-100 text-amber-900' },
+  [PASS_MOMENT.SOON]: { texto: 'Inscrições em breve', ponto: 'bg-amber-500', pilula: 'bg-amber-100 text-amber-900' },
+  [PASS_MOMENT.OPEN]: { texto: 'Inscrições abertas', ponto: 'bg-green-600', pilula: 'bg-green-100 text-green-800', pulsa: true },
+  [PASS_MOMENT.CLOSED]: { texto: 'Inscrições encerradas', ponto: 'bg-gray-500', pilula: 'bg-gray-100 text-gray-700' },
+  [PASS_MOMENT.LIVE]: { texto: 'Torneio em andamento', ponto: 'bg-red-500', pilula: 'bg-red-100 text-red-800', pulsa: true },
+  [PASS_MOMENT.FINISHED]: { texto: 'Torneio encerrado', ponto: 'bg-gray-500', pilula: 'bg-gray-100 text-gray-700' },
+  [PASS_MOMENT.CANCELLED]: { texto: 'Torneio cancelado', ponto: 'bg-red-500', pilula: 'bg-red-100 text-red-800' },
 };
+
+/** A pílula do momento ("Inscrições abertas"), no alto da capa (docs/26 §30). */
+export function TournamentStatusPill({ tournament }) {
+  const visual = MOMENTO[passMoment(tournament)];
+  return (
+    <span className={cn('inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-bold', visual.pilula)}>
+      <span className="relative flex h-2 w-2" aria-hidden="true">
+        {visual.pulsa && <span className={cn('absolute inline-flex h-full w-full rounded-full opacity-60 motion-safe:animate-ping', visual.ponto)} />}
+        <span className={cn('relative inline-flex h-2 w-2 rounded-full', visual.ponto)} />
+      </span>
+      {t(visual.texto)}
+    </span>
+  );
+}
 
 /** A frase do contador ("Encerram em 12 dias"), já no idioma de quem lê. */
 function fraseDoContador(c) {
@@ -63,15 +76,6 @@ function Contador({ c }) {
   );
 }
 
-function Linha({ rotulo, children }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 py-1.5">
-      <dt className="shrink-0 text-sm text-gray-500">{rotulo}</dt>
-      <dd className="min-w-0 text-right text-sm font-semibold text-ink">{children}</dd>
-    </div>
-  );
-}
-
 function textoDasVagas(seats, nModalidades) {
   const modalidades = nModalidades === 1 ? t('1 modalidade') : t('{n} modalidades', { n: nModalidades });
   if (!seats) return modalidades;
@@ -91,62 +95,54 @@ function textoDasVagas(seats, nModalidades) {
  */
 export default function TournamentPass({ tournament, modalities = [], stats = null, registered = false, priceText = '', action = null, className }) {
   const momento = passMoment(tournament);
-  const visual = MOMENTO[momento];
   const contador = passCountdown(tournament, momento);
   const antesDoJogo = [PASS_MOMENT.DRAFT, PASS_MOMENT.SOON, PASS_MOMENT.OPEN].includes(momento);
   const seats = antesDoJogo ? passSeats(modalities, stats || {}) : null;
-  const quando = contador?.at ? formatInstant(contador.at) : tournamentPeriodLabel(tournament);
+  const quando = contador?.at ? t('até {quando}', { quando: formatInstant(contador.at) }) : tournamentPeriodLabel(tournament);
   const Icone = action?.icon;
+  const comBarra = seats && !seats.unlimited && seats.max > 0;
   const botao = cn(
     // O verde-limão é a cor de "faça isto" da marca, e vale igual no claro e no escuro.
-    'btn-press mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-acid px-5 py-3.5 text-base font-bold text-ink shadow-sm',
+    'btn-press flex min-h-[3.25rem] w-full items-center justify-center gap-2.5 rounded-full bg-acid px-5 text-base font-bold text-ink',
     'hover:brightness-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ink/30',
   );
-  const conteudoDoBotao = <>{Icone && <Icone className="h-5 w-5" aria-hidden="true" />} {action?.label}</>;
+  const conteudoDoBotao = <>{action?.label} {Icone && <Icone className="h-5 w-5" aria-hidden="true" />}</>;
 
   return (
-    <V2Surface
-      as="section"
-      variant="compacto"
+    <section
       id="torneio-credencial"
       aria-label={t('Inscrições do torneio')}
-      className={cn('relative p-5 pt-7 text-ink shadow-organic sm:p-6 sm:pt-8', className)}
+      className={cn('flex flex-col gap-3.5 rounded-[1.75rem] bg-paper-pure p-5 text-ink shadow-organic sm:p-6', className)}
       data-dica="torneio-credencial"
     >
-      {/* O furo do cordão: a credencial que o atleta pendura no pescoço no dia. */}
-      <span className="absolute left-1/2 top-3 h-1.5 w-12 -translate-x-1/2 rounded-full bg-gray-200" aria-hidden="true" />
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-2 text-sm font-bold text-ink">
-          <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-            {visual.pulsa && <span className={cn('absolute inline-flex h-full w-full rounded-full opacity-60 motion-safe:animate-ping', visual.ponto)} />}
-            <span className={cn('relative inline-flex h-2.5 w-2.5 rounded-full', visual.ponto)} />
-          </span>
-          {t(visual.texto)}
+      {registered && (
+        <span className="inline-flex w-fit items-center gap-1 rounded-full bg-green-100 px-2.5 py-1 text-xs font-bold text-green-800">
+          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> {t('Você está inscrito')}
         </span>
-        {registered && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-bold text-green-800">
-            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> {t('Você está inscrito')}
-          </span>
-        )}
-      </div>
-
-      {contador && <div className="mt-3"><Contador c={contador} /></div>}
-      {quando && <p className={cn('text-sm text-gray-500', contador ? 'mt-1' : 'mt-3')}>{quando}</p>}
-
-      {(antesDoJogo && (priceText || modalities.length > 0)) && (
-        <dl className="mt-4 divide-y divide-dashed divide-gray-200 border-t border-dashed border-gray-200 pt-2">
-          {priceText && <Linha rotulo={t('Valor')}>{priceText}</Linha>}
-          {modalities.length > 0 && <Linha rotulo={seats?.unlimited ? t('Inscrições') : seats ? t('Vagas') : t('Modalidades')}>{textoDasVagas(seats, modalities.length)}</Linha>}
-        </dl>
       )}
-      {seats && !seats.unlimited && seats.max > 0 && (
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-gray-100"
-          role="progressbar" aria-label={t('Vagas preenchidas')}
-          aria-valuenow={Math.min(seats.occupied, seats.max)} aria-valuemin={0} aria-valuemax={seats.max}>
-          <div className={cn('h-full rounded-full', seats.free === 0 ? 'bg-amber-500' : 'bg-acid')}
-            style={{ width: `${Math.min(100, Math.round((seats.occupied / seats.max) * 100))}%` }} />
+
+      {(contador || quando) && (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          {contador ? <Contador c={contador} /> : <p className="font-display text-2xl font-bold leading-tight text-ink">{quando}</p>}
+          {contador && quando && <p className="text-sm text-gray-500">{quando}</p>}
         </div>
+      )}
+
+      {antesDoJogo && modalities.length > 0 && (
+        <div className="flex items-center gap-2.5">
+          {comBarra && (
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100"
+              role="progressbar" aria-label={t('Vagas preenchidas')}
+              aria-valuenow={Math.min(seats.occupied, seats.max)} aria-valuemin={0} aria-valuemax={seats.max}>
+              <div className={cn('h-full rounded-full', seats.free === 0 ? 'bg-amber-500' : 'bg-ink')}
+                style={{ width: `${Math.min(100, Math.round((seats.occupied / seats.max) * 100))}%` }} />
+            </div>
+          )}
+          <span className={cn('text-sm font-semibold text-gray-700', !comBarra && 'flex-1')}>{textoDasVagas(seats, modalities.length)}</span>
+        </div>
+      )}
+      {antesDoJogo && priceText && (
+        <p className="text-sm text-gray-500">{t('Valor')}: <strong className="font-semibold text-ink">{priceText}</strong></p>
       )}
 
       {action && (action.to ? (
@@ -154,7 +150,7 @@ export default function TournamentPass({ tournament, modalities = [], stats = nu
       ) : (
         <button type="button" onClick={action.onClick} className={botao} data-dica="torneio-chamada">{conteudoDoBotao}</button>
       ))}
-      <RegistrationWindowNote tournament={tournament} className="mt-3 text-center text-xs leading-5 text-gray-500" />
-    </V2Surface>
+      <RegistrationWindowNote tournament={tournament} className="text-center text-xs leading-5 text-gray-500" />
+    </section>
   );
 }

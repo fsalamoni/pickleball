@@ -569,4 +569,19 @@ impressão (zero banco). Ajuda `formatos-padrao` e guias
   prazo numa tela.
 - Na tela: `LevelPill`/`levelStyleOf` (`v2/components/tournament/levelTone.jsx`)
   e `TournamentDatesStrip` (`TournamentDates.jsx`); a capa clara é
-  `CompetitionHero light` e as abas escuras `CompetitionTabs variant="dark"`.
+  `TournamentHero` (§30) e as abas escuras `CompetitionTabs variant="dark"`.
+
+## O desenho aprovado na página do torneio (docs/26 §30)
+
+- `domain/pageLook.js` também tem `choiceKind(modalidade)` (`equipes`,
+  `simples`, `mistas` ou `duplas`, para os filtros dos cartões) e
+  `chosenTotalCents(sacola, escolhidas, jaTenho)` (o total da barra: na
+  sacola por número de inscrições conta a partir das que a pessoa já tem).
+- Na tela: `TournamentHero` (capa: nome grande, fatos, a quadra e a
+  credencial por cima), `ModalityChooser` + `ChooserCart` +
+  `ChooserSearchToggle` (`ModalityChooser.jsx`: cartões que se escolhem e a
+  barra com o total). A barra NÃO inscreve sozinha: abre o diálogo de
+  inscrição da primeira escolhida; a inscrição segue por modalidade.
+- O que pode ser escolhido é `marcavel` em `V2OverviewBlock.jsx`: sem
+  inscrição da pessoa, com vaga, sem convite de dupla, sem motivo de bloqueio
+  (`modalityBlockReason`) e com `modalityFit` diferente de `blocked`.

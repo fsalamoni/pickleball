@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useMemo } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -20,7 +20,7 @@ import { eventTournamentLinks } from '@/modules/events/domain/eventGames';
 import { useClipboard } from '@/core/lib/useClipboard';
 import { useTournament, useIsTournamentAdmin, useModalities, useRegistrationsByTournament } from '@/modules/tournament/hooks/useTournament';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
-import TournamentPass from '@/v2/components/tournament/TournamentPass';
+import TournamentPass, { TournamentStatusPill } from '@/v2/components/tournament/TournamentPass';
 import { passAction, passMoment } from '@/modules/tournament/domain/tournamentPass';
 import {
   MODALITY_FORMAT_LABELS,
@@ -35,7 +35,8 @@ import { V2TournamentMatches } from '@/v2/components/tournament/V2MatchesBlock';
 import { V2TournamentRanking } from '@/v2/components/tournament/V2RankingBlock';
 import { V2TournamentGallery } from '@/v2/components/tournament/V2Gallery';
 import { V2Badge, V2EmptyState, V2ErrorState, V2Skeleton, V2Surface, V2BackLink, V2Page } from '@/v2/ui/primitives';
-import { CompetitionHero, HERO_ACTION_LIGHT, heroLinkClass } from '@/v2/components/competition/CompetitionHero';
+import { HERO_ACTION_LIGHT } from '@/v2/components/competition/CompetitionHero';
+import TournamentHero from '@/v2/components/tournament/TournamentHero';
 import { TournamentDatesStrip } from '@/v2/components/tournament/TournamentDates';
 import { CompetitionTabs } from '@/v2/components/competition/CompetitionNav';
 import { t } from '@/core/i18n';
@@ -78,6 +79,8 @@ export default function V2Tournament() {
   const finderOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_MODALITY_FINDER);
   const muitasModalidades = finderOn && modalities.length >= FINDER_MIN_MODALITIES;
   const modalityPagesOn = true;
+  // Com modalidades escolhidas, a barra do que foi escolhido substitui a de "Inscrever-se".
+  const [comEscolha, setComEscolha] = useState(false);
   const galleryOn = true;
   const calendarExportOn = true;
   const tvModeOn = true;
@@ -215,7 +218,7 @@ export default function V2Tournament() {
     participation: personalOn && eu
       ? { label: t('Minha participação'), icon: CalendarClock, onClick: () => goTab('minha-participacao') }
       : { label: t('Ver minhas modalidades'), icon: ArrowDown, onClick: irParaCategorias },
-    register: { label: t('Escolher modalidade'), icon: ArrowDown, onClick: irParaCategorias },
+    register: { label: t('Escolher minhas modalidades'), icon: ArrowDown, onClick: irParaCategorias },
     games: { label: t('Jogos e resultados'), icon: ListOrdered, onClick: () => goTab('jogos') },
     standings: { label: t('Ver a classificação'), icon: Trophy, onClick: () => goTab('ranking') },
     modalities: { label: t('Ver modalidades'), icon: ArrowDown, onClick: irParaCategorias },
@@ -272,42 +275,39 @@ export default function V2Tournament() {
         </div>
       )}
 
-      <CompetitionHero
-        light
-        icon={Trophy}
+      <TournamentHero
         cover={coverOf(tournament)}
         title={tournament.name}
         description={capa.summary || undefined}
         moreTo={capa.more ? `/torneios/${tournament.id}/visao-geral#torneio-sobre` : undefined}
-        meta={[
-          { key: 'datas', icon: Calendar, tone: 'blue', content: dateRange || t('Datas a definir') },
+        pills={(
+          <>
+            <TournamentStatusPill tournament={tournament} />
+            <TournamentSanctionBadge tournament={tournament} />
+            <ClubTournamentBadge tournament={tournament} />
+          </>
+        )}
+        facts={[
+          { key: 'datas', icon: Calendar, tone: 'blue', label: t('Quando'), content: dateRange || t('Datas a definir') },
           {
             key: 'local',
             icon: MapPin,
             tone: 'amber',
+            label: t('Onde'),
+            content: location || t('Local a definir'),
             // Com nome ou endereço, a Visão geral tem o cartão com o mapa.
-            content: location && (lugar.name || lugar.address)
-              ? <Link to={`/torneios/${tournament.id}/visao-geral#torneio-local`} className={heroLinkClass(true)}>{location}</Link>
-              : location || t('Local a definir'),
+            to: location && (lugar.name || lugar.address) ? `/torneios/${tournament.id}/visao-geral#torneio-local` : undefined,
           },
           ...(doEvento ? [{
             key: 'evento',
             icon: CalendarClock,
             tone: 'violet',
-            content: (
-              <Link to={doEvento.page} className={heroLinkClass(true)}>
-                {tournament.event_id ? t('Parte do evento {nome}', { nome: doEvento.title || '' }).trim() : t('Ver o evento do clube')}
-              </Link>
-            ),
+            label: t('Evento'),
+            content: tournament.event_id ? (doEvento.title || t('Ver o evento')) : t('Ver o evento do clube'),
+            to: doEvento.page,
           }] : []),
         ]}
-        note={(
-          <div className="mt-4 flex flex-wrap items-center gap-2 empty:hidden">
-            <TournamentSanctionBadge tournament={tournament} />
-            <ClubTournamentBadge tournament={tournament} />
-          </div>
-        )}
-        aside={(
+        pass={(
           <TournamentPass
             tournament={tournament}
             modalities={modalities}
@@ -362,7 +362,7 @@ export default function V2Tournament() {
         )}
       />
 
-      <TournamentDatesStrip tournament={tournament} className="mt-4" />
+      <TournamentDatesStrip tournament={tournament} className="mt-5" />
 
       <TournamentIntegrityNotice tournament={tournament} className="mt-6" />
 
@@ -392,12 +392,16 @@ export default function V2Tournament() {
         <MyNextMatchStrip tournament={tournament} onOpen={() => goTab('minha-participacao')} />
       )}
 
-      <CompetitionTabs tabs={tabs} active={activeTab} onSelect={goTab} ariaLabel={t('Abas do torneio')} dica="torneio-abas" className="mt-6" variant="dark" />
+      {/* A barra das abas acompanha a rolagem (docs/26 §30). No celular ela quebra em
+          linhas e, presa no alto, cobriria a tela: ali fica no lugar. */}
+      <div className="pointer-events-none relative z-20 mt-6 sm:sticky sm:top-3">
+        <CompetitionTabs tabs={tabs} active={activeTab} onSelect={goTab} ariaLabel={t('Abas do torneio')} dica="torneio-abas" variant="dark" className="pointer-events-auto" />
+      </div>
 
       <div className="mt-6">
         {activeTab === 'visao-geral' && <TournamentBagCard tournament={tournament} />}
-        {activeTab === 'visao-geral' && <V2TournamentOverview tournament={tournament} isAdmin={isAdmin} />}
-        {activeTab === 'visao-geral' && inscricoesAbertas && !(personalOn && eu) && (
+        {activeTab === 'visao-geral' && <V2TournamentOverview tournament={tournament} isAdmin={isAdmin} onCartChange={setComEscolha} />}
+        {activeTab === 'visao-geral' && inscricoesAbertas && !comEscolha && !(personalOn && eu) && (
           <TournamentRegisterBar targetId="torneio-modalidades" afterId="torneio-credencial" priceText={precoInscricao}
             deadline={registrationFactText(tournament)} onGo={irParaCategorias} />
         )}

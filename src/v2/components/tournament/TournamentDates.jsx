@@ -31,42 +31,40 @@ function quando(m) {
   return fmtData(ini, DIA) === fmtData(fim, DIA) ? fmtData(ini, DIA) : new Intl.DateTimeFormat(localeAtivo(), DIA).formatRange(ini, fim);
 }
 
+// O ponto, o anel e o traço de cada estado (docs/26 §30): o que passou fica
+// verde, o que vem a seguir ganha o anel escuro, o de agora o verde-limão.
+const PASSO = {
+  done: { ponto: 'bg-green-600 border-green-200', linha: 'bg-green-600', data: 'text-green-700' },
+  now: { ponto: 'bg-acid border-ink', linha: 'bg-gray-200', data: 'text-ink' },
+  next: { ponto: 'bg-paper-pure border-ink', linha: 'bg-gray-200', data: 'text-ink' },
+  later: { ponto: 'bg-paper-pure border-gray-300', linha: 'bg-gray-200', data: 'text-gray-500' },
+};
+
 export function TournamentDatesStrip({ tournament, className, agora }) {
   const marcos = tournamentMilestones(tournament, agora ?? Date.now());
   if (marcos.length === 0) return null;
   return (
-    <ol aria-label={t('Datas do torneio')} className={cn('grid grid-cols-2 gap-2 sm:flex sm:flex-wrap', className)}>
-      {marcos.map((m) => {
-        const destaque = m.state === 'next' || m.state === 'now';
+    <ol
+      aria-label={t('Datas do torneio')}
+      className={cn('grid grid-cols-2 gap-x-3 gap-y-5 rounded-[1.75rem] bg-paper-pure px-5 py-5 sm:px-6 lg:[grid-template-columns:repeat(var(--passos),minmax(0,1fr))]', className)}
+      style={{ '--passos': marcos.length }}
+    >
+      {marcos.map((m, i) => {
+        const v = PASSO[m.state] || PASSO.later;
         return (
-          <li
-            key={m.key}
-            className={cn(
-              'flex min-w-0 items-center gap-3 rounded-2xl px-3 py-2.5 ring-1 sm:flex-1',
-              destaque ? 'bg-ink text-white ring-ink' : 'bg-paper-pure text-ink ring-gray-100',
-            )}
-          >
-            <span
-              className={cn(
-                'flex h-7 w-7 shrink-0 items-center justify-center rounded-full',
-                m.state === 'done' && 'bg-green-100 text-green-800',
-                m.state === 'now' && 'bg-acid text-ink',
-                m.state === 'next' && 'bg-white/15 text-white',
-                m.state === 'later' && 'bg-gray-100 text-gray-500',
-              )}
-              aria-hidden="true"
-            >
-              {m.state === 'done' ? <Check className="h-4 w-4" /> : <span className={cn('h-2 w-2 rounded-full', m.state === 'now' ? 'animate-pulse bg-ink' : 'bg-current')} />}
+          <li key={m.key} className="flex min-w-0 flex-col gap-2">
+            <span className="flex items-center gap-2" aria-hidden="true">
+              <span className={cn('h-3.5 w-3.5 shrink-0 rounded-full border-[3px]', v.ponto, m.state === 'now' && 'motion-safe:animate-pulse')} />
+              {i < marcos.length - 1 && <span className={cn('h-[3px] flex-1 rounded-full', v.linha)} />}
             </span>
-            <span className="min-w-0">
-              <span className={cn('block text-xs font-semibold leading-tight', destaque ? 'text-white/75' : 'text-gray-500')}>
-                {t(ROTULO[m.key])}
-                {SITUACAO[m.state] && <span className="sr-only"> · {t(SITUACAO[m.state])}</span>}
-              </span>
-              <span className={cn('mt-0.5 block text-sm font-bold leading-tight', m.state === 'done' && 'text-gray-500')}>
-                {quando(m)}
-                {m.state === 'now' && <span className="ml-1.5 rounded-full bg-acid px-1.5 py-0.5 text-2xs font-bold text-ink">{t('Agora')}</span>}
-              </span>
+            <span className={cn('text-xs font-bold', v.data)}>
+              {m.state === 'now' ? t('Agora') : quando(m)}
+              {m.state === 'done' && <Check className="ml-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />}
+              {SITUACAO[m.state] && m.state !== 'now' && <span className="sr-only"> · {t(SITUACAO[m.state])}</span>}
+            </span>
+            <span className={cn('text-sm font-semibold leading-snug sm:text-[0.9375rem]', m.state === 'done' ? 'text-gray-500' : 'text-ink')}>
+              {t(ROTULO[m.key])}
+              {m.state === 'now' && <span className="block text-xs font-medium text-gray-500">{quando(m)}</span>}
             </span>
           </li>
         );
