@@ -527,3 +527,14 @@ impressão (zero banco). Ajuda `formatos-padrao` e guias
   `passSeats`, `passAction`) — nunca decida o botão ou o contador numa tela.
 - No `/p/:id`, cada modalidade mostra uma parte por vez (Classificação,
   Chave, Jogos, Inscritos), só as que têm conteúdo.
+
+## A página do torneio com cor e quadra (docs/26 §29)
+
+- `domain/pageLook.js`: `modalityTone(modalidade)` (faixa da categoria →
+  `beginner`/`intermediate`/`advanced`/`pro`/`open`, ou `null` fora do
+  pickleball) e `tournamentMilestones(torneio, agora)` (as datas da linha do
+  tempo com o estado de cada uma). Nunca decida cor de categoria ou estado de
+  prazo numa tela.
+- Na tela: `LevelPill`/`levelStyleOf` (`v2/components/tournament/levelTone.jsx`)
+  e `TournamentDatesStrip` (`TournamentDates.jsx`); a capa clara é
+  `CompetitionHero light` e as abas escuras `CompetitionTabs variant="dark"`.

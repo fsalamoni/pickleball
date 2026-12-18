@@ -1502,3 +1502,51 @@ orientou (páginas de evento que vendem): um botão principal acima da
 dobra, barra fixa no celular, preço/vagas/prazo cedo e o resto sob pedido —
 tickettailor.com, asp.events, baymard.com (event ticketing UX),
 pickleballtournaments.com, usapickleball.org (nationals FAQ).
+
+## 29. A página do torneio com cor e quadra (2026-12-18)
+
+Pedido do Flavio: "Implemente esse design, mas não estrague a estrutura
+completa da plataforma" — o desenho aprovado no canvas (capa clara com a
+quadra desenhada, datas em linha do tempo, abas escuras e uma cor por
+categoria). Valem as mesmas rotas, abas, dados e fluxos de inscrição; só a
+aparência mudou, nas DUAS páginas (`V2Tournament.jsx` e
+`src/pages/PublicTournament.jsx`).
+
+- **Capa clara** — `CompetitionHero` ganhou a prop `light`: fundo de papel,
+  faixa de cima com a capa enviada ou, sem capa, a quadra de pickleball
+  desenhada em SVG (`CourtArt`, sem arquivo e sem banco), título
+  `PAGE_TITLE` e cada item de `meta` como pílula com o ícone num círculo de
+  cor (`tone`: `blue` para "Quando", `amber` para "Onde", `violet` para o
+  evento). Os botões da capa usam `HERO_ACTION_LIGHT` e os links
+  `heroLinkClass(true)`. Sem `light`, a capa escura de sempre.
+- **Linha das datas** — `TournamentDatesStrip`
+  (`v2/components/tournament/TournamentDates.jsx`) logo abaixo da capa:
+  inscrições abrem, inscrições encerram, prazo do pagamento e dias de jogo,
+  com o que já passou marcado, o momento atual em destaque e o próximo em
+  escuro. A conta é `tournamentMilestones` (`domain/pageLook.js`, com
+  teste): usa `registration_opens_ms`/`registration_closes_ms`/
+  `payment_deadline_ms` e, no torneio antigo, `registration_deadline`; o
+  prazo de pagamento igual ao encerramento não se repete; torneio cancelado
+  ou com menos de duas datas não mostra a linha.
+- **Abas escuras** — `CompetitionTabs` ganhou `variant="dark"` (barra
+  `bg-ink`, aba ativa em papel). Sem a prop, a barra clara de sempre.
+- **Cor por categoria** — `modalityTone` (`domain/pageLook.js`) lê a faixa
+  pela tabela de padronização (`categoryBand`/`bandOfNumber`): Iniciante
+  verde, Intermediário azul, Avançado laranja, PRO violeta, OPEN tinta.
+  O desenho é UM, `levelTone.jsx` (`LevelPill`, `levelStyleOf`): a pílula
+  com o nome da categoria (`modalityLevelLabel`) e a faixa colorida à
+  esquerda do cartão, no cartão da Visão geral (`ModalityCard`, que também
+  pinta o troféu e a barra de vagas — `CapacityBar` ganhou `barClass`), na
+  linha do explorador (`ModalityRow`) e no bloco de cada modalidade do
+  `/p/:id`. Modalidade de outro esporte ou sem categoria fica neutra (o
+  nível de outro esporte não é a régua do pickleball). O laranja da
+  categoria é cor de identidade, não de estado: `levelTone.jsx` é isento no
+  `dividaDeDesign.test.js` com esse motivo (o âmbar segue sendo o aviso).
+
+**O que não mudou de propósito.** A liga usa as mesmas peças
+(`CompetitionHero`, `CompetitionTabs`) e não passa `light` nem `variant`:
+segue idêntica. Impressão e telão não mudaram. O carrinho com várias
+modalidades do desenho NÃO foi feito: a inscrição é por modalidade, com
+dupla ou equipe no diálogo próprio, e a sacola (docs/64) já soma o total —
+um segundo carrinho seria uma segunda porta de inscrição. Zero coleção,
+zero regra, zero índice, nenhuma flag nova.
