@@ -9,7 +9,8 @@ import { useModalities } from '@/modules/tournament/hooks/useTournament';
 import { buildRegulation, dayRulesOf, regulationText } from '@/modules/tournament/domain/regulation';
 import { applyDraft, draftContent, draftPayload, DRAFT_LIMITS, REGULATION_STATUS as S } from '@/modules/tournament/domain/regulationDraft';
 import { tournamentPeriodLabel } from '@/modules/tournament/domain/tournamentPeriod';
-import { uploadRegulationPdf, useTournamentRegulation, useTournamentRegulationAction } from '@/modules/tournament/hooks/useTournamentRegulation';
+import { uploadRegulationPdf, useRegulationModel, useTournamentRegulation, useTournamentRegulationAction } from '@/modules/tournament/hooks/useTournamentRegulation';
+import { draftFromModel } from '@/modules/tournament/domain/regulationModel';
 import { MarkdownContent } from '@/components/ui/markdown-content';
 import { V2Button, V2ErrorState, V2Field, V2Input, V2Skeleton, V2Surface, V2Textarea } from '@/v2/ui/primitives';
 import RegulationDocument from './RegulationDocument';
@@ -42,8 +43,16 @@ export default function TournamentRegulationTab({ tournament }) {
   const [enviando, setEnviando] = useState(false);
 
   const salvo = reg.data?.draft;
+  // Sem rascunho salvo, o ponto de partida é o MODELO da plataforma (docs/26
+  // §28.3), copiado no primeiro "Salvar". Se ele não carregar, parte do vazio
+  // (o gerado da configuração) — e a aba diz isso.
+  const modelo = useRegulationModel({ enabled: reg.isSuccess && !salvo });
+  const modeloPronto = Boolean(salvo) || modelo.isSuccess || modelo.isError;
   // O rascunho local acompanha o salvo enquanto ninguém mexeu nele.
-  useEffect(() => { if (reg.isSuccess && !sujo) setDraft({ ...VAZIO, ...(salvo || {}) }); }, [reg.isSuccess, salvo, sujo]);
+  useEffect(() => {
+    if (!reg.isSuccess || sujo || !modeloPronto) return;
+    setDraft(salvo ? { ...VAZIO, ...salvo } : draftFromModel(VAZIO, modelo.data));
+  }, [reg.isSuccess, salvo, sujo, modeloPronto, modelo.data]);
 
   const gerado = useMemo(
     () => (mods.isSuccess && draft ? buildRegulation({ tournament, modalities: mods.data || [], dayRules: dayRulesOf(draft.day_rules) }) : null),
@@ -66,7 +75,10 @@ export default function TournamentRegulationTab({ tournament }) {
   const secoes = applyDraft(gerado.sections, draft);
   const conteudo = draftContent({ origin: draft.origin, title, subtitle, sections: secoes, externalText: draft.external_text });
   const nome = (uid) => (data.names || {})[uid] || t('Conta removida');
-  const jaAprovei = (salvo?.approvals || []).some((a) => a.uid === user?.uid);
+  const jaAprovei = (salvo?.approvals || []).some((a) => a.uid === user?.uid && !a.federation);
+  const fed = data.federation || null;
+  // Quem aprovou: a pessoa da federação leva a sigla ao lado (docs/26 §28.3).
+  const nomeAprov = (a) => (a.federation ? t('{nome} (federação {sigla})', { nome: nome(a.uid), sigla: fed?.name || '' }) : nome(a.uid));
   const precisaMotivo = Boolean(atual) && status !== S.PENDING;
   const motivoOk = !precisaMotivo || motivo.trim().length >= 3;
   const externo = (status === S.PENDING ? salvo.origin : draft.origin) !== 'generated';
@@ -79,11 +91,11 @@ export default function TournamentRegulationTab({ tournament }) {
   const comSalvo = (fn) => (sujo || !salvo ? salvar() : Promise.resolve()).then(fn).catch(erro);
   const enviar = () => comSalvo(() => rodar({ action: 'reg_submit', content: conteudo, reason: motivo }, t('Enviado para aprovação. A organização foi avisada.')).then(() => setMotivo('')));
   const aprovarSozinho = () => comSalvo(() => rodar({ action: 'reg_approve', content: conteudo, reason: motivo, checked: conferido }).then((v) => {
-    toast.success(v?.published ? t('Regulamento publicado (versão {n}).', { n: v.published }) : t('Aprovação registrada.'));
+    toast.success(v?.published ? t('Regulamento publicado (versão {n}).', { n: v.published }) : v?.federation?.waiting ? t('Aprovação registrada. Falta a aprovação da federação.') : t('Aprovação registrada.'));
     setMotivo(''); setConferido(false);
   }));
   const aprovar = () => rodar({ action: 'reg_approve', sha256: pendente.sha256, checked: conferido }).then((v) => {
-    toast.success(v?.published ? t('Regulamento publicado (versão {n}).', { n: v.published }) : t('Aprovação registrada. Falta outra pessoa da organização.'));
+    toast.success(v?.published ? t('Regulamento publicado (versão {n}).', { n: v.published }) : v?.federation?.waiting ? t('Aprovação registrada. Falta a aprovação da federação.') : t('Aprovação registrada. Falta outra pessoa da organização.'));
     setConferido(false);
   }).catch(erro);
   const devolver = () => rodar({ action: 'reg_return', note: nota }, t('Regulamento devolvido com o seu pedido.')).then(() => { setDevolvendo(false); setNota(''); }).catch(erro);
@@ -107,7 +119,7 @@ export default function TournamentRegulationTab({ tournament }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-dica="torneio-regulamento">
       <V2Surface className="space-y-3 p-4 sm:p-5" aria-live="polite">
         <p className="text-sm font-bold text-ink">
           {atual
@@ -117,16 +129,26 @@ export default function TournamentRegulationTab({ tournament }) {
         {status === S.PENDING && pendente && (
           <p className="text-sm text-ink">
             {t('Esperando aprovação, enviado por {nome}.', { nome: nome(pendente.by) })}
-            {(salvo.approvals || []).length > 0 && ` ${t('Já aprovou: {nomes}.', { nomes: salvo.approvals.map((a) => nome(a.uid)).join(', ') })}`}
+            {(salvo.approvals || []).length > 0 && ` ${t('Já aprovou: {nomes}.', { nomes: salvo.approvals.map(nomeAprov).join(', ') })}`}
             {pendente.reason && ` ${t('Motivo: {motivo}', { motivo: pendente.reason })}`}
+          </p>
+        )}
+        {fed && (
+          <p className={`rounded-xl p-3 text-sm ${fed.waiting ? 'bg-blue-50 text-blue-900' : 'bg-gray-50 text-gray-600'}`}>
+            {fed.waiting
+              ? t('A organização já aprovou. Falta a aprovação da federação {sigla}, que foi avisada.', { sigla: fed.name })
+              : t('Torneio chancelado pela {sigla}: além da organização, a equipe de competições da federação aprova cada versão antes de publicar.', { sigla: fed.name })}
           </p>
         )}
         {status === S.RETURNED && (
           <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-            {t('Devolvido por {nome}: {nota}', { nome: nome(salvo.return_by), nota: salvo.return_note })}
+            {salvo.return_federation
+              ? t('Devolvido pela federação ({nome}): {nota}', { nome: nome(salvo.return_by), nota: salvo.return_note })
+              : t('Devolvido por {nome}: {nota}', { nome: nome(salvo.return_by), nota: salvo.return_note })}
           </p>
         )}
         {status === S.EDITING && <p className="text-sm text-gray-600">{t('Há mudanças salvas que ainda não foram aprovadas.')}</p>}
+        {!salvo && modelo.isError && <p className="text-sm text-amber-700">{t('O modelo de regulamento da plataforma não carregou. O rascunho parte só da configuração do torneio.')}</p>}
         {sujo && <p className="text-sm text-amber-700">{t('Você tem mudanças não salvas.')}{status === S.PENDING ? ` ${t('Salvar desfaz o pedido de aprovação.')}` : ''}</p>}
 
         {precisaMotivo && (
@@ -147,7 +169,7 @@ export default function TournamentRegulationTab({ tournament }) {
             <V2Button type="button" variant="ghost" size="sm" disabled={ocupado || !motivoOk} onClick={enviar}>{t('Enviar para aprovação')}</V2Button>
           )}
           {status !== S.PENDING && me.approve && !draft.require_second && (
-            <V2Button type="button" size="sm" disabled={ocupado || !motivoOk || (externo && !conferido)} onClick={aprovarSozinho}>{t('Aprovar e publicar')}</V2Button>
+            <V2Button type="button" size="sm" disabled={ocupado || !motivoOk || (externo && !conferido)} onClick={aprovarSozinho}>{fed ? t('Aprovar e enviar à federação') : t('Aprovar e publicar')}</V2Button>
           )}
           {status === S.PENDING && me.approve && !jaAprovei && !sujo && (
             <>

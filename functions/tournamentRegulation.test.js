@@ -191,6 +191,62 @@ describe('regulamento do torneio no servidor', () => {
     expect(await R.publicView(ctx(c), { id: 't1' })).toEqual({ found: false });
   });
 
+  it('torneio chancelado: a federação também aprova, e só a equipe de competições DELA', async () => {
+    const c = cenario({ tournament_regulation: true, federations: true });
+    c.db.store.docs.set('tournaments/t1', { ...c.db.store.docs.get('tournaments/t1'), federation_id: 'fgp', federation_sanction: { status: 'approved', federation_acronym: 'FGP' } });
+    c.db.store.docs.set('federation_staff/fgp_comp', { federation_id: 'fgp', user_id: 'comp', role: 'competitions' });
+    c.db.store.docs.set('federation_staff/fgp_fin', { federation_id: 'fgp', user_id: 'fin', role: 'treasurer' });
+    c.db.store.docs.set('federation_staff/out_outra', { federation_id: 'out', user_id: 'outra', role: 'competitions' });
+    const fed = (uid, data) => M.manage(ctx(c), { uid }, { federationId: 'fgp', ...data });
+    await call(c, 'dono', { action: 'reg_save', draft: { origin: 'generated' } });
+    // O dono aprova: não publica, falta a federação — e ela é avisada.
+    const a = await call(c, 'dono', { action: 'reg_approve', content: CONTEUDO });
+    expect(a.published).toBeUndefined();
+    expect(a.federation).toEqual({ id: 'fgp', name: 'FGP', approved: false, waiting: true });
+    expect(avisos(c).map((x) => x.user_id)).toEqual(['comp']);
+    expect(avisos(c)[0].link).toBe('/federacoes/fgp/gerir?aba=chancelas');
+    // Sem a permissão, ou de outra federação: recusado.
+    await expect(fed('fin', { action: 'reg_fed_list' })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(M.manage(ctx(c), { uid: 'outra' }, { federationId: 'out', action: 'reg_fed_approve', id: 't1', sha256: 'x' })).rejects.toMatchObject({ code: 'not-found' });
+    const lista = await fed('comp', { action: 'reg_fed_list' });
+    expect(lista.items).toHaveLength(1);
+    expect(lista.items[0]).toMatchObject({ id: 't1', organizer_done: true, federation_done: false });
+    const sha = lista.items[0].pending.sha256;
+    await expect(fed('comp', { action: 'reg_fed_approve', id: 't1', sha256: 'outro' })).rejects.toMatchObject({ code: 'aborted' });
+    const r = await fed('comp', { action: 'reg_fed_approve', id: 't1', sha256: sha });
+    expect(r.published).toBe(1);
+    expect(r.items).toEqual([]);
+    expect(c.db.store.docs.get('tournament_regulation_versions/t1_v1').approved_by.map((x) => x.uid)).toEqual(['dono', 'comp']);
+    // Sem a flag das federações, nada disso existe.
+    c.db.store.docs.set('platform_settings/global', { feature_flags: { tournament_regulation: true } });
+    await expect(fed('comp', { action: 'reg_fed_list' })).rejects.toMatchObject({ code: 'failed-precondition' });
+  });
+
+  it('a federação pode aprovar antes e devolver com nota', async () => {
+    const c = cenario({ tournament_regulation: true, federations: true });
+    c.db.store.docs.set('tournaments/t1', { ...c.db.store.docs.get('tournaments/t1'), federation_id: 'fgp', federation_sanction: { status: 'approved' } });
+    c.db.store.docs.set('federation_staff/fgp_comp', { federation_id: 'fgp', user_id: 'comp', role: 'competitions' });
+    const fed = (uid, data) => M.manage(ctx(c), { uid }, { federationId: 'fgp', ...data });
+    await call(c, 'eq', { action: 'reg_save', draft: { origin: 'generated' } });
+    const s = await call(c, 'eq', { action: 'reg_submit', content: CONTEUDO });
+    const sha = s.draft.pending.sha256;
+    const f = await fed('comp', { action: 'reg_fed_approve', id: 't1', sha256: sha });
+    expect(f.published).toBeUndefined();
+    await expect(fed('comp', { action: 'reg_fed_approve', id: 't1', sha256: sha })).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect((await call(c, 'dono', { action: 'reg_approve', sha256: sha })).published).toBe(1);
+    // Nova versão: a federação devolve.
+    await call(c, 'eq', { action: 'reg_submit', content: { ...CONTEUDO, title: 'v2' }, reason: 'Novo horário' });
+    await expect(fed('comp', { action: 'reg_fed_return', id: 't1', note: '' })).rejects.toMatchObject({ code: 'invalid-argument' });
+    await fed('comp', { action: 'reg_fed_return', id: 't1', note: 'Falta o antidoping' });
+    expect(c.db.store.docs.get('tournament_regulations/t1')).toMatchObject({ status: 'returned', return_note: 'Falta o antidoping', return_federation: true });
+    // O PDF próprio que espera aprovação chega à federação pela resposta.
+    await expect(fed('comp', { action: 'reg_fed_file', id: 't1' })).rejects.toMatchObject({ code: 'not-found' });
+    await call(c, 'dono', { action: 'reg_save', draft: { origin: 'external_pdf', external_file: { path: PDF, name: 'reg.pdf', size: 10 } } });
+    await call(c, 'dono', { action: 'reg_submit', content: { title: 'Open', subtitle: '' }, reason: 'PDF da FGP' });
+    const arq = await fed('comp', { action: 'reg_fed_file', id: 't1' });
+    expect(Buffer.from(arq.base64, 'base64').toString()).toBe('%PDF regulamento');
+  });
+
   it('o torneio apagado leva o regulamento e as cópias', async () => {
     const c = cenario();
     await call(c, 'dono', { action: 'reg_save', draft: { origin: 'generated' } });

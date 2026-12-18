@@ -552,6 +552,13 @@ impressão (zero banco). Ajuda `formatos-padrao` e guias
   `tournamentRegulationPublic`). Aceite na inscrição: `regulationAck`
   (`regulationDraft.js`) em `createRegistration`. Aviso do Painel:
   `regulationDrift` (`regulation.js`) → `tournamentNeeds({ regulationChanged })`.
+- Parte 4 (docs/26 §28.3): torneio chancelado também precisa da aprovação da
+  federação (`reg_fed_*`; tela `FedRegulationApprovals` na aba Chancelas da
+  Central da federação; hooks `useFederationRegulations`,
+  `useFederationRegulationAction`, `openPendingRegulationPdf`). O modelo do
+  admin é `domain/regulationModel.js` + `services/regulationModelService.js`
+  (`platform_settings/tournament_regulation_model`), editado em
+  `AdminRegulationModelTab` e copiado no primeiro rascunho (`draftFromModel`).
 
 ## A página do torneio com cor e quadra (docs/26 §29)
 

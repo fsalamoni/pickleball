@@ -915,7 +915,13 @@ administra); ausente = sem premiação cadastrada.
   `external_file` (`{ path, name, size }`), `require_second`, `status`
   (`draft`|`editing`|`pending`|`returned`|`published`), `pending` (`{ content_json, sha256, reason,
   by, at_ms }`), `approvals` (`[{ uid, owner, at_ms }]`), `return_note`, `return_by`,
-  `current_version`, `updated_ms`, `updated_by`.
+  `current_version`, `updated_ms`, `updated_by`. Em torneio chancelado (docs/26 §28.3) a aprovação da
+  federação entra em `approvals` com `federation: true` (`{ uid, federation, at_ms }`) e a devolução pela
+  federação grava `return_federation: true`.
+- `platform_settings/tournament_regulation_model` — o modelo do admin (regra de `platform_settings`:
+  lê quem tem conta, escreve o admin): `day_rules` (as chaves de `DAY_RULES_DEFAULTS`), `edits`
+  (`{ conduta?, imagem?, alteracoes? }`), `updated_at`, `updated_by`. Ponto de partida copiado no
+  primeiro salvamento do rascunho de cada torneio; ausente = o texto gerado.
 - `tournament_regulation_versions/{tid}_v{n}` — a versão publicada (nunca editada): `tournament_id`,
   `version`, `origin`, `content`, `sha256`, `url` (cópia oficial em JSON), `file?` (`{ name, size,
   path, sha256, url }`), `reason`, `changes` (`[{ id, title, kind }]`, kind `changed`|`added`|

@@ -44,5 +44,10 @@ describe('régua do regulamento', () => {
     expect(P.approvalsComplete([{ uid: 'd', owner: true }], false)).toBe(true);
     expect(P.approvalsComplete([{ uid: 'd', owner: true }], true)).toBe(false);
     expect(P.approvalsComplete([{ uid: 'a', owner: false }, { uid: 'd', owner: true }], true)).toBe(true);
+    // Torneio chancelado: falta a federação; e ela não conta como a segunda pessoa.
+    expect(P.approvalsComplete([{ uid: 'd', owner: true }], false, true)).toBe(false);
+    expect(P.approvalsComplete([{ uid: 'd', owner: true }, { uid: 'f', federation: true }], false, true)).toBe(true);
+    expect(P.approvalsComplete([{ uid: 'd', owner: true }, { uid: 'f', federation: true }], true, true)).toBe(false);
+    expect(P.approvalsComplete([{ uid: 'f', federation: true }], false, true)).toBe(false);
   });
 });

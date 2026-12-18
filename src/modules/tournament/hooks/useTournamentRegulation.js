@@ -11,6 +11,8 @@ import { functions, storage } from '@/core/config/firebase';
 import { t } from '@/core/i18n';
 import { manageAction } from '@/modules/events/services/eventManageService';
 import { DRAFT_LIMITS } from '@/modules/tournament/domain/regulationDraft';
+import { useAuth } from '@/core/lib/FirebaseAuthContext';
+import { getRegulationModel, saveRegulationModel } from '@/modules/tournament/services/regulationModelService';
 
 const chave = (id) => ['tournamentRegulation', id];
 
@@ -70,4 +72,58 @@ export async function uploadRegulationPdf({ uid, file }) {
   const path = `torneio-regulamento/${uid}/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.pdf`;
   await uploadBytes(storageRef(storage, path), file, { contentType: 'application/pdf' });
   return { path, name: String(file.name || 'regulamento.pdf').slice(0, 120), size: Number(file.size) || 0 };
+}
+
+/**
+ * A FEDERAÇÃO que chancelou (docs/26 §28.3): os regulamentos dos torneios
+ * dela que esperam aprovação, e as ações `reg_fed_*` da equipe de competições.
+ */
+const chaveFed = (fedId) => ['federationRegulations', fedId];
+
+export function useFederationRegulations(federationId, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: chaveFed(federationId),
+    queryFn: () => manageAction('reg_fed_list', { federationId }),
+    enabled: enabled && Boolean(federationId),
+    staleTime: 30_000,
+  });
+}
+
+export function useFederationRegulationAction(federationId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ action, ...data }) => manageAction(action, { federationId, ...data }),
+    onSuccess: (r) => {
+      if (r && r.ok && Array.isArray(r.items)) qc.setQueryData(chaveFed(federationId), r);
+      else qc.invalidateQueries({ queryKey: chaveFed(federationId) });
+    },
+  });
+}
+
+/**
+ * O MODELO da plataforma (docs/26 §28.3): ponto de partida do torneio que
+ * ainda não tem rascunho. Falhando a leitura, `data` fica indefinido.
+ */
+const chaveModelo = ['tournament', 'regulation-model'];
+
+export function useRegulationModel({ enabled = true } = {}) {
+  return useQuery({ queryKey: chaveModelo, queryFn: getRegulationModel, enabled, staleTime: 5 * 60_000 });
+}
+
+export function useSaveRegulationModel() {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: (model) => saveRegulationModel(model, user),
+    onSuccess: (m) => qc.setQueryData(chaveModelo, m),
+  });
+}
+
+/** O PDF próprio que espera aprovação, aberto numa aba (o Storage não deixa a federação ler). */
+export async function openPendingRegulationPdf(federationId, tournamentId) {
+  const r = await manageAction('reg_fed_file', { federationId, id: tournamentId });
+  const bytes = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  window.open(url, '_blank', 'noopener,noreferrer');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

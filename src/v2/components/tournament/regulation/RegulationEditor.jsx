@@ -117,7 +117,7 @@ export default function RegulationEditor({ draft, onChange, generated, onUploadP
   );
 }
 
-function DayRules({ valor, setRule, disabled }) {
+export function DayRules({ valor, setRule, disabled }) {
   return (
     <V2Surface
       collapsible
