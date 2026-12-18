@@ -595,3 +595,12 @@ impressão (zero banco). Ajuda `formatos-padrao` e guias
   tabela só para quem edita.
 - Gestão = tinta + azul (`CompetitionAdminHeader`, `CompetitionAdminHub`,
   faixa do organizador); o ácido fica para a página do atleta.
+
+## Fases e etapas montadas ponto a ponto (docs/26 §32, em construção)
+
+Regra em `domain/stageBuilder.js` (+ `stageBuilderConfig.js`, leve, usado por
+`phases.js`): etapa `knockout_round` com `slots` e origens por jogo (`group`,
+`best`, `winner`, `loser`, `seed`, `pick` — ids gravados), a eliminatória gerada
+a partir dos grupos (`eliminationFromFeeder`), a conferência
+(`validateStageLinks`), quem é quem (`resolveSource`), a colocação
+(`stagePlacements`) e o desenho (`buildStageDiagram`). Ainda sem tela nem flag.

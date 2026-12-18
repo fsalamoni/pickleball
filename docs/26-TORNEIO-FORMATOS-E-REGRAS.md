@@ -1869,3 +1869,54 @@ atleta — para que se saiba de relance onde se está:
 - Na página do torneio, a faixa "Você organiza este torneio" é tinta com o
   botão "Gerenciar torneio" em azul (`data-dica="torneio-gerenciar"`
   mantido).
+
+## 32. Montar a modalidade por fases e etapas (em construção, 2026-12-18)
+
+Pedido do dono: montar o torneio ponto a ponto — a Fase 1 com uma etapa de
+grupos, a Fase 2 com as rodadas do mata-mata, e cada jogo dizendo de onde vem
+cada lado ("1º do Grupo A", "melhor 2º colocado", "vencedor do J3",
+"perdedor do J5"). Assim o 1º do A pode entrar direto na semifinal. Plano em
+`/mnt/project-files/torneios/plano-montagem-por-etapas.md` (fora do repositório).
+
+**Parte 1 — a regra, sem tela (estado atual).** Nada aparece na tela e nada é
+gravado de outro jeito; a modalidade antiga segue idêntica.
+
+- O modelo continua em `tournament_modalities.stages[]` (zero coleção, regra,
+  índice ou migração). Cada item é uma **etapa**; a **fase** é só um rótulo
+  opcional (`phase_no`, `phase_name`). O nome da etapa é o `name` de sempre.
+- Tipo novo de etapa: `knockout_round` (UMA rodada de mata-mata), com
+  `slots: [{ a, b, final?, third_place? }]` e `auto_links` (padrão `true`).
+  O editor antigo não oferece esse tipo; `validatePhases` o aceita em toda
+  inscrição. Até 12 etapas por modalidade (`MAX_STAGES_PER_MODALITY`; o editor
+  antigo segue com 6).
+- **Origens** (os ids são gravados — nunca renomeie): `group {stage, group, pos}`,
+  `best {stage, pos, rank}` (o rank-ésimo melhor daquela colocação entre os
+  grupos, sem contar quem já foi citado um a um), `winner`/`loser {stage, game}`
+  (`game` = posição do jogo na etapa, a partir de 1), `seed {seed}`, `pick {id}`.
+  Normalização leve em `domain/stageBuilderConfig.js` (sem imports, para
+  `phases.js` não entrar em ciclo); a regra em `domain/stageBuilder.js`.
+- **Gerar a eliminatória a partir dos grupos** (`eliminationFromFeeder`): os
+  classificados entram por camada (1ºs, 2ºs…, repescagem por último) nas
+  posições canônicas da chave (`bracketSeedOrder`), e cada um vai para a vaga
+  que adia ao máximo o reencontro com quem veio do mesmo grupo. Quem ficaria
+  sem adversário (bye) entra **direto** na rodada seguinte — é assim que o 1º
+  do A e o do B esperam na semifinal com 9 inscritos em 3 grupos. Com 4 grupos
+  e 2 por grupo sai o cruzamento clássico (1ºA × 2ºB, 1ºD × 2ºC, 1ºB × 2ºA,
+  1ºC × 2ºD). Divisão "até N por grupo" não sabe quantos grupos haverá: a
+  ligação fica para o sorteio (`issue`).
+- **Conferência** (`validateStageLinks`): lado sem origem, jogo que não existe
+  ou vem depois, grupo que não existe, a mesma origem em dois jogos, mais de
+  uma final ou nenhuma, grupos depois do mata-mata (ainda não aceito); aviso
+  para o vencedor que não segue para lugar nenhum.
+- **Quem é quem** (`resolveSource`/`resolveRound`): grupo e melhor colocado só
+  com a classificação da etapa FECHADA (senão `pending`); o vencedor sai de
+  `advancingIds` (respeita o lucky loser), o perdedor de `matchLoserIds`.
+- **Colocação** (`stagePlacements`): campeão e vice pela final marcada; 3º e 4º
+  pelo jogo de 3º lugar ou, sem ele, os semifinalistas dividem o 3º;
+  `allRounds` dá as demais (perder a d rodadas da final = 2^d + 1).
+- **Desenho** (`buildStageDiagram`): o mesmo formato de `buildKnockoutDiagram`
+  (colunas, células, `feeders`, 3º lugar e campeão), com a referência nova
+  `{ tipo: 'origem', texto }` para quem entra direto.
+
+As partes 2 a 5 (editor, sorteio e avanço, desenho em todas as telas e telão,
+flag `tournament_stage_builder`) entram nos próximos PRs.

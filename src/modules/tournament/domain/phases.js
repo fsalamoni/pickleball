@@ -25,7 +25,7 @@ import {
   PHASE_FEED_MODE,
   PHASE_PAIRING_MODE,
   PHASE_BRACKET_SEEDING,
-  MAX_PHASES_PER_MODALITY,
+  MAX_STAGES_PER_MODALITY,
 } from './constants.js';
 import { normalizeStageScoringOverride } from './scoring.js';
 import { normalizeDirectEntry } from './directEntry.js';
@@ -33,6 +33,7 @@ import { normalizeTiebreakOrder } from './tiebreak.js';
 import { normalizeCrossGroupMethod } from './crossGroup.js';
 import { normalizeEtapaCount, normalizeEtapaGroupSize } from './americanoEtapasConfig.js';
 import { exceptionsForType } from './americanoExceptions.js';
+import { KNOCKOUT_ROUND, stageBuilderFields } from './stageBuilderConfig.js';
 import { t } from '@/core/i18n';
 
 /** Formatos que se dividem naturalmente em grupos paralelos. */
@@ -183,6 +184,10 @@ export function normalizePhase(raw = {}, ctx = {}) {
     // `phaseExceptions.js`).
     // Só aparece quando há alguma — fase sem exceção não ganha o campo.
     ...(exceptions.length > 0 ? { exceptions } : {}),
+    // MONTAGEM POR ETAPAS (docs/26 §29): a fase a que a etapa pertence e, na
+    // rodada de mata-mata, os jogos com a origem de cada lado. Ausentes ⇒
+    // nada muda.
+    ...stageBuilderFields(raw, type),
   };
 }
 
@@ -198,7 +203,7 @@ export function normalizePhases(stages) {
     ? stages
     : [{ type: TOURNAMENT_STAGE_TYPE.ROUND_ROBIN }];
   return list
-    .slice(0, MAX_PHASES_PER_MODALITY)
+    .slice(0, MAX_STAGES_PER_MODALITY)
     .map((s, i) => normalizePhase(s, { isFirst: i === 0 }));
 }
 
@@ -226,7 +231,9 @@ export function validatePhases(stages, format) {
 
   phases.forEach((p, i) => {
     const human = t('Fase {v1}', { v1: i + 1 });
-    if (!allowed.has(p.type)) {
+    // A rodada de mata-mata vale em toda inscrição; não está na lista do
+    // seletor antigo de propósito (só o editor por etapas a oferece).
+    if (!allowed.has(p.type) && p.type !== KNOCKOUT_ROUND) {
       errors.push(t('{human}: formato incompatível com a inscrição ({format}).', { human, format }));
     }
     if (p.division_mode === PHASE_DIVISION_MODE.GROUP_COUNT && p.group_count < 1) {
