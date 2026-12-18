@@ -585,3 +585,13 @@ impressão (zero banco). Ajuda `formatos-padrao` e guias
 - O que pode ser escolhido é `marcavel` em `V2OverviewBlock.jsx`: sem
   inscrição da pessoa, com vaga, sem convite de dupla, sem motivo de bloqueio
   (`modalityBlockReason`) e com `modalityFit` diferente de `blocked`.
+
+## O desenho nas outras páginas e o tom da gestão (docs/26 §31)
+
+- `TournamentHero` aceita `compact` (faixa de uma linha, usada fora da Visão
+  geral) e exporta `Quadra` (`small` para miniaturas e cartões da lista).
+- `CompetitionCard` aceita `media` (faixa de imagem no topo).
+- `V2MatchesBlock`: cartões em grade com `ScoreBoxes` para quem não edita;
+  tabela só para quem edita.
+- Gestão = tinta + azul (`CompetitionAdminHeader`, `CompetitionAdminHub`,
+  faixa do organizador); o ácido fica para a página do atleta.

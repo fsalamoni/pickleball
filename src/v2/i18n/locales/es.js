@@ -923,4 +923,6 @@ export default {
   "Valor das inscrições: {valor}.": "Valor de las inscripciones: {valor}.",
   "Não deu para conferir as vagas agora. Abra a modalidade para se inscrever.": "No se pudieron comprobar las plazas ahora. Abre la modalidad para inscribirte.",
   "Escolher minhas modalidades": "Elegir mis modalidades",
+  "Área da organização: só quem organiza vê esta página.": "Área de la organización: solo quien organiza ve esta página.",
+  "Abas da modalidade": "Pestañas de la modalidad",
 };

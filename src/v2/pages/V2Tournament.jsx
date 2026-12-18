@@ -34,12 +34,14 @@ import TournamentBagCard from '@/v2/components/tournament/bag/TournamentBagCard'
 import { V2TournamentMatches } from '@/v2/components/tournament/V2MatchesBlock';
 import { V2TournamentRanking } from '@/v2/components/tournament/V2RankingBlock';
 import { V2TournamentGallery } from '@/v2/components/tournament/V2Gallery';
-import { V2Badge, V2EmptyState, V2ErrorState, V2Skeleton, V2Surface, V2BackLink, V2Page } from '@/v2/ui/primitives';
+import { V2EmptyState, V2ErrorState, V2Skeleton, V2Surface, V2BackLink, V2Page } from '@/v2/ui/primitives';
 import { HERO_ACTION_LIGHT } from '@/v2/components/competition/CompetitionHero';
 import TournamentHero from '@/v2/components/tournament/TournamentHero';
 import { TournamentDatesStrip } from '@/v2/components/tournament/TournamentDates';
 import { CompetitionTabs } from '@/v2/components/competition/CompetitionNav';
 import { t } from '@/core/i18n';
+import { cn } from '@/core/lib/utils';
+import { levelStyleOf } from '@/v2/components/tournament/levelTone';
 import { tournamentPeriodLabel } from '@/modules/tournament/domain/tournamentPeriod';
 import { stripMarkdown, textSummary } from '@/core/domain/richText';
 import { TournamentSanctionBadge } from '@/v2/components/federations/FedTags';
@@ -214,15 +216,20 @@ export default function V2Tournament() {
   // Inscrito: pela linha do tempo (com a flag) ou pela própria inscrição.
   const inscrito = Boolean(personalOn && eu) || Object.values(stats).some((s) => s.mine);
   const passo = passAction(passMoment(tournament), { registered: inscrito, hasModalities: modalities.length > 0 });
+  // `aba`: para onde a chamada leva — na própria aba ela não aparece.
   const chamada = {
     participation: personalOn && eu
-      ? { label: t('Minha participação'), icon: CalendarClock, onClick: () => goTab('minha-participacao') }
-      : { label: t('Ver minhas modalidades'), icon: ArrowDown, onClick: irParaCategorias },
-    register: { label: t('Escolher minhas modalidades'), icon: ArrowDown, onClick: irParaCategorias },
-    games: { label: t('Jogos e resultados'), icon: ListOrdered, onClick: () => goTab('jogos') },
-    standings: { label: t('Ver a classificação'), icon: Trophy, onClick: () => goTab('ranking') },
-    modalities: { label: t('Ver modalidades'), icon: ArrowDown, onClick: irParaCategorias },
+      ? { label: t('Minha participação'), icon: CalendarClock, onClick: () => goTab('minha-participacao'), aba: 'minha-participacao' }
+      : { label: t('Ver minhas modalidades'), icon: ArrowDown, onClick: irParaCategorias, aba: 'visao-geral' },
+    register: { label: t('Escolher minhas modalidades'), icon: ArrowDown, onClick: irParaCategorias, aba: 'visao-geral' },
+    games: { label: t('Jogos e resultados'), icon: ListOrdered, onClick: () => goTab('jogos'), aba: 'jogos' },
+    standings: { label: t('Ver a classificação'), icon: Trophy, onClick: () => goTab('ranking'), aba: 'ranking' },
+    modalities: { label: t('Ver modalidades'), icon: ArrowDown, onClick: irParaCategorias, aba: 'visao-geral' },
   }[passo] || null;
+  // Fora da Visão geral a capa vira faixa (docs/26 §31): o conteúdo da aba
+  // começa logo, sem rolar uma tela e meia de cartaz.
+  const naVisao = activeTab === 'visao-geral';
+  const ChamadaIcone = chamada?.icon;
 
   const tabs = [
     // Quem está inscrito vê a própria linha do tempo primeiro na barra.
@@ -262,20 +269,27 @@ export default function V2Tournament() {
       {/* Quem organiza: a gestão numa faixa própria, acima da capa. A capa
           fica para quem chega para jogar (docs/26 §27). */}
       {adminConsoleOn && isAdmin && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-paper-pure px-4 py-3">
-          <p className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-ink">
-            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+        // O tom da GESTÃO (tinta + azul, docs/26 §31): quem organiza reconhece
+        // de longe o que é da organização e o que é da página dos atletas.
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ink px-4 py-3 text-white">
+          <p className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-500/25 text-blue-100" aria-hidden="true">
+              <ShieldCheck className="h-4 w-4" />
+            </span>
             <span className="font-semibold">{t('Você organiza este torneio')}</span>
             {/* Público/privado é configuração: só quem organiza precisa ver. */}
-            <V2Badge tone="neutral">{TOURNAMENT_VISIBILITY_LABELS[tournament.visibility || TOURNAMENT_VISIBILITY.PRIVATE]}</V2Badge>
+            <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white/85">
+              {TOURNAMENT_VISIBILITY_LABELS[tournament.visibility || TOURNAMENT_VISIBILITY.PRIVATE]}
+            </span>
           </p>
-          <Link to={gerirTo} data-dica="torneio-gerenciar" className="btn-press inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-bold text-white coarse:min-h-11">
+          <Link to={gerirTo} data-dica="torneio-gerenciar" className="btn-press inline-flex items-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white coarse:min-h-11">
             <ShieldCheck className="h-4 w-4" aria-hidden="true" /> {t('Gerenciar torneio')}
           </Link>
         </div>
       )}
 
       <TournamentHero
+        compact={!naVisao}
         cover={coverOf(tournament)}
         title={tournament.name}
         description={capa.summary || undefined}
@@ -317,7 +331,11 @@ export default function V2Tournament() {
             action={chamada}
           />
         )}
-        actions={(
+        actions={!naVisao ? (chamada && chamada.aba !== activeTab ? (
+          <button type="button" onClick={chamada.onClick} className="btn-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-acid px-5 text-sm font-bold text-ink sm:w-auto">
+            {ChamadaIcone && <ChamadaIcone className="h-4 w-4" aria-hidden="true" />} {chamada.label}
+          </button>
+        ) : null) : (
           <>
             {isPublic && !isDraft && (
               <button type="button" onClick={() => copy(publicUrl, t('Link público copiado!'))} className={HERO_ACTION_LIGHT}>
@@ -362,28 +380,29 @@ export default function V2Tournament() {
         )}
       />
 
-      <TournamentDatesStrip tournament={tournament} className="mt-5" />
+      {naVisao && <TournamentDatesStrip tournament={tournament} className="mt-5" />}
 
       <TournamentIntegrityNotice tournament={tournament} className="mt-6" />
 
-      {/* Atalhos para as modalidades nas outras abas: a Visão geral já as lista. */}
-      {activeTab !== 'visao-geral' && muitasModalidades && (
-        <div className="mt-6">
-          <button type="button" onClick={() => goTab('visao-geral')} className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-ink hover:border-ink coarse:min-h-11">
-            {t('{n} modalidades', { n: modalities.length })} · <span className="underline">{t('Ver e filtrar')}</span>
-          </button>
-        </div>
-      )}
-      {activeTab !== 'visao-geral' && !muitasModalidades && modalities.length > 0 && (
-        <div className="mt-6 flex flex-wrap gap-2">
-          {modalities.map((m) => (
-            <Link key={m.id} to={`/torneios/${tournamentId}/modalidades/${m.id}`}>
-              <V2Badge tone="neutral">
-                {m.name} · {isDefaultSport(m) ? '' : `${sportLabel(sportOf(m))} · `}{MODALITY_FORMAT_LABELS[m.format] || m.format}{m.skill_level ? ` · ${modalityLevelLabel(m)}` : ''}
-              </V2Badge>
-            </Link>
-          ))}
-        </div>
+      {/* Atalhos para as páginas das modalidades em Jogos e Classificação,
+          com a cor da categoria. Com muitas, o explorador da própria aba
+          (ModalitiesBrowse) já filtra — atalhos seriam uma parede de botões. */}
+      {(activeTab === 'jogos' || activeTab === 'ranking') && !muitasModalidades && modalities.length > 1 && (
+        <nav className="mt-5 flex flex-wrap gap-2" aria-label={t('Modalidades do torneio')}>
+          {modalities.map((m) => {
+            const tom = levelStyleOf(m);
+            return (
+              <Link key={m.id} to={`/torneios/${tournamentId}/modalidades/${m.id}`}
+                className="inline-flex min-h-9 items-center gap-2 rounded-full bg-paper-pure py-1.5 pl-2 pr-3.5 text-sm font-semibold text-ink ring-1 ring-gray-200 hover:ring-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink coarse:min-h-11">
+                <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', tom?.stripe || 'bg-gray-300')} aria-hidden="true" />
+                <span>{m.name}</span>
+                <span className="font-normal text-gray-500">
+                  {isDefaultSport(m) ? '' : `${sportLabel(sportOf(m))} · `}{MODALITY_FORMAT_LABELS[m.format] || m.format}{m.skill_level ? ` · ${modalityLevelLabel(m)}` : ''}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
       )}
 
       <TournamentRefereeCrew tournament={tournament} className="mt-6" />

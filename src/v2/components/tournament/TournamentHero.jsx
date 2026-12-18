@@ -16,23 +16,27 @@ const TOM = {
   blue: 'bg-blue-100 text-blue-700',
   amber: 'bg-amber-100 text-amber-800',
   violet: 'bg-violet-100 text-violet-700',
+  green: 'bg-green-100 text-green-800',
 };
 
 /**
  * A quadra vista de cima. Ilustração: as cores são fixas de propósito (a
  * quadra é verde e azul no claro e no escuro).
  */
-function Quadra() {
+export function Quadra({ small = false }) {
+  // `small`: a miniatura (cabeçalho compacto, cartão da lista) — linhas finas.
+  const w = small ? 2 : 4;
+  const bola = small ? 10 : 22;
   const linha = { position: 'absolute', background: '#FFFFFF' };
   return (
     <div className="absolute inset-0" style={{ background: '#1F7A4D' }} aria-hidden="true">
-      <div className="absolute rounded-md" style={{ left: '12%', right: '12%', top: '14%', bottom: '14%', background: '#2B6CB0', border: '4px solid #FFFFFF' }} />
+      <div className={small ? 'absolute rounded-sm' : 'absolute rounded-md'} style={{ left: '12%', right: '12%', top: '14%', bottom: '14%', background: '#2B6CB0', border: `${w}px solid #FFFFFF` }} />
       {/* A cozinha (zona sem voleio) dos dois lados da rede. */}
-      <div className="absolute" style={{ left: '38%', right: '38%', top: '14%', bottom: '14%', borderLeft: '4px solid #FFFFFF', borderRight: '4px solid #FFFFFF', background: '#2F7DC8' }} />
-      <div style={{ ...linha, left: '12%', right: '62%', top: 'calc(50% - 2px)', height: 4 }} />
-      <div style={{ ...linha, left: '62%', right: '12%', top: 'calc(50% - 2px)', height: 4 }} />
-      <div style={{ ...linha, left: 'calc(50% - 2px)', top: '10%', bottom: '10%', width: 4, background: '#E2E8F0' }} />
-      <div className="absolute rounded-full" style={{ left: '70%', top: '26%', width: 22, height: 22, background: '#D4F82E', boxShadow: '0 6px 14px rgba(0,0,0,.25)' }} />
+      <div className="absolute" style={{ left: '38%', right: '38%', top: '14%', bottom: '14%', borderLeft: `${w}px solid #FFFFFF`, borderRight: `${w}px solid #FFFFFF`, background: '#2F7DC8' }} />
+      <div style={{ ...linha, left: '12%', right: '62%', top: `calc(50% - ${w / 2}px)`, height: w }} />
+      <div style={{ ...linha, left: '62%', right: '12%', top: `calc(50% - ${w / 2}px)`, height: w }} />
+      <div style={{ ...linha, left: `calc(50% - ${w / 2}px)`, top: '10%', bottom: '10%', width: w, background: '#E2E8F0' }} />
+      <div className="absolute rounded-full" style={{ left: '70%', top: '26%', width: bola, height: bola, background: '#D4F82E', boxShadow: '0 4px 10px rgba(0,0,0,.25)' }} />
     </div>
   );
 }
@@ -71,8 +75,49 @@ function Fato({ icon: Icon, tone, label, children, to }) {
  * }} props
  * `moreTo`: `#secao` vira âncora da própria página (o link público); o resto, rota.
  */
-export default function TournamentHero({ title, description, moreTo, pills, facts = [], note, actions, cover, pass }) {
+export default function TournamentHero({ title, description, moreTo, pills, facts = [], note, actions, cover, pass, compact = false }) {
   const comCapa = Boolean(cover?.url);
+  if (compact) {
+    // Nas outras abas (Jogos, Classificação…) a capa vira uma faixa: o torneio
+    // continua reconhecível e o conteúdo da aba começa logo abaixo.
+    return (
+      <section className="flex flex-wrap items-center gap-3 rounded-[1.75rem] bg-paper-pure p-3 ring-1 ring-gray-100 sm:flex-nowrap sm:gap-5 sm:p-4" aria-label={t('Capa do torneio')}>
+        <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-2xl sm:h-24 sm:w-36" aria-hidden="true">
+          {comCapa
+            ? <img src={cover.url} alt="" className="absolute inset-0 h-full w-full object-cover" loading="eager" decoding="async" />
+            : <Quadra small />}
+        </div>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          {pills && <div className="flex flex-wrap items-center gap-1.5 empty:hidden">{pills}</div>}
+          <h1 className="break-words font-display text-xl font-extrabold leading-tight tracking-tight text-ink sm:text-3xl">{title}</h1>
+          {facts.length > 0 && (
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600">
+              {facts.map(({ key, icon: Icon, label, content, to }) => {
+                const corpo = (
+                  <>
+                    <Icon className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
+                    <span className="sr-only">{label}: </span>
+                    <span className="min-w-0 truncate">{content}</span>
+                  </>
+                );
+                const classe = 'inline-flex max-w-full items-center gap-1.5';
+                return (
+                  <li key={key} className="min-w-0 max-w-full">
+                    {!to
+                      ? <span className={classe}>{corpo}</span>
+                      : to.startsWith('#')
+                        ? <a href={to} className={cn(classe, 'hover:text-ink hover:underline')}>{corpo}</a>
+                        : <Link to={to} className={cn(classe, 'hover:text-ink hover:underline')}>{corpo}</Link>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        {actions && <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0 sm:justify-end">{actions}</div>}
+      </section>
+    );
+  }
   return (
     <section className="flex flex-wrap items-stretch gap-5 lg:gap-7" aria-label={t('Capa do torneio')}>
       <div className="flex min-w-0 flex-[999_1_32rem] flex-col justify-center gap-4 lg:gap-5 lg:py-6">

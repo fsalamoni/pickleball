@@ -45,13 +45,13 @@ function Gestao() {
   const l = liga.data;
   return (
     <V2Page>
+      <V2BackLink to="/ligas?aba=minhas" className="mb-4">{t('Minhas ligas')}</V2BackLink>
+
       <CompetitionAdminHeader kicker={t('Gestão da liga')} title={l.name} status={t(LEAGUE_STATUS_LABELS[l.status] || l.status || '')}>
         <V2Button asChild size="sm" variant="ghost">
           <Link to={`/ligas/${l.id}`} data-dica="liga-pagina-publica"><Eye className="h-4 w-4" aria-hidden="true" /> {t('Ver página da liga')}</Link>
         </V2Button>
       </CompetitionAdminHeader>
-
-      <V2BackLink to="/ligas?aba=minhas" className="mb-4">{t('Minhas ligas')}</V2BackLink>
 
       <LeagueManage league={l} divisions={divisoes} entries={inscricoes} matches={jogos} canManage />
     </V2Page>

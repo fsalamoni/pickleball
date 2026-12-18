@@ -85,6 +85,24 @@ function MatchSide({ people = [], fallback, win }) {
   );
 }
 
+/** Os games de um lado, um quadradinho por game; o game vencido em tinta. */
+function ScoreBoxes({ games, side }) {
+  return (
+    <span className="flex shrink-0 gap-1 tabular-nums">
+      {games.map((g, i) => {
+        const meu = side === 'a' ? g.a : g.b;
+        const outro = side === 'a' ? g.b : g.a;
+        return (
+          <span key={i} className={cn('flex h-7 min-w-[1.75rem] items-center justify-center rounded-lg px-1 text-sm font-bold',
+            Number(meu) > Number(outro) ? 'bg-ink text-white' : 'bg-paper text-gray-500')}>
+            {meu}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 /** Placar exibido de um jogo: games — ou ETAPAS, num confronto de equipes. */
 function scoreCell(m) {
   if (m.team_confrontation) {
@@ -209,7 +227,9 @@ function MatchesTable({
         />
       ) : (
       <>
-      {/* Desktop */}
+      {/* Desktop — a tabela é ferramenta de quem LANÇA (docs/26 §31). O público
+          vê os cartões abaixo em grade, em qualquer largura. */}
+      {canEdit && (
       <div className="hidden overflow-x-auto sm:block">
         <table className="w-full text-sm">
           <thead className="bg-paper text-gray-500">
@@ -293,9 +313,10 @@ function MatchesTable({
           </tbody>
         </table>
       </div>
+      )}
 
-      {/* Mobile */}
-      <div className="space-y-2.5 sm:hidden">
+      {/* Cartões: no celular para todos; no computador, a grade do público. */}
+      <div className={canEdit ? 'space-y-2.5 sm:hidden' : 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3'}>
         {matches.map((m) => {
           const sideA = m.side_a_ids?.map((id) => labelById.get(id) || id).join(' + ') || m.side_a;
           const sideB = m.side_b_ids?.map((id) => labelById.get(id) || id).join(' + ') || m.side_b;
@@ -308,7 +329,7 @@ function MatchesTable({
           const hasScore = (m.games || []).length > 0;
           const isBye = m.bye || (m.status === MATCH_STATUS.WALKOVER && !hasScore && (!m.side_a_ids?.length || !m.side_b_ids?.length));
           return (
-            <div key={m.id} className={cn('rounded-2xl border p-3', inProgress ? 'border-amber-200 bg-amber-50/70' : 'border-gray-100 bg-white')}>
+            <div key={m.id} className={cn('rounded-[1.25rem] p-3.5 ring-1 sm:p-4', inProgress ? 'bg-amber-50/70 ring-amber-200' : 'bg-paper-pure ring-gray-100')}>
               <div className="mb-2 flex flex-wrap items-center gap-1.5">
                 {hasGroups && m.group && <span className="rounded-full bg-paper px-2 py-0.5 text-2xs font-medium text-gray-600">{m.group}</span>}
                 <span className="rounded-full bg-paper px-2 py-0.5 text-2xs font-medium text-gray-600">{t('Rod. {m}', { m: roundLabel(m) })}</span>
@@ -322,7 +343,7 @@ function MatchesTable({
                   <MatchSide people={sideAPeople} fallback={sideA} win={winA} />
                   {m.team_confrontation ? (
                     <span className="shrink-0 tabular-nums text-sm font-semibold text-ink">{Number(m.etapa_wins_a) || 0}</span>
-                  ) : hasScore && <span className="shrink-0 tabular-nums text-sm font-semibold text-ink">{m.games.map((g) => g.a).join('  ')}</span>}
+                  ) : hasScore && <ScoreBoxes games={m.games} side="a" />}
                 </div>
                 <div className="flex items-center gap-2 text-2xs font-semibold uppercase tracking-wider text-gray-300">
                   <span className="h-px flex-1 bg-gray-100" />{t('vs')}<span className="h-px flex-1 bg-gray-100" />
@@ -331,7 +352,7 @@ function MatchesTable({
                   <MatchSide people={sideBPeople} fallback={sideB} win={winB} />
                   {m.team_confrontation ? (
                     <span className="shrink-0 tabular-nums text-sm font-semibold text-ink">{Number(m.etapa_wins_b) || 0}</span>
-                  ) : hasScore && <span className="shrink-0 tabular-nums text-sm font-semibold text-ink">{m.games.map((g) => g.b).join('  ')}</span>}
+                  ) : hasScore && <ScoreBoxes games={m.games} side="b" />}
                 </div>
               </div>
               {m.team_confrontation && teamConfig && (
