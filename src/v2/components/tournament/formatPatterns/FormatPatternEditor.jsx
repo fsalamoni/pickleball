@@ -9,6 +9,11 @@ import React, { useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import PhasesEditor from '@/modules/tournament/components/PhasesEditor';
+import StageBuilderEditor from '@/modules/tournament/components/StageBuilderEditor';
+import { isStageBuilt } from '@/modules/tournament/domain/stageBuilderConfig';
+import { initialStages, toStageBuilt } from '@/modules/tournament/domain/stageBuilderEdit';
+import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
+import { FEATURE_FLAG } from '@/core/featureFlags';
 import {
   MINIMUM_ACTION, MINIMUM_ACTION_LABELS, PATTERN_KIND, PATTERN_KIND_LABELS, PATTERN_LIMITS,
   bandLabel, normalizePattern, outcomeLine, stageFormatForKind, validatePattern,
@@ -32,6 +37,8 @@ export default function FormatPatternEditor({ open, pattern, onClose, onSave, to
   const [p, setP] = useState(() => normalizePattern(pattern));
   const [taxa, setTaxa] = useState(() => (pattern?.defaults?.entry_fee_cents == null ? '' : (pattern.defaults.entry_fee_cents / 100).toFixed(2)));
   const { multi } = useSports();
+  // Montagem por etapas (docs/26 §32): o mesmo editor das modalidades.
+  const etapasOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_STAGE_BUILDER);
   const check = useMemo(() => validatePattern(p), [p]);
   // Id do catálogo ou `null` (= qualquer esporte), já normalizado.
   const { sport: esporteDoPadrao } = p.applies;
@@ -49,7 +56,8 @@ export default function FormatPatternEditor({ open, pattern, onClose, onSave, to
     const ultima = cur.bands[cur.bands.length - 1];
     const from = ultima ? (ultima.to == null ? ultima.from + 1 : ultima.to + 1) : cur.minimum.count;
     const anteriores = ultima && ultima.to == null ? cur.bands.map((b, j) => (j === cur.bands.length - 1 ? { ...b, to: b.from } : b)) : cur.bands;
-    return { ...cur, bands: [...anteriores, { from, to: from, stages: [novaFase()], match_duration_minutes: null, note: '' }] };
+    const stages = etapasOn ? initialStages(formato) : [novaFase()];
+    return { ...cur, bands: [...anteriores, { from, to: from, stages, match_duration_minutes: null, note: '' }] };
   });
   const removeBand = (i) => setP((cur) => ({ ...cur, bands: cur.bands.filter((_, j) => j !== i) }));
 
@@ -160,13 +168,31 @@ export default function FormatPatternEditor({ open, pattern, onClose, onSave, to
                 <V2Field label={t('Observação (opcional)')}>
                   <V2Input value={b.note} maxLength={PATTERN_LIMITS.note} onChange={(e) => setBand(i, { note: e.target.value })} />
                 </V2Field>
-                <PhasesEditor
-                  tournament={tournament}
-                  format={formato}
-                  phases={b.stages.length ? b.stages : [novaFase()]}
-                  onChange={(stages) => setBand(i, { stages })}
-                  unit={unidade}
-                />
+                {isStageBuilt(b.stages) ? (
+                  <StageBuilderEditor
+                    tournament={tournament}
+                    format={formato}
+                    stages={b.stages}
+                    onChange={(stages) => setBand(i, { stages })}
+                    unit={unidade}
+                    expected={b.to ?? b.from}
+                  />
+                ) : (
+                  <>
+                    {etapasOn && (
+                      <V2Button type="button" size="sm" variant="ghost" onClick={() => setBand(i, { stages: toStageBuilt(b.stages.length ? b.stages : [novaFase()], { expected: b.to ?? b.from }) })}>
+                        {t('Passar para a montagem por etapas')}
+                      </V2Button>
+                    )}
+                    <PhasesEditor
+                      tournament={tournament}
+                      format={formato}
+                      phases={b.stages.length ? b.stages : [novaFase()]}
+                      onChange={(stages) => setBand(i, { stages })}
+                      unit={unidade}
+                    />
+                  </>
+                )}
               </V2Surface>
             ))}
           </div>

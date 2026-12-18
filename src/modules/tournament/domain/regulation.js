@@ -30,6 +30,8 @@ import {
   MODALITY_FORMAT_LABELS, TOURNAMENT_STAGE_TYPE_LABELS, RULESET, RULESET_LABELS, GENDER_CATEGORY_LABELS, TOURNAMENT_VISIBILITY,
 } from './constants.js';
 import { normalizePhases } from './phases.js';
+import { KNOCKOUT_ROUND, isStageBuilt } from './stageBuilderConfig.js';
+import { describeKnockoutRounds } from './stageBuilder.js';
 import { describePhaseRules } from './phaseRules.js';
 import { describePhaseExceptions } from './phaseExceptions.js';
 import { resolveStageScoringConfig, phaseScoringLine } from './scoring.js';
@@ -158,7 +160,11 @@ function regras({ tournament: tt, modalities }) {
       const linha = phaseScoringLine(resolveStageScoringConfig(m, tt, i));
       if (!linha) return;
       if (!porLinha.has(linha)) porLinha.set(linha, []);
-      porLinha.get(linha).push(normalizePhases(m.stages).length > 1 ? t('{modalidade} (fase {n})', { modalidade: nomeDe(m), n: i + 1 }) : nomeDe(m));
+      const fs = normalizePhases(m.stages);
+      let onde = nomeDe(m);
+      if (isStageBuilt(fs)) onde = t('{modalidade} ({etapa})', { modalidade: nomeDe(m), etapa: rotuloDaEtapa(fs, i) });
+      else if (fs.length > 1) onde = t('{modalidade} (fase {n})', { modalidade: nomeDe(m), n: i + 1 });
+      porLinha.get(linha).push(onde);
     });
   });
   if (porLinha.size === 1) blocos.push(p(t('Contagem: {linha}.', { linha: [...porLinha.keys()][0] })));
@@ -308,6 +314,7 @@ function minimo({ modalities }) {
 /** As fases de uma modalidade, linha a linha (as mesmas linhas da gestão). */
 function fasesDe(m) {
   const fases = normalizePhases(m.stages);
+  if (isStageBuilt(fases)) return etapasDe(fases);
   return fases.map((f, i) => {
     const { rows } = describePhaseRules(f, { isFirst: i === 0, isLast: i === fases.length - 1, tiebreakOrder: [] });
     return {
@@ -317,6 +324,40 @@ function fasesDe(m) {
       // A ordem de desempate é do torneio: tem seção própria.
       linhas: rows.filter((r) => r.key !== 'desempate' && r.value).map((r) => `${r.label}: ${r.value}`),
     };
+  });
+}
+
+/** "Fase 2 · Final — Semifinal": a fase (com o nome dado) e a etapa. */
+function rotuloDaEtapa(fases, i) {
+  const f = fases[i];
+  const no = f.phase_no || i + 1;
+  const nomeFase = fases.find((x) => (x.phase_no || 0) === no && x.phase_name)?.phase_name;
+  const fase = nomeFase ? t('Fase {n} · {nome}', { n: no, nome: nomeFase }) : t('Fase {n}', { n: no });
+  return t('{fase} — {etapa}', { fase, etapa: f.name || t(TOURNAMENT_STAGE_TYPE_LABELS[f.type] || f.type) });
+}
+
+/**
+ * Montagem por etapas (docs/26 §32): cada etapa com o título dela e, no
+ * mata-mata, jogo a jogo — de onde vem cada lado, quem entra direto e se as
+ * ligações são refeitas no sorteio. O que o organizador montou vira texto.
+ */
+function etapasDe(fases) {
+  const rodadas = new Map(describeKnockoutRounds(fases).map((r) => [r.index, r]));
+  return fases.map((f, i) => {
+    const titulo = rotuloDaEtapa(fases, i);
+    const r = rodadas.get(i);
+    if (r) {
+      const linhas = [...r.games];
+      if (r.direct.length) linhas.push(t('Entram direto nesta etapa: {quem}', { quem: fmtLista(r.direct) }));
+      if (r.auto) linhas.push(t('Os confrontos desta etapa são refeitos no sorteio com o número real de grupos, na mesma lógica'));
+      return { titulo, linhas };
+    }
+    // Quem passa para um mata-mata montado à mão está escrito nos jogos dele.
+    const fora = fases[i + 1]?.type === KNOCKOUT_ROUND
+      ? ['desempate', 'classificados', 'repescagem', 'entrada_direta']
+      : ['desempate', 'entrada_direta'];
+    const { rows } = describePhaseRules(f, { isFirst: i === 0, isLast: i === fases.length - 1, tiebreakOrder: [] });
+    return { titulo, linhas: rows.filter((x) => !fora.includes(x.key) && x.value).map((x) => `${x.label}: ${x.value}`) };
   });
 }
 
@@ -341,6 +382,11 @@ function formato({ tournament: tt, modalities }) {
   padroes.forEach(({ pattern, modalities: nomes }) => {
     blocos.push(p(t('{modalidades}: o formato depende do número de inscritos ao encerrar as inscrições.', { modalidades: fmtLista(nomes) })));
     blocos.push(table([t('Inscritos'), t('Formato')], (pattern.bands || []).map((b) => [bandLabel(b), describeStages(b.stages, b.from)])));
+    // Faixa montada por etapas: jogo a jogo, como na modalidade.
+    (pattern.bands || []).filter((b) => isStageBuilt(b.stages)).forEach((b) => {
+      blocos.push(p(t('{faixa}, etapa por etapa:', { faixa: bandLabel(b) })));
+      blocos.push(list(etapasDe(normalizePhases(b.stages)).map((f) => (f.linhas.length ? `${f.titulo}. ${f.linhas.join('; ')}.` : `${f.titulo}.`))));
+    });
   });
   return { dados: { grupos: [...grupos.keys()], padroes: padroes.map((x) => [x.pattern, x.modalities]) }, blocos };
 }

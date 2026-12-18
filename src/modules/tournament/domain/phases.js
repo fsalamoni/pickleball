@@ -184,7 +184,7 @@ export function normalizePhase(raw = {}, ctx = {}) {
     // `phaseExceptions.js`).
     // Só aparece quando há alguma — fase sem exceção não ganha o campo.
     ...(exceptions.length > 0 ? { exceptions } : {}),
-    // MONTAGEM POR ETAPAS (docs/26 §29): a fase a que a etapa pertence e, na
+    // MONTAGEM POR ETAPAS (docs/26 §32): a fase a que a etapa pertence e, na
     // rodada de mata-mata, os jogos com a origem de cada lado. Ausentes ⇒
     // nada muda.
     ...stageBuilderFields(raw, type),

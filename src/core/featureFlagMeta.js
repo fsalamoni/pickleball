@@ -101,6 +101,10 @@ export const FEATURE_FLAG_META = Object.freeze({
     label: tk('Torneio — regulamento'),
     description: tk('A gestão do torneio ganha a aba Regulamento, com um modelo montado de toda a configuração do torneio: modalidades, categorias, valores, formatos e fases, sorteio e cabeças de chave, desempate, modalidades canceladas ou juntadas, exceções, premiação, local e regras do dia. Hoje dá para conferir, copiar o texto e imprimir ou salvar em PDF. Desligada, a aba some; nada é gravado.'),
   },
+  [FEATURE_FLAG.TOURNAMENT_STAGE_BUILDER]: {
+    label: tk('Torneio — montagem por etapas'),
+    description: tk('A modalidade do torneio (e o formato padrão) é montada etapa por etapa: Grupos, Mata-mata (uma rodada por etapa), Americano e mais formatos, em fases com nome. Em cada jogo do mata-mata a organização escolhe de onde vem cada lado (1º do Grupo A, vencedor do jogo 3, cabeça de chave 2…), e "Montar eliminatória completa" liga tudo sozinho. Tudo o que for montado entra no regulamento, jogo a jogo. Desligada, as modalidades novas voltam ao jeito de antes; o que já foi montado continua valendo e editável.'),
+  },
   [FEATURE_FLAG.FORMAT_EXCEPTIONS]: {
     label: tk('Torneio — exceções de formato'),
     description: tk('Quando o número de inscritos não fecha o formato, a aba de sorteio oferece uma exceção à regra. Hoje: o Americano com jogo de complemento (por exemplo, 7 inscritos): sobra uma dupla, que faz um jogo a mais contra os dois últimos colocados (ou dois sorteados, ou escolhidos), e a organização decide como esse jogo conta na classificação. A exceção aparece sempre com o aviso "Exceção à regra" nos jogos, na classificação, na página pública, no telão e na impressão. Desligada, a opção some; o que já foi configurado continua valendo.'),

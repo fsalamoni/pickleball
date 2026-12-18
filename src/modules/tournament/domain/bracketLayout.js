@@ -135,6 +135,8 @@ export function buildBracketColumns(matches = []) {
 /** Referência a um jogo anterior: "Vencedor do jogo 3" / "Perdedor do jogo 5". */
 export function refLabel(ref) {
   if (!ref) return t('A definir');
+  // Montagem por etapas: a origem já vem em palavras ("1º do Grupo A").
+  if (ref.tipo === 'origem') return ref.texto || t('A definir');
   return t('{v1} do jogo {jogo}', { v1: ref.tipo === 'perdedor' ? t('Perdedor') : t('Vencedor'), jogo: ref.jogo });
 }
 

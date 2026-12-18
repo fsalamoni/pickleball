@@ -7,6 +7,7 @@ import {
   followPatch, followedBand, publicPatternsOf,
 } from './formatPatterns.js';
 import { TOURNAMENT_STAGE_TYPE as T, PHASE_DIVISION_MODE } from './constants.js';
+import { toStageBuilt } from './stageBuilderEdit.js';
 
 const rr = { type: T.ROUND_ROBIN, division_mode: PHASE_DIVISION_MODE.SINGLE };
 const base = (extra = {}) => normalizePattern({
@@ -205,5 +206,26 @@ describe('publicPatternsOf (Regras do torneio)', () => {
 
   it('sem nada público, nada a mostrar', () => {
     expect(publicPatternsOf({}, [])).toEqual([]);
+  });
+});
+
+describe('padrão montado por etapas (docs/26 §32)', () => {
+  const grupos = { type: T.GROUPS, division_mode: PHASE_DIVISION_MODE.GROUP_COUNT, group_count: 2, qualifiers_per_group: 2 };
+  const montado = () => toStageBuilt([grupos, { type: T.KNOCKOUT }], { expected: 8 });
+
+  it('aceita a chave montada e a descreve pelo nome das rodadas', () => {
+    const p = base({ bands: [{ from: 8, to: 8, stages: montado() }] });
+    expect(validatePattern(p).errors).toEqual([]);
+    const linha = describeStages(p.bands[0].stages, 8);
+    expect(linha).toContain('Final');
+    expect(linha).not.toContain('passam');
+  });
+
+  it('recusa lado escolhido a dedo e ligação quebrada', () => {
+    const s = montado();
+    const ko = s.findIndex((x) => x.type === 'knockout_round');
+    const troca = (lado) => s.map((x, i) => (i === ko ? { ...x, slots: [{ ...x.slots[0], a: lado }, ...x.slots.slice(1)] } : x));
+    expect(validatePattern(base({ bands: [{ from: 8, to: 8, stages: troca({ kind: 'pick', id: null }) }] })).valid).toBe(false);
+    expect(validatePattern(base({ bands: [{ from: 8, to: 8, stages: troca({ kind: 'winner', stage: ko + 3, game: 1 }) }] })).valid).toBe(false);
   });
 });

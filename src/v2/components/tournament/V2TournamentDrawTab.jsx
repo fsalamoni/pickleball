@@ -44,6 +44,7 @@ import { isActiveRegistration } from '@/modules/tournament/domain/checkin';
 import { stageSupportsAdvance } from '@/modules/tournament/domain/progression';
 import { etapasProgress, etapasResumo, etapaBotaoTexto } from '@/modules/tournament/domain/americanoEtapas';
 import { normalizePhase } from '@/modules/tournament/domain/phases';
+import { isStageBuilt } from '@/modules/tournament/domain/stageBuilderConfig';
 import { buildRosterSlots } from '@/modules/tournament/domain/teamFormat';
 import MultiPhaseDrawBlock from '@/modules/tournament/components/MultiPhaseDrawBlock';
 import FormatRuleDrawNotice from '@/v2/components/tournament/formatPatterns/FormatRuleDrawNotice';
@@ -107,7 +108,16 @@ export default function TournamentDrawTab({ tournament, isAdmin }) {
         <React.Fragment key={m.id}>
           {m.merge_log && <ModalityClosedNote modality={m} />}
           {padroesOn && isAdmin && m.format_rule && <FormatRuleDrawNotice tournament={tournament} modality={m} />}
-          {multiPhaseEnabled && (m.stages?.length || 0) > 1 ? (
+          {isStageBuilt(m.stages) ? (
+            // Montagem por etapas (docs/26 §32): o sorteio dela é o da parte 3.
+            // Os dois ramos abaixo não sabem ler uma rodada montada à mão.
+            <V2Surface className="p-5">
+              <h3 className="font-display text-base font-bold text-ink">{m.name}</h3>
+              <p className="mt-2 text-sm text-gray-600">
+                {t('Esta modalidade foi montada por etapas. O sorteio etapa por etapa chega na próxima atualização da plataforma; até lá, a montagem fica salva e já aparece no regulamento.')}
+              </p>
+            </V2Surface>
+          ) : multiPhaseEnabled && (m.stages?.length || 0) > 1 ? (
             <MultiPhaseDrawBlock tournament={tournament} modality={m} isAdmin={isAdmin} />
           ) : (
             <ModalityDrawBlock tournament={tournament} modality={m} isAdmin={isAdmin} />

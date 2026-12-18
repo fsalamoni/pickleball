@@ -10,6 +10,7 @@ import {
   useClearStaleSingleGroupMarkers,
   useRemapModalityCourts,
   useRegistrations,
+  useAllModalityMatches,
 } from '@/modules/tournament/hooks/useTournament';
 import { isActiveRegistration } from '@/modules/tournament/domain/checkin';
 import { followedBand } from '@/modules/tournament/domain/formatPatterns';
@@ -48,6 +49,10 @@ import { normalizePhases, validatePhases, defaultPhase, hasSingleGroupStage } fr
 import { formatScoringSummary, resolveStageScoringConfig } from '@/modules/tournament/domain/scoring';
 import StageExplanation from '@/modules/tournament/components/StageExplanation';
 import PhasesEditor from '@/modules/tournament/components/PhasesEditor';
+import StageBuilderEditor from '@/modules/tournament/components/StageBuilderEditor';
+import { isStageBuilt, KNOCKOUT_ROUND } from '@/modules/tournament/domain/stageBuilderConfig';
+import { validateStageLinks } from '@/modules/tournament/domain/stageBuilder';
+import { initialStages, toStageBuilt } from '@/modules/tournament/domain/stageBuilderEdit';
 import TeamModalityConfig, { defaultTeamConfig } from '@/v2/components/tournament/TeamModalityConfig';
 import { normalizeTeamConfig } from '@/modules/tournament/domain/teamFormat';
 import { DUPR_BUCKET, duprBucket } from '@/modules/rating/domain/duprPolicy';
@@ -164,6 +169,25 @@ function modalityDuprBucket(form) {
   return buckets.includes(DUPR_BUCKET.TOURNAMENT_ROTATION) ? DUPR_BUCKET.TOURNAMENT_ROTATION : buckets[0];
 }
 
+/**
+ * "Passar para a montagem por etapas" (docs/26 §32): só antes do sorteio —
+ * com jogos gravados, as etapas mudariam de número embaixo deles.
+ */
+function StageBuilderOffer({ modalityId, onConvert }) {
+  const jogos = useAllModalityMatches(modalityId);
+  if (modalityId && !(jogos.isSuccess && (jogos.data || []).length === 0)) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gray-200 bg-paper-pure p-3">
+      <p className="min-w-0 flex-1 text-xs text-gray-600">
+        {t('Quer montar jogo a jogo (por exemplo, o 1º do Grupo A direto na semifinal)? Passe para a montagem por etapas: as fases viram etapas e a chave vira rodadas que você pode mexer.')}
+      </p>
+      <V2Button type="button" size="sm" variant="ghost" onClick={onConvert}>
+        {t('Passar para a montagem por etapas')}
+      </V2Button>
+    </div>
+  );
+}
+
 export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNova = 0 }) {
   const multiPhaseEnabled = true;
   const teamsEnabled = true;
@@ -182,6 +206,9 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
   const [gerar, setGerar] = useState(false);
   // Sem a lista de modalidades na mão não se gera nada: a prévia diria que nenhuma existe.
   const podeGerar = listasOn && isAdmin && !isLoading && !falhouModalidades;
+  // Montagem por etapas (docs/26 §32): a flag decide como NASCE a modalidade
+  // nova; a que já foi montada por etapas abre sempre no editor de etapas.
+  const etapasOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_STAGE_BUILDER);
   const formNovo = () => {
     const f = { ...emptyForm };
     const idade = lists.age[0];
@@ -196,6 +223,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       const n = niveis[0];
       Object.assign(f, levelChoiceFields(typeof n === 'string' ? n : `other:${n.key}`, niveis));
     }
+    if (etapasOn) f.phases = initialStages(f.format);
     return f;
   };
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -315,7 +343,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       const phases = normalizePhases(
         (f.phases || []).map((p) => ({
           ...p,
-          type: allowed.includes(p.type) ? p.type : allowed[0],
+          type: allowed.includes(p.type) || p.type === KNOCKOUT_ROUND ? p.type : allowed[0],
         })),
       );
       return { ...f, format: value, stage_type, phases };
@@ -387,6 +415,9 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
     if (multiPhaseEnabled) {
       const { valid, errors } = validatePhases(fasesDoForm, form.format);
       if (!valid) return toast.error(errors[0] || t('Configuração de fases inválida.'));
+      // Montagem por etapas: cada lado de cada jogo tem de dizer de onde vem.
+      const ligacoes = validateStageLinks(fasesDoForm);
+      if (!ligacoes.valid) return toast.error(ligacoes.errors[0]);
       stages = fasesDoForm;
     } else {
       stages = [
@@ -630,7 +661,26 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
               </div>
             </Suspense>
           )}
-          {seguindoPadrao ? null : multiPhaseEnabled ? (
+          {seguindoPadrao ? null : multiPhaseEnabled && isStageBuilt(form.phases) ? (
+            <StageBuilderEditor
+              tournament={tournament}
+              sport={esporte}
+              format={form.format}
+              stages={form.phases}
+              onChange={(phases) => set('phases', phases)}
+              unit={form.team_enabled ? 'equipes' : 'atletas'}
+              expected={form.has_unlimited_entries ? null : Number(form.max_entries) || null}
+            />
+          ) : multiPhaseEnabled ? (
+            <div className="space-y-3">
+            {etapasOn && (
+              <StageBuilderOffer
+                modalityId={editingModality?.id || null}
+                onConvert={() => set('phases', toStageBuilt(form.phases, {
+                  expected: form.has_unlimited_entries ? undefined : Number(form.max_entries) || undefined,
+                }))}
+              />
+            )}
             <PhasesEditor
               tournament={tournament}
               sport={esporte}
@@ -639,6 +689,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
               onChange={(phases) => set('phases', phases)}
               unit={form.team_enabled ? 'equipes' : 'atletas'}
             />
+            </div>
           ) : (
             <div className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-3">

@@ -27,6 +27,8 @@ import {
 } from './constants.js';
 import { normalizePhases, validatePhases, plannedGroupCount } from './phases.js';
 import { DIRECT_ENTRY_MODE } from './directEntry.js';
+import { KNOCKOUT_ROUND, SOURCE_KIND } from './stageBuilderConfig.js';
+import { validateStageLinks } from './stageBuilder.js';
 import { americanoComplementOf } from './americanoExceptions.js';
 import { americanoFecha, americanoGroupSizes } from '@/core/domain/americanoGroups.js';
 import { sportOf } from '@/core/domain/sports.js';
@@ -225,11 +227,14 @@ export function describeStages(stages, n) {
       const g = plannedGroupCount(s, Number(n));
       if (g > 1) partes.push(t('{g} grupos', { g }));
     }
-    if (i < fases.length - 1 && s.qualifiers_per_group > 0 && s.type !== T.KNOCKOUT && s.type !== T.DOUBLE_KNOCKOUT) {
+    if (i < fases.length - 1 && s.qualifiers_per_group > 0 && s.type !== T.KNOCKOUT && s.type !== T.DOUBLE_KNOCKOUT
+      && s.type !== KNOCKOUT_ROUND && fases[i + 1].type !== KNOCKOUT_ROUND) {
       partes.push(t('passam {q} por grupo', { q: s.qualifiers_per_group }));
     }
     if (s.round_robin_legs === 2) partes.push(t('ida e volta'));
-    const nome = t(TOURNAMENT_STAGE_TYPE_LABELS[s.type] || s.type);
+    // Rodada de mata-mata montada à mão (docs/26 §32): o nome dela diz mais
+    // ("Semifinal") que o tipo, e "passam N por grupo" não se aplica.
+    const nome = s.type === KNOCKOUT_ROUND && s.name ? s.name : t(TOURNAMENT_STAGE_TYPE_LABELS[s.type] || s.type);
     return partes.length ? `${nome} (${partes.join(', ')})` : nome;
   }).join(' → ');
 }
@@ -301,7 +306,12 @@ export function validatePattern(pattern) {
       validatePhases(b.stages, stageFormatForKind(kind)).errors
         .forEach((e) => errors.push(`${nome} (${t(PATTERN_KIND_LABELS[kind])}): ${e}`));
     });
+    // Montagem por etapas (docs/26 §32): as ligações entre etapas valem igual.
+    validateStageLinks(b.stages).errors.forEach((e) => errors.push(`${nome}: ${e}`));
     b.stages.forEach((s) => {
+      if ((s.slots || []).some((sl) => sl.a?.kind === SOURCE_KIND.PICK || sl.b?.kind === SOURCE_KIND.PICK)) {
+        errors.push(t('{nome}: lado escolhido a dedo não serve num padrão — ligue a uma colocação, um vencedor ou um cabeça de chave.', { nome }));
+      }
       if (s.direct_entry?.mode === DIRECT_ENTRY_MODE.MANUAL) {
         errors.push(t('{nome}: entrada direta por lista de nomes não serve num padrão — use "os melhores cabeças".', { nome }));
       }
