@@ -1510,7 +1510,8 @@ de um espaço para construir, importar e aprovar o regulamento — com um modelo
 padrão que leve em conta toda a configuração do torneio. O plano aprovado
 (`/mnt/project-files/torneios/plano-regulamento-do-torneio.md`, fora do
 repositório) tem quatro partes; **esta seção descreve o que existe hoje: as
-partes 1 (modelo gerado) e 2 (rascunho, aprovação, versões e erratas).**
+partes 1 (modelo gerado), 2 (rascunho, aprovação, versões e erratas) e 3
+(página pública, aceite e aviso no Painel).**
 
 **O modelo gerado** é a régua pura `buildRegulation({ tournament,
 modalities, dayRules })` (`tournament/domain/regulation.js`, com teste). Ela
@@ -1604,8 +1605,7 @@ tipo e tamanho que o Storage diz). Da 2ª versão em diante exige o **motivo**,
 guarda o que mudou seção a seção (`changesBetween`: mudou, entrou, saiu) e
 avisa os inscritos (`origin: 'server'`, texto por `tx`). O espelho público é
 `tournaments.regulation_public = { version, published_ms, url, sha256,
-origin, file_url?, file_sha256?, errata[] }` — a página pública (parte 3)
-lerá só ele. **Publicado não se edita**: corrige-se com **errata** (texto,
+origin, file_url?, file_sha256?, errata[], fingerprints, day_rules }` (§28.2). **Publicado não se edita**: corrige-se com **errata** (texto,
 motivo e a seção, até 30 por versão; avisa os inscritos) ou com nova versão.
 
 **Ninguém guarda nome**: só uids (quem enviou, aprovou, devolveu, publicou
@@ -1624,9 +1624,57 @@ gerado", seções próprias, texto ou PDF), a prévia do que vai ser aprovado
 (`RegulationHistory`: versões com motivo, o que mudou, quem aprovou,
 SHA-256, cópia oficial, erratas e o formulário de errata).
 
-Ainda não existem (partes 3 e 4 do plano): página pública, aceite na
-inscrição, alerta de divergência no Painel, a aprovação da federação no
-torneio chancelado, o modelo do admin e a ajuda.
+### 28.2 A página pública, o aceite e o aviso no Painel (parte 3)
+
+**A página.** Com uma versão publicada, a página do torneio ganha a aba
+**Regulamento** (`/torneios/:id/regulamento`, a mesma rota de abas) e a
+`/p/:id` ganha a seção "Regulamento" (`#torneio-regulamento`, botão "Ler o
+regulamento (versão N)" que só então carrega o conteúdo). Sem versão
+publicada (ou com a flag desligada), nem a aba nem a seção aparecem. As duas
+montam o mesmo `TournamentRegulationPublic` (lazy), que lê pela callable
+**sem login** `tournamentRegulationPublic` (`publicView` em
+`functions/tournamentRegulation.js`) — não pela cópia em JSON do Storage, que
+o navegador não pode buscar sem CORS. Ela devolve só o que o torneio público
+mostra: nada com o torneio em rascunho, arquivado, sem versão ou com a flag
+desligada (`found: false`, a mesma resposta para tudo), e **nenhum uid**. Na
+tela: a versão e se está em vigor, a data, "O que mudou" (motivo), o código de
+integridade (SHA-256), as erratas, o índice e o texto (o mesmo
+`RegulationDocument` da gestão; texto próprio por `MarkdownContent`; PDF com
+"Abrir o PDF" e o SHA-256 do arquivo), a cópia oficial em JSON, imprimir/PDF e
+o histórico de versões com "Ver esta versão" (a versão antiga diz que não é a
+que vale hoje). Falha da consulta ⇒ `V2ErrorState` com "Tentar de novo".
+
+**O espelho** (`tournaments.regulation_public`) passou a ser REGRAVADO inteiro
+a cada publicação (antes era `merge`, que deixaria o `file_url` de uma versão
+em PDF na versão seguinte) e leva também `fingerprints` (`id:impressão` das
+seções geradas) e `day_rules`. O link do aviso aos inscritos agora abre
+`/torneios/:id/regulamento`.
+
+**O aceite.** Na inscrição feita pela própria pessoa, com versão publicada,
+aparece "Li e aceito o regulamento (versão N)" com o link "Ler o
+regulamento"; o botão só libera marcado. A inscrição grava
+`regulation_ack = { version, at_ms }` (`regulationAck` em
+`regulationDraft.js`, chamado por `createRegistration`): só a versão EM VIGOR
+(versão velha é recusada com "o regulamento foi atualizado") e **nunca pela
+equipe** — quem organiza inscrevendo outra pessoa não aceita por ela. Zero
+regra nova: a regra de criação da inscrição já aceita o campo de quem cria;
+por isso o aceite é uma **declaração de quem se inscreve**, conferida no
+serviço e não imposta pela regra. Nova versão avisa os inscritos e não pede
+aceite de novo (decisão D4 do plano). Inscrições antigas ficam sem o campo.
+
+**O aviso no Painel.** O Painel do torneio compara as impressões gravadas no
+espelho com as de agora (`regulationDrift` em `regulation.js`, montando o
+modelo com as regras do dia publicadas) e, se alguma seção mudou, apareceu ou
+sumiu, mostra "A configuração mudou em N seções desde o regulamento
+publicado" com "Resolver" levando à aba Regulamento (`tournamentNeeds`,
+`regulationChanged`). Regulamento próprio (texto ou PDF) não tem impressão e
+não gera o aviso; seção editada à mão mantém a impressão da configuração.
+Sem nenhuma versão publicada, o Painel só lembra, em azul, "Ainda não há
+regulamento publicado" (`regulationMissing`): não trava publicar o torneio
+nem abrir inscrições (decisão D3).
+
+Ainda não existem (parte 4 do plano): a aprovação da federação no torneio
+chancelado, o modelo do admin e a ajuda.
 
 Fontes que orientaram o conteúdo: USA Pickleball Official Rulebook 2026
 (W.O., tempos técnicos, conduta, protestos), regulamentos publicados de

@@ -155,6 +155,11 @@ export default function ModalityRegistrationDialog({
     [listasOn, tournament?.registration_questions],
   );
   const [respostas, setRespostas] = useState({ a: {}, b: {} });
+  // Aceite do regulamento (docs/26 §28.3): só quem se inscreve, e só com
+  // uma versão publicada. A equipe não aceita em nome do atleta.
+  const regulamentoOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_REGULATION);
+  const regVersao = regulamentoOn && !isAdmin ? Number(tournament?.regulation_public?.version) || 0 : 0;
+  const [regAceito, setRegAceito] = useState(false);
 
   // O meu nível no ESPORTE da modalidade (docs/62 §5I).
   const meuNivel = declaredLevelIn(userProfile, modality, userProfile?.leveling_level || '') || '';
@@ -308,6 +313,9 @@ export default function ModalityRegistrationDialog({
       return toast.error(t('Não é possível enviar a inscrição: você não atende aos critérios desta modalidade.'));
     }
     // Quem organiza pode inscrever sem as respostas (nem sempre as sabe).
+    if (regVersao && !regAceito) {
+      return toast.error(t('Leia e aceite o regulamento para se inscrever.'));
+    }
     const faltando = isAdmin ? [] : missingAnswers(perguntas, respostas, 'a');
     if (faltando.length > 0) {
       return toast.error(t('Responda: {pergunta}', { pergunta: faltando[0].label }));
@@ -319,6 +327,7 @@ export default function ModalityRegistrationDialog({
         allow_waitlist: asWaitlist,
         partner_invite: Boolean(canPickPartner && form.player_b_user_id),
         answers: perguntas.length ? respostas : undefined,
+        regulation_ack_version: regVersao || undefined,
         invite_code:
           typeof window !== 'undefined'
             ? sessionStorage.getItem(`tournament_access_${tournament.id}`) || ''
@@ -602,10 +611,26 @@ export default function ModalityRegistrationDialog({
                 : t('Taxa: {entry_fee_cents} — pagamento será solicitado em seguida.', { entry_fee_cents: formatBrlCents(modality.entry_fee_cents) })}
             </p>
           )}
+          {regVersao > 0 && (
+            <label className="flex items-start gap-3 rounded-xl border border-gray-200 p-3 cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 accent-ink"
+                checked={regAceito}
+                onChange={(e) => setRegAceito(e.target.checked)}
+              />
+              <span className="text-sm text-ink">
+                {t('Li e aceito o regulamento (versão {n}).', { n: regVersao })}{' '}
+                <Link to={`/torneios/${tournament.id}/regulamento`} target="_blank" rel="noopener noreferrer" className="underline">
+                  {t('Ler o regulamento')}
+                </Link>
+              </span>
+            </label>
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{t('Cancelar')}</Button>
-          <Button onClick={handleSubmit} disabled={createMutation.isPending || blocked}>
+          <Button onClick={handleSubmit} disabled={createMutation.isPending || blocked || (regVersao > 0 && !regAceito)}>
             {createMutation.isPending
               ? t('Enviando…')
               : asWaitlist ? t('Entrar na lista de espera') : t('Confirmar inscrição')}

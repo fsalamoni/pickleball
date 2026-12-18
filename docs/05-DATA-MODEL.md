@@ -922,7 +922,11 @@ administra); ausente = sem premiação cadastrada.
   `removed`), `submitted_by`, `approved_by` (`[{ uid, at_ms }]`), `published_by`, `published_ms`,
   `errata` (`[{ id, text, reason, section_id, at_ms, by }]`, até 30). Só uids; os nomes saem na leitura.
 - Vitrine opcional `tournaments/{id}.regulation_public` (`{ version, published_ms, url, sha256, origin,
-  file_url?, file_sha256?, errata: [{ text, reason, section_id, at_ms }] }`), gravada só pelo servidor.
+  file_url?, file_sha256?, errata: [{ text, reason, section_id, at_ms }], fingerprints: ['id:impressão'],
+  day_rules }`), gravada só pelo servidor e regravada inteira a cada versão (docs/26 §28.2).
+- Inscrição: `tournament_registrations/{id}.regulation_ack` (opcional, `{ version, at_ms }`) — o aceite
+  de quem se inscreveu, só com a versão em vigor e nunca pela equipe (`regulationAck`, conferido no
+  serviço; a regra de criação já aceitava o campo). Inscrições antigas não têm.
 - Storage: `torneio-regulamento/{uid}/` (envio do PDF; regra: só o dono, só PDF, até 10 MB) e
   `torneio-regulamento-oficial/{tid}/v{n}.json|.pdf` (só o servidor; link público com token).
 

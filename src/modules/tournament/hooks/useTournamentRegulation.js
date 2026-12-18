@@ -6,7 +6,8 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ref as storageRef, uploadBytes } from 'firebase/storage';
-import { storage } from '@/core/config/firebase';
+import { httpsCallable } from 'firebase/functions';
+import { functions, storage } from '@/core/config/firebase';
 import { t } from '@/core/i18n';
 import { manageAction } from '@/modules/events/services/eventManageService';
 import { DRAFT_LIMITS } from '@/modules/tournament/domain/regulationDraft';
@@ -42,6 +43,24 @@ export function regulationFileError(file) {
   if (file.type !== 'application/pdf') return t('Envie um arquivo PDF.');
   if (file.size > DRAFT_LIMITS.pdfBytes) return t('O arquivo passa de 10 MB.');
   return null;
+}
+
+/**
+ * O regulamento PUBLICADO (docs/26 §28.2), pela função sem conta
+ * `tournamentRegulationPublic`: a mesma leitura no app e em `/p/:id`.
+ * `version` em branco = a versão em vigor. `{ found: false }` = não há.
+ */
+export function useTournamentRegulationPublic(tournamentId, version = null, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['tournamentRegulationPublic', tournamentId, version || 0],
+    queryFn: async () => {
+      if (!functions) throw new Error(t('Firebase não está configurado neste ambiente.'));
+      const { data } = await httpsCallable(functions, 'tournamentRegulationPublic', { timeout: 30_000 })({ id: tournamentId, ...(version ? { version } : {}) });
+      return data;
+    },
+    enabled: enabled && Boolean(tournamentId),
+    staleTime: 5 * 60_000,
+  });
 }
 
 export async function uploadRegulationPdf({ uid, file }) {

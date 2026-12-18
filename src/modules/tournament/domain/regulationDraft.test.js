@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyDraft, draftContent, draftPayload, sectionToText, textToBlocks } from './regulationDraft';
+import { applyDraft, regulationAck, draftContent, draftPayload, sectionToText, textToBlocks } from './regulationDraft';
 
 const secoes = [
   { id: 'apresentacao', title: '1. Apresentação', fingerprint: 'aa', blocks: [{ kind: 'p', text: 'Torneio X.' }] },
@@ -39,5 +39,17 @@ describe('regulationDraft', () => {
       origin: 'generated', day_rules: {}, edits: {}, custom: [{ id: 'c1', title: 'a', text: 'b', after: '' }],
       external_text: '', external_file: null, require_second: false,
     });
+  });
+});
+
+describe('regulationAck', () => {
+  const tor = { regulation_public: { version: 3 } };
+  it('grava a versão em vigor para quem se inscreve', () => {
+    expect(regulationAck(tor, 3, { now: 5 })).toEqual({ version: 3, at_ms: 5 });
+  });
+  it('versão velha é recusada; equipe e sem aceite não gravam', () => {
+    expect(regulationAck(tor, 2)).toEqual({ stale: true });
+    expect(regulationAck(tor, 3, { byStaff: true })).toBeNull();
+    expect(regulationAck(tor, undefined)).toBeNull();
   });
 });

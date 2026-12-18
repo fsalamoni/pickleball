@@ -18,7 +18,7 @@
 | Coleções raiz no `firestore.rules` | 243 |
 | Blocos `match` (raiz + subcoleções) | 272 |
 | Índices compostos (`firestore.indexes.json`) | 38 |
-| Cloud Functions exportadas | 152 |
+| Cloud Functions exportadas | 153 |
 | Feature flags ligáveis (`FEATURE_FLAG`) | 43 |
 | Funcionalidades permanentes (`PERMANENT_FEATURE`) | 33 |
 | Caminhos de Storage com regra | 16 |
@@ -391,6 +391,7 @@ Cada coleção raiz tem um bloco `match`; a linha leva à regra exata. Campos e 
 | `federationReview` | federationCallable |  |
 | `federationMembership` | federationCallable |  |
 | `federationChargeConfirm` | federationCallable |  |
+| `tournamentRegulationPublic` | chamável (callable) |  |
 | `federationVerify` | chamável (callable) |  |
 | `federationTransfer` | federationCallable |  |
 | `federationCourse` | federationCallable |  |

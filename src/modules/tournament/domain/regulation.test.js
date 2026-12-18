@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  regulationDrift,
   buildRegulation, regulationText, fingerprintOf, dayRulesOf, DAY_RULES_DEFAULTS, REGULATION_SECTIONS,
 } from './regulation.js';
 
@@ -137,5 +138,25 @@ describe('fingerprintOf e regulationText', () => {
     expect(txt.startsWith('Regulamento')).toBe(true);
     expect(txt).toContain('1. Apresentação');
     expect(txt).toContain('• ');
+  });
+});
+
+describe('regulationDrift', () => {
+  it('compara a impressão publicada com a de agora, seção a seção', () => {
+    const pub = { fingerprints: ['apresentacao:aa', 'desempate:bb', 'premiacao:cc'] };
+    const agora = [{ id: 'apresentacao', fingerprint: 'aa' }, { id: 'desempate', fingerprint: 'zz' }, { id: 'local', fingerprint: 'dd' }];
+    expect(regulationDrift(pub, agora).sort()).toEqual(['desempate', 'local', 'premiacao']);
+    expect(regulationDrift(pub, [{ id: 'apresentacao', fingerprint: 'aa' }, { id: 'desempate', fingerprint: 'bb' }, { id: 'premiacao', fingerprint: 'cc' }])).toEqual([]);
+  });
+  it('regulamento próprio ou sem espelho não tem com o que comparar', () => {
+    expect(regulationDrift({ fingerprints: [] }, [{ id: 'x', fingerprint: '1' }])).toEqual([]);
+    expect(regulationDrift(null, [{ id: 'x', fingerprint: '1' }])).toEqual([]);
+  });
+  it('a mesma configuração gera a mesma impressão (o Painel não acusa à toa)', () => {
+    const tournament = { name: 'Open', status: 'published' };
+    const a = buildRegulation({ tournament, modalities: [] }).sections;
+    const pub = { fingerprints: a.map((x) => `${x.id}:${x.fingerprint}`) };
+    expect(regulationDrift(pub, buildRegulation({ tournament, modalities: [] }).sections)).toEqual([]);
+    expect(regulationDrift(pub, buildRegulation({ tournament: { ...tournament, name: 'Outro' }, modalities: [] }).sections).length).toBeGreaterThan(0);
   });
 });

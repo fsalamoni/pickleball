@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -81,6 +81,32 @@ function roundLabel(m) {
 
 /** O título de cada parte da página: um tamanho só. */
 const SECAO = 'font-display text-xl font-bold tracking-tight text-ink sm:text-2xl';
+
+// O regulamento publicado (docs/26 §28.2): só baixa e só consulta quem abre.
+const TournamentRegulationPublic = lazy(() => import('@/v2/components/tournament/regulation/TournamentRegulationPublic'));
+
+/** A seção do regulamento, recolhida: a página não chama o servidor por quem não vai ler. */
+function PublicRegulationSection({ tournament }) {
+  const on = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_REGULATION);
+  const [aberto, setAberto] = useState(false);
+  const versao = Number(tournament.regulation_public?.version) || 0;
+  if (!on || !versao) return null;
+  return (
+    <section id="torneio-regulamento" aria-labelledby="pub-regulamento" className="scroll-mt-20 space-y-3 rounded-3xl border border-gray-100 bg-paper-pure p-5 sm:p-6">
+      <h2 id="pub-regulamento" className={SECAO}>{t('Regulamento')}</h2>
+      {aberto ? (
+        <Suspense fallback={<p className="text-sm text-gray-500">{t('Carregando…')}</p>}>
+          <TournamentRegulationPublic tournamentId={tournament.id} />
+        </Suspense>
+      ) : (
+        <button type="button" onClick={() => setAberto(true)} aria-expanded="false"
+          className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2">
+          {t('Ler o regulamento (versão {n})', { n: versao })}
+        </button>
+      )}
+    </section>
+  );
+}
 
 /**
  * Página pública (sem autenticação) do torneio: o link que se compartilha.
@@ -304,6 +330,7 @@ export default function PublicTournament() {
         <VenueInfo id="torneio-local" doc={tournament} fallback={placeOf(tournament.venue, tournament.city, tournament.state)} />
         <TournamentAwardsShowcase tournament={tournament} modalities={modalities} />
         {!falhouModalidades && <TournamentFormatRules tournament={tournament} modalities={modalities} />}
+        <PublicRegulationSection tournament={tournament} />
 
         {/* O texto inteiro: a capa mostra só o começo. */}
         {capa.more && (

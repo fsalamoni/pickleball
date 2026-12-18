@@ -87,7 +87,7 @@ async function avisar(ctx, uids, { title, message, link }) {
 }
 
 const linkGestao = (alvo) => `/torneios/${alvo.id}/gerenciar?secao=regulamento`;
-const linkPublico = (alvo) => `/torneios/${alvo.id}`;
+const linkPublico = (alvo) => `/torneios/${alvo.id}/regulamento`;
 
 function pendenteParaTela(p) {
   if (!p || typeof p.content_json !== 'string') return null;
@@ -253,13 +253,18 @@ async function publicar(ctx, actor, alvo, rascunho, approvals) {
       ...(content.file ? { external_file: { path: content.file.path, name: content.file.name, size: content.file.size } } : {}),
       updated_ms: ctx.now, updated_by: actor.uid,
     }, { merge: true });
-    t.set(ctx.db.collection('tournaments').doc(alvo.id), {
+    // `update` troca o espelho INTEIRO: nada da versão anterior (o PDF dela) sobra.
+    t.update(ctx.db.collection('tournaments').doc(alvo.id), {
       regulation_public: {
         version: n, published_ms: ctx.now, url, sha256, origin: content.origin,
         ...(content.file ? { file_url: content.file.url, file_sha256: content.file.sha256 } : {}),
         errata: [],
+        // A impressão de cada seção gerada e as regras do dia: o Painel compara
+        // com a configuração de agora e avisa quando ela mudou (docs/26 §28.2).
+        fingerprints: impressoes(content),
+        day_rules: P.normalizeDayRules(rascunho.day_rules).value || {},
       },
-    }, { merge: true });
+    });
   });
   const w = ctx.db.batch();
   auditar(ctx, w, actor, alvo, 'tournament_regulation_published', { version: n, sha256 });
@@ -368,6 +373,58 @@ async function errata(ctx, actor, data) {
 }
 
 /** O torneio foi apagado: o regulamento e as cópias vão junto. */
+/** `id:impressão` de cada seção gerada (as próprias não têm de onde vir). */
+function impressoes(content) {
+  if (!content || content.origin !== 'generated') return [];
+  return (content.sections || []).filter((x) => !x.custom && x.fingerprint).map((x) => `${x.id}:${x.fingerprint}`);
+}
+
+/**
+ * A página PÚBLICA do regulamento (docs/26 §28.2), sem conta: quem tem o link
+ * do torneio lê o regulamento como lê o torneio. Mesma porta da regra do
+ * `tournaments` (rascunho e arquivado não). Nenhum uid sai daqui.
+ */
+async function publicView(ctx, data = {}) {
+  const nada = { found: false };
+  const id = String((data && data.id) || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+  if (!id) return nada;
+  const [g, t] = await Promise.all([
+    ctx.db.collection('platform_settings').doc('global').get(),
+    ctx.db.collection('tournaments').doc(id).get(),
+  ]);
+  if (!g.exists || (g.data().feature_flags || {}).tournament_regulation !== true) return nada;
+  if (!t.exists) return nada;
+  const tor = t.data();
+  if (tor.status === 'draft' || tor.archived === true) return nada;
+  const atual = Number(tor.regulation_public && tor.regulation_public.version) || 0;
+  if (!atual) return nada;
+  const snap = await ctx.db.collection(VERSIONS).where('tournament_id', '==', id).get();
+  const versoes = snap.docs.map((d) => d.data()).filter((v) => v.version <= atual).sort((a, b) => b.version - a.version);
+  const pedida = Number(data.version) || atual;
+  const v = versoes.find((x) => x.version === pedida);
+  if (!v) return nada;
+  const errata = (x) => (x.errata || []).map(({ text, reason, section_id: sec, at_ms: at }) => ({ text, reason, section_id: sec || '', at_ms: at }));
+  return {
+    found: true,
+    tournament: { id, name: String(tor.name || '') },
+    current_version: atual,
+    version: v.version,
+    published_ms: v.published_ms,
+    origin: v.origin,
+    content: v.content,
+    sha256: v.sha256,
+    url: v.url,
+    ...(v.file ? { file: { url: v.file.url, sha256: v.file.sha256, name: v.file.name } } : {}),
+    reason: v.reason || '',
+    changes: v.changes || [],
+    errata: errata(v),
+    history: versoes.map((x) => ({
+      version: x.version, published_ms: x.published_ms, reason: x.reason || '', sha256: x.sha256,
+      changes: x.changes || [], errata: (x.errata || []).length,
+    })),
+  };
+}
+
 async function cleanupRegulation(ctx, tournamentId) {
   const id = String(tournamentId);
   const snap = await ctx.db.collection(VERSIONS).where('tournament_id', '==', id).get();
@@ -387,4 +444,4 @@ const ACOES = {
   reg_errata: errata,
 };
 
-module.exports = { ACOES, cleanupRegulation };
+module.exports = { ACOES, cleanupRegulation, publicView };

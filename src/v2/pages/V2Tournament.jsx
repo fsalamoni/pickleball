@@ -1,8 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { Suspense, lazy, useMemo } from 'react';
 import { isDefaultSport, sportLabel, sportOf } from '@/core/domain/sports';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  Archive, ArrowDown, Calendar, CalendarClock, CalendarPlus, Check, Copy, Eye, EyeOff, Images, ListOrdered, MapPin, MonitorPlay, MoreHorizontal, Share2, ShieldCheck, Trophy, Users,
+  Archive, ArrowDown, Calendar, CalendarClock, CalendarPlus, Check, Copy, Eye, EyeOff, FileText, Images, ListOrdered, MapPin, MonitorPlay, MoreHorizontal, Share2, ShieldCheck, Trophy, Users,
 } from 'lucide-react';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -51,6 +51,9 @@ import { TournamentRefereeCrew } from '@/v2/components/federations/referees/Refe
 import { modalityLevelLabel } from '@/modules/tournament/domain/modalityLevel';
 import { FINDER_MIN_MODALITIES, finderStatsFrom } from '@/modules/tournament/domain/modalityFinder';
 
+// O regulamento publicado (docs/26 §28.2): só baixa quem abre a aba.
+const TournamentRegulationPublic = lazy(() => import('@/v2/components/tournament/regulation/TournamentRegulationPublic'));
+
 export default function V2Tournament() {
   const { tournamentId, tab = 'visao-geral' } = useParams();
   const navigate = useNavigate();
@@ -81,6 +84,7 @@ export default function V2Tournament() {
   const adminConsoleOn = true;
   const { copy, copied } = useClipboard();
   const bagOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_BAG);
+  const regulamentoOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_REGULATION);
 
   if (isLoading) {
     return (
@@ -183,7 +187,10 @@ export default function V2Tournament() {
   }
 
   const abasPessoais = personalOn ? ['minha-participacao', 'acompanhar'] : [];
-  const activeTab = ['visao-geral', 'jogos', 'ranking', 'fotos', 'admin', ...abasPessoais].includes(tab) ? tab : 'visao-geral';
+  // A aba só existe com um regulamento PUBLICADO (o espelho `regulation_public`).
+  const temRegulamento = regulamentoOn && Number(tournament.regulation_public?.version) > 0;
+  const abaRegulamento = temRegulamento ? ['regulamento'] : [];
+  const activeTab = ['visao-geral', 'jogos', 'ranking', 'fotos', 'admin', ...abasPessoais, ...abaRegulamento].includes(tab) ? tab : 'visao-geral';
   // O endereço leva junto a busca, os filtros e a modalidade escolhida no
   // explorador: escolhida em Jogos, ela continua escolhida em Ranking.
   const goTab = (v) => navigate(`/torneios/${tournamentId}/${v}${buscaAtual}`);
@@ -222,6 +229,7 @@ export default function V2Tournament() {
     // O valor 'ranking' é endereço gravado em links; o nome é o certo.
     { value: 'ranking', label: t('Classificação') },
     ...(personalOn ? [{ value: 'acompanhar', label: t('Acompanhar'), icon: Users }] : []),
+    ...(temRegulamento ? [{ value: 'regulamento', label: t('Regulamento'), icon: FileText }] : []),
     ...(showGallery ? [{ value: 'fotos', label: t('Fotos'), icon: Images }] : []),
     // Aba "Admin" embutida só quando o console dedicado está desligado.
     ...(isAdmin && !adminConsoleOn ? [{ value: 'admin', label: t('Admin'), icon: ShieldCheck }] : []),
@@ -397,6 +405,11 @@ export default function V2Tournament() {
         {activeTab === 'ranking' && <V2TournamentRanking tournament={tournament} />}
         {activeTab === 'minha-participacao' && <V2MyParticipation tournament={tournament} onGoOverview={() => goTab('visao-geral')} />}
         {activeTab === 'acompanhar' && <V2FollowPlayers tournament={tournament} />}
+        {activeTab === 'regulamento' && (
+          <Suspense fallback={<V2Skeleton className="h-64 w-full" />}>
+            <TournamentRegulationPublic tournamentId={tournament.id} />
+          </Suspense>
+        )}
         {activeTab === 'fotos' && showGallery && <V2TournamentGallery tournamentId={tournament.id} canManage={!!isAdmin} />}
         {activeTab === 'admin' && isAdmin && !adminConsoleOn && <V2TournamentAdminPanel tournament={tournament} />}
       </div>

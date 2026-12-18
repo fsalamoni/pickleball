@@ -94,3 +94,16 @@ export function draftPayload(d) {
 export const REGULATION_STATUS = Object.freeze({
   DRAFT: 'draft', EDITING: 'editing', PENDING: 'pending', RETURNED: 'returned', PUBLISHED: 'published',
 });
+
+/**
+ * O aceite do regulamento na inscrição (docs/26 §28.3): declaração de quem
+ * se inscreve, gravada só com a versão EM VIGOR. A equipe não aceita pelo
+ * atleta, e sem versão aceita nada é gravado.
+ * → `null` (nada a gravar) | `{ version, at_ms }` | `{ stale: true }`.
+ */
+export function regulationAck(tournament, ackVersion, { byStaff = false, now = Date.now() } = {}) {
+  const v = Number(ackVersion) || 0;
+  if (!v || byStaff) return null;
+  if (v !== Number(tournament?.regulation_public?.version)) return { stale: true };
+  return { version: v, at_ms: now };
+}
