@@ -1870,7 +1870,7 @@ atleta — para que se saiba de relance onde se está:
   botão "Gerenciar torneio" em azul (`data-dica="torneio-gerenciar"`
   mantido).
 
-## 32. Montar a modalidade por fases e etapas (partes 1 a 4 no ar, 2026-12-18)
+## 32. Montar a modalidade por fases e etapas (partes 1 a 5 no ar, 2026-12-18)
 
 Pedido do dono: montar o torneio ponto a ponto — a Fase 1 com uma etapa de
 grupos, a Fase 2 com as rodadas do mata-mata, e cada jogo dizendo de onde vem
@@ -2058,5 +2058,27 @@ lados estão definidos".
   dessa seção não mudou (o texto sai das fases, que já entram no Formato), então
   regulamento aprovado não acusa mudança.
 
-A parte 5 (padrões de fábrica por etapas, ajuda, dicas e tutorial) entra no
-próximo PR.
+### Parte 5 — padrões de fábrica, ajuda, dicas e celular
+
+- **Padrões de fábrica por etapas** (`factoryPatternsByStages` em
+  `formatPatterns.js`): com a flag `tournament_stage_builder` ligada, os três
+  padrões da plataforma (`pr_padrao`, `pr_americano`, `pr_equipes`) chegam com
+  cada faixa que termina numa chave já montada por etapas (`toStageBuilt`):
+  as rodadas ligadas aos grupos (`auto_links`), refeitas no sorteio pelo
+  número REAL de grupos. Mesmos ids e faixas; faixa sem chave (todos contra
+  todos, Americano, dupla eliminação) fica igual. Quem troca é o hook
+  `usePlatformFormatPatterns` (`select`), só quando o admin NÃO gravou uma
+  lista própria (`custom`); `platformPatterns(doc, { stageBuilder })` é a mesma
+  regra para quem chama o domínio. Flag desligada: os de sempre. Nada gravado
+  muda — a modalidade já criada guarda a fotografia dela (`format_rule`), e o
+  servidor (`functions/tournamentFormats.js`) só copia as fases da faixa.
+- **Ajuda**: artigo "Montar a modalidade por fases e etapas" (Atleta, flag
+  `tournament_stage_builder`, na pista de `/torneios/*/gerenciar`), que diz o
+  que é AUTOMÁTICO (o mata-mata nasce e anda sozinho) e o que é SORTEIO (1ª
+  etapa, grupos novos, rodízios).
+- **Dicas**: guia `torneio-montagem-por-etapas` com as âncoras `etapas-editor`,
+  `etapas-nova-fase`, `etapas-eliminatoria` (`StageBuilderEditor`) e
+  `etapas-previa-matamata` (`StageBuiltAdvancePanel`, nos dois estados). O
+  tutorial do torneio já dizia, desde a parte 3, que a próxima fase sai sozinha.
+- **Celular**: no editor, os seletores de origem e de tipo e as marcas
+  Final / 3º lugar ganham 44 px de toque em ponteiro grosso (`coarse:`).

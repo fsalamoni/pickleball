@@ -4,10 +4,11 @@ import {
   normalizePattern, normalizePatterns, validatePattern, bandFor, patternOutcome,
   simulatePattern, patternApplies, patternsFor, platformPatterns, buildFormatRule,
   formatRuleOutcome, modalityKind, bandLabel, describeStages, withNextVersion,
-  followPatch, followedBand, publicPatternsOf,
+  followPatch, followedBand, publicPatternsOf, factoryPatternsByStages,
 } from './formatPatterns.js';
 import { TOURNAMENT_STAGE_TYPE as T, PHASE_DIVISION_MODE } from './constants.js';
 import { toStageBuilt } from './stageBuilderEdit.js';
+import { isStageBuilt } from './stageBuilderConfig.js';
 
 const rr = { type: T.ROUND_ROBIN, division_mode: PHASE_DIVISION_MODE.SINGLE };
 const base = (extra = {}) => normalizePattern({
@@ -227,5 +228,36 @@ describe('padrão montado por etapas (docs/26 §32)', () => {
     const troca = (lado) => s.map((x, i) => (i === ko ? { ...x, slots: [{ ...x.slots[0], a: lado }, ...x.slots.slice(1)] } : x));
     expect(validatePattern(base({ bands: [{ from: 8, to: 8, stages: troca({ kind: 'pick', id: null }) }] })).valid).toBe(false);
     expect(validatePattern(base({ bands: [{ from: 8, to: 8, stages: troca({ kind: 'winner', stage: ko + 3, game: 1 }) }] })).valid).toBe(false);
+  });
+});
+
+describe('padrões de fábrica montados por etapas (docs/26 §32, parte 5)', () => {
+  const porEtapas = factoryPatternsByStages();
+
+  it('mesmos ids e faixas; só a faixa com chave muda, e toda faixa segue válida', () => {
+    expect(porEtapas.map((p) => p.id)).toEqual(FACTORY_PATTERNS.map((p) => p.id));
+    porEtapas.forEach((p, i) => {
+      expect(validatePattern(p).valid).toBe(true);
+      p.bands.forEach((b, j) => {
+        const antes = FACTORY_PATTERNS[i].bands[j];
+        expect([b.from, b.to]).toEqual([antes.from, antes.to]);
+        const tinhaChave = antes.stages.some((s) => s.type === T.KNOCKOUT);
+        expect(isStageBuilt(b.stages)).toBe(tinhaChave);
+        if (!tinhaChave) expect(b.stages).toEqual(antes.stages);
+      });
+    });
+  });
+
+  it('7 a 10 em dois grupos: semifinal cruzada, final e 3º lugar', () => {
+    const b = porEtapas.find((p) => p.id === 'pr_padrao').bands.find((x) => x.from === 7);
+    const ko = b.stages.filter((s) => s.type === 'knockout_round');
+    expect(ko.map((s) => s.slots.length)).toEqual([2, 2]);
+    expect(ko[1].slots.some((x) => x.final) && ko[1].slots.some((x) => x.third_place)).toBe(true);
+  });
+
+  it('a plataforma só troca os de fábrica com a montagem ligada', () => {
+    expect(platformPatterns(null)).toBe(FACTORY_PATTERNS);
+    expect(platformPatterns(null, { stageBuilder: true })[0].bands).toEqual(porEtapas[0].bands);
+    expect(platformPatterns({ patterns: [] }, { stageBuilder: true })).toEqual([]);
   });
 });

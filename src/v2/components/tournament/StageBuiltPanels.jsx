@@ -95,7 +95,7 @@ export function StageBuiltAdvancePanel({ tournament, modality, labelById, versio
 
   if (!closed) {
     return (
-      <p className="rounded-md border border-gray-200 bg-white px-2.5 py-2 text-xs text-gray-600">
+      <p className="rounded-md border border-gray-200 bg-white px-2.5 py-2 text-xs text-gray-600" data-dica="etapas-previa-matamata">
         {t('Quando todos os jogos desta etapa terminarem, o mata-mata é montado sozinho e aparece aqui quem vai para cada jogo.')}
       </p>
     );
@@ -125,7 +125,7 @@ export function StageBuiltAdvancePanel({ tournament, modality, labelById, versio
 
   const linhas = [...plan.create, ...plan.update];
   return (
-    <div className="space-y-2 rounded-xl border border-gray-200 bg-white p-3" role="region" aria-label={t('Prévia do mata-mata')}>
+    <div className="space-y-2 rounded-xl border border-gray-200 bg-white p-3" role="region" aria-label={t('Prévia do mata-mata')} data-dica="etapas-previa-matamata">
       <div className="text-xs font-semibold text-ink">{t('Quem vai para o mata-mata')}</div>
       {linhas.length > 0 ? (
         <ul className="space-y-1 text-xs text-gray-700">

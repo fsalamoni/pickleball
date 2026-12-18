@@ -16,13 +16,15 @@ garimpar o que não interessa.
 | Parte | Público | Artigos |
 |---|---|---|
 | **Começar aqui** | todos | 12 |
-| **Atleta** | quem joga | 94 |
+| **Atleta** | quem joga | 95 |
 | **Arena** | quem tem quadra | 14 |
 | **Professor** | quem dá aula | 8 |
 | **Conta e privacidade** | todos | 9 |
 
 Em 2026-12-17 entrou "Formatos padrão pelo número de inscritos" (Atleta, atrás de
 `tournament_format_patterns`, na pista de `/torneios/*/gerenciar`; `docs/26` §21).
+Em 2026-12-18 entrou "Montar a modalidade por fases e etapas" (Atleta, atrás de
+`tournament_stage_builder`, na mesma pista; `docs/26` §32).
 
 138 artigos no total (134 recontados no código em 2026-12-09, mais 4 em
 2026-12-15), 63 atrás de flag (§4). O quarto de 2026-12-15 é "Torneio com

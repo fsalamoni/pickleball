@@ -29,6 +29,7 @@ import { normalizePhases, validatePhases, plannedGroupCount } from './phases.js'
 import { DIRECT_ENTRY_MODE } from './directEntry.js';
 import { KNOCKOUT_ROUND, SOURCE_KIND } from './stageBuilderConfig.js';
 import { validateStageLinks } from './stageBuilder.js';
+import { toStageBuilt } from './stageBuilderEdit.js';
 import { americanoComplementOf } from './americanoExceptions.js';
 import { americanoFecha, americanoGroupSizes } from '@/core/domain/americanoGroups.js';
 import { sportOf } from '@/core/domain/sports.js';
@@ -341,8 +342,8 @@ export function validatePattern(pattern) {
  * Os padrões da plataforma a partir do documento gravado. Sem documento (ou
  * sem a lista) valem os de fábrica; lista gravada vazia é escolha do admin.
  */
-export function platformPatterns(doc) {
-  if (!doc || !Array.isArray(doc.patterns)) return FACTORY_PATTERNS;
+export function platformPatterns(doc, { stageBuilder = false } = {}) {
+  if (!doc || !Array.isArray(doc.patterns)) return stageBuilder ? factoryPatternsByStages() : FACTORY_PATTERNS;
   return normalizePatterns(doc.patterns);
 }
 
@@ -464,6 +465,23 @@ const FACTORY_RAW = [
 
 /** Os padrões de fábrica, já normalizados (nomes e textos traduzidos na tela por `t()`). */
 export const FACTORY_PATTERNS = Object.freeze(FACTORY_RAW.map((p) => Object.freeze(normalizePattern(p))));
+
+/**
+ * Os padrões de fábrica MONTADOS POR ETAPAS (docs/26 §32, parte 5), usados
+ * com a flag `tournament_stage_builder` ligada: a faixa que termina numa chave
+ * vira as rodadas de mata-mata ligadas aos grupos (1º de um grupo contra o 2º
+ * de outro), refeitas no sorteio pelo número REAL de grupos. Os ids e as
+ * faixas são os mesmos; o que não tem chave fica como está. Os padrões que o
+ * admin gravou nunca são trocados.
+ */
+export function factoryPatternsByStages() {
+  return FACTORY_PATTERNS.map((p) => normalizePattern({
+    ...p,
+    bands: p.bands.map((b) => (b.stages.some((s) => s.type === T.KNOCKOUT)
+      ? { ...b, stages: toStageBuilt(b.stages, { expected: b.to ?? b.from }) }
+      : b)),
+  }));
+}
 
 /**
  * Os padrões que a página pública mostra ("Regras do torneio", docs/26 §21

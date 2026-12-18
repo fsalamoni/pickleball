@@ -24,7 +24,7 @@ import { PhaseFields, PhaseScoringFields } from './PhasesEditor';
 import { t } from '@/core/i18n';
 
 const isKo = (s) => s?.type === KNOCKOUT_ROUND;
-const CAMPO = 'h-9 rounded-md border border-input bg-background px-2 text-sm';
+const CAMPO = 'h-9 coarse:h-11 rounded-md border border-input bg-background px-2 text-sm';
 /** Mudanças numa etapa de grupos que mexem em quem chega ao mata-mata. */
 const ESTRUTURA = ['type', 'division_mode', 'group_count', 'max_per_group', 'qualifiers_per_group', 'wildcard_slots', 'wildcard_from_position', 'group_sizes', 'group_qualifiers'];
 
@@ -102,11 +102,11 @@ function KnockoutRound({ stages, at, ctx, onChange, sport }) {
                 {slot.final && <Badge className="gap-1 bg-ink text-white"><Trophy className="h-3 w-3" aria-hidden /> {t('Final')}</Badge>}
                 {slot.third_place && <Badge variant="secondary" className="gap-1"><Medal className="h-3 w-3" aria-hidden /> {t('3º lugar')}</Badge>}
                 <div className="ml-auto flex items-center gap-1">
-                  <label className="inline-flex items-center gap-1 text-xs text-gray-600">
+                  <label className="inline-flex items-center gap-1 text-xs text-gray-600 coarse:min-h-11 coarse:px-1">
                     <input type="checkbox" checked={Boolean(slot.final)} onChange={(e) => onChange(setSlotFlag(stages, at, game, 'final', e.target.checked))} />
                     {t('Final')}
                   </label>
-                  <label className="ml-2 inline-flex items-center gap-1 text-xs text-gray-600">
+                  <label className="ml-2 inline-flex items-center gap-1 text-xs text-gray-600 coarse:min-h-11 coarse:px-1">
                     <input type="checkbox" checked={Boolean(slot.third_place)} onChange={(e) => onChange(setSlotFlag(stages, at, game, 'third_place', e.target.checked))} />
                     {t('3º lugar')}
                   </label>
@@ -198,7 +198,7 @@ export default function StageBuilderEditor({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-dica="etapas-editor">
       <div>
         <Label className="text-sm font-semibold">{t('Montagem por etapas')}</Label>
         <p className="text-xs text-gray-500">
@@ -307,7 +307,7 @@ export default function StageBuilderEditor({
         </section>
       ))}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2" data-dica="etapas-nova-fase">
         <TypePicker
           id="etapas-nova-fase"
           format={format}
@@ -315,10 +315,10 @@ export default function StageBuilderEditor({
           disabled={cheio}
           onPick={(type) => mudar(addPhase(list, type))}
         />
-        <Button type="button" size="sm" onClick={montarChave} disabled={cheio && !list.some(isKo)}>
+        <Button type="button" size="sm" onClick={montarChave} disabled={cheio && !list.some(isKo)} data-dica="etapas-eliminatoria">
           <GitBranch className="mr-1 h-4 w-4" /> {t('Montar eliminatória completa')}
         </Button>
-        <label className="inline-flex items-center gap-1.5 text-xs text-gray-600">
+        <label className="inline-flex items-center gap-1.5 text-xs text-gray-600 coarse:min-h-11">
           <input type="checkbox" checked={thirdPlace} onChange={(e) => setThirdPlace(e.target.checked)} />
           {t('com disputa de 3º lugar')}
         </label>
