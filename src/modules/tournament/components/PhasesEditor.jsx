@@ -29,6 +29,7 @@ import {
 import { normalizePhase, normalizePhases, supportsGroups, BRACKET_FORMATS } from '@/modules/tournament/domain/phases';
 import PhaseAdvancedRules from './PhaseAdvancedRules';
 import AmericanoComplementField from './AmericanoComplementField';
+import GroupCompositionField from './GroupCompositionField';
 import { describeStage } from '@/modules/tournament/domain/formatExplain';
 import { presetsForFormat, buildPreset } from '@/modules/tournament/domain/tournamentPresets';
 import { compatibleStageTypes } from '@/modules/tournament/domain/formatExplain';
@@ -517,6 +518,8 @@ export function PhaseFields({
                   </div>
                 </div>
               )}
+
+              <GroupCompositionField phase={phase} index={index} phases={phases} prevIsKo={prevIsKo} onChange={update} />
 
               {/* CONTROLE TOTAL: tamanhos manuais, classificados por grupo,
                   comparação entre grupos e entrada direta (pular fases). A

@@ -2200,3 +2200,43 @@ critérios de desempate e as regras do torneio.
   (`tournament_modalities.auto_advance_lease`, vence em 2 min): só o primeiro
   resultado final gera a fase. O botão "Gerar próxima fase" não passa pela
   reserva.
+
+## 34. De onde vem quem forma os próximos GRUPOS (2026-12-19)
+
+O mata-mata já dizia, vaga a vaga, de onde vem cada lado ("1º do Grupo A",
+"melhor 2º"). Os grupos da fase seguinte ganharam a mesma escolha: grupos,
+pontos corridos e Americano divididos em vários grupos (juntando todos os
+classificados) e a 1ª etapa do Americano em etapas. A escolha é da PRÓXIMA
+fase, no cartão dela ("Como os grupos desta fase são montados",
+`GroupCompositionField`), oferecida com a flag `tournament_stage_builder`
+(já gravada, aparece sempre).
+
+- **Sorteio equilibrado por nível** (padrão, nada gravado): o de sempre, todos
+  num pote, serpentina por nível e gênero (`assignBalancedGroups`).
+- **Sorteio por colocação (potes)**, `group_composition: 'pots'`: pote 1 com
+  os 1ºs, pote 2 com os 2ºs…; cada grupo recebe um de cada pote, sorteado, e
+  dois do mesmo grupo de origem só caem juntos se não houver outro jeito. É o
+  modelo dos sorteios por potes com restrição de origem (Copa do Mundo:
+  [potes e restrições](https://www.si.com/soccer/2026-world-cup-group-stage-draw-pots-how-seeding-works),
+  [cabeças de chave de 2022](https://en.wikipedia.org/wiki/2022_FIFA_World_Cup_seeding)),
+  da [serpentina](https://en.wikipedia.org/wiki/Serpentine_system) e dos
+  sorteios com restrições ([arXiv 2505.13106](https://arxiv.org/html/2505.13106v2)).
+- **Montar vaga a vaga**, `group_composition: 'manual'` + `group_seats`: a
+  organização diz, grupo a grupo, "1º do Grupo A", "melhor 2º", "2º melhor 3º"
+  ou "Sorteada". O "melhor Nº" usa a comparação entre grupos de sempre
+  (`rankAcrossGroups`, aproveitamento), sem contar quem já foi citado por
+  grupo. Vaga sorteada e quem não foi citado entram pelos potes; grupo com
+  mais vagas que o tamanho da fase cresce e os outros diminuem. Vaga repetida
+  ou de grupo que não existe aparece em vermelho no cartão (`validateSeats`).
+
+Regras (`domain/groupComposition.js`, `groupCompositionConfig.js`):
+`composeNextGroups` devolve `null` no padrão (o caminho antigo segue igual);
+a prévia "quem passa" e o avanço usam a MESMA conta
+(`buildNextPhaseEntrants`); no Americano em etapas, `firstEtapaDraw` aceita os
+grupos montados só se tiverem os tamanhos que o formato fecha
+(`etapaSizesOf`), senão vale o plano de etapas de sempre, e nenhum
+`tournament_groups` é gravado. A escolha entra no resumo da fase e no
+regulamento (linha "Montagem dos grupos", `compositionLine`), só quando foge
+do padrão. Nada migrado: fase sem o campo segue no sorteio equilibrado. As
+etapas 2 em diante do Americano em etapas seguem refeitas pelo formato (máximo
+de encontros inéditos), de propósito.

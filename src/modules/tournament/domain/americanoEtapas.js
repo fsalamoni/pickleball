@@ -551,7 +551,16 @@ export function firstEtapaDraw(ids, phase = {}, opts = {}) {
   const sizes = etapaSizesOf(ids.length, phase);
   if (!sizes) throw new Error(mensagemSemDivisao(ids.length, phase.max_per_group));
   // Sem histórico, qualquer divisão é igualmente boa: é o sorteio da etapa 1.
-  const groups = planEtapaGroups(ids, { sizes, seed: `${opts.seed || 'etapas'}:E1`, legs: phase.round_robin_legs });
+  // Grupos já montados pela fase anterior (potes ou vaga a vaga, docs/26 §34)
+  // valem quando têm exatamente os tamanhos do formato.
+  const prontos = Array.isArray(opts.groups) ? opts.groups.map((g) => g.map(String)) : null;
+  const servem = prontos
+    && prontos.length === sizes.length
+    && prontos.map((g) => g.length).sort((a, b) => a - b).join() === sizes.slice().sort((a, b) => a - b).join()
+    && prontos.flat().length === ids.length;
+  const groups = servem
+    ? prontos
+    : planEtapaGroups(ids, { sizes, seed: `${opts.seed || 'etapas'}:E1`, legs: phase.round_robin_legs });
   return {
     groups,
     matches: buildEtapaMatches(groups, {

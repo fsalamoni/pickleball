@@ -304,6 +304,8 @@ Configuração avançada do admin do torneio (**todos opcionais**, Onda AT):
 | `tiebreak_order` | `[]` | LEGADO (a ordem agora é do torneio, `tournaments.tiebreak_order`); só vale em torneio sem ela |
 | `cross_group_method` | `rate` | `rate` \| `absolute` \| `drop_last` |
 | `direct_entry` | `{mode:'none'}` | quem **entra direto** nesta fase, pulando as anteriores |
+| `group_composition` | ausente (= `balanced`) | de onde vem quem forma os GRUPOS desta fase (não a 1ª): `pots` = um de cada colocação por grupo, sorteado; `manual` = vaga a vaga em `group_seats`. Ausente = sorteio equilibrado de sempre (`docs/26` §34) |
+| `group_seats` | ausente | só com `manual`: `[{ seats: [vaga\|null…] }, …]` (um item por grupo; o Firestore não aceita lista dentro de lista). Vaga = `{ kind: 'group', group, pos }` ("1º do Grupo A") ou `{ kind: 'best', pos, rank }` ("melhor 2º"); `null` = sorteada |
 | `etapa_count` | 3 | **só** em `type: 'americano_etapas'` (Americano aprimorado em etapas): quantas etapas (1–12). O tamanho do grupo é o `max_per_group` de sempre (4, 5, 8 ou 9) |
 | `exceptions` | ausente | só quando não vazio. Em `type: 'americano'`: `[{ kind: 'americano_complement', opponents: 'worst'\|'random'\|'manual', count: 'drop_worst'\|'count_all'\|'only_pair' }]` — exceção à regra para N que não fecha o Americano. Em `round_robin`/`groups`: `[{ kind: 'withdrawal', mode: 'remove_results'\|'keep_played', entrants: [id…] }]` — desistência no meio da fase (`docs/61-SUGESTAO-E-EXCECOES.md`) |
 
