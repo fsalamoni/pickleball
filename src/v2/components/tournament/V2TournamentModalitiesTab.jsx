@@ -13,7 +13,8 @@ import {
   useAllModalityMatches,
 } from '@/modules/tournament/hooks/useTournament';
 import { isActiveRegistration } from '@/modules/tournament/domain/checkin';
-import { followedBand } from '@/modules/tournament/domain/formatPatterns';
+import { defaultPatternOf, defaultRuleFor, followedBand } from '@/modules/tournament/domain/formatPatterns';
+import { usePlatformFormatPatterns } from '@/modules/tournament/hooks/useFormatPatterns';
 import { isModalityClosed, normalizeMinimumPlan } from '@/modules/tournament/domain/modalityMinimum';
 import ModalityClosedNote from '@/modules/tournament/components/ModalityClosedNote';
 import { courtNumbersText, normalizeCourtNumbers } from '@/core/domain/courtNumbers';
@@ -117,6 +118,27 @@ const emptyForm = {
   // O que fazer abaixo do mínimo de inscritos (docs/26 §21, Parte 4); null = o do padrão ou nenhum.
   minimum_plan: null,
 };
+
+/**
+ * O formulário seguindo um padrão: as fases da faixa de `n` inscritos e, numa
+ * modalidade NOVA, os valores sugeridos dele (vagas, valor, quadras, DUPR,
+ * instruções). Editar uma modalidade não troca o que já foi decidido nela.
+ */
+function withFormatRule(f, rule, n, isNew) {
+  const band = followedBand(rule.snapshot, n);
+  const d = isNew ? (rule.snapshot.defaults || {}) : {};
+  return {
+    ...f,
+    format_rule: rule,
+    phases: band ? normalizePhases(band.stages) : f.phases,
+    match_duration_minutes: band?.match_duration_minutes || f.match_duration_minutes,
+    ...(d.max_entries ? { max_entries: d.max_entries, has_unlimited_entries: false } : {}),
+    ...(d.entry_fee_cents != null ? { entry_fee_brl: (d.entry_fee_cents / 100).toFixed(2) } : {}),
+    ...(d.court_count && !f.court_numbers_text ? { court_count: d.court_count } : {}),
+    ...(typeof d.dupr_submit === 'boolean' ? { dupr_submit: d.dupr_submit } : {}),
+    ...(d.notes && !String(f.notes || '').trim() ? { notes: d.notes } : {}),
+  };
+}
 
 function buildFormState(modality) {
   if (!modality) return emptyForm;
@@ -224,7 +246,10 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       Object.assign(f, levelChoiceFields(typeof n === 'string' ? n : `other:${n.key}`, niveis));
     }
     if (etapasOn) f.phases = initialStages(f.format);
-    return f;
+    // Com padrão do torneio (docs/26 §21.8), a modalidade nova já nasce
+    // seguindo-o; formato específico é escolha explícita no formulário.
+    const regra = padroesOn ? defaultRuleFor(padraoDoTorneio, { format: f.format, team_config: f.team_enabled ? f.team_config : null, sport: f.sport }) : null;
+    return regra ? withFormatRule(f, regra, 0, true) : f;
   };
   const [deleteTarget, setDeleteTarget] = useState(null);
   // "Sugerir modalidades" no torneio avulso (docs/61 §12.6); o torneio de um
@@ -278,6 +303,9 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
       ? (consultaInscricoes.data || []).filter(isActiveRegistration).length
       : null;
   const seguindoPadrao = padroesOn && Boolean(form.format_rule);
+  // O padrão do torneio (docs/26 §21.8). Os da plataforma só são lidos se ele for um deles.
+  const padroesDaPlataforma = usePlatformFormatPatterns({ enabled: padroesOn && tournament.format_default?.origin === 'platform' });
+  const padraoDoTorneio = padroesOn ? defaultPatternOf(tournament, padroesDaPlataforma.data?.patterns || null) : null;
 
   function set(field, value) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -289,22 +317,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
    * uma modalidade não troca o que já foi decidido nela.
    */
   function chooseFormatRule(rule) {
-    setForm((f) => {
-      if (!rule) return { ...f, format_rule: null };
-      const band = followedBand(rule.snapshot, inscritosAtivos ?? 0);
-      const d = isEditing ? {} : (rule.snapshot.defaults || {});
-      return {
-        ...f,
-        format_rule: rule,
-        phases: band ? normalizePhases(band.stages) : f.phases,
-        match_duration_minutes: band?.match_duration_minutes || f.match_duration_minutes,
-        ...(d.max_entries ? { max_entries: d.max_entries, has_unlimited_entries: false } : {}),
-        ...(d.entry_fee_cents != null ? { entry_fee_brl: (d.entry_fee_cents / 100).toFixed(2) } : {}),
-        ...(d.court_count && !f.court_numbers_text ? { court_count: d.court_count } : {}),
-        ...(typeof d.dupr_submit === 'boolean' ? { dupr_submit: d.dupr_submit } : {}),
-        ...(d.notes && !f.notes.trim() ? { notes: d.notes } : {}),
-      };
-    });
+    setForm((f) => (rule ? withFormatRule(f, rule, inscritosAtivos ?? 0, !isEditing) : { ...f, format_rule: null }));
   }
 
   // Troca do modelo de chave. "Fase de grupos" divide os atletas em N grupos
@@ -644,6 +657,7 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
                 modality={{ format: form.format, team_config: form.team_enabled && !outroEsporte ? form.team_config : null, sport: esporte }}
                 value={form.format_rule}
                 activeCount={inscritosAtivos}
+                tournamentDefault={padraoDoTorneio}
                 onChoose={chooseFormatRule}
               />
               <div className="mb-5">
@@ -851,7 +865,9 @@ export default function V2TournamentModalitiesTab({ tournament, isAdmin, abrirNo
                   {padroesOn && m.format_rule && (
                     <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-500">
                       <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                      {t('Segue o padrão “{nome}”', { nome: m.format_rule.name || t('Padrão') })}
+                      {m.format_rule.from_tournament
+                        ? t('Segue o padrão do torneio “{nome}”', { nome: m.format_rule.name || t('Padrão') })
+                        : t('Segue o padrão “{nome}”', { nome: m.format_rule.name || t('Padrão') })}
                     </p>
                   )}
                   <div className="mt-2 space-y-1">

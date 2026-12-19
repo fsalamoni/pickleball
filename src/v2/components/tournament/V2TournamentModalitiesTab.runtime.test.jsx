@@ -45,7 +45,11 @@ vi.mock('@/v2/components/tournament/TeamModalityConfig', () => ({
   default: () => null,
   defaultTeamConfig: () => ({}),
 }));
-vi.mock('@/components/ui/confirm-dialog', () => ({ ConfirmDialog: () => null }));
+vi.mock('@/modules/tournament/hooks/useFormatPatterns', async (orig) => ({
+  ...(await orig()),
+  usePlatformFormatPatterns: () => ({ data: null }),
+}));
+vi.mock('@/components/ui/confirm-dialog',() => ({ ConfirmDialog: () => null }));
 vi.mock('@/core/lib/FirebaseAuthContext', () => ({ useAuth: () => ({ user: { uid: 'org' }, userProfile: {} }) }));
 vi.mock('@/v2/components/rating/DuprSubmitChoice', () => ({ default: () => null }));
 vi.mock('@/v2/components/federations/adapted/AdaptedModality', () => ({ useAdaptedOptions: () => [], AdaptedClassField: () => null, AdaptedModalityBadge: () => null }));

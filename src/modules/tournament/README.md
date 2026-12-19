@@ -483,6 +483,16 @@ padrão, o editor de fases some. Até o primeiro jogo, o gatilho
 inscrições ativas; a aba Sorteio avisa se o formato ainda não acompanhou
 (`FormatRuleDrawNotice`, "Aplicar antes de sortear"). Ver `docs/26` §21.
 
+**Padrão do torneio** (`tournaments.format_default`, `docs/26` §21.8): o
+cartão `TournamentDefaultFormatCard` da aba Padrões escolhe o padrão e quais
+modalidades o seguem (todas, algumas ou nenhuma); quem segue tem
+`format_rule.from_tournament: true` e nenhum formato próprio, o resto tem
+formato específico. Funções puras em `formatPatterns.js`
+(`defaultPatternOf`, `defaultRuleFor`, `defaultFollowPatch`,
+`defaultCoverage`); o regulamento diz a cobertura. O quadro do mínimo
+(juntar/cancelar/manter) só aparece com as inscrições encerradas
+(`registrationsSettled`), e o servidor recusa essas ações antes disso.
+
 O mínimo de inscritos (Parte 4): o plano da modalidade (`minimum_plan`,
 `MinimumPlanField` no formulário) e a conta única `planMinimum`
 (`domain/modalityMinimum.js`, cópia no servidor com paridade). Juntar,

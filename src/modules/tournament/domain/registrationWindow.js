@@ -74,6 +74,16 @@ export function isRegistrationOpen(t, agora = Date.now()) {
 }
 
 /**
+ * As inscrições já se encerraram: o número de inscritos é o final. Só então
+ * se decide juntar ou cancelar modalidades abaixo do mínimo (docs/26 §21) —
+ * o servidor confere a mesma coisa (`inscricoesAbertas`, tournamentMinimum.js).
+ */
+export function registrationsSettled(t, agora = Date.now()) {
+  const w = registrationWindow(t, agora);
+  return w === REG_WINDOW.CLOSED || w === REG_WINDOW.OVER;
+}
+
+/**
  * Por que a pessoa não pode se inscrever sozinha agora (`null` = pode). A
  * equipe do torneio inscreve sempre — quem chama decide isso antes.
  */

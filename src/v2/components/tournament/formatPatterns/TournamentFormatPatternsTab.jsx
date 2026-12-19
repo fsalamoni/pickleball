@@ -9,6 +9,7 @@ import { useUpdateTournament } from '@/modules/tournament/hooks/useTournament';
 import { usePlatformFormatPatterns } from '@/modules/tournament/hooks/useFormatPatterns';
 import { normalizePatterns } from '@/modules/tournament/domain/formatPatterns';
 import FormatPatternsManager from './FormatPatternsManager';
+import TournamentDefaultFormatCard from './TournamentDefaultFormatCard';
 import { t } from '@/core/i18n';
 
 export default function TournamentFormatPatternsTab({ tournament }) {
@@ -17,7 +18,9 @@ export default function TournamentFormatPatternsTab({ tournament }) {
   const patterns = normalizePatterns(tournament.format_patterns);
 
   return (
-    <FormatPatternsManager
+    <div className="space-y-6">
+      <TournamentDefaultFormatCard tournament={tournament} platformPatterns={plataforma.data?.patterns || null} />
+      <FormatPatternsManager
       patterns={patterns}
       saving={update.isPending}
       tournament={tournament}
@@ -36,6 +39,7 @@ export default function TournamentFormatPatternsTab({ tournament }) {
           )}
         </div>
       )}
-    />
+      />
+    </div>
   );
 }

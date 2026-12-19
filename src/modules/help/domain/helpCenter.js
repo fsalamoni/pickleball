@@ -2039,6 +2039,7 @@ const ATLETA = {
           tk('Ao criar ou editar a modalidade, escolha em "De onde vem o formato" um padrão do torneio, um da plataforma ou "Configurar aqui, à mão".'),
         ),
         list(
+          tk('PADRÃO DO TORNEIO — na aba Padrões, em "Padrão do torneio", escolha o padrão que vale para o torneio e quais modalidades o seguem (todas, algumas ou nenhuma). Quem segue não tem formato próprio; as outras ficam com formato específico. O regulamento diz quais são quais.'),
           tk('ATÉ O SORTEIO — as fases da modalidade acompanham o número de inscritos. Depois do sorteio, nada muda sozinho.'),
           tk('ABAIXO DO MÍNIMO — na modalidade, escolha juntar com outra (em ordem de preferência, com as condições), cancelar ou manter. Ao encerrar as inscrições, o Painel do torneio mostra o que ficou abaixo, com "Juntar agora" e "Aplicar as sugestões"; marcado "Fazer sozinho quando as inscrições encerrarem", a plataforma já faz e avisa.'),
           tk('DESFAZER — a junção volta enquanto o destino não tiver jogos, e a modalidade cancelada pode ser reaberta até o torneio começar. Quem foi mudado de modalidade é avisado.'),

@@ -17,6 +17,7 @@ import { buildRegulation, regulationDrift } from '@/modules/tournament/domain/re
 import { bagOf } from '@/modules/tournament/domain/bag';
 import { useAuth } from '@/core/lib/FirebaseAuthContext';
 import { planMinimum } from '@/modules/tournament/domain/modalityMinimum';
+import { registrationsSettled } from '@/modules/tournament/domain/registrationWindow';
 import { useRelogio } from '@/core/lib/useRelogio';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
@@ -236,7 +237,7 @@ export default function V2TournamentOpsTab({ tournament, onNavigate, embedded = 
   const tudoCarregado = leituras.every((q) => q.isSuccess);
   const tresLeituras = modQ.isSuccess && regQ.isSuccess && jogQ.isSuccess;
   const played = tresLeituras ? [...new Set(matches.map((m) => m.modality_id).filter(Boolean))] : [];
-  const belowMinimum = padroesOn && tresLeituras ? planMinimum({ modalities, registrations, played }).length : 0;
+  const belowMinimum = padroesOn && tresLeituras && registrationsSettled(tournament) ? planMinimum({ modalities, registrations, played }).length : 0;
   // Regulamento publicado × configuração de agora (docs/26 §28.2), com as
   // modalidades em mãos: sem elas, toda seção pareceria mudada.
   const regulamentoMudou = regOn && modQ.isSuccess && tournament.regulation_public?.version

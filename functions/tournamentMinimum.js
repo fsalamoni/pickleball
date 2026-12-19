@@ -294,7 +294,20 @@ async function acao(ctx, actor, data = {}) {
   if (!(await flagLigada(ctx))) falha('failed-precondition', 'Os padrões de formato estão desligados.');
   const base = await carregar(ctx, tId);
   if (!(await organiza(ctx, actor, base))) falha('permission-denied', 'Só quem organiza o torneio decide as modalidades abaixo do mínimo.');
+  if (DEPOIS_DO_ENCERRAMENTO.includes(data.action) && inscricoesAbertas(base.t, ctx.now)) {
+    falha('failed-precondition', 'Juntar, cancelar ou manter uma modalidade só depois de encerradas as inscrições: antes disso o número de inscritos ainda muda.');
+  }
   return fn(ctx, actor, base, data);
+}
+
+// Decidir o mínimo só vale com o número final de inscritos (docs/26 §21):
+// desfazer e reabrir seguem livres. A mesma conta de `registrationWindow`
+// (aberto, publicado ou rascunho, sem o encerramento vencido).
+const DEPOIS_DO_ENCERRAMENTO = ['merge', 'cancel', 'keep', 'apply_all'];
+function inscricoesAbertas(t, agora = Date.now()) {
+  if (!['draft', 'published', 'registrations_open'].includes(t && t.status)) return false;
+  const fecha = typeof t.registration_closes_ms === 'number' ? t.registration_closes_ms : null;
+  return !(fecha != null && agora >= fecha);
 }
 
 /** No encerramento das inscrições: o que o plano marcou "fazer sozinho". */

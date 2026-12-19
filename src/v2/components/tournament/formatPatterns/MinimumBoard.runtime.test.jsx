@@ -45,6 +45,18 @@ describe('MinimumBoard', () => {
     expect(mutateAsync).toHaveBeenCalledWith({ action: 'merge', from: 'a', to: 'b' });
   });
 
+  it('com as inscrições abertas (ou antes de abrir) não oferece juntar nem cancelar', () => {
+    const modalities = [
+      { id: 'a', name: 'Masculina 4.0', gender_category: 'male', minimum_plan: { count: 4, action: 'merge', targets: ['b'] } },
+      { id: 'b', name: 'Aberta 4.0', gender_category: 'open' },
+    ];
+    for (const status of ['draft', 'published', 'registrations_open']) {
+      act(() => root.render(<MinimumBoard tournament={{ ...torneio, status }} modalities={modalities} registrations={[reg('r1', 'a')]} matches={[]} />));
+      expect(container.textContent).not.toContain('Modalidades abaixo do mínimo');
+      expect(botao('Juntar agora')).toBeUndefined();
+    }
+  });
+
   it('junção feita: "Desfazer" some quando o destino já tem jogo', async () => {
     const modalities = [
       { id: 'a', name: 'Masculina 4.0', closed: { kind: 'merged', into: 'b', at_ms: 1 } },
