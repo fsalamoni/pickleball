@@ -3346,4 +3346,7 @@ export default {
   "Padrão do torneio salvo. {n} modalidades atualizadas.": "Tournament default saved. {n} events updated.",
   "{n} modalidade muda ao salvar.": "{n} event changes when you save.",
   "{n} modalidades mudam ao salvar.": "{n} events change when you save.",
+  "{n} modalidade que segue o padrão do torneio foi atualizada.": "{n} event that follows the tournament default was updated.",
+  "{n} modalidades que seguem o padrão do torneio foram atualizadas.": "{n} events that follow the tournament default were updated.",
+  "A exceção é o padrão do torneio: mudar ele atualiza as modalidades que o seguem e ainda não foram sorteadas.": "The exception is the tournament default: changing it updates the events that follow it and have not been drawn yet.",
 };

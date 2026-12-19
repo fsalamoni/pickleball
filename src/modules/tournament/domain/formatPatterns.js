@@ -551,12 +551,13 @@ export function defaultRuleFor(def, modality) {
  * fases da faixa de `n` (como escolher o padrão no formulário); deixar de
  * seguir mantém as fases que ela tem, agora editáveis. `null` = nada muda
  * (já segue a mesma versão; não segue e continua sem seguir; o padrão não
- * serve para ela). Só antes do sorteio — quem chama confere.
+ * serve para ela e ela não o seguia). Só antes do sorteio — quem chama confere.
  */
 export function defaultFollowPatch(modality, def, follow, n) {
   if (!follow) return followsTournamentDefault(modality) ? { format_rule: null } : null;
   const rule = defaultRuleFor(def, modality);
-  if (!rule) return null;
+  // O padrão do torneio mudou para um que não serve a ela: passa a formato específico.
+  if (!rule) return followsTournamentDefault(modality) ? { format_rule: null } : null;
   const atual = modality?.format_rule;
   if (atual?.from_tournament && atual.origin === rule.origin && atual.pattern_id === rule.pattern_id && atual.version === rule.version) return null;
   const band = followedBand(rule.snapshot, n);

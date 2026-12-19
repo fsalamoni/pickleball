@@ -300,6 +300,8 @@ describe('padrão do torneio (docs/26 §21.8)', () => {
     // Padrão de duplas não serve para simples.
     expect(defaultRuleFor(def, { format: 'singles' })).toBeNull();
     expect(defaultFollowPatch({ format: 'singles' }, def, true, 6)).toBeNull();
+    // Seguia o padrão anterior e o novo não serve: passa a formato específico.
+    expect(defaultFollowPatch({ format: 'singles', format_rule: { from_tournament: true } }, def, true, 6)).toEqual({ format_rule: null });
   });
 
   it('quem segue e quem tem formato próprio', () => {
