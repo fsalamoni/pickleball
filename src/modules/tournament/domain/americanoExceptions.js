@@ -30,6 +30,7 @@ import { t, tk } from '@/core/i18n';
 import { seededRng, shuffle } from './drawPrimitives.js';
 import { gamesTotal, getMatchResult } from './scoring.js';
 import { MATCH_STATUS, TOURNAMENT_STAGE_TYPE } from './constants.js';
+import { americanoGroupSizes } from '@/core/domain/americanoGroups.js';
 
 export const EXCEPTION_KIND = Object.freeze({
   AMERICANO_COMPLEMENT: 'americano_complement',
@@ -278,6 +279,22 @@ export function americanoComplementGameOf(phase) {
   return e && e.count !== COMPLEMENT_COUNT.PER_GAME ? e : null;
 }
 
+/**
+ * A exceção do complemento VALE com estes tamanhos? Ela é "se precisar": com
+ * um número que fecha o Americano, o sorteio a ignora e nada a anuncia.
+ * `sizes`: quantos há em cada tabela da fase (no Americano em etapas, o
+ * total). Vazio ⇒ `null` (não se sabe ainda).
+ */
+export function complementApplies(phase, sizes = []) {
+  if (!americanoComplementOf(phase)) return false;
+  const ns = (sizes || []).map(Number).filter((n) => Number.isFinite(n) && n > 0);
+  if (ns.length === 0) return null;
+  if (phase.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS) {
+    return !americanoGroupSizes(ns.reduce((s, n) => s + n, 0), phase.max_per_group || 4);
+  }
+  return ns.some((n) => !americanoFits(n));
+}
+
 /** A fase classifica por média por jogo por causa do complemento sem jogo? */
 export function complementPerGameOf(phase) {
   return americanoComplementOf(phase)?.count === COMPLEMENT_COUNT.PER_GAME;
@@ -524,9 +541,15 @@ export function complementSkip(matches, scoringConfig, countMode) {
  * @param {object|null} exception a de `americanoComplementOf`
  * @returns {{ title: string, lines: string[] }|null}
  */
-export function describeAmericanoComplement(exception, { etapas = false } = {}) {
+export function describeAmericanoComplement(exception, { etapas = false, conditional = false } = {}) {
   if (!exception) return null;
-  const sobra = etapas
+  // `conditional`: o número de atletas ainda não se sabe (o padrão de
+  // formato, o regulamento antes do sorteio) — a regra vale SE não fechar.
+  const sobra = conditional
+    ? (etapas
+      ? t('Se o número de atletas não fechar grupos de 4, 5, 8 ou 9, entram grupos de 6 ou 7: em cada um deles sobra uma dupla, e os dois atletas dela fariam um jogo a menos. Se fechar, nada disto se aplica.')
+      : t('Se o número de atletas não permitir que todas as duplas joguem exatamente uma vez (6, 7, 10, 11…), sobra uma dupla, e os dois atletas dela fariam um jogo a menos. Se fechar, nada disto se aplica.'))
+    : etapas
     ? t('O número de atletas não fecha grupos de 4, 5, 8 ou 9: nas etapas com um grupo de 6 ou 7, sobra nele uma dupla, e os dois atletas dela fazem um jogo a menos.')
     : t('O número de atletas não permite que todas as duplas joguem exatamente uma vez: sempre sobra uma dupla, e os dois atletas dela fazem um jogo a menos.');
   if (exception.count === COMPLEMENT_COUNT.PER_GAME) {

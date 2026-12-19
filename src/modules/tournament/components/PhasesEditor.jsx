@@ -28,6 +28,7 @@ import {
 } from '@/modules/tournament/domain/constants';
 import { normalizePhase, normalizePhases, supportsGroups, BRACKET_FORMATS } from '@/modules/tournament/domain/phases';
 import PhaseAdvancedRules from './PhaseAdvancedRules';
+import AmericanoComplementField from './AmericanoComplementField';
 import { describeStage } from '@/modules/tournament/domain/formatExplain';
 import { presetsForFormat, buildPreset } from '@/modules/tournament/domain/tournamentPresets';
 import { compatibleStageTypes } from '@/modules/tournament/domain/formatExplain';
@@ -419,6 +420,8 @@ export function PhaseFields({
                   </label>
                 )}
               </div>
+
+              <AmericanoComplementField phase={phase} index={index} onChange={update} />
 
               <PhaseScoringFields
                 id={`fase-${index}`}

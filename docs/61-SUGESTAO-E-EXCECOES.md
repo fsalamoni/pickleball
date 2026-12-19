@@ -89,6 +89,33 @@ a tela avisa e o sorteio recusa.
 funcionando e mostrando o aviso, porque a flag tira a opção de escolher, nunca
 a de manter o que está gravado.
 
+### 3.1 Na montagem da fase e nos padrões de formato
+
+A exceção também se escolhe ANTES do sorteio, na própria fase:
+
+- **Editor de fases** (`AmericanoComplementField`, montado em `PhaseFields` —
+  vale na modalidade, na montagem por etapas e nas faixas dos padrões): fase
+  de Americano ou Americano em etapas ganha "Se o número não fechar, usar o
+  jogo de complemento", com as mesmas duas regras do painel do sorteio
+  (`ComplementRuleFields`, uma peça só). Grava o mesmo
+  `stages[i].exceptions[]`.
+- **É condicional:** com um número que fecha, nada muda — a escala só usa a
+  exceção quando o grupo não fecha. Por isso os avisos perguntam a
+  `complementApplies(fase, tamanhos)`: `false` (fecha) esconde o aviso,
+  `null` (número ainda desconhecido, como no regulamento ou no padrão) diz
+  "Se o número não fechar…", `true` afirma. O painel do sorteio também some
+  quando todos os grupos fecham.
+- **Padrões de formato:** o padrão de fábrica **Americano PickleRush**
+  (versão 2) cobre 6–7 (grupo único) e 11 (etapas, grupo de 6) com a exceção
+  (contra os dois últimos, descartando o pior jogo). Num padrão próprio de
+  Americano, o editor lista os números que ficaram sem faixa
+  (`americanoGaps`) e o botão **"Cobrir … com o jogo de complemento"**
+  (`withAmericanoGapsCovered`) cria as faixas que faltam copiando a faixa de
+  Americano vizinha e marcando a exceção — só com a flag ligada. Nada é
+  gravado sem "Salvar". Modalidades que seguem o Americano de fábrica e ainda
+  não foram sorteadas recebem a versão 2 pelo caminho de sempre do padrão do
+  torneio.
+
 ## 4. Uma conta só
 
 - O domínio puro fica em `domain/americanoExceptions.js`:

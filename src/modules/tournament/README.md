@@ -395,8 +395,12 @@ substituto antes da rodada de chegada, e com ela `effectiveTiebreakOrder`
 classifica a fase por média por jogo (`perGameOrder`, docs/61 §7.2).
 
 O complemento também vale no Americano em etapas (`etapaGroupSizes` com
-`complement`, `etapaSizesOf`, `complementoPendente` em `etapasProgress`). O
-lucky loser do mata-mata mora em `domain/luckyLoser.js` (`isLuckyLoserMatch`,
+`complement`, `etapaSizesOf`, `complementoPendente` em `etapasProgress`). A
+exceção também se marca na própria fase, antes do sorteio
+(`components/AmericanoComplementField.jsx` no `PhaseFields`), e nos padrões de
+formato (`americanoGaps`/`withAmericanoGapsCovered` em `formatPatterns.js`);
+avisos perguntam a `complementApplies` se ela vale para o número (docs/61
+§3.1). O lucky loser do mata-mata mora em `domain/luckyLoser.js` (`isLuckyLoserMatch`,
 leve) e em `domain/progression.js` (`advancingIds`, `luckyLoserPlan`); o
 serviço é `setLuckyLoser` (`services/matchService.js`, hook `useSetLuckyLoser`)
 e o botão fica no diálogo do jogo da chave (`V2MatchesBlock`).

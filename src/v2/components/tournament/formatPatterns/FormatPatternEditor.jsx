@@ -16,7 +16,8 @@ import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import {
   MINIMUM_ACTION, MINIMUM_ACTION_LABELS, PATTERN_KIND, PATTERN_KIND_LABELS, PATTERN_LIMITS,
-  bandLabel, normalizePattern, outcomeLine, patternByStages, stageFormatForKind, validatePattern,
+  americanoGaps, bandLabel, normalizePattern, outcomeLine, patternByStages, stageFormatForKind, validatePattern,
+  withAmericanoGapsCovered,
 } from '@/modules/tournament/domain/formatPatterns';
 import { TOURNAMENT_STAGE_TYPE, PHASE_DIVISION_MODE } from '@/modules/tournament/domain/constants';
 import { SportPicker } from '@/v2/components/sports/SportChips';
@@ -42,6 +43,10 @@ export default function FormatPatternEditor({ open, pattern, onClose, onSave, to
   const [taxa, setTaxa] = useState(() => (pattern?.defaults?.entry_fee_cents == null ? '' : (pattern.defaults.entry_fee_cents / 100).toFixed(2)));
   const { multi } = useSports();
   const check = useMemo(() => validatePattern(p), [p]);
+  // Americano com números que não fecham (6, 7, 11…): a exceção do jogo de
+  // complemento cobre os buracos (docs/61). Só com a flag das exceções.
+  const excecoesOn = useFeatureFlag(FEATURE_FLAG.FORMAT_EXCEPTIONS);
+  const buracos = useMemo(() => (excecoesOn ? americanoGaps(p) : []), [p, excecoesOn]);
   // Id do catálogo ou `null` (= qualquer esporte), já normalizado.
   const { sport: esporteDoPadrao } = p.applies;
 
@@ -151,6 +156,16 @@ export default function FormatPatternEditor({ open, pattern, onClose, onSave, to
               </V2Button>
             </div>
             {p.bands.length === 0 && <p className="text-xs text-gray-500">{t('Sem faixas: o formato fica todo para a modalidade.')}</p>}
+            {buracos.length > 0 && (
+              <V2Surface className="space-y-2 p-4">
+                <p className="text-sm text-ink">
+                  {t('Com {numeros} o Americano não fecha e fica sem formato. A exceção do jogo de complemento resolve: a dupla que sobra joga um jogo a mais.', { numeros: buracos.join(', ') })}
+                </p>
+                <V2Button type="button" size="sm" variant="secondary" onClick={() => setP((cur) => withAmericanoGapsCovered(cur))}>
+                  {t('Cobrir {numeros} com o jogo de complemento', { numeros: buracos.join(', ') })}
+                </V2Button>
+              </V2Surface>
+            )}
             {p.bands.map((b, i) => (
               <V2Surface key={i} className="space-y-3 p-4">
                 <div className="flex flex-wrap items-end gap-3">

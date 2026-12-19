@@ -910,7 +910,9 @@ mata-mata…" — e a modalidade escolhe um deles, um da plataforma ou configura
   todos; 7–10 dois grupos + mata-mata com 3º; 11–12 três grupos + 2 melhores
   terceiros; 13–16 quatro grupos; 17–24 grupos de até 5; 25+ dupla
   eliminação), **Americano PickleRush** (simples: 4–5 grupo único; 8–10 e
-  12+ em etapas, grupos de 4; 6, 7 e 11 em aberto porque não fecham) e
+  12+ em etapas, grupos de 4; desde a versão 2, 6–7 em grupo único e 11 em
+  etapas com a exceção do **jogo de complemento** — docs/61 §3.1 — e nenhum
+  número de 4 a 40 em aberto) e
   **Equipes PickleRush** (3–5 todos contra todos; 6–8 dois grupos + final;
   9+ grupos de até 4). Mínimo: 4 (3 nas equipes), a organização decide.
   Placar: o padrão da fase (11 pontos, vantagem de 2, 1 set).
