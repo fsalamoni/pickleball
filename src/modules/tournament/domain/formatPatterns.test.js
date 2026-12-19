@@ -6,7 +6,9 @@ import {
   formatRuleOutcome, modalityKind, bandLabel, describeStages, withNextVersion,
   followPatch, followedBand, publicPatternsOf, factoryPatternsByStages, patternByStages,
   defaultPatternOf, defaultRuleFor, defaultFollowPatch, defaultCoverage, followsTournamentDefault,
+  americanoGaps, withAmericanoGapsCovered,
 } from './formatPatterns.js';
+import { americanoComplementOf, complementApplies } from './americanoExceptions.js';
 import { TOURNAMENT_STAGE_TYPE as T, PHASE_DIVISION_MODE } from './constants.js';
 import { toStageBuilt } from './stageBuilderEdit.js';
 import { isStageBuilt } from './stageBuilderConfig.js';
@@ -31,10 +33,37 @@ describe('padrões de fábrica', () => {
     expect(patternOutcome(p, 3).kind).toBe('below');
   });
 
-  it('o Americano deixa em aberto só onde não fecha', () => {
+  it('o Americano cobre 6, 7 e 11 com o jogo de complemento (e só eles)', () => {
     const p = FACTORY_PATTERNS.find((x) => x.id === 'pr_americano');
-    const abertos = simulatePattern(p, { from: 4, to: 20 }).filter((o) => o.kind === 'open').map((o) => o.count);
-    expect(abertos).toEqual([6, 7, 11]);
+    const saidas = simulatePattern(p, { from: 4, to: 40 });
+    expect(saidas.filter((o) => o.kind === 'open')).toEqual([]);
+    const comExcecao = saidas.filter((o) => americanoComplementOf(o.stages[0])).map((o) => o.count);
+    expect(comExcecao).toEqual([6, 7, 11]);
+    expect(americanoGaps(p)).toEqual([]);
+    // Em toda faixa, a exceção só VALE onde o número não fecha.
+    saidas.forEach((o) => {
+      const vale = complementApplies(o.stages[0], [o.count]);
+      expect(vale === true).toBe([6, 7, 11].includes(o.count));
+    });
+  });
+
+  it('cobre os buracos de um padrão de Americano copiando a faixa de baixo com a exceção', () => {
+    const am = { type: T.AMERICANO, division_mode: PHASE_DIVISION_MODE.SINGLE };
+    const et = { type: T.AMERICANO_ETAPAS, max_per_group: 4, etapa_count: 3 };
+    const p = normalizePattern({ name: 'Meu', applies: { kinds: ['singles'] }, minimum: { count: 4 }, bands: [
+      { from: 4, to: 5, stages: [am] }, { from: 8, to: 10, stages: [et] }, { from: 12, to: 20, stages: [et] },
+    ] });
+    expect(americanoGaps(p)).toEqual([6, 7, 11]);
+    const c = withAmericanoGapsCovered(p);
+    expect(c.bands.map((b) => [b.from, b.to])).toEqual([[4, 5], [6, 7], [8, 10], [11, 11], [12, 20]]);
+    expect(c.bands[1].stages[0].type).toBe(T.AMERICANO);
+    expect(c.bands[3].stages[0].type).toBe(T.AMERICANO_ETAPAS);
+    expect(americanoComplementOf(c.bands[1].stages[0])).toMatchObject({ opponents: 'worst', count: 'drop_worst' });
+    expect(validatePattern(c).errors).toEqual([]);
+    expect(americanoGaps(c)).toEqual([]);
+    // Padrão sem Americano: nada a cobrir.
+    const rr = normalizePattern({ name: 'X', bands: [{ from: 2, to: 4, stages: [{ type: T.ROUND_ROBIN }] }, { from: 8, to: 9, stages: [{ type: T.ROUND_ROBIN }] }] });
+    expect(americanoGaps(rr)).toEqual([]);
   });
 });
 

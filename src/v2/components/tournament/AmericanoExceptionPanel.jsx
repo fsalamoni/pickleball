@@ -18,31 +18,25 @@ import { toast } from 'sonner';
 import { AlertTriangle, Check, Sparkles } from 'lucide-react';
 
 import { V2Badge, V2Button, V2Select } from '@/v2/ui/primitives';
-import { Label } from '@/components/ui/label';
 import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import { normalizePhases } from '@/modules/tournament/domain/phases';
 import { TOURNAMENT_STAGE_TYPE } from '@/modules/tournament/domain/constants';
 import {
   COMPLEMENT_COUNT,
-  COMPLEMENT_COUNT_LABELS,
   COMPLEMENT_OPPONENTS,
-  COMPLEMENT_OPPONENTS_LABELS,
-  EXCEPTION_KIND,
   americanoComplementOf,
   americanoMissingPairs,
   americanoNeedsComplement,
   describeAmericanoComplement,
   nearestAmericanoSizes,
-  normalizeExceptions,
   stagesWithComplement,
 } from '@/modules/tournament/domain/americanoExceptions';
 import { withdrawalOf } from '@/modules/tournament/domain/phaseExceptions';
 import { etapaNeedsComplement, numerosQueFecham } from '@/modules/tournament/domain/americanoEtapas';
+import { ComplementRuleFields, COMPLEMENT_DEFAULT as PADRAO } from '@/modules/tournament/components/AmericanoComplementField';
 import { useCreateAmericanoComplement } from '@/modules/tournament/hooks/useTournament';
 import { t } from '@/core/i18n';
-
-const PADRAO = normalizeExceptions([{ kind: EXCEPTION_KIND.AMERICANO_COMPLEMENT }])[0];
 
 export default function AmericanoExceptionPanel({
   modality,
@@ -126,7 +120,11 @@ export default function AmericanoExceptionPanel({
     );
   }
 
-  // 2. AVISO — sempre que a exceção estiver configurada.
+  // A exceção é "se precisar" (pode vir do padrão de formato): com um número
+  // que fecha, ela não se aplica e não há aviso.
+  if (nConhecido && !tamanhos.some(precisa) && faltas.length === 0) return null;
+
+  // 2. AVISO — sempre que a exceção estiver configurada e valendo.
   const d = describeAmericanoComplement(excecao, { etapas: ehEtapas });
   const pendentes = faltas.filter((f) => !f.covered);
   const algumGerado = faltas.some((f) => f.covered);
@@ -212,36 +210,6 @@ export default function AmericanoExceptionPanel({
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-function ComplementRuleFields({ valor, onChange, disabled }) {
-  const semJogo = valor.count === COMPLEMENT_COUNT.PER_GAME;
-  return (
-    <div className="grid gap-2 sm:grid-cols-2">
-      <div className={semJogo ? 'hidden' : 'space-y-1'}>
-        <Label className="text-xs">{t('Contra quem a dupla joga')}</Label>
-        <V2Select
-          className="h-10 bg-white px-2 text-sm"
-          value={valor.opponents}
-          disabled={disabled}
-          onChange={(e) => onChange({ ...valor, opponents: e.target.value })}
-        >
-          {Object.entries(COMPLEMENT_OPPONENTS_LABELS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
-        </V2Select>
-      </div>
-      <div className="space-y-1">
-        <Label className="text-xs">{t('Como o jogo conta na classificação')}</Label>
-        <V2Select
-          className="h-10 bg-white px-2 text-sm"
-          value={valor.count}
-          disabled={disabled}
-          onChange={(e) => onChange({ ...valor, count: e.target.value })}
-        >
-          {Object.entries(COMPLEMENT_COUNT_LABELS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
-        </V2Select>
-      </div>
     </div>
   );
 }

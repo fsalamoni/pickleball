@@ -28,6 +28,7 @@ import {
   WITHDRAWAL_MODE,
   WITHDRAWAL_STAGE_TYPES,
   americanoComplementOf,
+  complementApplies,
   complementSkip,
   consolationOf,
   describeAmericanoComplement,
@@ -390,8 +391,12 @@ export function describeWithdrawal(exception, nameOf = (id) => id) {
 export function describePhaseExceptions(phase, ctx = {}) {
   if (!phase) return [];
   const out = [];
-  const complemento = describeAmericanoComplement(americanoComplementOf(phase), {
+  // O complemento é "se precisar": com o número que fecha não é exceção e
+  // não se anuncia; sem o número (regulamento, padrão), diz "se não fechar".
+  const vale = complementApplies(phase, ctx.groupSizes);
+  const complemento = vale === false ? null : describeAmericanoComplement(americanoComplementOf(phase), {
     etapas: phase.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS,
+    conditional: vale === null,
   });
   if (complemento) out.push({ kind: EXCEPTION_KIND.AMERICANO_COMPLEMENT, ...complemento });
   const desistencia = describeWithdrawal(withdrawalOf(phase), ctx.nameOf);

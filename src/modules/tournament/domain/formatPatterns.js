@@ -30,7 +30,7 @@ import { DIRECT_ENTRY_MODE } from './directEntry.js';
 import { KNOCKOUT_ROUND, SOURCE_KIND, isStageBuilt } from './stageBuilderConfig.js';
 import { validateStageLinks } from './stageBuilder.js';
 import { toStageBuilt } from './stageBuilderEdit.js';
-import { americanoComplementOf } from './americanoExceptions.js';
+import { americanoComplementOf, stagesWithComplement } from './americanoExceptions.js';
 import { americanoFecha, americanoGroupSizes } from '@/core/domain/americanoGroups.js';
 import { sportOf } from '@/core/domain/sports.js';
 import { t, tk } from '@/core/i18n';
@@ -194,6 +194,53 @@ export function simulatePattern(pattern, { from = 2, to = 32 } = {}) {
   const out = [];
   for (let n = from; n <= to; n += 1) out.push(patternOutcome(pattern, n));
   return out;
+}
+
+const ehAmericano = (s) => s?.type === T.AMERICANO || s?.type === T.AMERICANO_ETAPAS;
+
+/**
+ * Os números que ficam SEM faixa num padrão de Americano (6, 7, 11…): os
+ * buracos entre a primeira e a última faixa, vizinhos de uma faixa que
+ * começa no Americano. É o que "Cobrir com o jogo de complemento" resolve.
+ */
+export function americanoGaps(pattern) {
+  const p = normalizePattern(pattern);
+  if (!p.bands.some((b) => ehAmericano(b.stages[0]))) return [];
+  const ultimo = p.bands[p.bands.length - 1];
+  const fim = ultimo ? (ultimo.to ?? ultimo.from) : 0;
+  const out = [];
+  for (let n = Math.max(4, p.minimum.count); n <= fim; n += 1) {
+    if (patternOutcome(p, n).kind === 'open') out.push(n);
+  }
+  return out;
+}
+
+/**
+ * O padrão com os buracos do Americano cobertos (docs/61, docs/26 §21): cada
+ * sequência de números sem faixa vira uma faixa com as fases da faixa de
+ * baixo (ou a de cima, se não houver) e a exceção do jogo de complemento na
+ * primeira fase — que só vale quando o número não fecha. Nada é gravado.
+ */
+export function withAmericanoGapsCovered(pattern, exception = { kind: 'americano_complement' }) {
+  const p = normalizePattern(pattern);
+  const buracos = americanoGaps(p);
+  if (buracos.length === 0) return p;
+  const novas = [];
+  buracos.forEach((n) => {
+    const ult = novas[novas.length - 1];
+    if (ult && ult.to === n - 1) { ult.to = n; return; }
+    const baixo = [...p.bands].reverse().find((b) => (b.to ?? b.from) < n);
+    const modelo = baixo && ehAmericano(baixo.stages[0]) ? baixo : p.bands.find((b) => b.from > n);
+    if (!modelo || !ehAmericano(modelo.stages[0])) return;
+    novas.push({
+      from: n,
+      to: n,
+      note: '',
+      match_duration_minutes: modelo.match_duration_minutes ?? null,
+      stages: stagesWithComplement(modelo.stages, 0, exception),
+    });
+  });
+  return normalizePattern({ ...p, bands: [...p.bands, ...novas] });
 }
 
 /** O padrão serve para esta modalidade (tipo e esporte)? */
@@ -415,6 +462,8 @@ export function followedBand(pattern, n) {
 
 const rr = (extra = {}) => ({ type: T.ROUND_ROBIN, division_mode: PHASE_DIVISION_MODE.SINGLE, ...extra });
 const grupos = (extra) => ({ type: T.GROUPS, qualifiers_per_group: 2, ...extra });
+/** O jogo de complemento, no padrão de fábrica: contra os dois últimos, descartando o pior jogo deles. */
+const COMPLEMENTO = { kind: 'americano_complement', opponents: 'worst', count: 'drop_worst' };
 const chave = (extra = {}) => ({ type: T.KNOCKOUT, bracket_seeding: PHASE_BRACKET_SEEDING.STANDARD, third_place: true, ...extra });
 
 const FACTORY_RAW = [
@@ -438,15 +487,17 @@ const FACTORY_RAW = [
   {
     id: 'pr_americano',
     name: tk('Americano PickleRush'),
-    description: tk('Americano em grupo único com 4 ou 5; Americano em etapas (grupos refeitos a cada etapa) a partir de 8. Com 6, 7 ou 11 o Americano não fecha: a modalidade decide.'),
+    description: tk('Americano em grupo único com 4 a 7; Americano em etapas (grupos refeitos a cada etapa) a partir de 8. Com 6, 7 ou 11 o Americano não fecha: vale a exceção do jogo de complemento (a dupla que sobra joga contra os dois últimos, e o pior jogo deles é descartado).'),
     applies: { kinds: [PATTERN_KIND.SINGLES] },
     minimum: { count: 4, action: MINIMUM_ACTION.ASK },
     bands: [
       { from: 4, to: 5, stages: [{ type: T.AMERICANO, division_mode: PHASE_DIVISION_MODE.SINGLE }] },
+      { from: 6, to: 7, stages: [{ type: T.AMERICANO, division_mode: PHASE_DIVISION_MODE.SINGLE, exceptions: [COMPLEMENTO] }], note: tk('Exceção à regra: com 6 ou 7 sobra uma dupla, que faz o jogo de complemento.') },
       { from: 8, to: 10, stages: [{ type: T.AMERICANO_ETAPAS, max_per_group: 4, etapa_count: 3 }] },
+      { from: 11, to: 11, stages: [{ type: T.AMERICANO_ETAPAS, max_per_group: 4, etapa_count: 3, exceptions: [COMPLEMENTO] }], note: tk('Exceção à regra: com 11, um grupo de 6 por etapa; a dupla que sobra nele faz o jogo de complemento.') },
       { from: 12, to: null, stages: [{ type: T.AMERICANO_ETAPAS, max_per_group: 4, etapa_count: 3 }] },
     ],
-    version: 1,
+    version: 2,
   },
   {
     id: 'pr_equipes',
