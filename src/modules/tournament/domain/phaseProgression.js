@@ -30,6 +30,9 @@ import { supportsGroups, BRACKET_FORMATS } from './phases.js';
 import { selectWildcards, rankAcrossGroups, withoutLastPlaced, CROSS_GROUP_METHOD } from './crossGroup.js';
 import { normalizeDirectEntry, hasDirectEntry } from './directEntry.js';
 import { buildTeamRanking, matchToConfrontation, isTeamConfrontation } from './teamFormat.js';
+import { composeNextGroups } from './groupComposition.js';
+import { GROUP_COMPOSITION, compositionOf } from './groupCompositionConfig.js';
+import { etapaSizesOf } from './americanoEtapas.js';
 import { t } from '@/core/i18n';
 
 /** Formatos de ROTAÇÃO de parceiros (jogam com duplas montadas por rodada). */
@@ -396,15 +399,20 @@ export function buildNextPhaseEntrants(sourceGroups, prevPhase, nextPhase, optio
   } else {
     // POOL_ALL: junta todos e redistribui conforme a divisão da próxima fase.
     if (nextIsGrouped && nextPhase.division_mode !== PHASE_DIVISION_MODE.SINGLE) {
-      groups = assignBalancedGroups(
-        allAdvancers,
-        computeGroupSizes(allAdvancers.length, {
-          mode: nextPhase.division_mode,
-          groupCount: nextPhase.group_count,
-          maxPerGroup: nextPhase.max_per_group,
-        }).sizes,
-        { seed: `${seed}:pool` },
-      );
+      const sizes = computeGroupSizes(allAdvancers.length, {
+        mode: nextPhase.division_mode,
+        groupCount: nextPhase.group_count,
+        maxPerGroup: nextPhase.max_per_group,
+      }).sizes;
+      // De onde vem cada um (docs/26 §34): potes por colocação ou vaga a vaga;
+      // sem escolha, o sorteio equilibrado de sempre.
+      groups = composeNextGroups(allAdvancers, sizes, nextPhase, { seed, method: metodo })
+        || assignBalancedGroups(allAdvancers, sizes, { seed: `${seed}:pool` });
+    } else if (nextPhase.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS
+      && compositionOf(nextPhase) !== GROUP_COMPOSITION.BALANCED
+      && etapaSizesOf(allAdvancers.length, nextPhase)) {
+      // Americano em etapas: a 1ª etapa sai dos grupos montados aqui.
+      groups = composeNextGroups(allAdvancers, etapaSizesOf(allAdvancers.length, nextPhase), nextPhase, { seed, method: metodo });
     } else {
       groups = [{ name: 'Grupo único', index: 0, entrants: allAdvancers }];
     }

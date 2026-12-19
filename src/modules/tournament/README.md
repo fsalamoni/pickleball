@@ -615,6 +615,17 @@ impressão (zero banco). Ajuda `formatos-padrao` e guias
 - Gestão = tinta + azul (`CompetitionAdminHeader`, `CompetitionAdminHub`,
   faixa do organizador); o ácido fica para a página do atleta.
 
+## De onde vem quem forma os próximos grupos (docs/26 §34)
+
+`domain/groupComposition.js` (+ `groupCompositionConfig.js`, leve, usado por
+`phases.js`): campos opcionais `group_composition` (`balanced` | `pots` |
+`manual`) e `group_seats` na fase seguinte. `composeNextGroups` (chamado por
+`buildNextPhaseEntrants`, a mesma conta da prévia e do avanço) monta os grupos
+por potes de colocação ou vaga a vaga; `null` no padrão. Americano em etapas:
+`firstEtapaDraw({ groups })` usa os grupos montados só quando fecham. Tela:
+`components/GroupCompositionField.jsx`, no cartão da fase (`PhaseFields`).
+Resumo e regulamento: linha `montagem` de `describePhaseRules`.
+
 ## Fases e etapas montadas ponto a ponto (docs/26 §32)
 
 Regra em `domain/stageBuilder.js` (+ `stageBuilderConfig.js`, leve, usado por

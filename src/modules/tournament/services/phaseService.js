@@ -382,8 +382,10 @@ export async function runPhaseDraw(params, actor) {
   let groups;
   if (phase.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS) {
     // Americano em etapas: os grupos são do próprio formato (refeitos a cada
-    // etapa). Todos entram num pote só, e o sorteio monta a 1ª etapa.
-    groups = [{ name: null, entrants }];
+    // etapa). Todos entram num pote só, e o sorteio monta a 1ª etapa — a não
+    // ser que a fase anterior já tenha montado os grupos da 1ª etapa (potes
+    // ou vaga a vaga, docs/26 §34); `buildPhaseDraw` confere os tamanhos.
+    groups = manualGroups && manualGroups.length > 1 ? manualGroups : [{ name: null, entrants }];
   } else if (manualGroups && manualGroups.length > 0) {
     groups = manualGroups;
   } else {
@@ -477,8 +479,9 @@ export async function runPhaseDraw(params, actor) {
     },
   );
 
-  // Persiste os grupos só quando há subdivisão real (mais de 1 grupo).
-  if (groups.length > 1) {
+  // Persiste os grupos só quando há subdivisão real (mais de 1 grupo). O
+  // Americano em etapas nunca grava grupos (a etapa mora no nome do jogo).
+  if (groups.length > 1 && phase.type !== TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS) {
     await writePhaseGroups(tournamentId, modalityId, stageIndex, groups);
   } else {
     const batch = writeBatch(db);

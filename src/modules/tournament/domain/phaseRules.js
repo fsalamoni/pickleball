@@ -37,6 +37,7 @@ import { supportsGroups, normalizePhase, BRACKET_FORMATS } from './phases.js';
 import { describeTiebreakOrder, DEFAULT_TIEBREAK_ORDER, normalizeTiebreakOrder } from './tiebreak.js';
 import { CROSS_GROUP_METHOD, CROSS_GROUP_METHOD_LABELS } from './crossGroup.js';
 import { DIRECT_ENTRY_MODE, DIRECT_ENTRY_MODE_LABELS, normalizeDirectEntry } from './directEntry.js';
+import { compositionOf, compositionLine, GROUP_COMPOSITION } from './groupComposition.js';
 import { t, tn } from '@/core/i18n';
 
 /** Lista "1, 2 e 3" — no Brasil ninguém lê "1, 2, 3" numa frase. */
@@ -81,6 +82,11 @@ export function describePhaseRules(rawPhase, ctx = {}) {
   const add = (key, label, value, help, changed = false) => {
     rows.push({ key, label, value, help, changed });
   };
+
+  // De onde vem quem forma os grupos (docs/26 §34): só quando foge do padrão.
+  if (!isFirst && compositionOf(phase) !== GROUP_COMPOSITION.BALANCED) {
+    add('montagem', t('Montagem dos grupos'), compositionLine(phase), t('Quem vem de cada grupo da fase anterior entra em cada grupo desta fase.'), true);
+  }
 
   // ----------------------------------------------------- americano em etapas
   // Formato próprio: os grupos são refeitos a cada etapa e a tabela é uma só.

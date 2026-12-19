@@ -132,8 +132,11 @@ export function buildPhaseDraw(phase, groups, options = {}) {
   // gravado à parte: a etapa e o grupo de cada jogo moram no nome do grupo do
   // jogo, e a classificação é uma só.
   if (phase.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS) {
-    const ids = (groups || []).flatMap((g) => (g.entrants || []).map((e) => (e.members || [e.id])[0]));
-    const { matches } = firstEtapaDraw(ids, phase, { seed, playerMeta: playerMetaByMember });
+    const idDe = (e) => (e.members || [e.id])[0];
+    const ids = (groups || []).flatMap((g) => (g.entrants || []).map(idDe));
+    // Grupos montados por colocação ou vaga a vaga (docs/26 §34) viram a 1ª etapa.
+    const prontos = (groups || []).length > 1 ? groups.map((g) => (g.entrants || []).map(idDe)) : null;
+    const { matches } = firstEtapaDraw(ids, phase, { seed, playerMeta: playerMetaByMember, groups: prontos });
     return { stageType: phase.type, matches };
   }
 

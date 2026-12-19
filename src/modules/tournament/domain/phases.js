@@ -34,6 +34,7 @@ import { normalizeCrossGroupMethod } from './crossGroup.js';
 import { normalizeEtapaCount, normalizeEtapaGroupSize } from './americanoEtapasConfig.js';
 import { exceptionsForType } from './americanoExceptions.js';
 import { KNOCKOUT_ROUND, stageBuilderFields } from './stageBuilderConfig.js';
+import { compositionFields } from './groupCompositionConfig.js';
 import { t } from '@/core/i18n';
 
 /** Formatos que se dividem naturalmente em grupos paralelos. */
@@ -188,6 +189,9 @@ export function normalizePhase(raw = {}, ctx = {}) {
     // rodada de mata-mata, os jogos com a origem de cada lado. Ausentes ⇒
     // nada muda.
     ...stageBuilderFields(raw, type),
+    // DE ONDE VEM quem forma os grupos desta fase (docs/26 §34): só quando
+    // foge do sorteio equilibrado de sempre.
+    ...compositionFields(raw, ctx),
   };
 }
 
