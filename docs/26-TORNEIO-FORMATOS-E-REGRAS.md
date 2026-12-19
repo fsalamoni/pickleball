@@ -2147,3 +2147,54 @@ lados estão definidos".
   tutorial do torneio já dizia, desde a parte 3, que a próxima fase sai sozinha.
 - **Celular**: no editor, os seletores de origem e de tipo e as marcas
   Final / 3º lugar ganham 44 px de toque em ponteiro grosso (`coarse:`).
+
+## 33. Classificação idêntica em todo lugar, e nada em dobro (revisão de 2026-12-19)
+
+**Regra do dono.** Classificação, colocação, grupos e resultados têm de ser
+IDÊNTICOS em todo lugar onde aparecem (tabela da gestão, `/p/:id`, impressão,
+telão, Minha participação, pódio, troféus, histórico, envio à federação,
+prévia de "quem passa" e o avanço que grava a próxima fase), seguindo os
+critérios de desempate e as regras do torneio.
+
+**O que divergia.**
+- O **avanço** (`rankStageGroups`, também usado pelo mata-mata montado por
+  etapas) e a **prévia** (`NextPhasePreview`) remontavam os grupos cada um do
+  seu jeito: sem grupos gravados faziam um "Grupo único" com os ids dos jogos
+  (e só os jogos marcados "Grupo único" entravam), não tratavam a dupla
+  formada como UMA linha e não seguiam o `division_mode: 'single'`. A prévia
+  ainda contava só os jogos com situação "concluído". Quem a tabela mostrava
+  em 2º podia avançar como 3º.
+- No **empate absoluto** (todos os critérios iguais) quem decidia era a ordem
+  em que a lista chegava — e cada tela a montava de um jeito (grupos gravados
+  na ordem do sorteio, jogos na ordem da consulta).
+- Alguém **gravado no grupo sem jogo nenhum** entrava na tabela de uma tela
+  (com saldo 0, à frente de quem perdeu) e não na do pódio, mudando a
+  colocação dos outros.
+
+**Agora.**
+- `rankedGroupsForAdvance` (`domain/phaseStandings.js`) é a tabela da tela
+  (`phaseStandings`) no formato do avanço; `rankStageGroups` e a prévia só
+  chamam ela, com os dados das inscrições (gênero, nível) juntados por id.
+- `rankEntrantsInGroup` põe os participantes numa ordem FIXA antes de
+  classificar (`compareEntrantKey`: o código da inscrição) e
+  `rankAcrossGroups` usa a mesma ordem no empate absoluto entre grupos — o
+  "sorteio" do empate absoluto é o mesmo em toda tela.
+- Com grupos gravados, a tabela tem só quem está nos jogos do grupo (o mesmo
+  conjunto que a conta sem grupos gravados enxerga).
+- Prova em `domain/classificacaoUnica.test.js`: a mesma fase montada de cinco
+  jeitos dá a mesma tabela, o mesmo avanço e a mesma prévia; o pódio da fase
+  final de grupos é a ordem final da tabela. Guarda em
+  `core/guards/torneioRegras.test.js`.
+
+**Nada em dobro.**
+- Os jogos que o avanço cria (próxima rodada da chave, suíço, Mexicano,
+  etapa do Americano) e os do mata-mata montado por etapas têm **id fixo por
+  vaga** (`{modalidade}_f{fase}_{chave}_{grupo}_r{rodada}_p{posição}` e
+  `{modalidade}_e{etapa}_j{jogo}`): dois resultados lançados ao mesmo tempo
+  escrevem o MESMO documento em vez de criar dois jogos iguais. Vaga que já
+  tem jogo não é escrita de novo. Jogos antigos (id sorteado) seguem como
+  estão; nada foi migrado.
+- A **próxima fase automática** é reservada numa transação
+  (`tournament_modalities.auto_advance_lease`, vence em 2 min): só o primeiro
+  resultado final gera a fase. O botão "Gerar próxima fase" não passa pela
+  reserva.

@@ -309,6 +309,11 @@ página da modalidade e na `/p/:id`. Escolha de tela, não sigilo no banco.
   o histórico do atleta (`participationService`, posição só com a categoria
   encerrada) usam `modalityPlacement`. Nunca classifique de novo numa tela.
 - Ver `docs/26-TORNEIO-FORMATOS-E-REGRAS.md` §15.
+- Desde 2026-12-19 o avanço (`rankStageGroups`) e a prévia
+  (`NextPhasePreview`) também leem `rankedGroupsForAdvance`, a mesma tabela;
+  o empate absoluto sai da ordem fixa `compareEntrantKey`. Jogos criados pelo
+  avanço e pela montagem por etapas têm id fixo por vaga, e a próxima fase
+  automática é reservada em `auto_advance_lease` (docs/26 §33).
 
 ## Torneio de um evento de clube (docs/59 §12)
 

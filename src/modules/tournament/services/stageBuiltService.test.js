@@ -70,6 +70,10 @@ describe('grupos → mata-mata montado', () => {
     const jogo = h.set.mock.calls[0][1];
     expect(jogo).toMatchObject({ stage_type: KNOCKOUT_ROUND, tournament_id: 't1', modality_id: 'm1', winner_side: null });
     expect(jogo.side_a_ids).toHaveLength(1);
+    // ⭐ Id fixo por vaga: duas sincronizações ao mesmo tempo escrevem o MESMO
+    // documento em vez de dois jogos iguais.
+    expect(jogo.id).toBe(`m1_e${jogo.stage_index}_j${jogo.position}`);
+    expect(new Set(h.set.mock.calls.map((c) => c[1].id)).size).toBe(r.created);
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: 'stage_built_synced' }));
   });
 

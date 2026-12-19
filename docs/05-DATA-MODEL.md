@@ -268,6 +268,11 @@ at_ms, by, undone_at_ms? }`, nunca apagado) e `minimum_ack` ("manter assim").
 ler só por `ageCategoryOf` (`docs/26` §22). `skill_level: 'other'` com
 `level_label` (≤ 40, opcional): a categoria de nível PRÓPRIA do torneio
 (aba Listas); ler o nome por `modalityLevelLabel` (`docs/26` §22.4).
+`auto_advance_lease` (opcional, `{ stage, ms }`): a reserva do avanço
+automático de fase (`autoAdvancePhaseIfReady`), gravada numa transação por
+quem chega primeiro e vencida em 2 min — impede que dois resultados finais ao
+mesmo tempo gerem a próxima fase duas vezes (`docs/26` §33). Nada lê o campo
+fora dessa reserva.
 
 #### `stages[]` — a configuração de cada fase
 

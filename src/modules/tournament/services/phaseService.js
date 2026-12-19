@@ -26,6 +26,7 @@ import {
   where,
   serverTimestamp,
   writeBatch,
+  runTransaction,
 } from 'firebase/firestore';
 import { db } from '@/core/config/firebase';
 import { createAuditLog } from '@/core/services/auditService';
@@ -44,9 +45,8 @@ import { registrationLevelMeta } from '../domain/modalityLevel.js';
 import { normalizePhases, BRACKET_FORMATS } from '../domain/phases.js';
 import { drawGroups } from '../domain/grouping.js';
 import { buildPhaseDraw } from '../domain/phaseDraw.js';
-import { nextPhaseNeedsDraw, rankEntrantsInGroup } from '../domain/phaseProgression.js';
+import { nextPhaseNeedsDraw } from '../domain/phaseProgression.js';
 import { logger } from '@/core/lib/logger';
-import { effectiveTiebreakOrder } from '../domain/tournamentTiebreak.js';
 import { phaseDrawIssues, previewPhaseAdvance } from '../domain/phaseAdvancePreview.js';
 import { getMatchResult, resolveStageScoringConfig } from '../domain/scoring.js';
 import { stageFormatCompatibility } from '../domain/formatExplain.js';
@@ -56,10 +56,10 @@ import {
   normalizeExceptions, planComplementMatches, WITHDRAWAL_MODE, WITHDRAWAL_STAGE_TYPES, withdrawalModesFor,
 } from '../domain/americanoExceptions.js';
 import {
-  phaseExceptionOptions, phaseSkip, planLateArrival, planSubstitutes, planWithdrawal, reserveIds,
+  planLateArrival, planSubstitutes, planWithdrawal, reserveIds,
   sidesWithSubstitutes, stagesWithLateArrival, stagesWithWithdrawal, withdrawalCandidates, withdrawalOf,
 } from '../domain/phaseExceptions.js';
-import { phaseStandings } from '../domain/phaseStandings.js';
+import { phaseStandings, rankedGroupsForAdvance } from '../domain/phaseStandings.js';
 import { assignSchedule } from '../domain/scheduling.js';
 import { listRegistrations } from './registrationService.js';
 import { getModality, updateModality } from './modalityService.js';
@@ -71,7 +71,6 @@ import { planDirectEntries } from '../domain/directEntry.js';
 import { KNOCKOUT_ROUND, isStageBuilt } from '../domain/stageBuilderConfig.js';
 import { feederIndexOf, isLockedStageGame, pickedIds, validateStageLinks } from '../domain/stageBuilder.js';
 import { refreshAutoRounds } from '../domain/stageBuilderEdit.js';
-import { headToHeadFromMatches } from '../domain/ranking.js';
 import { t } from '@/core/i18n';
 import { isDefaultSport, sportField, sportOf } from '@/core/domain/sports';
 
@@ -551,6 +550,25 @@ export async function advanceToNextPhase(params, actor) {
  * que já tem jogo, e falha não derruba o resultado: o botão segue na tela.
  * O mata-mata montado anda pelo `syncStageBuiltGames`, não por aqui.
  */
+const RESERVA_AVANCO_MS = 2 * 60 * 1000;
+
+/**
+ * Reserva o avanço automático de UMA fase (`tournament_modalities.auto_advance_lease`,
+ * opcional): `true` só para quem chegou primeiro. A reserva vence sozinha em
+ * 2 min — se o avanço falhar, o próximo resultado tenta de novo.
+ */
+async function reservarAvancoAutomatico(modalityId, stageIndex) {
+  const ref = doc(db, 'tournament_modalities', modalityId);
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const atual = snap.exists() ? snap.data()?.auto_advance_lease : null;
+    const agora = Date.now();
+    if (atual && Number(atual.stage) === Number(stageIndex) && agora - Number(atual.ms || 0) < RESERVA_AVANCO_MS) return false;
+    tx.update(ref, { auto_advance_lease: { stage: Number(stageIndex), ms: agora } });
+    return true;
+  });
+}
+
 export async function autoAdvancePhaseIfReady({ tournamentId, modalityId, stageIndex = 0 }, actor) {
   try {
     const modality = await getModality(modalityId);
@@ -563,8 +581,11 @@ export async function autoAdvancePhaseIfReady({ tournamentId, modalityId, stageI
     ]);
     if (seguintes.length || tournament?.results_locked) return null;
     if (stageNotClosedReason(phases[stageIndex], atuais)) return null;
-    // ponytail: dois resultados finais ao mesmo tempo podem gerar duas vezes;
-    // o segundo regrava a mesma fase (runPhaseDraw substitui), sem duplicar.
+    // 🐞 Dois resultados finais lançados ao mesmo tempo (dois celulares)
+    // disparavam dois avanços: os dois viam a próxima fase vazia e cada um
+    // gravava a sua — a fase seguinte nascia em dobro. Uma reserva numa
+    // transação deixa só o primeiro gerar.
+    if (!(await reservarAvancoAutomatico(modalityId, stageIndex))) return null;
     return await advanceToNextPhase({ tournamentId, modalityId, stageIndex }, actor);
   } catch (err) {
     logger.warn('Geração automática da próxima fase falhou', err);
@@ -606,65 +627,18 @@ export function stageNotClosedReason(phase, matches) {
  */
 export async function rankStageGroups({ modality, tournament, stageIndex, phase, matches, registrations }) {
   const modalityId = modality.id;
-  const prevPhase = phase;
-  const scoringConfig = resolveStageScoringConfig(modality, tournament, stageIndex);
-  const opcoesExcecao = phaseExceptionOptions(prevPhase);
-
-  // Reconstrói os grupos da fase atual (ou um grupo único, se não houver subdivisão).
-  // Americano em etapas: a classificação é UMA só, somando todas as etapas —
-  // os grupos de cada etapa não classificam ninguém sozinhos.
-  const tabelaUnica = prevPhase.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS;
-  let storedGroups = tabelaUnica ? [] : await listPhaseGroups(modalityId, stageIndex);
-  if (storedGroups.length === 0) {
-    // Fase de grupo único: monta um grupo a partir dos ids dos jogos, enriquecendo
-    // cada entrant com gênero/nível/rótulo das inscrições (essencial para a
-    // classificação "melhor de cada gênero").
-    const regs = registrations || await listRegistrations(modalityId);
-    const entrantByReg = new Map(
-      regs.map((r) => [r.id, registrationToEntrant(r, modality)]),
-    );
-    const ids = new Set();
-    matches.forEach((m) => {
-      (m.side_a_ids || []).forEach((id) => ids.add(id));
-      (m.side_b_ids || []).forEach((id) => ids.add(id));
-    });
-    storedGroups = [
-      {
-        name: 'Grupo único',
-        group_index: 0,
-        entrants: [...ids].map((id) => entrantByReg.get(id) || { id, members: [id] }),
-      },
-    ];
-  }
-
-  // Classifica cada grupo a partir dos seus jogos.
-  const groupsRanked = storedGroups.map((g, i) => {
-    const entrants = groupEntrants(g);
-    const memberSet = new Set(entrants.flatMap((e) => e.members || [e.id]));
-    const groupMatches = tabelaUnica ? matches : matches.filter((m) => {
-      if (m.group) return m.group === g.name;
-      // grupo único: todos os jogos pertencem a ele
-      return (m.side_a_ids || []).some((id) => memberSet.has(id));
-    });
-    return {
-      index: i,
-      name: g.name,
-      ranked: rankEntrantsInGroup(entrants, groupMatches, scoringConfig, {
-        teamConfig: modality.team_config || null,
-        // A ordem dos critérios é a do TORNEIO (regras gerais), a mesma da tabela.
-        tiebreakOrder: effectiveTiebreakOrder(tournament, prevPhase),
-        // Exceções da fase: complemento do Americano e desistência (docs/61).
-        ...opcoesExcecao,
-      }),
-      // O índice de confronto direto do grupo acompanha a classificação: é o
-      // que permite o método "descartar o jogo contra o último" comparar
-      // grupos de tamanhos diferentes sobre o mesmo número de partidas.
-      headToHead: headToHeadFromMatches(groupMatches, scoringConfig, {
-        skip: phaseSkip(groupMatches, scoringConfig, opcoesExcecao),
-      }),
-    };
+  // A MESMA conta da tabela que a tela mostra (`rankedGroupsForAdvance` →
+  // `phaseStandings`): quem a tabela mostra em 2º é quem avança como 2º.
+  // Americano em etapas: a classificação é UMA só, somando todas as etapas.
+  const tabelaUnica = phase?.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS;
+  const storedGroups = tabelaUnica ? [] : await listPhaseGroups(modalityId, stageIndex);
+  // Gênero/nível/rótulo das inscrições — a classificação "melhor de cada
+  // gênero" e os cabeças da próxima fase dependem deles.
+  const regs = registrations || await listRegistrations(modalityId);
+  const entrantById = new Map(regs.map((r) => [String(r.id), registrationToEntrant(r, modality)]));
+  return rankedGroupsForAdvance({
+    modality, tournament, stageIndex, matches, storedGroups, entrantById,
   });
-  return groupsRanked;
 }
 
 async function finishPhaseAdvance(input, actor) {

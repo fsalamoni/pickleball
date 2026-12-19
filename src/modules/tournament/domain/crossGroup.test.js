@@ -55,11 +55,11 @@ describe('⭐ grupos de tamanhos diferentes', () => {
     expect(rankAcrossGroups([naoJogou, jogou]).map((x) => x.id)).toEqual(['a', 'b']);
   });
 
-  it('empate absoluto preserva a ordem de entrada', () => {
+  it('⭐ empate absoluto: a ordem fixa do código, venha a lista na ordem que vier', () => {
     const a = e('a', 1, { wins: 2, played: 3, pf: 30, pa: 20 });
     const b = e('b', 1, { wins: 2, played: 3, pf: 30, pa: 20 });
     expect(rankAcrossGroups([a, b]).map((x) => x.id)).toEqual(['a', 'b']);
-    expect(rankAcrossGroups([b, a]).map((x) => x.id)).toEqual(['b', 'a']);
+    expect(rankAcrossGroups([b, a]).map((x) => x.id)).toEqual(['a', 'b']);
   });
 
   it('byPosition:false compara todos juntos (lista já de uma colocação só)', () => {

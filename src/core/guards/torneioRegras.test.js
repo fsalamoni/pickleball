@@ -277,10 +277,21 @@ describe('⭐ a ordem de desempate é UMA para o torneio inteiro (2026-11-14)', 
   // (2026-12-05); o guarda abaixo prova que as duas passam por lá.
   const QUEM_CLASSIFICA = [
     'src/modules/tournament/domain/phaseStandings.js',
-    'src/modules/tournament/services/phaseService.js',
-    'src/modules/tournament/components/NextPhasePreview.jsx',
     'src/modules/tournament/components/PhaseRulesSummary.jsx',
   ];
+
+  it('⭐ o avanço, a prévia e a montagem por etapas usam a MESMA tabela da tela (2026-12-19)', () => {
+    // 🐞 O serviço do avanço e a prévia remontavam os grupos cada um do seu
+    // jeito (grupo único pelos ids, jogos só "Grupo único", só os decididos):
+    // quem a tabela mostrava em 2º podia avançar como 3º. Agora os dois
+    // perguntam a `rankedGroupsForAdvance`, que é `phaseStandings`.
+    ['src/modules/tournament/services/phaseService.js', 'src/modules/tournament/components/NextPhasePreview.jsx'].forEach((caminho) => {
+      const src = semComentarios(ler(caminho));
+      expect(src, caminho).toContain('rankedGroupsForAdvance(');
+      expect(src, `${caminho} voltou a classificar por conta própria`).not.toMatch(/buildRanking\(|rankEntrantsInGroup\(/);
+    });
+    expect(semComentarios(ler('src/modules/tournament/domain/phaseStandings.js'))).toMatch(/function rankedGroupsForAdvance[\s\S]*phaseStandings\(/);
+  });
 
   it('⭐ a tabela da tela e o pódio são UMA conta (phaseStandings)', () => {
     // 🐞 A tabela classificava grupo a grupo (com os critérios de equipes);
