@@ -188,3 +188,26 @@ describe('montagem por etapas no regulamento (docs/26 §32)', () => {
     expect(txt).not.toContain('Quem passa de fase');
   });
 });
+
+describe('regulamento: padrão do torneio e formato específico (docs/26 §21.8)', () => {
+  const padrao = { id: 'p1', name: 'Padrão Copa', applies: { kinds: ['doubles'] }, bands: [{ from: 4, to: null, stages: [{ type: 'round_robin' }] }] };
+  const seguindo = modalidade({ id: 'm2', name: 'Duplas Mistas', format_rule: { origin: 'tournament', pattern_id: 'p1', version: 1, name: 'Padrão Copa', from_tournament: true, snapshot: padrao } });
+  const r = buildRegulation({
+    tournament: torneio({ format_patterns: [padrao], format_default: { origin: 'tournament', pattern_id: 'p1' } }),
+    modalities: [modalidade(), seguindo],
+  });
+  const txt = texto(r, 'formato');
+
+  it('diz qual é o padrão, quem o segue e quem tem formato próprio', () => {
+    expect(txt).toContain('O formato padrão deste torneio é “Padrão Copa”');
+    expect(txt).toContain('Seguem o padrão do torneio: Duplas Mistas');
+    expect(txt).toContain('Têm formato específico, definido pela organização: Duplas Masculinas 3.5');
+    // O padrão seguido aparece com a tabela, mesmo não público.
+    expect(txt).toContain('o formato depende do número de inscritos');
+  });
+
+  it('o mínimo diz que juntar ou cancelar só depois do encerramento', () => {
+    const m = buildRegulation({ tournament: torneio(), modalities: [modalidade({ minimum_plan: { count: 4, action: 'cancel' } })] });
+    expect(texto(m, 'minimo')).toContain('só é decidido depois que as inscrições se encerram');
+  });
+});

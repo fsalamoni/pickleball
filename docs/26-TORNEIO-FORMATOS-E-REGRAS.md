@@ -1014,6 +1014,14 @@ e botão para autorizar", "possível desfazer").
   "Junções e cancelamentos feitos", com **Desfazer** (até o destino ter
   jogo), **Reabrir** (até o torneio começar) e **Voltar a perguntar**. O
   "Precisa de você" ganha a linha "N modalidade(s) abaixo do mínimo".
+- **Só depois de encerradas as inscrições** (pedido do dono, 2026-12-19):
+  antes disso o número de inscritos ainda muda, então o quadro e a linha do
+  "Precisa de você" não aparecem enquanto a janela estiver em rascunho,
+  "em breve" ou aberta (`registrationsSettled`, `domain/registrationWindow.js`).
+  O servidor confere de novo: `merge`, `cancel`, `keep` e `apply_all` são
+  recusados enquanto o status é rascunho/publicado/inscrições abertas e o
+  encerramento (`registration_closes_ms`) não passou. Desfazer e reabrir
+  seguem livres.
 - **Tudo pelo servidor**: callable `tournamentFormats`
   (`functions/tournamentMinimum.js`; ações `merge`, `unmerge`, `cancel`,
   `reopen`, `keep`, `apply_all`), só para quem organiza (criador,
@@ -1068,6 +1076,45 @@ e botão para autorizar", "possível desfazer").
   `torneio-formatos` (`#torneio-formatos`).
 
 Com a parte 5 o plano está completo.
+
+### 21.8 O padrão do torneio (2026-12-19)
+
+Pedido do dono: se o torneio tem um padrão, a modalidade não precisa de
+formato próprio — ela usa o padrão do torneio e as fases saem do número de
+inscritos. Quem organiza escolhe se o padrão vale para todas, algumas ou
+nenhuma modalidade; as demais têm **formato específico**.
+
+- **Onde**: aba Padrões, cartão **Padrão do torneio**
+  (`TournamentDefaultFormatCard`, âncora `torneio-padrao-do-torneio`): o
+  padrão (do torneio ou da plataforma, ou "Nenhum") e uma chave por
+  modalidade, com "Todas" e "Nenhuma". Modalidade fechada (juntada ou
+  cancelada), já sorteada ou de tipo/esporte que o padrão não cobre fica
+  travada, com o motivo.
+- **Dados** (zero coleção, regra, índice ou função):
+  `tournaments.format_default = { origin: 'tournament'|'platform', pattern_id }`
+  (opcional) e, na modalidade que segue, a mesma `format_rule` de sempre com
+  `from_tournament: true`. As fases e a duração saem da faixa do número de
+  inscritos ativos (`defaultFollowPatch` → `followedBand`); depois o
+  `tournamentFormatFollow` segue ajustando até o sorteio, como em qualquer
+  padrão seguido. Tirar a modalidade do padrão (ou escolher "Nenhum") apaga
+  só a `format_rule`: ela fica com formato específico, com as fases que tem.
+- **Na modalidade**: o campo do formato abre em "Seguir o padrão do torneio:
+  {nome}" e diz que ela não tem formato próprio; as outras opções aparecem
+  como "Formato específico: …". Modalidade nova já nasce seguindo o padrão
+  do torneio (`formNovo`, quando o padrão cobre o tipo e o esporte). Padrão
+  que não serve para a modalidade é dito em âmbar.
+- **No regulamento** (§28, seção Formato): "O formato padrão deste torneio é
+  …", quais modalidades o seguem e quais têm formato específico definido
+  pela organização (`defaultCoverage`); a lista de padrões inclui os que
+  alguma modalidade segue mesmo sem marcar como público
+  (`publicPatternsOf(…, { includeUsed: true })`), porque fazem parte de como
+  o formato é definido. A frase do mínimo diz que juntar ou cancelar só é
+  decidido depois do encerramento. Com um regulamento já publicado, o
+  Painel mostra "a configuração mudou" — é o esperado: publique a versão
+  nova ou uma errata.
+- Funções puras em `formatPatterns.js`: `defaultPatternOf`,
+  `followsTournamentDefault`, `defaultRuleFor`, `defaultFollowPatch`,
+  `defaultCoverage` (com testes).
 
 ## 22. As listas do torneio: faixa etária, idade, nível, gênero e formato (2026-12-16)
 

@@ -5,6 +5,7 @@ import {
   simulatePattern, patternApplies, patternsFor, platformPatterns, buildFormatRule,
   formatRuleOutcome, modalityKind, bandLabel, describeStages, withNextVersion,
   followPatch, followedBand, publicPatternsOf, factoryPatternsByStages, patternByStages,
+  defaultPatternOf, defaultRuleFor, defaultFollowPatch, defaultCoverage, followsTournamentDefault,
 } from './formatPatterns.js';
 import { TOURNAMENT_STAGE_TYPE as T, PHASE_DIVISION_MODE } from './constants.js';
 import { toStageBuilt } from './stageBuilderEdit.js';
@@ -267,5 +268,48 @@ describe('padrões de fábrica montados por etapas (docs/26 §32, parte 5)', () 
     expect(platformPatterns(null)).toBe(FACTORY_PATTERNS);
     expect(platformPatterns(null, { stageBuilder: true })[0].bands).toEqual(porEtapas[0].bands);
     expect(platformPatterns({ patterns: [] }, { stageBuilder: true })).toEqual([]);
+  });
+});
+
+describe('padrão do torneio (docs/26 §21.8)', () => {
+  const p1 = base({ id: 'p1', name: 'Padrão A', applies: { kinds: [PATTERN_KIND.DOUBLES] } });
+  const torneio = { format_patterns: [p1], format_default: { origin: 'tournament', pattern_id: 'p1' } };
+
+  it('acha o padrão do torneio ou da plataforma; sumido ou sem lista = null', () => {
+    expect(defaultPatternOf(torneio).pattern.name).toBe('Padrão A');
+    expect(defaultPatternOf({ format_default: { origin: 'platform', pattern_id: 'p1' } }, [p1]).origin).toBe('platform');
+    expect(defaultPatternOf({ format_default: { origin: 'platform', pattern_id: 'p1' } }, null)).toBeNull();
+    expect(defaultPatternOf({ format_patterns: [p1], format_default: { origin: 'tournament', pattern_id: 'nao' } })).toBeNull();
+    expect(defaultPatternOf({})).toBeNull();
+  });
+
+  it('seguir traz as fases da faixa; deixar de seguir só tira a marca; nada a mudar = null', () => {
+    const def = defaultPatternOf(torneio);
+    const m = { id: 'm', name: 'Dupla', format: 'doubles', stages: [] };
+    const seguir = defaultFollowPatch(m, def, true, 6);
+    expect(seguir.format_rule).toMatchObject({ from_tournament: true, pattern_id: 'p1' });
+    expect(seguir.stages).toHaveLength(2);
+    const seguindo = { ...m, ...seguir };
+    expect(followsTournamentDefault(seguindo)).toBe(true);
+    expect(defaultFollowPatch(seguindo, def, true, 6)).toBeNull();
+    expect(defaultFollowPatch(seguindo, def, false, 6)).toEqual({ format_rule: null });
+    expect(defaultFollowPatch(m, def, false, 6)).toBeNull();
+    // Versão nova do padrão: quem segue recebe a nova.
+    const novo = { origin: 'tournament', pattern: { ...def.pattern, version: def.pattern.version + 1 } };
+    expect(defaultFollowPatch(seguindo, novo, true, 6).format_rule.version).toBe(def.pattern.version + 1);
+    // Padrão de duplas não serve para simples.
+    expect(defaultRuleFor(def, { format: 'singles' })).toBeNull();
+    expect(defaultFollowPatch({ format: 'singles' }, def, true, 6)).toBeNull();
+  });
+
+  it('quem segue e quem tem formato próprio', () => {
+    const lista = [{ name: 'A', format_rule: { from_tournament: true } }, { name: 'B', format_rule: { pattern_id: 'x' } }, { name: 'C' }];
+    expect(defaultCoverage(lista)).toEqual({ following: ['A'], own: ['B', 'C'] });
+  });
+
+  it('o regulamento vê o padrão que uma modalidade segue mesmo não público', () => {
+    const m = { name: 'Dupla', format_rule: buildFormatRule({ origin: 'tournament', pattern: { ...p1, public: false } }) };
+    expect(publicPatternsOf({}, [m])).toHaveLength(0);
+    expect(publicPatternsOf({}, [m], { includeUsed: true })[0].modalities).toEqual(['Dupla']);
   });
 });

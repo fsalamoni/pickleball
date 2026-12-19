@@ -208,6 +208,10 @@ Registro auditável de aceites legais (LGPD).
   notes}`, `public`, `version`), normalizados por `normalizePatterns`.
   Ausente = nenhum padrão. Gravado pela organização (`updateTournament`). Ver
   `docs/26-TORNEIO-FORMATOS-E-REGRAS.md` §21.
+- **Padrão do torneio** (2026-12-19, opcional, mesma flag): `format_default`
+  — `{ origin: 'tournament'|'platform', pattern_id }`, o padrão que as
+  modalidades marcadas seguem. Ausente = nenhum (cada modalidade com o seu
+  formato). Gravado pela organização (`updateTournament`). Ver `docs/26` §21.8.
 - **Como a idade é contada** (2026-12-16, opcional): `age_ref` — `today`
   (idade na inscrição; ausente vale isto) ou `dec31` (idade em 31/12 do ano
   do torneio). Vale para todas as modalidades com faixa etária; lido por
@@ -247,7 +251,9 @@ cópia do padrão no momento da escolha (`buildFormatRule`). Enquanto a
 modalidade não tem jogo, o gatilho `tournamentFormatFollow` regrava
 `stages[]`/`match_duration_minutes` pela faixa do número de inscrições ativas
 e `applied_count`; com jogo, ninguém mexe. `null`/ausente = formato
-configurado à mão, como sempre (`docs/26` §21).
+configurado à mão, como sempre (`docs/26` §21). Com `from_tournament: true`,
+é o padrão do torneio (`tournaments.format_default`) e a modalidade não tem
+formato próprio (`docs/26` §21.8).
 `minimum_plan` (opcional, mesma flag): o que fazer abaixo do mínimo de
 inscritos — `{ count, action: 'ask'|'merge'|'cancel'|'keep', targets[≤5],
 only_if_target_below, respect_capacity, fallback: 'ask'|'cancel', auto }`;

@@ -3157,4 +3157,5 @@ export default {
   "Na aba Sorteio, a modalidade montada por etapas mostra quem vai para cada jogo do mata-mata.": "In the Draw tab, the division built by stages shows who goes to each knockout match.",
   "Quem vai para o mata-mata": "Who goes to the knockout",
   "O mata-mata nasce sozinho quando os jogos da etapa terminam. Esta prévia mostra quem vai para cada jogo; o botão só serve para o que ficou para trás.": "The knockout is created by itself when the stage's matches end. This preview shows who goes to each match; the button is only for what was left behind.",
+  "PADRÃO DO TORNEIO — na aba Padrões, em \"Padrão do torneio\", escolha o padrão que vale para o torneio e quais modalidades o seguem (todas, algumas ou nenhuma). Quem segue não tem formato próprio; as outras ficam com formato específico. O regulamento diz quais são quais.": "TOURNAMENT DEFAULT — in the Defaults tab, under \"Tournament default\", choose the default that applies to the tournament and which events follow it (all, some or none). Events that follow it have no format of their own; the others get a specific format. The regulation says which is which.",
 };

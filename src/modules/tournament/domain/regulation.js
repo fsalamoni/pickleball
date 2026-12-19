@@ -38,7 +38,7 @@ import { describePhaseExceptions } from './phaseExceptions.js';
 import { resolveStageScoringConfig, phaseScoringLine } from './scoring.js';
 import { tournamentTiebreakSummary } from './tournamentTiebreak.js';
 import { effectiveMinimum, isModalityClosed } from './modalityMinimum.js';
-import { publicPatternsOf, bandLabel, describeStages, MINIMUM_ACTION_LABELS } from './formatPatterns.js';
+import { publicPatternsOf, bandLabel, describeStages, MINIMUM_ACTION_LABELS, defaultCoverage, followsTournamentDefault, normalizePatterns } from './formatPatterns.js';
 import { ageCategoryOf, ageRefOf, ageReferenceText, AGE_REF } from './tournamentLists.js';
 import { modalityLevelLabel } from './modalityLevel.js';
 import { bagOf, modalityPriceView, tiersText, REFUND_MODE_LABELS } from './bag.js';
@@ -306,7 +306,7 @@ function minimo({ modalities }) {
   if (itens.length) {
     blocos.push(p(t('Ao encerrar as inscrições, cada modalidade precisa do número mínimo de inscritos:')));
     blocos.push(list(itens));
-    blocos.push(p(t('Quem é juntado a outra modalidade continua inscrito, sem pagar de novo; quem tem a modalidade cancelada é avisado pela plataforma.')));
+    blocos.push(p(t('Juntar ou cancelar só é decidido depois que as inscrições se encerram, quando o número de inscritos é conhecido. Quem é juntado a outra modalidade continua inscrito, sem pagar de novo; quem tem a modalidade cancelada é avisado pela plataforma.')));
   }
   if (fechadas.length) blocos.push(list(fechadas));
   return { dados: { dados, fechadas }, blocos };
@@ -379,7 +379,22 @@ function formato({ tournament: tt, modalities }) {
     blocos.push(p(`${fmtLista(nomes)}:`));
     blocos.push(list(fases.map((f) => (f.linhas.length ? `${f.titulo}. ${f.linhas.join('; ')}.` : `${f.titulo}.`))));
   });
-  const padroes = publicPatternsOf(tt, ms0).filter((x) => x.modalities.length);
+  // O padrão do torneio (docs/26 §21.8): qual é, quem o segue e quem tem
+  // formato próprio — a escolha da organização faz parte da regra.
+  const cobertura = defaultCoverage(ms0);
+  const nomePadrao = tt?.format_default?.pattern_id
+    ? (ms0.find(followsTournamentDefault)?.format_rule?.name
+      || normalizePatterns(tt.format_patterns).find((x) => x.id === tt.format_default.pattern_id)?.name || '')
+    : '';
+  if (nomePadrao) {
+    const itens = [t('O formato padrão deste torneio é “{nome}”: a modalidade que o segue não tem formato próprio, e as fases dela saem do número de inscritos.', { nome: nomePadrao })];
+    itens.push(cobertura.following.length
+      ? t('Seguem o padrão do torneio: {modalidades}.', { modalidades: fmtLista(cobertura.following) })
+      : t('Nenhuma modalidade segue o padrão do torneio.'));
+    if (cobertura.own.length) itens.push(t('Têm formato específico, definido pela organização: {modalidades}.', { modalidades: fmtLista(cobertura.own) }));
+    blocos.unshift(list(itens));
+  }
+  const padroes = publicPatternsOf(tt, ms0, { includeUsed: true }).filter((x) => x.modalities.length);
   padroes.forEach(({ pattern, modalities: nomes }) => {
     blocos.push(p(t('{modalidades}: o formato depende do número de inscritos ao encerrar as inscrições.', { modalidades: fmtLista(nomes) })));
     blocos.push(table([t('Inscritos'), t('Formato')], (pattern.bands || []).map((b) => [bandLabel(b), describeStages(b.stages, b.from)])));
@@ -389,7 +404,14 @@ function formato({ tournament: tt, modalities }) {
       blocos.push(list(etapasDe(normalizePhases(b.stages)).map((f) => (f.linhas.length ? `${f.titulo}. ${f.linhas.join('; ')}.` : `${f.titulo}.`))));
     });
   });
-  return { dados: { grupos: [...grupos.keys()], padroes: padroes.map((x) => [x.pattern, x.modalities]) }, blocos };
+  return {
+    dados: {
+      grupos: [...grupos.keys()],
+      padroes: padroes.map((x) => [x.pattern, x.modalities]),
+      ...(nomePadrao ? { padrao: [nomePadrao, cobertura.following, cobertura.own] } : {}),
+    },
+    blocos,
+  };
 }
 
 function sorteio({ modalities }) {

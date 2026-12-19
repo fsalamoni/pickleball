@@ -500,7 +500,7 @@ export function patternByStages(pattern) {
  * com a fotografia pública (inclusive os da plataforma), cada um com as
  * modalidades que o seguem. "Não público" só não é mostrado (D8).
  */
-export function publicPatternsOf(tournament, modalities = []) {
+export function publicPatternsOf(tournament, modalities = [], { includeUsed = false } = {}) {
   const out = new Map();
   const add = (chave, pattern) => {
     if (!out.has(chave)) out.set(chave, { key: chave, pattern: normalizePattern(pattern), modalities: [] });
@@ -511,8 +511,66 @@ export function publicPatternsOf(tournament, modalities = []) {
     const r = m?.format_rule;
     if (!r?.snapshot) return;
     const chave = `${r.origin === 'platform' ? 'platform' : 'tournament'}:${r.pattern_id}`;
-    if (!out.has(chave) && !r.snapshot.public) return;
+    // O regulamento (`includeUsed`) mostra todo padrão que uma modalidade
+    // segue: é o formato dela, público ou não o padrão.
+    if (!out.has(chave) && !r.snapshot.public && !includeUsed) return;
     add(chave, r.snapshot).modalities.push(m.name || '');
   });
   return [...out.values()];
+}
+
+/**
+ * O PADRÃO DO TORNEIO (docs/26 §21.8): `tournaments.format_default =
+ * { origin, pattern_id }` diz qual padrão vale para as modalidades do torneio.
+ * Quem o segue leva `format_rule.from_tournament: true` e não monta formato
+ * próprio; as outras têm formato específico (à mão ou outro padrão). Devolve
+ * `{ origin, pattern }` ou `null` (sem padrão, ou ele não existe mais / a
+ * lista da plataforma não carregou — quem chama não aplica nada).
+ */
+export function defaultPatternOf(tournament, platformList = null) {
+  const d = tournament?.format_default;
+  if (!d?.pattern_id) return null;
+  const daPlataforma = d.origin === 'platform';
+  const lista = daPlataforma ? platformList : normalizePatterns(tournament.format_patterns);
+  const pattern = (lista || []).find((p) => p.id === d.pattern_id);
+  return pattern ? { origin: daPlataforma ? 'platform' : 'tournament', pattern: normalizePattern(pattern) } : null;
+}
+
+/** A modalidade segue o padrão do torneio (não tem formato específico). */
+export const followsTournamentDefault = (modality) => Boolean(modality?.format_rule?.from_tournament);
+
+/** A fotografia do padrão do torneio para esta modalidade; `null` se ele não serve para ela. */
+export function defaultRuleFor(def, modality) {
+  if (!def || !patternApplies(def.pattern, modality)) return null;
+  return { ...buildFormatRule(def), from_tournament: true };
+}
+
+/**
+ * O que gravar na modalidade para seguir o padrão do torneio (`follow`) ou
+ * passar a ter formato específico, com `n` inscrições ativas. Seguir traz as
+ * fases da faixa de `n` (como escolher o padrão no formulário); deixar de
+ * seguir mantém as fases que ela tem, agora editáveis. `null` = nada muda
+ * (já segue a mesma versão; não segue e continua sem seguir; o padrão não
+ * serve para ela). Só antes do sorteio — quem chama confere.
+ */
+export function defaultFollowPatch(modality, def, follow, n) {
+  if (!follow) return followsTournamentDefault(modality) ? { format_rule: null } : null;
+  const rule = defaultRuleFor(def, modality);
+  if (!rule) return null;
+  const atual = modality?.format_rule;
+  if (atual?.from_tournament && atual.origin === rule.origin && atual.pattern_id === rule.pattern_id && atual.version === rule.version) return null;
+  const band = followedBand(rule.snapshot, n);
+  return {
+    format_rule: rule,
+    ...(band ? { stages: band.stages } : {}),
+    ...(band?.match_duration_minutes ? { match_duration_minutes: band.match_duration_minutes } : {}),
+  };
+}
+
+/** Quem segue o padrão do torneio e quem tem formato próprio (nomes), para o regulamento e a gestão. */
+export function defaultCoverage(modalities = []) {
+  const following = [];
+  const own = [];
+  (modalities || []).forEach((m) => (followsTournamentDefault(m) ? following : own).push(m.name || ''));
+  return { following, own };
 }

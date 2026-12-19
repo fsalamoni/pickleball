@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 import {
   activeMerges, canUndoMerge, countByModality, isModalityClosed, mergeSuggestions, planMinimum,
 } from '@/modules/tournament/domain/modalityMinimum';
-import { REG_WINDOW, registrationWindow } from '@/modules/tournament/domain/registrationWindow';
+import { registrationsSettled } from '@/modules/tournament/domain/registrationWindow';
 import { useModalityMinimumAction } from '@/modules/tournament/hooks/useModalityMinimum';
 import { V2Button, V2Select, V2Surface, V2Textarea } from '@/v2/ui/primitives';
 import { t, tn, fmtData } from '@/core/i18n';
@@ -106,8 +106,8 @@ export default function MinimumBoard({ tournament, modalities, registrations, ma
   const acao = useModalityMinimumAction(tournament.id);
   const played = [...new Set(matches.map((m) => m.modality_id).filter(Boolean))];
   const counts = countByModality(registrations);
-  const itens = planMinimum({ modalities, registrations, played });
-  const aberta = registrationWindow(tournament) === REG_WINDOW.OPEN;
+  // Juntar ou cancelar só depois do encerramento: antes, o número ainda muda.
+  const itens = registrationsSettled(tournament) ? planMinimum({ modalities, registrations, played }) : [];
   const comecou = COMECOU.includes(tournament.status);
   const fechadas = modalities.filter(isModalityClosed);
   const juncoes = modalities.flatMap((m) => activeMerges(m).map((e) => ({ ...e, to: m.id, to_name: m.name })));
@@ -136,7 +136,6 @@ export default function MinimumBoard({ tournament, modalities, registrations, ma
               </V2Button>
             )}
           </div>
-          {aberta && <p className="mt-2 text-sm text-gray-600">{t('As inscrições ainda estão abertas: os números podem mudar. O que estiver marcado para fazer sozinho acontece no encerramento.')}</p>}
           <ul className="mt-3 space-y-3">
             {itens.map((item) => (
               <BelowItem

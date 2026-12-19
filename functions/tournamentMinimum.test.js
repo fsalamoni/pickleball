@@ -109,6 +109,24 @@ describe('as ações', () => {
     await expect(M.acao(ctx(db), ADMIN, { action: 'unmerge', tournamentId: 't1', to: 'aberta', logId: log[0].id })).rejects.toMatchObject({ code: 'not-found' });
   });
 
+  it('com as inscrições abertas, não junta, não cancela nem mantém (o número ainda muda)', async () => {
+    const aberto = { 'tournaments/t1': { name: 'Copa', creator_uid: 'org', status: 'registrations_open' } };
+    for (const data of [
+      { action: 'merge', from: 'fem', to: 'aberta' },
+      { action: 'cancel', modalityId: 'fem' },
+      { action: 'keep', modalityId: 'fem' },
+      { action: 'apply_all' },
+    ]) {
+      const db = createFakeDb(semente(aberto));
+      await expect(M.acao(ctx(db), ADMIN, { ...data, tournamentId: 't1' })).rejects.toMatchObject({ code: 'failed-precondition' });
+      expect(doc(db, 'tournament_registrations/r1').modality_id).toBe('fem');
+    }
+    // Encerramento vencido entre uma passada do servidor e outra já vale como encerrado.
+    const vencido = { 'tournaments/t1': { name: 'Copa', creator_uid: 'org', status: 'registrations_open', registration_closes_ms: 999_000 } };
+    const db = createFakeDb(semente(vencido));
+    await expect(M.acao(ctx(db), ADMIN, { action: 'merge', tournamentId: 't1', from: 'fem', to: 'aberta' })).resolves.toMatchObject({ merged: 2 });
+  });
+
   it('não junta em destino que não aceita, nem desfaz depois que o destino tem jogo', async () => {
     const db = createFakeDb(semente({ 'tournament_modalities/masc': { tournament_id: 't1', name: 'Masc', gender_category: 'male', format: 'doubles' } }));
     await expect(M.acao(ctx(db), ADMIN, { action: 'merge', tournamentId: 't1', from: 'fem', to: 'masc' })).rejects.toMatchObject({ code: 'failed-precondition' });
