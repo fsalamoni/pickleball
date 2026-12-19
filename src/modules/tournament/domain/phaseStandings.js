@@ -136,11 +136,20 @@ export function phaseStandings({ modality = null, tournament = null, stageIndex 
     return {
       phase,
       groups: gravados.map((g) => {
-        const entrants = Array.isArray(g.entrants) && g.entrants.length
+        const gravados = (Array.isArray(g.entrants) && g.entrants.length
           ? g.entrants
-          : (g.participants || []).map((id) => ({ id, members: [id] }));
-        const membros = new Set(entrants.flatMap((e) => (e.members || [e.id]).map(String)));
+          : (g.participants || []).map((id) => ({ id, members: [id] })))
+          .map((e) => ({ ...e, members: e.members?.length ? e.members : [e.id] }));
+        const membros = new Set(gravados.flatMap((e) => e.members.map(String)));
         const jogos = daFase.filter((m) => (m.group ? m.group === g.name : sideIds(m, 'a').some((id) => membros.has(id))));
+        // Só quem está nos jogos do grupo entra na tabela — o mesmo conjunto
+        // que a conta sem grupos gravados (o pódio) enxerga. Senão alguém
+        // gravado no grupo e sem jogo nenhum mudaria a colocação dos outros
+        // numa tela e não na outra.
+        const nosJogos = new Set(jogos.flatMap((m) => [...sideIds(m, 'a'), ...sideIds(m, 'b')]));
+        const entrants = jogos.length > 0
+          ? gravados.filter((e) => e.members.some((id) => nosJogos.has(String(id))))
+          : gravados;
         return tabela(g.name, jogos, entrants);
       }),
     };
@@ -150,6 +159,36 @@ export function phaseStandings({ modality = null, tournament = null, stageIndex 
     .sort((a, b) => String(a).localeCompare(String(b), 'pt-BR'));
   if (nomes.length === 0) return { phase, groups: [tabela(null, daFase)] };
   return { phase, groups: nomes.map((nome) => tabela(nome, daFase.filter((m) => m.group === nome))) };
+}
+
+/**
+ * As tabelas da fase no formato do AVANÇO (`previewPhaseAdvance`, o
+ * mata-mata montado por etapas): `{ index, name, ranked, headToHead }`.
+ *
+ * É a MESMA conta da tabela que a tela mostra (`phaseStandings`) — 🐞 antes o
+ * avanço, a prévia e a montagem por etapas reconstruíam os grupos cada um do
+ * seu jeito, e quem a tabela mostrava em 2º podia avançar como 3º. Os dados
+ * da inscrição (gênero, nível, rótulo) vêm de `entrantById` quando a tabela
+ * só tem os ids dos jogos.
+ *
+ * @param {object} params `phaseStandings` + `entrantById` (Map id → entrant)
+ *   e `matches` só da fase (sem `stage_index`, vale `stageIndex`)
+ */
+export function rankedGroupsForAdvance({
+  modality, tournament = null, stageIndex = 0, matches = [], storedGroups = [], entrantById = null,
+} = {}) {
+  const i = Number(stageIndex) || 0;
+  const daFase = (matches || []).map((m) => (m?.stage_index == null ? { ...m, stage_index: i } : m));
+  const { groups } = phaseStandings({ modality, tournament, stageIndex: i, matches: daFase, storedGroups });
+  return groups.map((g, index) => ({
+    index,
+    name: g.name ?? 'Grupo único',
+    headToHead: g.headToHead,
+    ranked: g.ranked.map((e) => {
+      const base = entrantById?.get?.(String(e.id));
+      return base ? { ...base, ...e } : e;
+    }),
+  }));
 }
 
 /**

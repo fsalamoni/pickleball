@@ -20,7 +20,7 @@
  * Jogo com placar NUNCA é tocado (`isLockedStageGame`).
  */
 
-import { collection, doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from '@/core/config/firebase';
 import { createAuditLog } from '@/core/services/auditService';
 import { t } from '@/core/i18n';
@@ -101,7 +101,11 @@ function payloadDe(j, ctx) {
   return {
     ...sportField(sportOf(modality)),
     ...(isTeam ? { team_confrontation: true, etapas: [], etapa_wins_a: 0, etapa_wins_b: 0, points_a: 0, points_b: 0 } : {}),
-    id: doc(collection(db, COL)).id,
+    // Id FIXO por vaga (modalidade, etapa, jogo): dois resultados lançados ao
+    // mesmo tempo disparam duas sincronizações, e com id sorteado cada uma
+    // criava o seu jogo — o mata-mata nascia com o mesmo jogo DUAS vezes.
+    // Com o id fixo a segunda escrita cai sobre a primeira.
+    id: `${modalityId}_e${j.stage}_j${j.game}`,
     tournament_id: tournamentId,
     modality_id: modalityId,
     stage_index: j.stage,

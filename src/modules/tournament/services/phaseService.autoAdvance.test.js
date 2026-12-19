@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   listRegistrations: vi.fn(),
   persist: vi.fn(),
 }));
+const reserva = vi.hoisted(() => ({ lease: null }));
 
 vi.mock('@/core/config/firebase', () => ({ db: {} }));
 vi.mock('@/core/services/auditService', () => ({ createAuditLog: vi.fn() }));
@@ -19,6 +20,11 @@ vi.mock('firebase/firestore', () => ({
   where: vi.fn(() => ({})),
   serverTimestamp: vi.fn(() => 'ts'),
   writeBatch: vi.fn(() => ({ set: vi.fn(), update: vi.fn(), delete: vi.fn(), commit: vi.fn() })),
+  // A reserva do avanço automático: um "banco" de um documento só.
+  runTransaction: vi.fn(async (_db, fn) => fn({
+    get: async () => ({ exists: () => true, data: () => ({ auto_advance_lease: reserva.lease }) }),
+    update: (_ref, dados) => { reserva.lease = dados.auto_advance_lease; },
+  })),
 }));
 vi.mock('./modalityService.js', () => ({ getModality: h.getModality, updateModality: vi.fn() }));
 vi.mock('./tournamentService.js', () => ({ getTournament: h.getTournament }));
@@ -59,6 +65,20 @@ describe('autoAdvancePhaseIfReady', () => {
     h.getModality.mockResolvedValue({ stages: [grupos] });
     expect(await autoAdvancePhaseIfReady(ref, {})).toBeNull();
     expect(h.persist).not.toHaveBeenCalled();
+  });
+
+  it('⭐ dois resultados finais ao mesmo tempo: só o primeiro gera a próxima fase', async () => {
+    // 🐞 Os dois viam a próxima fase vazia e cada um gravava a sua.
+    h.getModality.mockResolvedValue({ stages: [grupos, { type: 'knockout' }] });
+    h.listMatches.mockImplementation(async (_m, i) => (i === 0 ? [feito('j1', 'a', 'b')] : []));
+    reserva.lease = { stage: 0, ms: Date.now() };
+    expect(await autoAdvancePhaseIfReady(ref, {})).toBeNull();
+    expect(h.persist).not.toHaveBeenCalled();
+    // Reserva de outra fase, ou vencida, não segura este avanço.
+    reserva.lease = { stage: 0, ms: Date.now() - 3 * 60 * 1000 };
+    await autoAdvancePhaseIfReady(ref, {});
+    expect(reserva.lease.ms).toBeGreaterThan(Date.now() - 5000);
+    reserva.lease = null;
   });
 
   it('torneio bloqueado: nada acontece', async () => {

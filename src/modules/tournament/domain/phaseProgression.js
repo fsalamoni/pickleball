@@ -58,13 +58,31 @@ const ROTATION_FORMATS = new Set([
  * @returns {Array<object>} entrants em ordem de classificação (1º primeiro),
  *   cada um anotado com `{ stats, rank }`.
  */
+/** A chave fixa de um participante: o primeiro membro (quem aparece no jogo). */
+export function entrantKey(e) {
+  return String((e?.members || [])[0] ?? e?.id ?? '');
+}
+
+/** Ordem canônica de participantes (empate absoluto) — a mesma em todo lugar. */
+export function compareEntrantKey(a, b) {
+  const x = entrantKey(a);
+  const y = entrantKey(b);
+  if (x < y) return -1;
+  return x > y ? 1 : 0;
+}
+
 export function rankEntrantsInGroup(entrants, matches, scoringConfig, options = {}) {
   // Modalidade de EQUIPES: a classificação segue os critérios do formato de
   // equipes (vitórias de confronto → saldo de etapas → saldo de pontos →
   // confronto direto), e não os critérios de jogo individual.
   // Exceção de DESISTÊNCIA (`phaseExceptions.js`): quem desistiu sai da
   // tabela e não avança, nos dois modos.
-  entrants = withoutWithdrawn(entrants, options.withdrawal);
+  // Ordem CANÔNICA de entrada: num empate absoluto (todos os critérios
+  // iguais) quem decide é a ordem de entrada, e ela não pode depender de quem
+  // chamou — a tabela, o pódio, a prévia e o avanço montam a lista cada um do
+  // seu jeito. 🐞 Antes o mesmo empate podia dar colocações diferentes em
+  // telas diferentes. A ordem fixa é a do código da inscrição.
+  entrants = withoutWithdrawn(entrants, options.withdrawal).slice().sort(compareEntrantKey);
   if (options.teamConfig) {
     const fora = withdrawalSkip(matches, options.withdrawal);
     return rankTeamEntrantsInGroup(entrants, fora ? matches.filter((m) => !fora(m)) : matches, options.teamConfig);

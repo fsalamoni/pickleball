@@ -185,8 +185,9 @@ export function withoutLastPlaced(entry, grupo) {
  * Ordena entradas de grupos diferentes pelos critérios de taxa, **dentro da
  * mesma colocação**.
  *
- * A ordem de entrada é preservada nos empates absolutos (estável), então a
- * mesma tela aberta duas vezes mostra a mesma ordem.
+ * Empate absoluto: decide o código da inscrição (a mesma ordem fixa da
+ * classificação do grupo), então a mesma fase dá a mesma ordem em toda tela,
+ * venha a lista na ordem que vier.
  *
  * @param {Array<{ rank: number, stats: object }>} entries
  * @param {{ byPosition?: boolean, method?: string }} [options] `byPosition`
@@ -195,6 +196,14 @@ export function withoutLastPlaced(entry, grupo) {
  *   colocação. `method` escolhe a escola de comparação.
  * @returns {Array<object>} as mesmas entradas, ordenadas
  */
+const chaveDe = (e) => String((e?.members || [])[0] ?? e?.id ?? '');
+function chaveFixa(x, y) {
+  const a = chaveDe(x);
+  const b = chaveDe(y);
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
+
 export function rankAcrossGroups(entries, options = {}) {
   const lista = Array.isArray(entries) ? entries.slice() : [];
   if (lista.length <= 1) return lista;
@@ -208,7 +217,10 @@ export function rankAcrossGroups(entries, options = {}) {
       const ry = num(y?.rank) || Number.MAX_SAFE_INTEGER;
       if (rx !== ry) return rx - ry;
     }
-    return compareByRates(x, y, options.method) || estavel(x, y);
+    // Empate absoluto: a ordem fixa do código da inscrição (a mesma de
+    // `rankEntrantsInGroup`), para não depender da ordem em que os grupos
+    // chegaram; sem código, a ordem de entrada.
+    return compareByRates(x, y, options.method) || chaveFixa(x, y) || estavel(x, y);
   });
 }
 

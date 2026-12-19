@@ -317,8 +317,24 @@ async function applyStageAdvance(tournamentId, modalityId, stageIndex, modality,
     return { created: 0, pending: true, scheduleWarnings: [] };
   }
 
-  // Monta os payloads dos novos jogos (ids estáveis). Numa modalidade de
-  // EQUIPES, as novas rodadas também nascem marcadas como confronto.
+  // Monta os payloads dos novos jogos. Numa modalidade de EQUIPES, as novas
+  // rodadas também nascem marcadas como confronto.
+  //
+  // Id FIXO por vaga (fase, chave, grupo, rodada, posição): dois resultados
+  // lançados ao mesmo tempo disparam dois avanços, e com id sorteado cada um
+  // criava a sua rodada — a chave ficava com o mesmo jogo DUAS vezes. Com o
+  // id fixo a segunda escrita cai sobre a primeira. Vaga que já tem jogo
+  // gravado não é escrita de novo (nunca por cima de um placar).
+  const existentes = new Set(matches.map((m) => m.id));
+  const usados = new Set();
+  const idDaVaga = (m, idx) => {
+    const grupo = m.group ? String(m.group).replace(/[^A-Za-z0-9]+/g, '-') : '';
+    const fixo = [modalityId, `f${stageIndex}`, m.bracket || 'm', grupo, `r${m.round || 1}`, `p${m.position || idx + 1}`]
+      .concat(m.third_place ? ['t'] : []).join('_');
+    if (usados.has(fixo)) return doc(collection(db, COL)).id;
+    usados.add(fixo);
+    return fixo;
+  };
   const isTeam = Boolean(modality?.team_config);
   const payloads = (result.matches || []).map((m, idx) => ({
     ...sportField(sportOf(modality)),
@@ -332,7 +348,7 @@ async function applyStageAdvance(tournamentId, modalityId, stageIndex, modality,
           points_b: 0,
         }
       : {}),
-    id: doc(collection(db, COL)).id,
+    id: idDaVaga(m, idx),
     tournament_id: tournamentId,
     modality_id: modalityId,
     stage_index: stageIndex,
@@ -358,7 +374,7 @@ async function applyStageAdvance(tournamentId, modalityId, stageIndex, modality,
     result_recorded_at: null,
     created_at: serverTimestamp(),
     updated_at: serverTimestamp(),
-  }));
+  })).filter((p) => !existentes.has(p.id));
 
   // Agenda os novos jogos (somente disputáveis) após o último horário usado.
   const existingSlots = matches

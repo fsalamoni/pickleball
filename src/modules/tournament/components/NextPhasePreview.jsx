@@ -2,42 +2,15 @@ import React, { useMemo } from 'react';
 import { ArrowDownToLine, AlertTriangle, SkipForward, LifeBuoy } from 'lucide-react';
 
 import { normalizePhases } from '@/modules/tournament/domain/phases';
-import { resolveStageScoringConfig } from '@/modules/tournament/domain/scoring';
-import { rankEntrantsInGroup } from '@/modules/tournament/domain/phaseProgression';
-import { effectiveTiebreakOrder } from '@/modules/tournament/domain/tournamentTiebreak';
-import { headToHeadFromMatches } from '@/modules/tournament/domain/ranking';
+import { rankedGroupsForAdvance } from '@/modules/tournament/domain/phaseStandings';
 import { planDirectEntries } from '@/modules/tournament/domain/directEntry';
 import { registrationsToEntrants } from '@/modules/tournament/domain/registrationEntrant';
 import { previewPhaseAdvance, describePhaseAdvance } from '@/modules/tournament/domain/phaseAdvancePreview';
 import { etapasProgress } from '@/modules/tournament/domain/americanoEtapas';
-import { phaseExceptionOptions, phaseSkip } from '@/modules/tournament/domain/phaseExceptions';
 import { MATCH_STATUS, TOURNAMENT_STAGE_TYPE } from '@/modules/tournament/domain/constants';
 import { t } from '@/core/i18n';
 
 const CONCLUIDOS = new Set([MATCH_STATUS.FINISHED, MATCH_STATUS.WALKOVER]);
-
-/** Reconstrói os grupos da fase do jeito que o serviço reconstrói. */
-function gruposDaFase(storedGroups, matches, entrantById) {
-  if (storedGroups.length > 0) {
-    return storedGroups.map((g) => ({
-      name: g.name,
-      entrants: (Array.isArray(g.entrants) && g.entrants.length > 0)
-        ? g.entrants
-        : (g.participants || []).map((id) => entrantById.get(id) || { id, members: [id] }),
-    }));
-  }
-  // Fase de grupo único: os participantes saem dos próprios jogos.
-  const ids = new Set();
-  matches.forEach((m) => {
-    (m.side_a_ids || []).forEach((id) => ids.add(id));
-    (m.side_b_ids || []).forEach((id) => ids.add(id));
-  });
-  if (ids.size === 0) return [];
-  return [{
-    name: 'Grupo único',
-    entrants: [...ids].map((id) => entrantById.get(id) || { id, members: [id] }),
-  }];
-}
 
 function Lista({ Icon, tone, titulo, nomes }) {
   if (nomes.length === 0) return null;
@@ -81,33 +54,18 @@ export default function NextPhasePreview({
     if (decididos.length === 0) return null;
 
     const entrants = registrationsToEntrants(registrations, { isTeam, modality });
-    const entrantById = new Map(entrants.map((e) => [e.id, e]));
-    const scoringConfig = resolveStageScoringConfig(modality, tournament, stageIndex);
-
-    // Americano em etapas: tabela ÚNICA, somando todas as etapas — o mesmo
-    // que o serviço faz ao avançar (os grupos de cada etapa não classificam).
-    const tabelaUnica = prevPhase.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS;
-    const base = gruposDaFase(tabelaUnica ? [] : groups, decididos, entrantById);
-    if (base.length === 0) return null;
-
-    const rankedGroups = base.map((g, i) => {
-      const memberSet = new Set(g.entrants.flatMap((e) => e.members || [e.id]));
-      const groupMatches = tabelaUnica ? decididos : decididos.filter((m) => (
-        m.group ? m.group === g.name : (m.side_a_ids || []).some((id) => memberSet.has(id))
-      ));
-      return {
-        index: i,
-        name: g.name,
-        ranked: rankEntrantsInGroup(g.entrants, groupMatches, scoringConfig, {
-          teamConfig: modality.team_config || null,
-          tiebreakOrder: effectiveTiebreakOrder(tournament, prevPhase),
-          ...phaseExceptionOptions(prevPhase),
-        }),
-        headToHead: headToHeadFromMatches(groupMatches, scoringConfig, {
-          skip: phaseSkip(groupMatches, scoringConfig, phaseExceptionOptions(prevPhase)),
-        }),
-      };
+    // A MESMA conta da tabela e do serviço que grava (`rankedGroupsForAdvance`):
+    // a prévia não reconstrói os grupos por conta própria. Americano em etapas
+    // = tabela única (os grupos de cada etapa não classificam).
+    const rankedGroups = rankedGroupsForAdvance({
+      modality,
+      tournament,
+      stageIndex,
+      matches,
+      storedGroups: prevPhase.type === TOURNAMENT_STAGE_TYPE.AMERICANO_ETAPAS ? [] : groups,
+      entrantById: new Map(entrants.map((e) => [String(e.id), e])),
     });
+    if (rankedGroups.length === 0) return null;
 
     const { byPhase } = planDirectEntries(entrants, phases);
     return previewPhaseAdvance({
