@@ -383,8 +383,11 @@ function formato({ tournament: tt, modalities }) {
   // formato próprio — a escolha da organização faz parte da regra.
   const cobertura = defaultCoverage(ms0);
   const nomePadrao = tt?.format_default?.pattern_id
-    ? (ms0.find(followsTournamentDefault)?.format_rule?.name
-      || normalizePatterns(tt.format_patterns).find((x) => x.id === tt.format_default.pattern_id)?.name || '')
+    // O padrão escolhido HOJE: uma modalidade sorteada pode seguir um anterior.
+    ? ((tt.format_default.origin !== 'platform'
+      && normalizePatterns(tt.format_patterns).find((x) => x.id === tt.format_default.pattern_id)?.name)
+      || ms0.find((m) => followsTournamentDefault(m) && m.format_rule.pattern_id === tt.format_default.pattern_id)?.format_rule?.name
+      || '')
     : '';
   if (nomePadrao) {
     const itens = [t('O formato padrão deste torneio é “{nome}”: a modalidade que o segue não tem formato próprio, e as fases dela saem do número de inscritos.', { nome: nomePadrao })];

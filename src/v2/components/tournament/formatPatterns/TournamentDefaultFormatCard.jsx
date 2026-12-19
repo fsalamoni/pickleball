@@ -30,7 +30,7 @@ const defDe = (v) => {
   return { origin: o === 'p' ? 'platform' : 'tournament', pattern_id: id };
 };
 
-export default function TournamentDefaultFormatCard({ tournament, platformPatterns }) {
+export default function TournamentDefaultFormatCard({ tournament, platformPatterns, platformLoading = false }) {
   const modQ = useModalities(tournament.id);
   const regQ = useRegistrationsByTournament(tournament.id);
   const jogQ = useMatchesByTournament(tournament.id);
@@ -50,12 +50,13 @@ export default function TournamentDefaultFormatCard({ tournament, platformPatter
   ];
   const def = escolha ? defaultPatternOf({ ...tournament, format_default: defDe(escolha) }, platformPatterns) : null;
   // O escolhido não está na lista (apagado, ou os da plataforma não carregaram).
-  const perdido = Boolean(escolha) && !def;
+  const esperandoPlataforma = platformLoading && defDe(escolha)?.origin === 'platform';
+  const perdido = Boolean(escolha) && !def && !esperandoPlataforma;
   if (perdido) opcoes.push({ value: escolha, label: t('Padrão que não está mais disponível') });
 
   const leituras = [modQ, regQ, jogQ];
   const falhou = leituras.some((q) => q.isError);
-  const carregado = leituras.every((q) => q.isSuccess);
+  const carregado = leituras.every((q) => q.isSuccess) && !esperandoPlataforma;
   const modalities = modQ.data || [];
   const sorteadas = new Set((jogQ.data || []).map((j) => j.modality_id).filter(Boolean));
   const ativas = (id) => (regQ.data || []).filter((r) => r.modality_id === id && isActiveRegistration(r)).length;
@@ -64,10 +65,13 @@ export default function TournamentDefaultFormatCard({ tournament, platformPatter
     let bloqueio = null;
     if (isModalityClosed(m)) bloqueio = t('Fechada (juntada ou cancelada).');
     else if (sorteadas.has(m.id)) bloqueio = t('Já sorteada: o formato dela é o sorteado.');
-    else if (def && !defaultRuleFor(def, m)) bloqueio = t('O padrão não serve para esta modalidade (tipo ou esporte).');
-    const segue = Boolean(def) && !bloqueio && (marcadas[m.id] ?? followsTournamentDefault(m));
-    const patch = bloqueio ? null : defaultFollowPatch(m, def, segue, ativas(m.id));
-    return { m, bloqueio, segue, patch };
+    if (bloqueio) return { m, bloqueio, segue: followsTournamentDefault(m), patch: null };
+    if (def && !defaultRuleFor(def, m)) {
+      // Se ela seguia o padrão anterior, passa a formato específico ao salvar.
+      return { m, bloqueio: t('O padrão não serve para esta modalidade (tipo ou esporte).'), segue: false, patch: defaultFollowPatch(m, def, true, 0) };
+    }
+    const segue = Boolean(def) && (marcadas[m.id] ?? followsTournamentDefault(m));
+    return { m, bloqueio: null, segue, patch: defaultFollowPatch(m, def, segue, ativas(m.id)) };
   });
   const mudancas = linhas.filter((l) => l.patch);
   const mudouPadrao = escolha !== salvo;

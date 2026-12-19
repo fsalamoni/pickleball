@@ -1098,6 +1098,17 @@ nenhuma modalidade; as demais têm **formato específico**.
   `tournamentFormatFollow` segue ajustando até o sorteio, como em qualquer
   padrão seguido. Tirar a modalidade do padrão (ou escolher "Nenhum") apaga
   só a `format_rule`: ela fica com formato específico, com as fases que tem.
+- **Mudar o padrão do torneio** (revisão de 2026-12-19): editar, na lista da
+  aba Padrões, o padrão que é o padrão do torneio leva a versão nova às
+  modalidades que o seguem e não foram sorteadas, ao salvar
+  (`TournamentFormatPatternsTab`) — elas não têm formato próprio. As que
+  seguem um padrão por escolha própria continuam guardando a cópia. Trocar
+  o padrão do torneio por um que não serve a uma modalidade que o seguia a
+  passa a formato específico ao salvar o cartão (`defaultFollowPatch` devolve
+  `{ format_rule: null }`), em vez de deixá-la marcada com o padrão antigo.
+  Padrão da plataforma: a versão nova aparece no cartão como "N modalidades
+  mudam ao salvar". O regulamento nomeia o padrão escolhido HOJE, nunca o de
+  uma modalidade sorteada que seguia o anterior.
 - **Na modalidade**: o campo do formato abre em "Seguir o padrão do torneio:
   {nome}" e diz que ela não tem formato próprio; as outras opções aparecem
   como "Formato específico: …". Modalidade nova já nasce seguindo o padrão

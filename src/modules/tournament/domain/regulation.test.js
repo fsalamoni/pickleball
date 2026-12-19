@@ -206,6 +206,15 @@ describe('regulamento: padrão do torneio e formato específico (docs/26 §21.8)
     expect(txt).toContain('o formato depende do número de inscritos');
   });
 
+  it('o nome é o do padrão escolhido hoje, não o de uma modalidade que seguia outro', () => {
+    const velho = modalidade({ id: 'm3', name: 'Simples', format_rule: { origin: 'tournament', pattern_id: 'p0', version: 1, name: 'Padrão antigo', from_tournament: true, snapshot: padrao } });
+    const r2 = buildRegulation({
+      tournament: torneio({ format_patterns: [padrao], format_default: { origin: 'tournament', pattern_id: 'p1' } }),
+      modalities: [velho, seguindo],
+    });
+    expect(texto(r2, 'formato')).toContain('O formato padrão deste torneio é “Padrão Copa”');
+  });
+
   it('o mínimo diz que juntar ou cancelar só depois do encerramento', () => {
     const m = buildRegulation({ tournament: torneio(), modalities: [modalidade({ minimum_plan: { count: 4, action: 'cancel' } })] });
     expect(texto(m, 'minimo')).toContain('só é decidido depois que as inscrições se encerram');

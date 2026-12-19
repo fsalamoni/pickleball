@@ -3346,4 +3346,7 @@ export default {
   "Padrão do torneio salvo. {n} modalidades atualizadas.": "Estándar del torneo guardado. {n} modalidades actualizadas.",
   "{n} modalidade muda ao salvar.": "{n} modalidad cambia al guardar.",
   "{n} modalidades mudam ao salvar.": "{n} modalidades cambian al guardar.",
+  "{n} modalidade que segue o padrão do torneio foi atualizada.": "{n} modalidad que sigue el estándar del torneo fue actualizada.",
+  "{n} modalidades que seguem o padrão do torneio foram atualizadas.": "{n} modalidades que siguen el estándar del torneo fueron actualizadas.",
+  "A exceção é o padrão do torneio: mudar ele atualiza as modalidades que o seguem e ainda não foram sorteadas.": "La excepción es el estándar del torneo: cambiarlo actualiza las modalidades que lo siguen y aún no fueron sorteadas.",
 };
