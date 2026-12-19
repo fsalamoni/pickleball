@@ -16,7 +16,7 @@ import { useFeatureFlag } from '@/core/lib/FeatureFlagsContext';
 import { FEATURE_FLAG } from '@/core/featureFlags';
 import {
   MINIMUM_ACTION, MINIMUM_ACTION_LABELS, PATTERN_KIND, PATTERN_KIND_LABELS, PATTERN_LIMITS,
-  bandLabel, normalizePattern, outcomeLine, stageFormatForKind, validatePattern,
+  bandLabel, normalizePattern, outcomeLine, patternByStages, stageFormatForKind, validatePattern,
 } from '@/modules/tournament/domain/formatPatterns';
 import { TOURNAMENT_STAGE_TYPE, PHASE_DIVISION_MODE } from '@/modules/tournament/domain/constants';
 import { SportPicker } from '@/v2/components/sports/SportChips';
@@ -34,11 +34,13 @@ const novaFase = () => ({ type: TOURNAMENT_STAGE_TYPE.ROUND_ROBIN, division_mode
 const opcional = (v) => (v === '' || v == null ? null : Number(v));
 
 export default function FormatPatternEditor({ open, pattern, onClose, onSave, tournament = null }) {
-  const [p, setP] = useState(() => normalizePattern(pattern));
+  // Montagem por etapas (docs/26 §32): o mesmo editor das modalidades. Com a
+  // flag, TODA faixa já abre com fases e etapas (inclusive as gravadas no
+  // formato antigo); nada muda no banco até "Salvar".
+  const etapasOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_STAGE_BUILDER);
+  const [p, setP] = useState(() => (etapasOn ? patternByStages(pattern) : normalizePattern(pattern)));
   const [taxa, setTaxa] = useState(() => (pattern?.defaults?.entry_fee_cents == null ? '' : (pattern.defaults.entry_fee_cents / 100).toFixed(2)));
   const { multi } = useSports();
-  // Montagem por etapas (docs/26 §32): o mesmo editor das modalidades.
-  const etapasOn = useFeatureFlag(FEATURE_FLAG.TOURNAMENT_STAGE_BUILDER);
   const check = useMemo(() => validatePattern(p), [p]);
   // Id do catálogo ou `null` (= qualquer esporte), já normalizado.
   const { sport: esporteDoPadrao } = p.applies;

@@ -639,7 +639,8 @@ nova. A projeção "o que vem pela frente" da montada é `projecaoMontada`
 O acabamento (parte 5): com a flag ligada, os padrões de FÁBRICA chegam
 montados por etapas (`factoryPatternsByStages` em `formatPatterns.js`, aplicado
 pelo `select` de `usePlatformFormatPatterns` só quando o admin não gravou a
-lista dele). Ajuda: artigo `montagem-por-etapas`; dicas: guia
+lista dele), e o editor de padrões abre QUALQUER padrão com todas as faixas
+por etapas (`patternByStages`, nada gravado até "Salvar"). Ajuda: artigo `montagem-por-etapas`; dicas: guia
 `torneio-montagem-por-etapas` — as âncoras `etapas-editor`,
 `etapas-nova-fase`, `etapas-eliminatoria` e `etapas-previa-matamata` são
 contrato.

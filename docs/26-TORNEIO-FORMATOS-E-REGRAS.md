@@ -2063,10 +2063,17 @@ lados estão definidos".
 - **Padrões de fábrica por etapas** (`factoryPatternsByStages` em
   `formatPatterns.js`): com a flag `tournament_stage_builder` ligada, os três
   padrões da plataforma (`pr_padrao`, `pr_americano`, `pr_equipes`) chegam com
-  cada faixa que termina numa chave já montada por etapas (`toStageBuilt`):
-  as rodadas ligadas aos grupos (`auto_links`), refeitas no sorteio pelo
-  número REAL de grupos. Mesmos ids e faixas; faixa sem chave (todos contra
-  todos, Americano, dupla eliminação) fica igual. Quem troca é o hook
+  TODAS as faixas montadas por etapas (`patternByStages` → `toStageBuilt`):
+  cada fase antiga vira uma fase com a sua etapa, e a chave vira as rodadas
+  ligadas aos grupos (`auto_links`), refeitas no sorteio pelo número REAL de
+  grupos. Mesmos ids e faixas.
+- **Editor de padrões sempre por etapas** (correção de 2026-12-19): com a
+  flag, o `FormatPatternEditor` (torneio e Painel admin) abre QUALQUER padrão
+  por `patternByStages`, inclusive os gravados no formato antigo pelo admin ou
+  pelo torneio. Assim toda faixa é editada no `StageBuilderEditor` (nova fase,
+  etapas dentro da fase, origem de cada lado). Nada muda no banco até
+  "Salvar". Antes só as faixas de fábrica com chave abriam assim; o resto
+  caía no editor antigo de fases. Quem troca é o hook
   `usePlatformFormatPatterns` (`select`), só quando o admin NÃO gravou uma
   lista própria (`custom`); `platformPatterns(doc, { stageBuilder })` é a mesma
   regra para quem chama o domínio. Flag desligada: os de sempre. Nada gravado

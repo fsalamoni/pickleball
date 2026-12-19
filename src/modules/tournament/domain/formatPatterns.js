@@ -27,7 +27,7 @@ import {
 } from './constants.js';
 import { normalizePhases, validatePhases, plannedGroupCount } from './phases.js';
 import { DIRECT_ENTRY_MODE } from './directEntry.js';
-import { KNOCKOUT_ROUND, SOURCE_KIND } from './stageBuilderConfig.js';
+import { KNOCKOUT_ROUND, SOURCE_KIND, isStageBuilt } from './stageBuilderConfig.js';
 import { validateStageLinks } from './stageBuilder.js';
 import { toStageBuilt } from './stageBuilderEdit.js';
 import { americanoComplementOf } from './americanoExceptions.js';
@@ -471,16 +471,27 @@ export const FACTORY_PATTERNS = Object.freeze(FACTORY_RAW.map((p) => Object.free
  * com a flag `tournament_stage_builder` ligada: a faixa que termina numa chave
  * vira as rodadas de mata-mata ligadas aos grupos (1º de um grupo contra o 2º
  * de outro), refeitas no sorteio pelo número REAL de grupos. Os ids e as
- * faixas são os mesmos; o que não tem chave fica como está. Os padrões que o
- * admin gravou nunca são trocados.
+ * faixas são os mesmos; TODA faixa vira fase com etapas (a que não tem chave
+ * ganha só a fase). Os padrões que o admin gravou nunca são trocados no banco.
  */
 export function factoryPatternsByStages() {
-  return FACTORY_PATTERNS.map((p) => normalizePattern({
+  return FACTORY_PATTERNS.map(patternByStages);
+}
+
+/**
+ * O padrão com TODAS as faixas na montagem por etapas (docs/26 §32): cada
+ * fase antiga vira uma fase com a sua etapa, e a chave vira as rodadas
+ * ligadas. Faixa já montada fica como está. Nada é gravado aqui: o editor
+ * abre o padrão assim com a flag ligada, e só "Salvar" grava.
+ */
+export function patternByStages(pattern) {
+  const p = normalizePattern(pattern);
+  return normalizePattern({
     ...p,
-    bands: p.bands.map((b) => (b.stages.some((s) => s.type === T.KNOCKOUT)
-      ? { ...b, stages: toStageBuilt(b.stages, { expected: b.to ?? b.from }) }
-      : b)),
-  }));
+    bands: p.bands.map((b) => (b.stages.length === 0 || isStageBuilt(b.stages)
+      ? b
+      : { ...b, stages: toStageBuilt(b.stages, { expected: b.to ?? b.from }) })),
+  });
 }
 
 /**

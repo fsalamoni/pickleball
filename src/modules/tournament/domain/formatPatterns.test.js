@@ -4,7 +4,7 @@ import {
   normalizePattern, normalizePatterns, validatePattern, bandFor, patternOutcome,
   simulatePattern, patternApplies, patternsFor, platformPatterns, buildFormatRule,
   formatRuleOutcome, modalityKind, bandLabel, describeStages, withNextVersion,
-  followPatch, followedBand, publicPatternsOf, factoryPatternsByStages,
+  followPatch, followedBand, publicPatternsOf, factoryPatternsByStages, patternByStages,
 } from './formatPatterns.js';
 import { TOURNAMENT_STAGE_TYPE as T, PHASE_DIVISION_MODE } from './constants.js';
 import { toStageBuilt } from './stageBuilderEdit.js';
@@ -234,18 +234,26 @@ describe('padrão montado por etapas (docs/26 §32)', () => {
 describe('padrões de fábrica montados por etapas (docs/26 §32, parte 5)', () => {
   const porEtapas = factoryPatternsByStages();
 
-  it('mesmos ids e faixas; só a faixa com chave muda, e toda faixa segue válida', () => {
+  it('mesmos ids e faixas; TODA faixa vira fase com etapas, e segue válida', () => {
     expect(porEtapas.map((p) => p.id)).toEqual(FACTORY_PATTERNS.map((p) => p.id));
     porEtapas.forEach((p, i) => {
       expect(validatePattern(p).valid).toBe(true);
       p.bands.forEach((b, j) => {
         const antes = FACTORY_PATTERNS[i].bands[j];
         expect([b.from, b.to]).toEqual([antes.from, antes.to]);
+        expect(isStageBuilt(b.stages)).toBe(true);
         const tinhaChave = antes.stages.some((s) => s.type === T.KNOCKOUT);
-        expect(isStageBuilt(b.stages)).toBe(tinhaChave);
-        if (!tinhaChave) expect(b.stages).toEqual(antes.stages);
+        if (!tinhaChave) expect(b.stages.map((s) => s.type)).toEqual(antes.stages.map((s) => s.type));
       });
     });
+  });
+
+  it('padrão gravado no formato antigo abre por etapas; o já montado fica igual', () => {
+    const antigo = FACTORY_PATTERNS.find((p) => p.id === 'pr_padrao');
+    const aberto = patternByStages(antigo);
+    expect(aberto.bands.every((b) => isStageBuilt(b.stages))).toBe(true);
+    expect(validatePattern(aberto).valid).toBe(true);
+    expect(patternByStages(aberto).bands).toEqual(aberto.bands);
   });
 
   it('7 a 10 em dois grupos: semifinal cruzada, final e 3º lugar', () => {
